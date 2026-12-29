@@ -35,10 +35,14 @@ program define   dw_warnings, rclass
             local at "warning`nw'"
             local wcodes "`wcodes' ${DW_WARN`i'_code}"
         }
+        * In Mata and with macval(): a URL in the text can hold a dollar sign,
+        * which another expansion would take for a global.
         foreach k of local fields {
-            return local `at'_`k' `"${DW_WARN`i'_`k'}"'
+            mata: st_local("field", st_global("DW_WARN`i'_`k'"))
+            return local `at'_`k' `"`macval(field)'"'
         }
-        noi di as text `"{phang}${DW_WARN`i'_at}  ${DW_WARN`i'_level}  ${DW_WARN`i'_code}  ${DW_WARN`i'_function}: ${DW_WARN`i'_message}{p_end}"'
+        mata: st_local("field", st_global("DW_WARN`i'_message"))
+        noi di as text `"{phang}${DW_WARN`i'_at}  ${DW_WARN`i'_level}  ${DW_WARN`i'_code}  ${DW_WARN`i'_function}: `macval(field)'{p_end}"'
     }
     if `nw' + `nn' + `ns' == 0 noi di as text "{phang}No warning or note with a code.{p_end}"
     if "`clear'" != "" {

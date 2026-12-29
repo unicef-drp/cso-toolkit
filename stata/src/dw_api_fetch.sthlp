@@ -45,7 +45,8 @@ is {bf:true}, as the profile sets them. Otherwise it stops with the
 {bf:[cso_toolkit.dw_api]} envelope (459). {cmd:overwrite} always stops in a
 reviewer's session: only a producer replaces a frozen fetch.{p_end}
 {phang2}4. Stata fetches two sources itself, with Stata's {cmd:copy}:
-{bf:csv} ({cmd:url()}: a CSV at a URL, or a local path) and
+{bf:csv} ({cmd:url()}: a CSV at a URL, or a local path; write a dollar sign in
+it as {cmd:\$}, or Stata takes the word for a global) and
 {bf:github_raw} ({cmd:ownerrepo()}, {cmd:ref()} (default {bf:main}) and
 {cmd:path()}: a .csv or .tsv file). The other sources (uis, sdmx,
 sdmx_codelist, wb, ilo, unsd_sdg, http, json_get) stop with error 198: fetch

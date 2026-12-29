@@ -75,7 +75,7 @@
 # _REDACT_SUBSTRINGS (dw_api.py).
 .DW_REDACT_SUBSTRINGS <- c("token", "auth", "password", "passwd", "secret",
                            "api_key", "apikey", "client_secret", "headers", "cookie",
-                           "bearer", "private")
+                           "bearer", "private", "credential")
 
 #' A URL without the credentials in it
 #'
@@ -87,7 +87,7 @@
 .dw_redact_url <- function(s) {
 	url <- !is.na(s) & grepl("^[A-Za-z][A-Za-z0-9+.-]*://", s)
 	for (i in which(url)) {
-		u <- sub("^([^/]*://)[^/@?#]*@", "\\1<redacted>@", s[[i]])
+		u <- sub("^([^/]*://)[^/?#]*@", "\\1<redacted>@", s[[i]])
 		at <- regexpr("?", u, fixed = TRUE)
 		if (at > 0) {
 			query <- substring(u, at + 1L)
@@ -96,14 +96,23 @@
 			if (hash > 0) query <- substr(query, 1L, hash - 1L)
 			items <- strsplit(query, "&", fixed = TRUE)[[1]]
 			key <- sub("=.*$", "", items)
+			name <- vapply(key, .dw_url_decode, "", USE.NAMES = FALSE)
 			hit <- grepl("=", items, fixed = TRUE) &
-				(.dw_redact_hit(key) | tolower(key) %in% c("key", "sig", "signature", "pwd"))
+				(.dw_redact_hit(name) | tolower(name) %in% c("key", "sig", "pwd"))
 			items[hit] <- paste0(key[hit], "=<redacted>")
 			u <- paste0(substr(u, 1L, at), paste(items, collapse = "&"), tail)
 		}
 		s[[i]] <- u
 	}
 	s
+}
+
+#' A percent-encoded name, decoded; as it is when it does not decode
+#' @keywords internal
+#' @noRd
+.dw_url_decode <- function(s) {
+	out <- tryCatch(suppressWarnings(utils::URLdecode(s)), error = function(e) s)
+	if (length(out) == 1L && !is.na(out) && validUTF8(out)) out else s
 }
 
 #' Replace credential values with "<redacted>"
@@ -141,13 +150,14 @@
 #'
 #' @param keys Character vector of argument or list names.
 #' @return Logical, one per name: `TRUE` when the name, lower-cased, contains
-#'   one of `.DW_REDACT_SUBSTRINGS`, or ends in `_key`; a hyphen counts as an
-#'   underscore, and "author" is not "auth". `NA` names give `FALSE`.
+#'   one of `.DW_REDACT_SUBSTRINGS`, or ends in `key` or `signature`; a hyphen
+#'   counts as an underscore, and "author" is not "auth". The name `key` alone
+#'   is not one: it is an argument of the SDMX sources. `NA` names give `FALSE`.
 #' @keywords internal
 #' @noRd
 .dw_redact_hit <- function(keys) {
 	k <- gsub("author(?!i[sz])", "", gsub("-", "_", tolower(keys), fixed = TRUE), perl = TRUE)
-	vapply(k, function(s) !is.na(s) && (endsWith(s, "_key") ||
+	vapply(k, function(s) !is.na(s) && (endsWith(s, "key") && s != "key" || endsWith(s, "signature") ||
 	                                    any(vapply(.DW_REDACT_SUBSTRINGS, grepl, logical(1), x = s, fixed = TRUE))),
 	       logical(1), USE.NAMES = FALSE)
 }
@@ -285,6 +295,11 @@
 	out
 }
 
+# Texts that stand for something other than a value. Any other text in angle
+# brackets is the class of an object that has no text.
+.dw_request_marks <- c("<default>", "<none>", "<redacted>")
+.dw_is_opaque <- function(v) grepl("^<[^<>]+>$", v) & !v %in% .dw_request_marks
+
 #' Is this source's copy text, kept as it was sent?
 #' @keywords internal
 #' @noRd
@@ -300,7 +315,18 @@
 	args[!names(args) %in% c(names(.dw_fetch_args[[api]]), .dw_fetch_transport) & !.dw_redact_hit(names(args))]
 }
 
+#' Are the call's other arguments part of the request?
+#'
+#' Not for a text copy, whose reading options apply on every read; but what
+#' `http` passes on to httr, such as `query`, changes the answer.
+#' @keywords internal
+#' @noRd
+.dw_is_request_extra <- function(api, text) !text || identical(api, "http")
+
 #' The request of a call, in the form the three languages share
+#'
+#' An argument that has a default and is passed as `NULL` is `"<none>"`: the
+#' fetcher then sends none.
 #'
 #' @param api,args The source, and the arguments the call passed to it.
 #' @param text Logical. The copy is text: its reading options apply on every
@@ -315,10 +341,13 @@
 	out <- list()
 	for (k in names(spec)) {
 		got <- .dw_request_flatten(args[[k]], k)
-		if (!length(got) && !is.na(spec[[k]])) got <- stats::setNames(list(unname(spec[[k]])), k)
+		if (!length(got) && !is.na(spec[[k]])) {
+			none <- k %in% names(args) && !identical(spec[[k]], "<default>")
+			got <- stats::setNames(list(if (none) "<none>" else unname(spec[[k]])), k)
+		}
 		out <- c(out, got)
 	}
-	if (!text) {
+	if (.dw_is_request_extra(api, text)) {
 		extra <- .dw_fetch_extra(api, args)
 		for (k in names(extra)) out <- c(out, .dw_request_flatten(extra[[k]], paste0(lang, ":", k)))
 	}
@@ -362,6 +391,32 @@
 	.dw_fetch_request(api, args, text, lang = if (is.na(lang)) "?" else lang)
 }
 
+#' Are two values of a request the same?
+#' @param old The record is from before v0.21.0, when R wrote numbers with four
+#'   decimals: two numbers that agree so far are the same.
+#' @keywords internal
+#' @noRd
+.dw_same_values <- function(a, b, old = FALSE) {
+	a <- as.character(a); b <- as.character(b)
+	if (identical(a, b)) return(TRUE)
+	if (!old || !length(a) || length(a) != length(b)) return(FALSE)
+	x <- suppressWarnings(as.numeric(a)); y <- suppressWarnings(as.numeric(b))
+	all(a == b | (!is.na(x) & !is.na(y) & abs(x - y) <= 5.001e-5))
+}
+
+#' The argument an entry of a request comes from
+#'
+#' `params` for `params.indicator`. A name can itself hold a dot (rsdmx's
+#' `key.mode`), so the longest of the names in `known` that fits is taken.
+#' @keywords internal
+#' @noRd
+.dw_arg_name <- function(entry, known) {
+	vapply(sub("^[a-z?]+:", "", entry), function(n) {
+		fits <- known[n == known | startsWith(n, paste0(known, "."))]
+		if (length(fits)) fits[[which.max(nchar(fits))]] else sub("\\..*$", "", n)
+	}, "", USE.NAMES = FALSE)
+}
+
 #' Compare a call with the record of the frozen copy it reads
 #'
 #' Stops when the copy is not the file its record describes, or when the call
@@ -395,8 +450,10 @@
 
 	extra <- .dw_fetch_extra(api, args)
 	asks <- args[names(args) %in% names(.dw_fetch_args[[api]])]
-	if (!text) asks <- c(asks, extra)
-	if (!any(lengths(asks) > 0L)) return(invisible(rec))
+	if (.dw_is_request_extra(api, text)) asks <- c(asks, extra)
+	defaults <- .dw_fetch_args[[api]]
+	defaults <- names(defaults)[!is.na(defaults) & defaults != "<default>"]
+	if (!any(lengths(asks) > 0L | names(asks) %in% defaults)) return(invisible(rec))
 
 	frozen <- .dw_record_request(rec, api, text)
 	if (is.null(frozen)) {
@@ -408,6 +465,7 @@
 		return(invisible(rec))
 	}
 	asked <- .dw_fetch_request(api, args, text)
+	old <- is.null(rec$metadata$request)
 
 	# An option of a library is compared only with one of the same language.
 	other <- function(x) names(x)[grepl("^[a-z?]+:", names(x)) & !startsWith(names(x), "r:")]
@@ -421,15 +479,23 @@
 			skipped <- c(skipped, k, names(asked)[startsWith(names(asked), paste0(k, "."))])
 		}
 	}
-	base <- function(n) sub("\\..*$", "", sub("^[a-z?]+:", "", n))
-	left_out <- function(n) n %in% ignore | base(n) %in% ignore
+	# The class of an object says too little to compare, and an old record can
+	# have hidden a value that is no credential ("author").
+	for (k in setdiff(intersect(names(frozen), names(asked)), skipped)) {
+		if (identical(as.character(frozen[[k]]), as.character(asked[[k]])) && any(.dw_is_opaque(frozen[[k]])) ||
+		    old && "<redacted>" %in% frozen[[k]]) skipped <- c(skipped, k)
+	}
+	bare <- function(n) sub("^[a-z?]+:", "", n)
+	base <- function(n) .dw_arg_name(n, union(names(.dw_fetch_args[[api]]), names(args)))
+	left_out <- function(n) bare(n) %in% ignore | base(n) %in% ignore
 	keys <- sort(setdiff(union(names(frozen), names(asked)), skipped), method = "radix")
 	keys <- keys[!left_out(keys)]
-	differ <- keys[!vapply(keys, function(k) identical(as.character(frozen[[k]]), as.character(asked[[k]])), NA)]
+	differ <- keys[!vapply(keys, function(k) .dw_same_values(frozen[[k]], asked[[k]], old), NA)]
 	if (length(differ)) {
 		show <- function(v) {
 			if (!length(v)) return("(not given)")
 			if (identical(v, "<default>")) return("(left to its default)")
+			if (identical(v, "<none>")) return("(none)")
 			s <- paste(v, collapse = ", ")
 			if (nchar(s) > 80) paste0(substr(s, 1, 77), "...") else s
 		}
@@ -447,9 +513,9 @@
 	if (length(skipped)) {
 		.dw_warn("FETCH_REQUEST_NOT_COMPARED", "dw_api_fetch",
 		         sprintf("Part of the request of %s was not compared with this call: %s.", what,
-		                 paste(unique(sub("^[a-z?]+:", "", skipped)), collapse = ", ")),
-		         why = "another language, or a version before v0.21.0, wrote the record, and its options do not have the same names here.",
-		         fix = "check them by eye in the record's metadata.",
+		                 paste(unique(bare(skipped)), collapse = ", ")),
+		         why = "an object that has no text cannot be compared; nor can an option in a record that another language, or a version before v0.21.0, wrote.",
+		         fix = "check them by eye in the record's metadata; ignore_args leaves them out of the check, and this message with them.",
 		         path = path)
 	}
 	invisible(rec)
@@ -551,12 +617,58 @@
 		here <- here[file.exists(here)]
 		if (length(here) > 1L) {
 			stop(sprintf(
-				"[cso_toolkit.dw_api_fetch] %s/%s has more than one frozen copy: %s.\n  Fix: say which, with ext = \"%s\", or give the path argument the copy was fetched with.",
+				"[cso_toolkit.dw_api_fetch] %s/%s has more than one frozen copy: %s.\n  Fix: say which, with ext = \"%s\".",
 				api, fetch_key, paste(basename(here), collapse = ", "), names(here)[[1]]), call. = FALSE)
 		}
 		if (length(here)) return(unname(here))
 	}
 	NA_character_
+}
+
+#' Stop when the call passes an option that the reader of a text copy does not
+#' take: ignored in silence, it would look as if it had been used
+#' @keywords internal
+#' @noRd
+.dw_check_fetch_options <- function(api, exts, args) {
+	if (length(exts) > 1L || identical(api, "http") || !.dw_fetch_is_text(api, exts)) return(invisible())
+	takes <- if (identical(exts, "json")) c(setdiff(names(formals(jsonlite::fromJSON)), c("txt", "...")), "bigint_as_char")
+	         else if (requireNamespace("readr", quietly = TRUE)) setdiff(names(formals(readr::read_lines)), "file")
+	         else return(invisible())
+	bad <- setdiff(names(args), c(names(.dw_fetch_args[[api]]), takes))
+	if (length(bad)) {
+		stop(sprintf("[cso_toolkit.dw_api_fetch] %s takes %s; got %s.\n  Fix: correct the name, or leave the argument out.",
+		             api, paste(c(names(.dw_fetch_args[[api]]), takes), collapse = ", "), paste(bad, collapse = ", ")), call. = FALSE)
+	}
+}
+
+#' Can this parsed JSON be written back as it was?
+#'
+#' `fromJSON()` gives the same thing for `"a"` and `["a"]`, so a single value
+#' in a list cannot. In a column of a table it can: a column of lists stays one.
+#' @return `TRUE` when a single value may have been sent as a list of one.
+#' @keywords internal
+#' @noRd
+.dw_json_ambiguous <- function(x) {
+	if (is.null(x)) return(FALSE)
+	if (is.atomic(x)) return(length(x) == 1L && is.null(dim(x)))
+	if (!is.data.frame(x)) return(any(vapply(x, .dw_json_ambiguous, NA)))
+	any(vapply(x, function(col) is.list(col) && .dw_json_ambiguous(col), NA))
+}
+
+#' Are two parsed JSON values the same? A whole number can be an integer in one
+#' and a double in the other.
+#' @keywords internal
+#' @noRd
+.dw_same_json <- function(a, b) {
+	if (is.numeric(a) && is.numeric(b)) {
+		return(length(a) == length(b) && identical(dim(a), dim(b)) && identical(is.na(a), is.na(b)) &&
+		       isTRUE(all.equal(as.numeric(a), as.numeric(b), tolerance = 1e-12)))
+	}
+	if (is.list(a) && is.list(b)) {
+		return(length(a) == length(b) && identical(names(a), names(b)) && identical(class(a), class(b)) &&
+		       all(vapply(seq_along(a), function(i) .dw_same_json(a[[i]], b[[i]]), NA)))
+	}
+	identical(a, b)
 }
 
 #' Do two results hold the same content?
@@ -607,12 +719,17 @@
 	ext <- if (length(exts) == 1L) exts else if (is.data.frame(x)) "csv" else if (is.character(x)) "txt" else "json"
 	new <- .dw_api_cache_path(api, fetch_key, ext)
 	why_not <- tryCatch({
+		if (identical(ext, "json") && .dw_json_ambiguous(x)) {
+			stop("an .rds does not say whether a single value was sent as a value or as a list of one")
+		}
 		out <- if (is.data.frame(x) && !.dw_fetch_is_text(api, ext)) x
 		       else if (identical(ext, "json")) .dw_frozen_text(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, null = "null", na = "null")))
 		       else .dw_frozen_text(if (identical(api, "http")) x else paste0(x, "\n", collapse = ""))
 		meta <- if (is.list(rec$metadata)) rec$metadata else list()
 		names(meta)[names(meta) == "cache_key"] <- "fetch_key"
 		if (is.na(.dw_str1(meta$fetched_at))) meta$fetched_at <- .dw_str1(rec$written_at)
+		# A record from before v0.21.0 can hold a credential inside a URL.
+		if (!is.null(meta$fetch_args)) meta$fetch_args <- .dw_redact_sensitive(meta$fetch_args)
 		request <- if (is.list(rec)) .dw_record_request(rec, api, .dw_fetch_is_text(api, ext))
 		if (length(request) && is.null(meta$request) && !any(grepl(":", names(request), fixed = TRUE))) {
 			meta <- c(meta, .dw_request_fields(request))
@@ -626,7 +743,8 @@
 		else .write_csv(out, tmp, sep = if (identical(ext, "tsv")) "\t" else ",", compress = FALSE, dialect = "fwrite")
 		.dw_commit(tmp, new, record = function() .write_provenance(new, out, fmt = ext, metadata = meta, file = tmp))
 		back <- .dw_fetch_read(new, api, args, d)
-		if (.dw_same_content(x, back)) NULL else "the new file does not read back the same as the old one"
+		same <- if (identical(ext, "json")) .dw_same_json(x, back) else .dw_same_content(x, back)
+		if (same) NULL else "the new file does not read back the same as the old one"
 	}, error = function(e) conditionMessage(e))
 	if (is.null(why_not)) {
 		.dw_warn("FETCH_OLD_FORMAT", "dw_api_fetch",
@@ -734,7 +852,9 @@
 #'
 #' A copy from before v0.21.0 can be an `.rds`, which only R reads. A
 #' producer's first read also writes it in the open format, with its original
-#' fetch time, and keeps the old file (`FETCH_OLD_FORMAT`).
+#' fetch time, and keeps the old file (`FETCH_OLD_FORMAT`). An `.rds` of JSON
+#' with a single value in a list stays as it is: it does not say whether the
+#' source sent the value or a list of one.
 #'
 #' Layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a sibling
 #' `.provenance.json`.
@@ -836,7 +956,18 @@ dw_api_fetch <- function(api,
 	exts <- .dw_fetch_ext(api, ext, args)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.dw_dbg("dw_api_fetch", "api=", api, " fetch_key=", fetch_key, " overwrite=", overwrite, " ext=", paste(exts, collapse = "|"), d = d)
+	.dw_check_fetch_options(api, exts, args)
 	hit <- .dw_fetch_find(api, fetch_key, exts)
+	if (is.na(hit) && identical(api, "github_raw") && is.null(ext) && length(exts) == 1L) {
+		# The key of a file of another type is taken: the check below then
+		# stops, as it does for another path of the same type.
+		hit <- .dw_fetch_find(api, fetch_key, setdiff(.dw_fetch_exts(api), exts))
+		if (!is.na(hit) && isTRUE(overwrite)) {
+			stop(sprintf(
+				"[cso_toolkit.dw_api_fetch] %s/%s is frozen as .%s, and this call asks for a .%s.\n  Why: one key stands for one request, so the new file cannot replace the old one.\n  Fix: give the new request a new fetch_key.",
+				api, fetch_key, tools::file_ext(hit), exts), call. = FALSE)
+		}
+	}
 	hit_old <- if (is.na(hit)) .dw_fetch_find(api, fetch_key, "rds") else NA_character_
 
 	if (!isTRUE(overwrite)) {
@@ -898,7 +1029,10 @@ dw_api_fetch <- function(api,
 	# (overwrite = NULL -> FALSE in producer mode) does not refuse the
 	# documented replacement. Without it an existing copy is read (above)
 	# and is never replaced.
-	replacing <- isTRUE(overwrite) && file.exists(cache_path)
+	# The copy can be in the deposit only, and dw_save() asks there too.
+	current <- c(cache_path, canonical_cache_path)
+	current <- current[file.exists(current)]
+	replacing <- isTRUE(overwrite) && length(current) > 0L
 
 	# Multi-producer projects (cso_project.yml): replacing a copy only ever
 	# happens through that explicit `overwrite`. When the copy was fetched by
@@ -907,7 +1041,7 @@ dw_api_fetch <- function(api,
 	# dw_save()'s out-of-band / concurrent guards still apply (`takeover`).
 	previous_fetch <- NULL
 	if (replacing && identical(dw_collaboration(), "multi-producer")) {
-		prev <- tryCatch(jsonlite::read_json(paste0(cache_path, ".provenance.json")),
+		prev <- tryCatch(jsonlite::read_json(paste0(current[[1]], ".provenance.json")),
 		                 error = function(e) NULL)
 		if (!is.null(prev)) {
 			previous_fetch <- list(
@@ -975,7 +1109,7 @@ dw_api_fetch <- function(api,
 .dw_check_ignore_args <- function(ignore, api, args) {
 	if (is.null(ignore)) return(invisible())
 	known <- union(names(.dw_fetch_args[[api]]), names(args))
-	bad <- if (is.character(ignore)) setdiff(sub("\\..*$", "", ignore), known) else "(not text)"
+	bad <- if (is.character(ignore)) ignore[!.dw_arg_name(ignore, known) %in% known] else "(not text)"
 	if (length(bad)) {
 		stop(sprintf(
 			"[cso_toolkit.dw_api_fetch] ignore_args names %s, which is not an argument of %s.\n  Fix: use the names of request arguments: %s.",
@@ -1111,6 +1245,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	.require("httr")
 	method <- toupper(method)
 	verb <- switch(method, GET = httr::GET, POST = httr::POST)
+	shown <- .dw_redact_url(url)   # a message goes to logs: no credential in it
 	# Only curl's own errors are network failures, as Python catches only
 	# requests' Timeout / ConnectionError; an argument error passes through
 	# unchanged rather than being reported as an unreachable host.
@@ -1119,17 +1254,17 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 		if (inherits(e, "curl_error_operation_timedout")) {
 			stop(sprintf(
 				"[cso_toolkit.dw_api] HTTP %s timed out: %s\n  Underlying error: %s\n  Fix: retry later, or, for the sources that hand extra arguments to httr (sdmx_codelist, unsd_sdg, http), pass config = httr::timeout(600) to dw_api_fetch() (named: unnamed, it lands in another argument). If this is a UNICEF-laptop corporate-network issue, try a different network -- corporate proxies sometimes block long-lived API calls invisibly.",
-				method, url, why), call. = FALSE)
+				method, shown, why), call. = FALSE)
 		}
 		stop(sprintf(
 			"[cso_toolkit.dw_api] HTTP %s could not reach: %s\n  Underlying error: %s\n  Fix: verify network reachability; if on the UNICEF corporate network, try a personal hotspot or VPN. The corporate proxy may silently block this host.",
-			method, url, why), call. = FALSE)
+			method, shown, why), call. = FALSE)
 	})
 	if (httr::http_error(resp)) {
 		body <- tryCatch(suppressWarnings(.dw_http_text(resp)), error = function(e) "")
 		stop(sprintf(
 			"[cso_toolkit.dw_api] HTTP %s %s returned status %s.\n  Body (truncated): %s\n  Fix: check the API's docs for that status code; common causes are bad query parameters (400), missing auth (401/403), a wrong path or fetch_key (404), or rate limiting (429).",
-			method, url, httr::status_code(resp), substr(body, 1, 300)), call. = FALSE)
+			method, shown, httr::status_code(resp), substr(body, 1, 300)), call. = FALSE)
 	}
 	resp
 }
@@ -1167,7 +1302,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	}
 	warning(sprintf(
 		"[cso_toolkit.dw_api] The body from %s is not valid UTF-8%s; read as Latin-1.\n  Fix: check the text (accented names especially); if the source uses another encoding, read it with api = \"http\" and convert with iconv().",
-		resp$url %||% "the server", if (nzchar(charset)) paste0(" nor ", charset) else ""), call. = FALSE)
+		if (is.null(resp$url)) "the server" else .dw_redact_url(resp$url), if (nzchar(charset)) paste0(" nor ", charset) else ""), call. = FALSE)
 	iconv(txt, from = "latin1", to = "UTF-8")
 }
 
@@ -1215,7 +1350,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	body <- tryCatch(jsonlite::fromJSON(txt), error = function(e) {
 		stop(sprintf(
 			"[cso_toolkit.dw_api/_fetch_uis] UIS API returned non-JSON body (URL: %s).\n  First 300 chars: %s\n  Fix: verify the endpoint name; the UIS API redirects bad endpoints to an HTML error page.",
-			url, substr(txt, 1, 300)), call. = FALSE)
+			.dw_redact_url(url), substr(txt, 1, 300)), call. = FALSE)
 	})
 	# jsonlite tells an object from an array by its names: `{}` has
 	# character(0), `[]` has NULL.
@@ -1485,7 +1620,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	tryCatch(jsonlite::parse_json(txt), error = function(e) {
 		stop(sprintf(
 			"[cso_toolkit.dw_api/_fetch_%s] Could not read JSON from %s.\n  Underlying error: %s\n  Fix: verify the URL and that it returns JSON; some endpoints redirect to HTML when bad parameters are sent.",
-			source, url, conditionMessage(e)
+			source, .dw_redact_url(url), conditionMessage(e)
 		), call. = FALSE)
 	})
 	.dw_frozen_text(txt)

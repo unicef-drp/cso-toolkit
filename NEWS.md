@@ -133,7 +133,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     file. The new file goes to the producer's own raw data folder; where
     that folder is the deposit, it appears there beside the old one. The
     record keeps the original fetch time and names the old file. A
-    reviewer's session writes nothing.
+    reviewer's session writes nothing. An `.rds` of JSON that holds a
+    single value in a list stays an `.rds`: it does not say whether the
+    source sent `"a"` or `["a"]`.
   - `ext` refuses `.rds` and `.pkl`. **Migration:** drop `ext = "rds"` and
     `ext = "pkl"` from your calls.
   - Stata stops on a `.json` or `.txt` copy, because it reads tables only.
@@ -154,7 +156,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   only, and Stata took a producer without the flag as allowed. A mode that
   is neither `producer` nor `reviewer` stops. **Migration:** a script that
   sets them itself, without a profile, has to set both.
-- **An argument the source does not take stops** (Python; #307). Python's
+- **One `github_raw` key stands for one file.** A call for a file of
+  another type under a key that is taken (`b.json` where `a.csv` is frozen)
+  stops; it fetched the new file and left two copies under one key.
+- **An argument the source does not take stops** (Python, and R for
+  `json_get` and the text files of `github_raw`; #307). Python's
   fetchers ignored it, so a misspelt `start_dat` fetched every year. In
   Stata, `url()` stops with `github_raw`, and `ownerrepo()`, `ref()` and
   `path()` stop with `csv`.
@@ -186,8 +192,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     (see above). In R the error has the class of its code and `dw_error`; in
     Python it is a `DwError`, with `.code` and `.dw`; in Stata the return
     code is 459, and `dw_warnings` returns it in `r(stop_codes)`.
-  - `FETCH_REQUEST_NOT_COMPARED`: part of the request in an older record, or
-    in one of another language, could not be compared.
+  - `FETCH_REQUEST_NOT_COMPARED`: part of the request could not be compared:
+    an option in an older record or in one of another language, or an object
+    with no text, such as a function.
   - `FETCH_OLD_FORMAT` (R and Python): the copy is an `.rds` or `.pkl` of
     before v0.21.0.
 - **The record of a frozen fetch holds the request** (R, Python and Stata;
@@ -250,6 +257,19 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **More names are taken for credentials** (R, Python and Stata; #307), as
+  an argument and in a URL: any that ends in `key` or `signature`, such as
+  `accessKey`, `providerKey` and `X-Amz-Signature`, or contains
+  `credential`. Before, such a value could reach the record of a fetch. A
+  failed call no longer shows a credential of its URL in the message.
+  **Check your records:** if a call of yours passed a credential under such
+  a name, or inside a URL, look for it in the `.provenance.json` files under
+  `_apis/`, and have it replaced if it is there.
+- **`overwrite` replaces a frozen copy that is only in the deposit** (R,
+  Python and Stata; #607). The API was called, and then `dw_save()` refused.
+- **Stata's `dw_api_fetch` keeps a dollar sign in a URL**, as in
+  `$filter=`. It took the word for a global, and fetched the address without
+  it.
 - **Python's `dw_save()` writes a data frame to `.xlsx` again.** It stopped
   with "Invalid extension for engine", because pandas refuses the temporary
   name the file has while it is written.

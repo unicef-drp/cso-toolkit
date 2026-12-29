@@ -145,7 +145,7 @@ test_that("a producer's read converts an .rds, keeps it, and keeps its fetch tim
   r <- frozen_roots()
   url <- list(url = "https://x.org/a.json")
   cases <- list(
-    list("json_get", "j", list(a = c(1.5, 2), c = list(x = "004")), url, "j.json"),
+    list("json_get", "j", list(a = c(1.5, 2), c = list(x = c("004", "008"))), url, "j.json"),
     list("http", "h", "one\ntwo", url, "h.txt"),
     list("github_raw", "t", data.frame(id = c("AFG", "ALB"), v = c(1, NA)), list(owner_repo = "o/r", path = "a.csv"), "t.csv"),
     list("github_raw", "m", c("# T", "", "line"), list(owner_repo = "o/r", path = "a.md"), "m.txt"))
@@ -227,9 +227,150 @@ test_that("ext refuses a format one language alone reads, and another format for
 test_that("two copies under one github_raw key: the call has to say which", {
   r <- frozen_roots()
   quiet(dw_api_fetch("github_raw", "g", owner_repo = "o/r", path = "a.csv"))
-  quiet(dw_api_fetch("github_raw", "g", owner_repo = "o/r", path = "a.json"))
+  writeLines("{}", file.path(r$sandbox, "_apis", "github_raw", "g.json"))
   expect_error(dw_api_fetch("github_raw", "g"), "more than one frozen copy: g.csv, g.json", fixed = TRUE)
   expect_s3_class(dw_api_fetch("github_raw", "g", ext = "csv"), "data.frame")
+})
+
+test_that("a github_raw key is taken, whatever the type of the file", {
+  r <- frozen_roots()
+  quiet(dw_api_fetch("github_raw", "g", owner_repo = "o/r", path = "a.csv"))
+  expect_error(dw_api_fetch("github_raw", "g", owner_repo = "o/r", path = "b.json"),
+               "path: frozen a.csv, asked b.json", fixed = TRUE)
+  expect_error(dw_api_fetch("github_raw", "g", owner_repo = "o/r", path = "b.json", overwrite = TRUE),
+               "g is frozen as .csv, and this call asks for a .json", fixed = TRUE)
+  expect_identical(r$calls$n, 1L)
+})
+
+test_that("an object with no text is not taken for the same request", {
+  r <- frozen_roots()
+  ask <- function(type, ...) dw_api_fetch("csv", "c", url = "https://x.org/a.csv", col_types = type, ...)
+  quiet(ask(readr::cols(id = "c")))
+  dw_warnings(clear = TRUE)
+  expect_message(ask(readr::cols(id = "d")), "was not compared with this call: col_types", fixed = TRUE)
+  expect_identical(codes(), "FETCH_REQUEST_NOT_COMPARED")
+  expect_no_message(ask(readr::cols(id = "d"), ignore_args = "col_types"))
+})
+
+test_that("NULL in place of a default is another request", {
+  r <- frozen_roots()
+  seen <- NULL
+  local_mocked_bindings(.dw_read_sdmx = function(...) { seen <<- list(...)$flowRef; data.frame(a = 1) })
+  quiet(dw_api_fetch("ilo", "i", flowRef = "F", key = "all", version = NULL))
+  expect_identical(seen, "F")
+  expect_identical(record(file.path(r$sandbox, "_apis", "ilo", "i.csv"))$metadata$request$version, "<none>")
+  expect_error(dw_api_fetch("ilo", "i", flowRef = "F", key = "all"), "version: frozen (none), asked 1.0", fixed = TRUE)
+})
+
+test_that("what http passes on to httr is part of the request", {
+  r <- frozen_roots()
+  quiet(dw_api_fetch("http", "h", url = "https://x.org/a.txt", query = list(id = 1)))
+  expect_error(dw_api_fetch("http", "h", url = "https://x.org/a.txt", query = list(id = 2)),
+               "query.id: frozen 1, asked 2", fixed = TRUE)
+  expect_no_error(dw_api_fetch("http", "h", url = "https://x.org/a.txt", query = list(id = 1)))
+  expect_identical(r$calls$n, 1L)
+})
+
+test_that("an option the reader of a text copy does not take stops, with a frozen copy too", {
+  r <- frozen_roots()
+  expect_error(dw_api_fetch("json_get", "j", url = "https://x.org/a.json", query = list(id = 2)), "got query.", fixed = TRUE)
+  quiet(dw_api_fetch("json_get", "j", url = "https://x.org/a.json"))
+  expect_error(dw_api_fetch("json_get", "j", url = "https://x.org/a.json", simplify = FALSE), "got simplify.", fixed = TRUE)
+  expect_identical(r$calls$n, 1L)
+})
+
+# Every name here is taken for a credential, in a URL and as an argument.
+CREDENTIALS <- c("token", "accessKey", "subscription-key", "providerKey", "X-Amz-Signature", "X-Amz-Credential", "api_key")
+NOT_CREDENTIALS <- c("indicator", "author", "keyword", "design")
+
+test_that("which names are credentials", {
+  # The same lists in python/tests/test_dw_api_frozen.py and stata/tests/test_dw_api_frozen.do.
+  expect_true(all(.dw_redact_hit(CREDENTIALS)))
+  expect_false(any(.dw_redact_hit(c(NOT_CREDENTIALS, "key", "key.mode"))))
+  for (n in c(CREDENTIALS, "key", "sig", "access%5Fkey")) {
+    expect_identical(.dw_redact_url(paste0("https://x.org/a?q=1&", n, "=ABC#f")),
+                     paste0("https://x.org/a?q=1&", n, "=<redacted>#f"))
+  }
+  for (n in NOT_CREDENTIALS) {
+    expect_identical(.dw_redact_url(paste0("https://x.org/a?", n, "=ABC")), paste0("https://x.org/a?", n, "=ABC"))
+  }
+  who <- paste0("user", ":", "p@ss")
+  expect_identical(.dw_redact_url(paste0("https://", who, "@x.org/a@b")), "https://<redacted>@x.org/a@b")
+})
+
+test_that("no credential in the message of a failed call", {
+  skip_if_not_installed("httr")
+  local_mocked_bindings(GET = function(url, ...) {
+    stop(structure(class = c("curl_error", "error", "condition"), list(message = "Could not resolve host", call = NULL)))
+  }, .package = "httr")
+  err <- expect_error(.dw_http_call("GET", "https://x.org/a?q=1&token=ABC"), "https://x.org/a?q=1&token=<redacted>", fixed = TRUE)
+  expect_no_match(conditionMessage(err), "ABC", fixed = TRUE)
+})
+
+test_that("the conversion hides a credential the old record shows", {
+  r <- frozen_roots()
+  old_copy(r$sandbox, "json_get", "k", list(a = c(1.5, 2)), list(url = "https://x.org/a.json?token=ABC"))
+  quiet(dw_api_fetch("json_get", "k"))
+  f <- file.path(r$sandbox, "_apis", "json_get", "k.json")
+  expect_false(any(grepl("ABC", readLines(paste0(f, ".provenance.json")), fixed = TRUE)))
+  expect_identical(record(f)$metadata$fetch_args$url, "https://x.org/a.json?token=<redacted>")
+})
+
+test_that("an .rds of JSON is converted only when it says what was sent", {
+  amb <- .dw_json_ambiguous
+  from <- function(s) jsonlite::fromJSON(s)
+  expect_true(amb(from('{"id": ["004"]}')))
+  expect_true(amb(from('{"a": [1, 2], "b": {"c": "x"}}')))
+  expect_true(amb(from('[{"a": 1, "b": ["x"]}, {"a": 2, "b": ["x", "y"]}]')))
+  expect_false(amb(from('{"a": [1, 2], "b": null, "c": {"d": ["x", "y"]}}')))
+  expect_false(amb(from('[{"a": 1, "b": "x"}, {"a": 2, "b": "y"}]')))
+  expect_false(amb(from("[[1, 2], [3, 4]]")))
+  r <- frozen_roots()
+  x <- from('{"id": ["004"], "flag": [true]}')
+  old <- old_copy(r$sandbox, "json_get", "k", x, list(url = "https://x.org/a.json"))
+  expect_message(out <- dw_api_fetch("json_get", "k"), "could not be converted", fixed = TRUE)
+  expect_identical(out, x)
+  expect_identical(list.files(dirname(old), "\\.json$"), "k.rds.provenance.json")
+})
+
+test_that("overwrite replaces a copy that is in the deposit only", {
+  r <- frozen_roots()
+  quiet(dw_api_fetch("csv", "k", url = "https://x.org/a.csv"))
+  file.copy(file.path(r$sandbox, "_apis"), r$canon, recursive = TRUE)
+  unlink(file.path(r$sandbox, "_apis"), recursive = TRUE)
+  expect_identical(nrow(quiet(dw_api_fetch("csv", "k", url = "https://x.org/a.csv", overwrite = TRUE))), 2L)
+  expect_true(file.exists(file.path(r$sandbox, "_apis", "csv", "k.csv")))
+  expect_identical(r$calls$n, 2L)
+})
+
+test_that("an old record differs only when it shows a difference", {
+  r <- frozen_roots()
+  f <- file.path(r$sandbox, "_apis", "uis", "u.csv")
+  dir.create(dirname(f), recursive = TRUE)
+  writeLines(c("a", "1"), f)
+  put <- function(params) {
+    jsonlite::write_json(list(metadata = list(fetch_args = list(params = params))), paste0(f, ".provenance.json"), auto_unbox = TRUE)
+  }
+  put(list(lat = 12.345678))                    # written with four decimals
+  quiet(dw_api_fetch("uis", "u", params = list(lat = 12.345678)))
+  expect_error(dw_api_fetch("uis", "u", params = list(lat = 12.346)), "params.lat: frozen 12.3457, asked 12.346", fixed = TRUE)
+  put(list(author = "<redacted>"))              # hidden by the old rule
+  dw_warnings(clear = TRUE)
+  quiet(dw_api_fetch("uis", "u", params = list(author = "WHO")))
+  expect_identical(codes(), "FETCH_REQUEST_NOT_COMPARED")
+})
+
+test_that("ignore_args takes a name with a dot", {
+  expect_identical(.dw_arg_name(c("r:key.mode", "params.indicator"), c("key", "key.mode", "params")), c("key.mode", "params"))
+})
+
+test_that("a record that cannot be written leaves no file behind", {
+  f <- file.path(withr::local_tempdir(), "a.csv")
+  writeLines("a", paste0(f, ".tmp"))
+  writeLines("old", paste0(f, ".provenance.json"))
+  expect_error(.dw_commit(paste0(f, ".tmp"), f, record = function() stop("no record")), "no record", fixed = TRUE)
+  expect_identical(list.files(dirname(f)), "a.csv.provenance.json")
+  expect_identical(readLines(paste0(f, ".provenance.json")), "old")
 })
 
 test_that("wb_indicators stops, says what to use, and where an old copy is (#616)", {

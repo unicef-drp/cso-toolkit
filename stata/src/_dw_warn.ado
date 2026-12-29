@@ -23,8 +23,10 @@ cap program drop _dw_warn
 program define   _dw_warn
     version 16
     syntax name(name=code) , FN(string) MESSage(string asis) WHY(string asis) FIX(string asis) [ PATH(string) ]
+    * In Mata, and macval() below: a URL in the text can hold a dollar sign,
+    * which another expansion would take for a global.
     foreach k in message why fix {
-        local `k' ``k''
+        mata: st_local("`k'", _dwwarn_bare(st_local("`k'")))
     }
 
     * code: level in a producer's session, in a reviewer's, about a file
@@ -72,7 +74,7 @@ program define   _dw_warn
     local fields code level function mode user language toolkit_version at message why fix path sha256 fetched_at fetched_by fetched_with
     local function "`fn'"
     foreach k of local fields {
-        global DW_WARN`n'_`k' `"``k''"'
+        mata: st_global("DW_WARN`n'_`k'", st_local("`k'"))
     }
 
     local dir `"$CSO_RUN_DIR"'
@@ -81,19 +83,29 @@ program define   _dw_warn
 
     local as = cond("`level'" == "note", "text", "error")
     local tag = cond("`level'" == "note", " (note)", "")
-    noi di as `as' `"{phang}[cso_toolkit.`fn'] `code'`tag': `message'{p_end}"'
+    noi di as `as' `"{phang}[cso_toolkit.`fn'] `code'`tag': `macval(message)'{p_end}"'
     if `"`path'"' != "" noi di as `as' `"{phang}  File: `path'{p_end}"'
     local known `"`fetched_at'"'
     if `"`fetched_by'"' != "" local known `"`known' by `fetched_by'"'
     if `"`fetched_with'"' != "" local known `"`known' with `fetched_with'"'
     if `"`known'"' != "" noi di as `as' `"{phang}  Fetched: `=strtrim(`"`known'"')'{p_end}"'
-    noi di as `as' `"{phang}  Why: `why'{p_end}"'
-    noi di as `as' `"{phang}  Fix: `fix'{p_end}"'
+    noi di as `as' `"{phang}  Why: `macval(why)'{p_end}"'
+    noi di as `as' `"{phang}  Fix: `macval(fix)'{p_end}"'
     if "`level'" == "stop" exit 459
 end
 
 version 16
 mata:
+// An option's text without the quotes around it.
+string scalar _dwwarn_bare(string scalar s)
+{
+    string scalar t
+    t = strtrim(s)
+    if (substr(t, 1, 2) == char(96) + char(34) & substr(t, -2, 2) == char(34) + char(39)) return(substr(t, 3, strlen(t) - 4))
+    if (strlen(t) > 1 & substr(t, 1, 1) == char(34) & substr(t, -1, 1) == char(34)) return(substr(t, 2, strlen(t) - 2))
+    return(t)
+}
+
 // One JSON string; an empty value is null.
 string scalar _dwwarn_js(string scalar s)
 {

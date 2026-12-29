@@ -1607,7 +1607,12 @@ dw_save <- function(x,
 	before <- if (!is.null(record) && had) {
 		tryCatch(readBin(sidecar, "raw", n = file.size(sidecar)), error = function(e) NULL)
 	}
-	sha <- if (is.null(record)) NULL else record()
+	undo <- function() {
+		if (file.exists(tmp_path)) file.remove(tmp_path)
+		if (!is.null(before)) writeBin(before, sidecar)
+		else if (!is.null(record) && !had && file.exists(sidecar)) file.remove(sidecar)
+	}
+	sha <- if (is.null(record)) NULL else tryCatch(record(), error = function(e) { undo(); stop(e) })
 
 	max_attempts <- 5L
 	ok <- FALSE
@@ -1617,9 +1622,7 @@ dw_save <- function(x,
 		if (attempt < max_attempts) Sys.sleep(0.25 * 2^(attempt - 1))   # 0.25, 0.5, 1, 2 s
 	}
 	if (!isTRUE(ok)) {
-		file.remove(tmp_path)
-		if (!is.null(before)) writeBin(before, sidecar)
-		else if (!is.null(record) && !had && file.exists(sidecar)) file.remove(sidecar)
+		undo()
 		stop(sprintf(
 			"[cso_toolkit.dw_save] Atomic rename %s -> %s failed after %d attempts.\n Fix: make sure the destination is not open in another process (Excel locks .xlsx files), then retry.",
 			tmp_path, path, max_attempts

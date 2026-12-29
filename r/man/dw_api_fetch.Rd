@@ -119,7 +119,9 @@ with [dw_use()], which takes a `.txt` for a table.
 
 A copy from before v0.21.0 can be an `.rds`, which only R reads. A
 producer's first read also writes it in the open format, with its original
-fetch time, and keeps the old file (`FETCH_OLD_FORMAT`).
+fetch time, and keeps the old file (`FETCH_OLD_FORMAT`). An `.rds` of JSON
+with a single value in a list stays as it is: it does not say whether the
+source sent the value or a list of one.
 
 Layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a sibling
 `.provenance.json`.

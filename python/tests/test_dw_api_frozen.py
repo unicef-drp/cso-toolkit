@@ -6,9 +6,11 @@ HTTP layer is a stand-in: nothing goes to the network.
 from __future__ import annotations
 
 import datetime as dt
+import decimal
 import hashlib
 import json
 import pickle
+import shutil
 import types
 import warnings
 from pathlib import Path
@@ -17,6 +19,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from cso_test_helpers import require_test_dep
 from cso_toolkit import DwError, DwWarning, _state, dw_api, dw_api_fetch, dw_io, dw_save, dw_warnings
 
 BODY = {"txt": "caf\u00e9 one\r\ntwo\n", "json": '{"a": [1.5, 2], "b": null, "c": {"x": "004"}}\n',
@@ -286,10 +289,144 @@ def test_ext_refuses_a_format_one_language_alone_reads_and_another_format_for_te
 
 def test_two_copies_under_one_github_raw_key_the_call_has_to_say_which(roots):
     quiet("github_raw", "g", owner_repo="o/r", path="a.csv")
-    quiet("github_raw", "g", owner_repo="o/r", path="a.json")
+    (roots.sandbox / "_apis" / "github_raw" / "g.json").write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="more than one frozen copy: g.csv, g.json"):
         dw_api_fetch("github_raw", "g")
     assert isinstance(dw_api_fetch("github_raw", "g", ext="csv"), pd.DataFrame)
+
+
+def test_a_github_raw_key_is_taken_whatever_the_type_of_the_file(roots):
+    quiet("github_raw", "g", owner_repo="o/r", path="a.csv")
+    with pytest.raises(DwError, match="path: frozen a.csv, asked b.json"):
+        dw_api_fetch("github_raw", "g", owner_repo="o/r", path="b.json")
+    with pytest.raises(ValueError, match="g is frozen as .csv, and this call asks for a .json"):
+        dw_api_fetch("github_raw", "g", owner_repo="o/r", path="b.json", overwrite=True)
+    assert roots.calls == 1
+
+
+def test_a_collection_of_any_class_is_its_values(roots):
+    codes_ = pd.Series(["A", "B", "A"], dtype="string")
+    req = dw_api._fetch_request
+    want = req("uis", {"params": {"indicator": ["A", "B"]}})
+    for x in (codes_.unique(), codes_.drop_duplicates(), np.array(["A", "B"]), pd.Index(["A", "B"]),
+              pd.Categorical(["A", "B"]), ("A", "B")):
+        assert req("uis", {"params": {"indicator": x}}) == want, type(x)
+    for day in (dt.date(2020, 1, 1), np.datetime64("2020-01-01")):
+        assert req("sdmx", {"start": day})["start"] == ["2020-01-01"]
+    assert req("sdmx", {"start": pd.Timestamp("2020-01-01", tz="UTC")})["start"] == ["2020-01-01T00:00:00Z"]
+    assert req("sdmx", {"start": pd.Timestamp("2020-01-01")})["start"] == req("sdmx", {"start": dt.datetime(2020, 1, 1)})["start"]
+    assert req("uis", {"params": {"x": decimal.Decimal("1.50")}})["params.x"] == ["1.5"]
+    # And the record can hold them.
+    quiet("csv", "c", url="https://x.org/a.csv", usecols=np.array(["id", "v"]))
+    assert meta(roots.sandbox / "_apis" / "csv" / "c.csv")["fetch_args"]["usecols"] == ["id", "v"]
+
+
+def test_an_object_with_no_text_is_not_taken_for_the_same_request(roots, capsys):
+    quiet("csv", "c", url="https://x.org/a.csv", converters={"id": str.strip})
+    dw_warnings(clear=True)
+    dw_api_fetch("csv", "c", url="https://x.org/a.csv", converters={"id": str.upper})
+    assert codes() == ["FETCH_REQUEST_NOT_COMPARED"]
+    assert "was not compared with this call: converters.id" in capsys.readouterr().err
+    dw_api_fetch("csv", "c", url="https://x.org/a.csv", converters={"id": str.upper}, ignore_args="converters")
+    assert len(codes()) == 1
+
+
+def test_none_in_place_of_a_default_is_another_request(roots, monkeypatch):
+    seen = []
+    monkeypatch.setattr(dw_api, "_fetch_sdmx", lambda **kw: seen.append(kw["flowRef"]) or pd.DataFrame({"a": [1]}))
+    quiet("ilo", "i", flowRef="F", key="all", version=None)
+    assert seen == ["F"]
+    assert meta(roots.sandbox / "_apis" / "ilo" / "i.csv")["request"]["version"] == "<none>"
+    with pytest.raises(DwError, match=r"version: frozen \(none\), asked 1.0"):
+        dw_api_fetch("ilo", "i", flowRef="F", key="all")
+
+
+def test_an_argument_is_refused_with_a_frozen_copy_too(roots):
+    quiet("http", "h", url="https://x.org/a.txt")
+    with pytest.raises(TypeError, match="http takes url, headers, timeout; got params"):
+        dw_api_fetch("http", "h", url="https://x.org/a.txt", params={"id": 2})
+    with pytest.raises(TypeError, match="got query"):
+        dw_api_fetch("json_get", "j", url="https://x.org/a.json", query={"id": 2})
+    assert roots.calls == 1
+
+
+# Every name here is taken for a credential, in a URL and as an argument.
+CREDENTIALS = ("token", "accessKey", "subscription-key", "providerKey", "X-Amz-Signature", "X-Amz-Credential", "api_key")
+NOT_CREDENTIALS = ("indicator", "author", "keyword", "design")
+
+
+def test_which_names_are_credentials():
+    # The same lists in r/tests/testthat/test-dw_api-frozen.R and stata/tests/test_dw_api_frozen.do.
+    assert all(dw_api._redact_hit(n) for n in CREDENTIALS)
+    assert not any(dw_api._redact_hit(n) for n in (*NOT_CREDENTIALS, "key", "key.mode"))
+    for n in (*CREDENTIALS, "key", "sig", "access%5Fkey"):
+        assert dw_api._redact_url(f"https://x.org/a?q=1&{n}=ABC#f") == f"https://x.org/a?q=1&{n}=<redacted>#f"
+    for n in NOT_CREDENTIALS:
+        assert dw_api._redact_url(f"https://x.org/a?{n}=ABC") == f"https://x.org/a?{n}=ABC"
+    who = "user" + ":" + "p@ss"
+    assert dw_api._redact_url("https://" + who + "@x.org/a@b") == "https://<redacted>@x.org/a@b"
+
+
+def test_no_credential_in_the_message_of_a_failed_call(monkeypatch):
+    requests = require_test_dep("requests")
+
+    def fail(url, **kw):
+        raise requests.ConnectionError(f"Max retries exceeded with url: {url} {kw.get('params')}")
+    monkeypatch.setattr(requests, "get", fail)
+    for url, params in (("https://x.org/a?q=1&token=ABC", None), ("https://x.org/a", {"api_key": "ABC"})):
+        with pytest.raises(ConnectionError) as err:
+            dw_api._http_call("get", url, params=params)
+        assert "ABC" not in str(err.value) and "https://x.org/a" in str(err.value)
+        assert err.value.__cause__ is None
+    with pytest.raises(ConnectionError, match="Max retries"):
+        dw_api._http_call("get", "https://x.org/a?q=1")
+
+
+def test_the_conversion_hides_a_credential_the_old_record_shows(roots):
+    old_copy(roots.sandbox, "json_get", "k", {"a": 1}, {"url": "https://x.org/a.json?token=ABC"})
+    quiet("json_get", "k")
+    f = roots.sandbox / "_apis" / "json_get" / "k.json"
+    assert "ABC" not in Path(f"{f}.provenance.json").read_text(encoding="utf-8")
+    assert meta(f)["fetch_args"]["url"] == "https://x.org/a.json?token=<redacted>"
+
+
+def test_an_index_made_of_a_column_is_not_lost(roots):
+    out = quiet("github_raw", "g", owner_repo="o/r", path="a.csv", index_col=0)
+    assert list(out.columns) == ["id", "v"]
+    # An old copy with such an index stays a .pkl.
+    x = pd.DataFrame({"v": [1, 2]}, index=pd.Index(["AAA", "BBB"], name="iso"))
+    old_copy(roots.sandbox, "csv", "k", x, {"url": "u"})
+    assert quiet("csv", "k").equals(x)
+    assert not (roots.sandbox / "_apis" / "csv" / "k.csv").exists()
+
+
+def test_overwrite_replaces_a_copy_that_is_in_the_deposit_only(roots):
+    quiet("csv", "k", url="https://x.org/a.csv")
+    shutil.move(str(roots.sandbox / "_apis"), str(roots.canon / "_apis"))
+    assert len(quiet("csv", "k", url="https://x.org/a.csv", overwrite=True)) == 2
+    assert roots.calls == 2 and (roots.sandbox / "_apis" / "csv" / "k.csv").exists()
+
+
+def test_an_old_record_differs_only_when_it_shows_a_difference(roots):
+    f = roots.sandbox / "_apis" / "uis" / "u.csv"
+    f.parent.mkdir(parents=True)
+    f.write_text("a\n1\n", encoding="utf-8")
+
+    def put(params):
+        Path(f"{f}.provenance.json").write_text(json.dumps({"metadata": {"fetch_args": {"params": params}}}), encoding="utf-8")
+    put({"lat": 12.3457})                       # R wrote four decimals
+    quiet("uis", "u", params={"lat": 12.345678})
+    with pytest.raises(DwError, match="params.lat: frozen 12.3457, asked 12.346"):
+        dw_api_fetch("uis", "u", params={"lat": 12.346})
+    put({"author": "<redacted>"})               # hidden by the old rule
+    dw_warnings(clear=True)
+    quiet("uis", "u", params={"author": "WHO"})
+    assert codes() == ["FETCH_REQUEST_NOT_COMPARED"]
+
+
+def test_ignore_args_takes_a_name_with_a_dot():
+    assert dw_api._arg_name("r:key.mode", ("key", "key.mode")) == "key.mode"
+    assert dw_api._arg_name("params.indicator", ("params",)) == "params"
 
 
 def test_an_argument_the_source_does_not_take_stops(roots):
@@ -324,6 +461,20 @@ def test_a_save_that_cannot_take_its_final_name_puts_the_old_record_back(tmp_pat
     with pytest.raises(OSError, match="Atomic rename"):
         dw_save(pd.DataFrame({"a": [2]}), path=str(tmp_path / "b.csv"))
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.csv", "a.csv.provenance.json"]
+
+
+def test_a_record_that_cannot_be_written_leaves_no_file_behind(tmp_path):
+    f = tmp_path / "a.csv"
+    rec = Path(f"{f}.provenance.json")
+    rec.write_text("old", encoding="utf-8")
+    tmp = Path(f"{f}.tmp")
+    tmp.write_text("a\n1\n", encoding="utf-8")
+
+    def stop():
+        raise ValueError("no record")
+    with pytest.raises(ValueError, match="no record"):
+        dw_io._commit(str(tmp), str(f), record=stop)
+    assert not tmp.exists() and not f.exists() and rec.read_text(encoding="utf-8") == "old"
 
 
 def test_a_data_frame_saves_as_xlsx(tmp_path, monkeypatch):

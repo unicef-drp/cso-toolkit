@@ -44,6 +44,7 @@ Supported ``api`` values:
 from __future__ import annotations
 
 import datetime as _dt
+import decimal
 import hashlib
 import inspect
 import io
@@ -51,11 +52,13 @@ import json
 import logging
 import math
 import numbers
+import os
 import re
 import time
 import warnings
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from urllib.parse import unquote
 
 import numpy as np
 import pandas as pd
@@ -79,7 +82,7 @@ _log = logging.getLogger(__name__)
 _REDACT_SUBSTRINGS = (
     "token", "auth", "password", "passwd", "secret",
     "api_key", "apikey", "client_secret", "headers", "cookie",
-    "bearer", "private",
+    "bearer", "private", "credential",
 )
 
 
@@ -87,11 +90,12 @@ def _redact_hit(name: Any) -> bool:
     """Whether a name looks like a credential.
 
     It does when, lower-cased, it contains one of :data:`_REDACT_SUBSTRINGS`
-    or ends in ``_key``; a hyphen counts as an underscore, and "author" is
-    not "auth".
+    or ends in ``key`` or ``signature``; a hyphen counts as an underscore, and
+    "author" is not "auth".  The name ``key`` alone is not one: it is an
+    argument of the SDMX sources.
     """
     k = re.sub(r"author(?!i[sz])", "", str(name).lower().replace("-", "_"))
-    return k.endswith("_key") or any(s in k for s in _REDACT_SUBSTRINGS)
+    return (k.endswith(("key", "signature")) and k != "key") or any(s in k for s in _REDACT_SUBSTRINGS)
 
 
 def _redact_url(s: str) -> str:
@@ -103,7 +107,7 @@ def _redact_url(s: str) -> str:
     """
     if not re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", s):
         return s
-    s = re.sub(r"^([^/]*://)[^/@?#]*@", r"\1<redacted>@", s)
+    s = re.sub(r"^([^/]*://)[^/?#]*@", r"\1<redacted>@", s)
     base, mark, rest = s.partition("?")
     if not mark:
         return s
@@ -111,7 +115,8 @@ def _redact_url(s: str) -> str:
     items = []
     for item in query.split("&"):
         key, eq, _ = item.partition("=")
-        hit = eq and (_redact_hit(key) or key.lower() in ("key", "sig", "signature", "pwd"))
+        name = unquote(key)
+        hit = eq and (_redact_hit(name) or name.lower() in ("key", "sig", "pwd"))
         items.append(f"{key}=<redacted>" if hit else item)
     return f"{base}?{'&'.join(items)}{hash_mark}{tail}"
 
@@ -125,7 +130,7 @@ def _redact_sensitive(d: Any) -> Any:
     """
     if isinstance(d, Mapping):
         return {k: "<redacted>" if _redact_hit(k) else _redact_sensitive(v) for k, v in d.items()}
-    if isinstance(d, (list, tuple)):
+    if not _is_scalar(d) and not isinstance(d, pd.DataFrame):
         return [_redact_sensitive(x) for x in d]
     if isinstance(d, str):
         return _redact_url(d)
@@ -237,9 +242,18 @@ _FETCH_TRANSPORT = ("timeout", "config", "headers")
 _Request = Dict[str, List[str]]
 
 
+#: Texts that stand for something other than a value.  Any other text in
+#: angle brackets is the class of an object that has no text.
+_REQUEST_MARKS = ("<default>", "<none>", "<redacted>")
+
+
 def _is_scalar(x: Any) -> bool:
-    return not isinstance(x, (Mapping, list, tuple, set, frozenset, range,
-                              np.ndarray, pd.Series, pd.Index))
+    """One value?  A mapping, a list, an array or any other collection is not."""
+    return isinstance(x, (str, bytes)) or not pd.api.types.is_list_like(x)
+
+
+def _is_opaque(v: str) -> bool:
+    return v not in _REQUEST_MARKS and re.fullmatch(r"<[^<>]+>", v) is not None
 
 
 def _request_text(x: Any) -> str:
@@ -251,15 +265,24 @@ def _request_text(x: Any) -> str:
     """
     if x is None or x is pd.NA or x is pd.NaT:
         return "NA"
-    if isinstance(x, str):
-        return _redact_url(x)
+    if isinstance(x, (str, os.PathLike)):
+        return _redact_url(os.fspath(x))
+    if isinstance(x, np.ndarray):        # a single number in an array of no dimension
+        x = x.item()
+    if isinstance(x, np.datetime64):
+        if np.isnat(x):
+            return "NA"
+        t = pd.Timestamp(x).to_pydatetime(warn=False)
+        x = t.date() if np.datetime_data(x.dtype)[0] in ("Y", "M", "W", "D") else t
+    elif isinstance(x, pd.Timestamp):
+        x = x.to_pydatetime(warn=False)
     if isinstance(x, (bool, np.bool_)):
         return "true" if x else "false"
     if isinstance(x, _dt.datetime):
         return _iso(x)
     if isinstance(x, _dt.date):
         return x.isoformat()
-    if isinstance(x, numbers.Real):
+    if isinstance(x, (numbers.Real, decimal.Decimal)):
         if math.isnan(x):
             return "NA"
         if math.isinf(x):
@@ -310,6 +333,13 @@ def _fetch_extra(api: str, args: Mapping[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in args.items() if k not in known and not _redact_hit(k)}
 
 
+def _is_request_extra(api: str, text: bool) -> bool:
+    """Are the call's other arguments part of the request?  Not for a text
+    copy, whose reading options apply on every read; but what R's ``http``
+    passes on to httr, such as ``query``, changes the answer."""
+    return not text or api == "http"
+
+
 def _fetch_request(api: str, args: Mapping[str, Any], text: bool = False,
                    lang: str = "python") -> _Request:
     """The request of a call, in the form the three languages share.
@@ -317,15 +347,16 @@ def _fetch_request(api: str, args: Mapping[str, Any], text: bool = False,
     ``text`` says the copy is text: its reading options apply on every read,
     so they are not part of the request.  ``lang`` is the language the
     arguments come from: an option of a language's own library is kept under
-    ``python:<name>``.
+    ``python:<name>``.  An argument that has a default and is passed as
+    ``None`` is ``"<none>"``: the fetcher then sends none.
     """
     out: _Request = {}
     for k, default in _FETCH_ARGS.get(api, {}).items():
         got = _request_flatten(args.get(k), k)
         if not got and default is not None:
-            got = {k: [default]}
+            got = {k: ["<none>" if k in args and default != "<default>" else default]}
         out.update(got)
-    if not text:
+    if _is_request_extra(api, text):
         for k, v in _fetch_extra(api, args).items():
             out.update(_request_flatten(v, f"{lang}:{k}"))
     return {k: out[k] for k in sorted(out)}
@@ -379,6 +410,29 @@ def _record_request(rec: Mapping[str, Any], api: str, text: bool = False) -> Opt
     return _fetch_request(api, args, text, lang=(_record_language(rec) or "?").lower())
 
 
+def _same_values(a: Optional[List[str]], b: Optional[List[str]], old: bool) -> bool:
+    """Are two values of a request the same?  Before v0.21.0 R wrote the
+    numbers of a record with four decimals, so with ``old`` two numbers that
+    agree so far are the same."""
+    if a == b:
+        return True
+    if not old or not a or not b or len(a) != len(b):
+        return False
+    try:
+        return all(x == y or abs(float(x) - float(y)) <= 5.001e-5 for x, y in zip(a, b))
+    except ValueError:
+        return False
+
+
+def _arg_name(entry: str, known: Iterable[str]) -> str:
+    """The argument an entry of a request comes from: ``params`` for
+    ``params.indicator``.  A name can itself hold a dot (R's ``key.mode``), so
+    the longest of the names in ``known`` that fits is taken."""
+    n = re.sub(r"^[a-z?]+:", "", entry)
+    fits = [k for k in known if n == k or n.startswith(f"{k}.")]
+    return max(fits, key=len) if fits else n.split(".")[0]
+
+
 def _read_record(path: str) -> Optional[Dict[str, Any]]:
     """The record beside a file, or ``None``."""
     try:
@@ -417,9 +471,9 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
 
     known = _FETCH_ARGS.get(api, {})
     asks = {k: v for k, v in args.items() if k in known}
-    if not text:
+    if _is_request_extra(api, text):
         asks.update(_fetch_extra(api, args))
-    if not any(_request_flatten(v, k) for k, v in asks.items()):
+    if not any(_request_flatten(v, k) or known.get(k) not in (None, "<default>") for k, v in asks.items()):
         return rec
 
     frozen = _record_request(rec, api, text)
@@ -431,9 +485,13 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
               path=path)
         return rec
     asked = _fetch_request(api, args, text)
+    old = "request" not in (rec.get("metadata") or {})
+
+    def bare(n: str) -> str:
+        return re.sub(r"^[a-z?]+:", "", n)
 
     def base(n: str) -> str:
-        return re.sub(r"^[a-z?]+:", "", n).split(".")[0]
+        return _arg_name(n, (*known, *args))
 
     # An option of a library is compared only with one of the same language.
     skipped = [n for n in frozen if re.match(r"[a-z?]+:", n) and not n.startswith("python:")]
@@ -444,18 +502,25 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
         parts = [n for n in asked if n.startswith(f"{k}.")]
         if k in frozen and parts:
             skipped += [k, *parts]
+    # The class of an object says too little to compare, and an old record
+    # can have hidden a value that is no credential ("author").
+    skipped += [n for n in frozen if n in asked and n not in skipped and (
+        frozen[n] == asked[n] and any(_is_opaque(v) for v in frozen[n])
+        or old and "<redacted>" in frozen[n])]
 
     def left_out(n: str) -> bool:
-        return n in ignore or base(n) in ignore
+        return bare(n) in ignore or base(n) in ignore
 
     keys = [n for n in sorted({*frozen, *asked} - set(skipped)) if not left_out(n)]
-    differ = [n for n in keys if frozen.get(n) != asked.get(n)]
+    differ = [n for n in keys if not _same_values(frozen.get(n), asked.get(n), old)]
     if differ:
         def show(v: Optional[List[str]]) -> str:
             if not v:
                 return "(not given)"
             if v == ["<default>"]:
                 return "(left to its default)"
+            if v == ["<none>"]:
+                return "(none)"
             s = ", ".join(v)
             return f"{s[:77]}..." if len(s) > 80 else s
         said = "; ".join(f"{n.removeprefix('python:')}: frozen {show(frozen.get(n))}, asked {show(asked.get(n))}"
@@ -469,11 +534,11 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
               path=path)
     rest = [n for n in dict.fromkeys(skipped) if not left_out(n)]
     if rest:
-        names = ", ".join(dict.fromkeys(re.sub(r"^[a-z?]+:", "", n) for n in rest))
+        names = ", ".join(dict.fromkeys(bare(n) for n in rest))
         _warn("FETCH_REQUEST_NOT_COMPARED", "dw_api_fetch",
               f"Part of the request of {what} was not compared with this call: {names}.",
-              why="another language, or a version before v0.21.0, wrote the record, and its options do not have the same names here.",
-              fix="check them by eye in the record's metadata.",
+              why="an object that has no text cannot be compared; nor can an option in a record that another language, or a version before v0.21.0, wrote.",
+              fix="check them by eye in the record's metadata; ignore_args leaves them out of the check, and this message with them.",
               path=path)
     return rec
 
@@ -566,7 +631,7 @@ def _fetch_find(api: str, fetch_key: str, exts: Iterable[str]) -> Optional[str]:
             raise ValueError(
                 f"[cso_toolkit.dw_api_fetch] {api}/{fetch_key} has more than one frozen copy: "
                 f"{', '.join(Path(p).name for p in here)}.\n"
-                f'  Fix: say which, with ext="{_ext_of(here[0])}", or give the path argument the copy was fetched with.')
+                f'  Fix: say which, with ext="{_ext_of(here[0])}".')
         if here:
             return here[0]
     return None
@@ -578,6 +643,8 @@ def _same_content(a: Any, b: Any) -> bool:
     if not isinstance(a, pd.DataFrame) or not isinstance(b, pd.DataFrame):
         return type(a) is type(b) and a == b
     if list(a.columns) != list(b.columns) or len(a) != len(b):
+        return False
+    if not a.index.equals(pd.RangeIndex(len(a))):   # a file does not keep it
         return False
     for i in range(a.shape[1]):
         x, y = a.iloc[:, i], b.iloc[:, i]
@@ -640,6 +707,9 @@ def _fetch_old(old: str, api: str, fetch_key: str, exts: Tuple[str, ...],
             meta["fetch_key"] = meta.pop("cache_key")
         if _str1(meta.get("fetched_at")) is None:
             meta["fetched_at"] = _str1(rec_.get("written_at"))
+        # A record from before v0.21.0 can hold a credential inside a URL.
+        if "fetch_args" in meta:
+            meta["fetch_args"] = _redact_sensitive(meta["fetch_args"])
         request = _record_request(rec_, api, _fetch_is_text(api, ext)) if rec else None
         if request and "request" not in meta and not any(":" in k for k in request):
             meta.update(_request_fields(request))
@@ -722,7 +792,7 @@ def _check_ignore_args(ignore: Union[str, Iterable[str], None], api: str,
     names = (ignore,) if isinstance(ignore, str) else tuple(ignore)
     known = list(dict.fromkeys([*_FETCH_ARGS.get(api, {}), *args]))
     bad = [n if isinstance(n, str) else "(not text)" for n in names
-           if not isinstance(n, str) or n.split(".")[0] not in known]
+           if not isinstance(n, str) or _arg_name(n, known) not in known]
     if bad:
         raise ValueError(
             f"[cso_toolkit.dw_api_fetch] ignore_args names {', '.join(bad)}, which is not an argument of {api}.\n"
@@ -744,11 +814,23 @@ def _wb_indicators_removed(fetch_key: str) -> None:
         + (f"\n  The copy frozen before v0.21.0 is still at {old}; read it with dw_use()." if old else ""))
 
 
-def _check_fetcher_args(api: str, fetcher: Any, args: Mapping[str, Any]) -> None:
-    """Stop when the call passes an argument the source does not take."""
-    params = inspect.signature(fetcher).parameters
-    if any(p.kind is p.VAR_KEYWORD for p in params.values()):
+#: What ``json.loads`` takes, to read a copy that is JSON.
+_JSON_OPTIONS = ("cls", "object_hook", "parse_float", "parse_int", "parse_constant",
+                 "object_pairs_hook", "strict")
+
+
+def _check_fetcher_args(api: str, exts: Tuple[str, ...], args: Mapping[str, Any]) -> None:
+    """Stop when the call passes an argument the source does not take.  With
+    a frozen copy too: read in silence, it would look as if it had been used."""
+    if api not in _DISPATCH:
         return
+    all_params = inspect.signature(_DISPATCH[api]).parameters
+    params = [k for k, p in all_params.items() if p.kind is not p.VAR_KEYWORD]
+    if len(params) < len(all_params):
+        if len(exts) > 1 or not _fetch_is_text(api, exts[0]):
+            return                      # options of pandas.read_csv
+        if exts[0] == "json":
+            params += _JSON_OPTIONS
     bad = [k for k in args if k not in params]
     if bad:
         fix = ('put a query parameter in params, e.g. params={"indicator": "299905"}'
@@ -921,7 +1003,18 @@ def dw_api_fetch(
     ignore = _check_ignore_args(ignore_args, api, kwargs)
 
     exts = _fetch_ext(api, ext, kwargs)
+    _check_fetcher_args(api, exts, kwargs)
     hit = _fetch_find(api, fetch_key, exts)
+    if hit is None and api == "github_raw" and ext is None and len(exts) == 1:
+        # The key of a file of another type is taken: the check below then
+        # stops, as it does for another path of the same type.
+        hit = _fetch_find(api, fetch_key, [e for e in _fetch_exts(api, {}) if e not in exts])
+        if hit is not None and overwrite:
+            raise ValueError(
+                f"[cso_toolkit.dw_api_fetch] {api}/{fetch_key} is frozen as .{_ext_of(hit)}, and this call asks for a "
+                f".{exts[0]}.\n"
+                "  Why: one key stands for one request, so the new file cannot replace the old one.\n"
+                "  Fix: give the new request a new fetch_key.")
     hit_old = _fetch_find(api, fetch_key, ("pkl",)) if hit is None else None
 
     if not overwrite:
@@ -963,7 +1056,6 @@ def dw_api_fetch(
             "  Fix: pass one of the supported strings as `api=`, or add a "
             "new entry to the _DISPATCH table in dw_api.py."
         )
-    _check_fetcher_args(api, fetcher, kwargs)
 
     _log.info("[dw_api/%s/%s] fetching live...", api, fetch_key)
     t0 = time.time()
@@ -981,13 +1073,19 @@ def dw_api_fetch(
             "fetcher in dw_api.py (_fetch_*) and update if needed."
         ) from exc
     elapsed = time.time() - t0
+    # A file does not keep the index: one made of a column (index_col=) goes
+    # back to being a column.
+    if isinstance(result, pd.DataFrame) and not result.index.equals(pd.RangeIndex(len(result))):
+        result = result.reset_index()
 
     # ``overwrite=True`` over an existing copy is the explicit confirmation
     # to replace it: pass overwrite and force so dw_save's overwrite gate
     # (closed by default outside a reviewer's sandbox) does not refuse the
     # documented replacement.  Without it an existing copy is read (above)
     # and is never replaced.
-    replacing = bool(overwrite) and Path(cache_path).exists()
+    # The copy can be in the deposit only, and dw_save asks there too.
+    current = next((p for p in (cache_path, canonical_cache_path) if Path(p).exists()), None)
+    replacing = bool(overwrite) and current is not None
 
     # Multi-producer projects (cso_project.yml): replacing a copy only ever
     # happens through that explicit ``overwrite``.  When the copy was fetched by
@@ -996,7 +1094,7 @@ def dw_api_fetch(
     # dw_save's out-of-band / concurrent guards still apply (``takeover``).
     previous_fetch = None
     if replacing and dw_collaboration() == "multi-producer":
-        prev = _read_record(cache_path)
+        prev = _read_record(str(current))
         if prev is not None:
             prev_meta = prev.get("metadata") if isinstance(prev.get("metadata"), dict) else {}
             previous_fetch = {
@@ -1154,41 +1252,50 @@ def _http_call(method: str, url: str, **kwargs: Any) -> Any:
     toolkit.  Returns the ``Response`` object on success.
     """
     requests = _require("requests")
+    # A message goes to logs: no credential in it.  The library's own text and
+    # the error it comes from repeat the URL.
+    shown = _redact_url(url)
+    params = kwargs.get("params")
+    clean = shown == url and _redact_sensitive(params) == params
+
+    def why(exc: Exception) -> str:
+        return str(exc) if clean else f"{type(exc).__name__} (its text repeats the URL, which holds a credential)"
+
     try:
         resp = getattr(requests, method)(url, **kwargs)
         resp.raise_for_status()
         return resp
     except requests.Timeout as exc:
         raise TimeoutError(
-            f"[cso_toolkit.dw_api] HTTP {method.upper()} timed out: {url}\n"
-            f"  Underlying error: {exc}\n"
+            f"[cso_toolkit.dw_api] HTTP {method.upper()} timed out: {shown}\n"
+            f"  Underlying error: {why(exc)}\n"
             "  Fix: pass a longer timeout in seconds (dw_api_fetch(..., "
             "timeout=600)) or retry "
             "later. If this is a UNICEF-laptop corporate-network issue, "
             "try a different network — corporate proxies sometimes block "
             "long-lived API calls invisibly."
-        ) from exc
+        ) from (exc if clean else None)
     except requests.ConnectionError as exc:
         raise ConnectionError(
-            f"[cso_toolkit.dw_api] HTTP {method.upper()} could not reach: {url}\n"
-            f"  Underlying error: {exc}\n"
+            f"[cso_toolkit.dw_api] HTTP {method.upper()} could not reach: {shown}\n"
+            f"  Underlying error: {why(exc)}\n"
             "  Fix: verify network reachability; if on the UNICEF "
             "corporate network, try a personal hotspot or VPN. The "
             "corporate proxy may silently block this host."
-        ) from exc
+        ) from (exc if clean else None)
     except requests.HTTPError as exc:
         status = getattr(exc.response, "status_code", "?")
         body_snippet = ""
         if getattr(exc, "response", None) is not None:
             body_snippet = (exc.response.text or "")[:300]
         raise RuntimeError(
-            f"[cso_toolkit.dw_api] HTTP {method.upper()} {url} returned "
+            f"[cso_toolkit.dw_api] HTTP {method.upper()} {shown} returned "
             f"status {status}.\n"
             f"  Body (truncated): {body_snippet!r}\n"
             "  Fix: check the API's docs for that status code; common "
             "causes are bad query parameters (400), missing auth (401/403), "
             "missing fetch_key (404), or rate limiting (429)."
-        ) from exc
+        ) from (exc if clean else None)
 
 
 def _http_text(resp: Any) -> str:
@@ -1207,7 +1314,7 @@ def _http_text(resp: Any) -> str:
         except (LookupError, UnicodeDecodeError):
             pass
     warnings.warn(
-        f"[cso_toolkit.dw_api] The body from {resp.url} is not valid UTF-8"
+        f"[cso_toolkit.dw_api] The body from {_redact_url(str(resp.url))} is not valid UTF-8"
         f"{f' nor {m.group(1)}' if m else ''}; read as Latin-1.\n"
         "  Fix: check the text (accented names especially); if the source uses another encoding, "
         "read it with requests and decode it yourself.", stacklevel=2)
@@ -1221,7 +1328,7 @@ def _json_text(resp: Any, url: str, source: str) -> _FrozenText:
         _json_loads(text)
     except ValueError as exc:
         raise RuntimeError(
-            f"[cso_toolkit.dw_api/_fetch_{source}] Could not read JSON from {url}.\n"
+            f"[cso_toolkit.dw_api/_fetch_{source}] Could not read JSON from {_redact_url(url)}.\n"
             f"  Underlying error: {exc}\n"
             f"  First 300 chars: {text[:300]!r}\n"
             "  Fix: verify the URL and that it returns JSON; some endpoints "
@@ -1500,7 +1607,7 @@ def _fetch_csv(url: str, timeout: Optional[float] = None, **kwargs: Any) -> pd.D
         return pd.read_csv(source, **kwargs)
     except (ValueError, pd.errors.ParserError) as exc:
         raise RuntimeError(
-            f"[cso_toolkit.dw_api/_fetch_csv] Could not parse {url} as CSV.\n"
+            f"[cso_toolkit.dw_api/_fetch_csv] Could not parse {_redact_url(str(url))} as CSV.\n"
             f"  Underlying error: {type(exc).__name__}: {exc}\n"
             "  Fix: check that the URL returns CSV (some endpoints return "
             "an HTML error page or JSON on bad parameters), and pass "

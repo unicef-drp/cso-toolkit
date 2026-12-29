@@ -62,6 +62,7 @@ import warnings
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Union
 
+import numpy as np
 import pandas as pd
 
 from . import _state
@@ -872,6 +873,8 @@ def _json_ready(x: Any) -> Any:
         return {k: _json_ready(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
         return [_json_ready(v) for v in x]
+    if isinstance(x, np.ndarray) and x.ndim or isinstance(x, (pd.Index, pd.api.extensions.ExtensionArray)):
+        return [_json_ready(v) for v in x.tolist()]
     if hasattr(x, "item") and callable(getattr(x, "item")) and type(x).__module__ == "numpy":
         return x.item()
     try:
@@ -909,15 +912,23 @@ def _commit(tmp_path: str, path: str, record: Optional[Callable[[], Optional[str
             before = sidecar.read_bytes()
         except OSError:   # something is there that cannot be read: leave it
             pass
-    sha = record() if record is not None else None
-    try:
-        Path(tmp_path).replace(path)
-    except OSError as exc:
+
+    def undo() -> None:
         Path(tmp_path).unlink(missing_ok=True)
         if before is not None:
             sidecar.write_bytes(before)
         elif record is not None and not had:
             sidecar.unlink(missing_ok=True)
+
+    try:
+        sha = record() if record is not None else None
+    except Exception:
+        undo()
+        raise
+    try:
+        Path(tmp_path).replace(path)
+    except OSError as exc:
+        undo()
         raise OSError(
             f"[cso_toolkit.dw_save] Atomic rename {tmp_path} -> {path} failed.\n"
             f"  Underlying error: {exc.strerror or exc}\n"

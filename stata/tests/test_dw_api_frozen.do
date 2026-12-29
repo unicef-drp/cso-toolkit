@@ -113,6 +113,69 @@ assert r(rc) == 459
 _log_has "`lf'" "api_key=three"
 assert r(found) == "0"
 
+* Which names are credentials: the same lists in the tests of R and Python.
+foreach n in token accessKey subscription-key providerKey X-Amz-Signature X-Amz-Credential api_key key sig access%5Fkey {
+    _copy "`d'/sandbox/_apis/csv/n.csv" "'request': {'url': 'https://x.org/a?q=1&`n'=<redacted>#f'}"
+    dw_api_fetch csv, fetchkey(n) url("https://x.org/a?q=1&`n'=ABC#f")
+    assert _N == 2
+}
+foreach n in indicator author keyword design {
+    _copy "`d'/sandbox/_apis/csv/n.csv" "'request': {'url': 'https://x.org/a?`n'=ABC'}"
+    dw_api_fetch csv, fetchkey(n) url("https://x.org/a?`n'=ABC")
+    _run "`lf'" dw_api_fetch csv, fetchkey(n) url("https://x.org/a?`n'=DEF")
+    assert r(rc) == 459
+}
+local who = "user" + ":" + "p@ss"
+_copy "`d'/sandbox/_apis/csv/n.csv" "'request': {'url': 'https://<redacted>@x.org/a@b'}"
+dw_api_fetch csv, fetchkey(n) url("https://`who'@x.org/a@b")
+assert _N == 2
+
+*------------------------------------------------------------------
+* DET-06. a dollar sign in a URL is kept: fetched, recorded, compared and shown as it is
+*------------------------------------------------------------------
+* What a second expansion would ask for is there too, with other data.
+mata: _t_put("`d'/src/q" + char(36) + "zz.csv", "id,v`nl'1,1`nl'2,2`nl'3,3`nl'")
+mata: _t_put("`d'/src/q.csv", "id,v`nl'1,1`nl'")
+dw_api_fetch csv, fetchkey(dollar) url("`d'/src/q\$zz.csv")
+assert "`r(status)'" == "fetched" & _N == 3
+dw_api_fetch csv, fetchkey(dollar) url("`d'/src/q\$zz.csv")
+assert "`r(status)'" == "cache" & _N == 3 & r(n_warnings) == 0
+quietly _dw_json using "`d'/sandbox/_apis/csv/dollar.csv.provenance.json", keys(metadata.request.url)
+mata: assert(strpos(st_global("r(v1)"), "q" + char(36) + "zz.csv") > 0)
+quietly dw_warnings, clear
+capture noisily dw_api_fetch csv, fetchkey(dollar) url("`d'/src/q.csv")
+assert _rc == 459
+capture noisily dw_api_fetch csv, fetchkey(dollar) url("u\$yy")
+assert _rc == 459
+quietly dw_warnings
+mata: assert(strpos(st_global("r(stop2_message)"), "asked u" + char(36) + "yy.") > 0)
+quietly dw_warnings, clear
+
+*------------------------------------------------------------------
+* ERR-04. a github_raw key is taken, whatever the type of the file
+*------------------------------------------------------------------
+_copy "`d'/sandbox/_apis/github_raw/typ.csv" "'request': {'owner_repo': 'o/r', 'path': 'a.csv', 'ref': 'main'}"
+_run "`lf'" dw_api_fetch github_raw, fetchkey(typ) ownerrepo(o/r) path(b.json)
+assert r(rc) == 459
+_log_has "`lf'" "path: frozen a.csv, asked b.json"
+assert r(found) == "1"
+_run "`lf'" dw_api_fetch github_raw, fetchkey(typ) ownerrepo(o/r) path(b.tsv) overwrite
+assert r(rc) == 198
+_log_has "`lf'" "is frozen as .csv, and this call asks for a .tsv."
+assert r(found) == "1"
+
+*------------------------------------------------------------------
+* DET-07. overwrite replaces a copy that is in the deposit only
+*------------------------------------------------------------------
+quietly dw_api_fetch csv, fetchkey(dep) url("`d'/src/a.csv")
+foreach x in "" ".provenance.json" {
+    copy "`d'/sandbox/_apis/csv/dep.csv`x'" "`d'/canon/_apis/csv/dep.csv`x'"
+    erase "`d'/sandbox/_apis/csv/dep.csv`x'"
+}
+dw_api_fetch csv, fetchkey(dep) url("`d'/src/a.csv") overwrite
+assert "`r(status)'" == "fetched" & _N == 2
+confirm file "`d'/sandbox/_apis/csv/dep.csv"
+
 *------------------------------------------------------------------
 * ERR-02. a copy that is not the file of its record stops; other line endings, and no record, do not
 *------------------------------------------------------------------

@@ -119,7 +119,7 @@ program define   dw_api_fetch, rclass
         local usual "csv tsv json txt"
         if `"`path'"' != "" {
             local usual "txt"
-            if ustrregexm(lower(`"`path'"'), "\.(csv|tsv|json)$") local usual = ustrregexs(1)
+            if ustrregexm(lower(`"`macval(path)'"'), "\.(csv|tsv|json)$") local usual = ustrregexs(1)
         }
     }
     local ext = lower(ustrregexrf("`ext'", "^\.", ""))
@@ -143,6 +143,21 @@ program define   dw_api_fetch, rclass
     _dwaf_find `api' `"`fetchkey'"' "`exts'"
     local hit `"`r(path)'"'
     local hit_ext "`r(ext)'"
+    if `"`hit'"' == "" & "`api'" == "github_raw" & "`ext'" == "" & `: word count `exts'' == 1 {
+        * The key of a file of another type is taken: the check then stops, as
+        * it does for another path of the same type.
+        local others "csv tsv json txt"
+        local others : list others - exts
+        _dwaf_find github_raw `"`fetchkey'"' "`others'"
+        local hit `"`r(path)'"'
+        local hit_ext "`r(ext)'"
+        if `"`hit'"' != "" & "`overwrite'" != "" {
+            noi di as error "{phang}[cso_toolkit.dw_api_fetch] github_raw/`fetchkey' is frozen as .`hit_ext', and this call asks for a .`exts'.{p_end}"
+            noi di as error "{phang}  Why: one key stands for one request, so the new file cannot replace the old one.{p_end}"
+            noi di as error "{phang}  Fix: give the new request a new fetchkey().{p_end}"
+            error 198
+        }
+    }
     local old ""
     if `"`hit'"' == "" {
         _dwaf_find `api' `"`fetchkey'"' "rds pkl"
@@ -151,6 +166,14 @@ program define   dw_api_fetch, rclass
     }
 
     if "`overwrite'" == "" & `"`hit'"' != "" {
+        local n_before = 0$DW_WARN_N
+        * macval(): a URL can hold a dollar sign, which another expansion would
+        * take for a global. A command on the same line as its -if- is expanded
+        * twice, macval() or not, so such a command goes in braces.
+        local asks `"askurl(`"`macval(url)'"') askrepo(`"`macval(owner_repo)'"') askref(`"`macval(ref)'"') askpath(`"`macval(path)'"')"'
+        if !`: list hit_ext in exts' {
+            _dwaf_check, file(`"`hit'"') api(`api') key(`"`fetchkey'"') ignore(`ignore') `macval(asks)'
+        }
         if inlist("`hit_ext'", "txt", "json") & inlist("`api'", "http", "json_get", "github_raw") {
             noi di as error `"{phang}[cso_toolkit.dw_api_fetch] The frozen copy of `api'/`fetchkey' is text (.`hit_ext'), and Stata reads tables only.{p_end}"'
             noi di as error `"{phang}  File: `hit'{p_end}"'
@@ -166,9 +189,9 @@ program define   dw_api_fetch, rclass
             capture confirm file `"`r(path)'"'
             if !_rc local hit `"`r(path)'"'
         }
-        local n_before = 0$DW_WARN_N
-        _dwaf_check, file(`"`hit'"') api(`api') key(`"`fetchkey'"') ignore(`ignore') ///
-            askurl(`"`url'"') askrepo(`"`owner_repo'"') askref(`"`ref'"') askpath(`"`path'"')
+        if `: list hit_ext in exts' {
+            _dwaf_check, file(`"`hit'"') api(`api') key(`"`fetchkey'"') ignore(`ignore') `macval(asks)'
+        }
         _dwaf_read `"`hit'"'
         local hit `"`r(resolved)'"'
         quietly dw_warnings, from(`n_before')
@@ -240,20 +263,23 @@ program define   dw_api_fetch, rclass
         noi di as error "{phang}  Fix: `=cond("`textonly'" == "", "fetch it with R or Python", "drop ext(), or fetch it with R or Python")'.{p_end}"
         error 198
     }
-    if "`api'" == "csv" local src `"`url'"'
+    if "`api'" == "csv" {
+        local src `"`macval(url)'"'
+    }
     else {
         if `"`ref'"' == "" local ref "`d_ref'"
-        local src `"https://raw.githubusercontent.com/`ownerrepo'/`ref'/`path'"'
+        local src `"https://raw.githubusercontent.com/`macval(ownerrepo)'/`macval(ref)'/`macval(path)'"'
     }
+    mata: st_local("shown", _dwaf_url(st_local("src")))
 
     if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`fetchkey': fetching live{p_end}"'
     local t0 = clock("`c(current_date)' `c(current_time)'", "DMYhms")
     tempfile raw
     local tmp `"`raw'.`ext'"'
-    capture copy `"`src'"' `"`tmp'"', replace
+    capture copy `"`macval(src)'"' `"`tmp'"', replace
     if _rc {
         local rc = _rc
-        noi di as error `"{phang}[cso_toolkit.dw_api] HTTP GET could not reach: `src' (r(`rc')).{p_end}"'
+        noi di as error `"{phang}[cso_toolkit.dw_api] HTTP GET could not reach: `macval(shown)' (r(`rc')).{p_end}"'
         noi di as error "{phang}  Fix: check the URL and the network (a proxy may need Stata's set httpproxy).{p_end}"
         error 631
     }
@@ -261,7 +287,7 @@ program define   dw_api_fetch, rclass
     if _rc {
         local rc = _rc
         capture erase `"`tmp'"'
-        noi di as error `"{phang}[cso_toolkit.dw_api_fetch] Could not read the response from `src' as `ext'.{p_end}"'
+        noi di as error `"{phang}[cso_toolkit.dw_api_fetch] Could not read the response from `macval(shown)' as `ext'.{p_end}"'
         noi di as error "{phang}  Fix: check that the URL returns `ext' (some endpoints return an HTML error page instead).{p_end}"
         error `rc'
     }
@@ -272,8 +298,11 @@ program define   dw_api_fetch, rclass
     local now "`r(now)'"
     local replacing 0
     if "`overwrite'" != "" {
-        capture confirm file `"`cache_path'"'
-        if !_rc local replacing 1
+        * The copy can be in the deposit only, and dw_save asks there too.
+        foreach p in cache_path canon_path {
+            capture confirm file `"``p''"'
+            if !_rc local replacing 1
+        }
     }
     if "`idvars'" == "" local idvars "_all"
 
@@ -367,7 +396,7 @@ program define _dwaf_find, rclass
                 local names "`names', `key'.`e'"
             }
             noi di as error "{phang}[cso_toolkit.dw_api_fetch] `api'/`key' has more than one frozen copy: `=substr("`names'", 3, .)'.{p_end}"
-            noi di as error "{phang}  Fix: say which, with ext(`: word 1 of `here''), or give the path() the copy was fetched with.{p_end}"
+            noi di as error "{phang}  Fix: say which, with ext(`: word 1 of `here'').{p_end}"
             exit 198
         }
         if "`here'" != "" {
@@ -386,10 +415,10 @@ end
 cap program drop _dwaf_check
 program define _dwaf_check
     syntax , FILE(string) API(string) KEY(string) [ IGNORE(string) ASKURL(string) ASKREPO(string) ASKREF(string) ASKPATH(string) ]
-    local u_url `"`askurl'"'
-    local u_owner_repo `"`askrepo'"'
-    local u_ref `"`askref'"'
-    local u_path `"`askpath'"'
+    local u_url `"`macval(askurl)'"'
+    local u_owner_repo `"`macval(askrepo)'"'
+    local u_ref `"`macval(askref)'"'
+    local u_path `"`macval(askpath)'"'
     local what "`api'/`key'"
     local rec `"`file'.provenance.json"'
     local there 0
@@ -403,7 +432,7 @@ program define _dwaf_check
         if "`r(t2)'" == "string" local lang = lower("`r(v2)'")
         local t_request "`r(t3)'"
         local t_args "`r(t4)'"
-        if "`t_args'" == "string" local args `"`r(v4)'"'
+        if "`t_args'" == "string" mata: st_local("args", st_global("r(v4)"))
     }
     if !`ok' {
         _dw_warn FETCH_NO_RECORD, fn(dw_api_fetch) path(`"`file'"') ///
@@ -428,6 +457,7 @@ program define _dwaf_check
                 why("the file was edited by hand, damaged, or written only in part, so it is no longer what the source sent.") ///
                 fix("put the original file back, or, as the producer, fetch it again with overwrite.")
         }
+        if "`now'" == "" noi di as error "{phang}[cso_toolkit.dw_api_fetch] The SHA-256 of `what' could not be worked out here, so the copy is read without checking it against its record.{p_end}"
     }
 
     if `"`u_url'`u_owner_repo'`u_ref'`u_path'"' == "" exit
@@ -477,7 +507,7 @@ program define _dwaf_check
         local i 0
         foreach k of local names {
             local ++i
-            local f_`k' `"`r(v`i')'"'
+            mata: st_local("f_`k'", st_global("r(v`i')"))
             if "`r(t`i')'" == "array" local f_`k' "(`r(v`i')' values)"
         }
         * What Stata has no argument for: options of R's or Python's library.
@@ -496,18 +526,22 @@ program define _dwaf_check
     foreach k of local names {
         mata: st_local("f_`k'", _dwaf_url(st_local("f_`k'")))
         if `"`f_`k''"' == "" & "`t_request'" != "object" local f_`k' "`d_`k''"
-        if `: list k in ignore' | `"`f_`k''"' == `"`u_`k''"' continue
+        mata: st_local("same", strofreal(st_local("f_`k'") == st_local("u_`k'")))
+        if `: list k in ignore' | `same' continue
         if "`first'" == "" local first "`k'"
-        local said `"`said'; `k': frozen `=cond(`"`f_`k''"' == "", "(not given)", `"`f_`k''"')', asked `=cond(`"`u_`k''"' == "", "(not given)", `"`u_`k''"')'"'
+        mata: st_local("said", st_local("said") + "; `k': frozen " + _dwaf_show(st_local("f_`k'")) + ", asked " + _dwaf_show(st_local("u_`k'")))
     }
-    if "`first'" != "" _dw_warn FETCH_REQUEST_DIFFERS, fn(dw_api_fetch) path(`"`file'"') ///
-        message(`"The call asks `api' for something other than what is frozen under the key `key'. `=substr(`"`said'"', 3, .)'."') ///
+    mata: st_local("said", substr(st_local("said"), 3, .))
+    if "`first'" != "" {
+        _dw_warn FETCH_REQUEST_DIFFERS, fn(dw_api_fetch) path(`"`file'"') ///
+        message(`"The call asks `api' for something other than what is frozen under the key `key'. `macval(said)'."') ///
         why("the copy answers the request it was made with, so reading it here would give the wrong data without a word.") ///
         fix("give the new request a new fetchkey(); or, as the producer, replace the copy with overwrite. An argument that is meant to change from run to run can be left out of the check: ignoreargs(`first').")
+    }
     if "`skipped'" != "" _dw_warn FETCH_REQUEST_NOT_COMPARED, fn(dw_api_fetch) path(`"`file'"') ///
         message("Part of the request of `what' was not compared with this call: `=substr("`skipped'", 3, .)'.") ///
-        why("another language, or a version before v0.21.0, wrote the record, and its options do not have the same names here.") ///
-        fix("check them by eye in the record's metadata.")
+        why("an option in a record that another language, or a version before v0.21.0, wrote cannot be compared here.") ///
+        fix("check them by eye in the record's metadata; ignoreargs() leaves them out of the check, and this message with them.")
 end
 
 * Read a copy or a fetched file with dw_use, which dispatches on the
@@ -531,22 +565,48 @@ real scalar _dwaf_hit(string scalar name)
     string scalar s
     real scalar i
     marks = ("token", "auth", "password", "passwd", "secret", "api_key", "apikey",
-             "client_secret", "headers", "cookie", "bearer", "private")
+             "client_secret", "headers", "cookie", "bearer", "private", "credential")
     s = ustrregexra(subinstr(strlower(name), "-", "_"), "author(?!i[sz])", "")
-    if (substr(s, -4, 4) == "_key") return(1)
+    if ((substr(s, -3, 3) == "key" & s != "key") | substr(s, -9, 9) == "signature") return(1)
     for (i = 1; i <= cols(marks); i++) if (strpos(s, marks[i])) return(1)
     return(0)
+}
+
+/* A percent-encoded name, decoded. */
+string scalar _dwaf_decode(string scalar s)
+{
+    string scalar out, two
+    real scalar i
+    out = ""
+    for (i = 1; i <= strlen(s); i++) {
+        two = substr(s, i + 1, 2)
+        if (substr(s, i, 1) == "%" & ustrregexm(two, "^[0-9A-Fa-f][0-9A-Fa-f]" + char(36))) {
+            out = out + char(frombase(16, two))
+            i = i + 2
+        }
+        else out = out + substr(s, i, 1)
+    }
+    return(out)
+}
+
+/* A value of a request, for a message. */
+string scalar _dwaf_show(string scalar v)
+{
+    if (v == "") return("(not given)")
+    if (v == "<default>") return("(left to its default)")
+    if (v == "<none>") return("(none)")
+    return(ustrlen(v) > 80 ? usubstr(v, 1, 77) + "..." : v)
 }
 
 /* A URL without the credentials in it: R's .dw_redact_url(). */
 string scalar _dwaf_url(string scalar url)
 {
-    string scalar s, base, tail, item, key, out
+    string scalar s, base, tail, item, key, name, out
     string rowvector items
     real scalar k, i
     s = url
     if (!ustrregexm(s, "^[A-Za-z][A-Za-z0-9+.-]*://")) return(s)
-    if (ustrregexm(s, "^([^/]*://)[^/@?#]*@(.*)" + char(36))) s = ustrregexs(1) + "<redacted>@" + ustrregexs(2)
+    if (ustrregexm(s, "^([^/]*://)[^/?#]*@(.*)" + char(36))) s = ustrregexs(1) + "<redacted>@" + ustrregexs(2)
     k = strpos(s, "?")
     if (!k) return(s)
     base = substr(s, 1, k)
@@ -564,7 +624,8 @@ string scalar _dwaf_url(string scalar url)
         k = strpos(item, "=")
         if (k) {
             key = substr(item, 1, k - 1)
-            if (_dwaf_hit(key) | anyof(("key", "sig", "signature", "pwd"), strlower(key))) item = key + "=<redacted>"
+            name = _dwaf_decode(key)
+            if (_dwaf_hit(name) | anyof(("key", "sig", "pwd"), strlower(name))) item = key + "=<redacted>"
         }
         out = out + item
     }
