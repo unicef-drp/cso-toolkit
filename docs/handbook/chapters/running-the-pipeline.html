@@ -496,14 +496,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><code>dw_run()</code> is new (#462). A pilot in DW-Production ran on 20 December 2026: on a branch, in reviewer mode, <code>dw_run()</code> and the project conductor each ran seven sectors and wrote the same 32 files, data and sidecars. DW-Production adopts <code>dw_run()</code> once it vendors a release that has it. Until then, DW-Production runs as <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes: the project conductor, <code>run_DW-Production.R</code>, runs one sector conductor per active sector. <code>action = "check"</code> comes in a later pull request of #462.</p>
+<p><code>dw_run()</code> is new (#462). A pilot in DW-Production ran on 20 December 2026: on a branch, in reviewer mode, <code>dw_run()</code> and the project conductor each ran seven sectors and wrote the same 32 files, data and sidecars. DW-Production adopted it on 24 December, and it now works beside the project conductor, <code>run_DW-Production.R</code>. On 29 December 2026:</p>
+<ul>
+<li><code>run_plan.yml</code> lists the eight sectors that the project conductor runs, so <code>dw_run()</code> can run all of them or any one;</li>
+<li>two more sectors, which the project conductor does not run, have a sector conductor that calls <code>dw_run()</code> with a plan of its own;</li>
+<li>the project conductor does not call <code>dw_run()</code> yet: it still runs one sector conductor per active sector, as <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes.</li>
+</ul>
+<p><code>action = "check"</code> is still to come (#462).</p>
 </div>
 </div>
 </div>
 <p>A repository with several sectors runs in four layers: the project profile (<code>profile_&lt;repo&gt;.R</code>), the project conductor (<code>run_&lt;repo&gt;.R</code>), the sector conductors (<code>&lt;sector&gt;/00_run_&lt;sector&gt;.R</code>) and the step scripts. “Wiring the run” in <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes them. <code>dw_run()</code> is one function for every level of that pipeline: the whole of it, one sector, one domain of a sector, some indicators or one indicator, the same way at each level, in RStudio or unattended. It is the function that will replace the project conductor’s <code>run_r()</code> lines, and DW-Production’s <code>make run-sector</code> target. This chapter is for the developers of a consumer repository.</p>
 <section id="why-one-function-for-every-level" class="level2" data-number="11.1">
 <h2 data-number="11.1" class="anchored" data-anchor-id="why-one-function-for-every-level"><span class="header-section-number">11.1</span> Why one function for every level</h2>
-<p>Today each level is run its own way. The whole pipeline runs through the project conductor; one sector runs through <code>make run-sector</code>, or by sourcing its sector conductor, which gives no run log, no verdict and no exit status; one domain runs only where a sector conductor has its own switch, such as nutrition’s <code>nt_build_groups</code>; and one indicator runs nowhere. DW-Production #447 asks for one way to ask for each of these scopes. <code>dw_run()</code> is that way:</p>
+<p>Without <code>dw_run()</code>, each level is run its own way. The whole pipeline runs through the project conductor; one sector runs through <code>make run-sector</code>, or by sourcing its sector conductor, which gives no run log, no verdict and no exit status; one domain runs only where a sector conductor has its own switch, such as nutrition’s <code>nt_build_groups</code>; and one indicator runs nowhere. DW-Production #447 asks for one way to ask for each of these scopes. <code>dw_run()</code> is that way:</p>
 <ul>
 <li><strong>The wiring is in one file.</strong> The run plan, <code>run_plan.yml</code>, lists what each sector and domain runs, in order. The code that runs is unchanged: the plan points at the scripts.</li>
 <li><strong>Every level gets the same checks.</strong> Before anything runs, the call checks that the project profile is loaded, that the checkout has not moved since it was sourced, that the plan is sound and that the selection can be run. A run of one indicator is checked as a run of the whole pipeline is.</li>
