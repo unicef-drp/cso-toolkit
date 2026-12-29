@@ -158,6 +158,7 @@ assert _rc == 601
 * ERR-04. a producer's deposit is replaced in a script only with -overwrite-
 * and -force- (#614): r(602) and the file as it was, then replaced
 global dw_mode "producer"
+global teamsWrkDataCanonical "`d'"
 clear
 quietly set obs 1
 gen id = 1
@@ -180,6 +181,7 @@ quietly dw_save, filename(dep) path("`d'") idvars(id) overwrite force nosidecar
 use "`d'/dep.dta", clear
 assert id == 2
 global dw_mode ""
+global teamsWrkDataCanonical ""
 
 display as result "PASS: dw_save writes nothing on bad ids, and its sidecar JSON keeps quotes, backslashes, tabs and newlines."
 

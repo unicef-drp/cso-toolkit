@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.11 26DEC2026}{...}
+{* *! version 1.13 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_save##syntax"}{...}
 {viewerjumpto "Description" "dw_save##description"}{...}
 {viewerjumpto "Options" "dw_save##options"}{...}
@@ -80,6 +80,17 @@ and any caller-supplied metadata. It records Stata's native
 {bf:datasignature} (a hash of the variables and values) and, when
 {help shell} can run, the file's SHA-256 ({bf:sha256}), the key R and
 Python compare.{p_end}
+
+{pstd}
+In producer mode the file and its sidecar are then copied to the deposit
+(the same place below {bf:$teamsWrkDataCanonical} or
+{bf:$teamsRawDataCanonical}) and to Z: ({bf:$dwZDrive}, when
+{bf:$dw_z_available} is set), as R's and Python's {bf:dw_save()} do (since
+v0.22.0; before, Stata wrote to {it:path} only). A copy that fails gives the
+warning {bf:SAVE_MIRROR_FAILED}, and the save stands. When neither has a place
+for the file, a producer's save stops with error 459 and writes nothing: for a
+scratch file use Stata's {helpb save}. In reviewer mode, and with no mode,
+nothing is copied.{p_end}
 
 {pstd}
 The sidecar is written before the file takes its final name: {cmd:dw_save}

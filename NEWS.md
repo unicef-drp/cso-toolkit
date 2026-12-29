@@ -8,6 +8,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### A producer's Stata session now writes to the shared stores
 
+- **`dw_save` in Stata copies a producer's file and its record to the
+  deposit and to Z:, as in R and Python (part of issue 604).** Before, they
+  stayed in the folder of the call. Three things follow. A copy in the
+  deposit or on Z: counts as an existing file, so replacing it needs
+  `overwrite`, and `force` in a script. A producer's save of a file that has
+  no place in either stops and writes nothing; for a scratch file, use
+  Stata's `save`. A copy that fails gives the warning `SAVE_MIRROR_FAILED`,
+  and the save stands. A reviewer's session, and one without a mode, copy
+  nothing. **Check before you update:** a do-file that saves in producer mode
+  starts to write to the folders `$teamsWrkDataCanonical`,
+  `$teamsRawDataCanonical` and `$dwZDrive` point to.
 - **`dw_api_fetch` in Stata writes the frozen copy and its record to the
   deposit and to Z:, as in R and Python (part of issue 604).** Before, it
   wrote to the session's raw data folder only, and somebody had to deposit
