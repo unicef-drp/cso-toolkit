@@ -1267,6 +1267,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="even">
+<td><code>stop_codes</code></td>
+<td>json</td>
+<td>An error that a script can act on carries the same code, and stays the error it was</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="odd">
 <td><code>time_window_by</code></td>
 <td>values</td>
 <td>dw_apply_time_window with by keeps the latest year of each country and by group: two indicators with different latest years, and a sex breakdown with tied years</td>
@@ -1274,7 +1282,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>time_window_latest</code></td>
 <td>values</td>
 <td>dw_apply_time_window keeps each country’s latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones</td>
@@ -1282,7 +1290,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>time_window_warnings</code></td>
 <td>json</td>
 <td>dw_apply_time_window warns when keeping one row per group is likely to drop another series: a group with more than one INDICATOR, or a kept group with more than one row in its latest year</td>
@@ -1290,7 +1298,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>toolkit_version_stamp</code></td>
 <td>json</td>
 <td>dw_toolkit_version returns its own package’s version (R DESCRIPTION; Python pyproject.toml and <strong>version</strong>), in the release grammar of tools/check_versions.py</td>
@@ -1298,7 +1306,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>unicef_allowlist</code></td>
 <td>json</td>
 <td>dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https</td>
@@ -1306,7 +1314,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_blank_text_cell</code></td>
 <td>json</td>
 <td>dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing</td>
@@ -1314,7 +1322,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_excel_missing</code></td>
 <td>json</td>
 <td>dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else</td>
@@ -1322,7 +1330,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_na_spellings</code></td>
 <td>json</td>
 <td>dw_use reads None, NULL, N/A, nan and the like as text; only a cell that is exactly NA is missing</td>
@@ -1330,7 +1338,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_region_release_url</code></td>
 <td>json</td>
 <td>dw_use refuses the region release file’s URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist</td>
@@ -1338,7 +1346,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_whitespace_cell</code></td>
 <td>json</td>
 <td>dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric</td>
@@ -1346,7 +1354,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_check_target</code></td>
 <td>json</td>
 <td>cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically</td>
@@ -1354,7 +1362,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_language_folders</code></td>
 <td>json</td>
 <td>One folder per language: without a manifest in the vendored folder each engine reads its own language folder’s, the flat manifest comes first, and cso_toolkit_check warns when the languages are pinned to different releases</td>
@@ -1362,7 +1370,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_package_folder</code></td>
 <td>json</td>
 <td>The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way</td>
@@ -1370,7 +1378,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_update_command</code></td>
 <td>json</td>
 <td>cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals</td>
@@ -1378,7 +1386,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_update_path</code></td>
 <td>json</td>
 <td>cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals</td>
@@ -1386,7 +1394,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>verbosity_options</code></td>
 <td>json</td>
 <td>dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose</td>
@@ -1394,7 +1402,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>verify_z_mirror</code></td>
 <td>json</td>
 <td>dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops</td>
@@ -1402,7 +1410,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -1410,7 +1418,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>warning_codes</code></td>
 <td>json</td>
 <td>Warnings with a code: the level by mode, what is known of the file, the session’s list and the run’s file</td>
@@ -1420,7 +1428,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>92 cases: 264 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>93 cases: 267 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>compare_float_text</code>, Stata: The case builds data frames of two column types in memory; Stata’s dw_compare reads the reference from a file and sets the types itself. (#399)</li>
@@ -1458,15 +1466,15 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <tbody>
 <tr class="odd">
 <td><code>dw_save</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
-<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>use_blank_text_cell</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
-<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>use_blank_text_cell</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
-<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>use_blank_text_cell</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_compare</code></td>
@@ -1530,9 +1538,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_isid</code></td>
-<td><code>isid_keys</code></td>
-<td><code>isid_keys</code></td>
-<td><code>isid_keys</code></td>
+<td><code>isid_keys</code>, <code>stop_codes</code></td>
+<td><code>isid_keys</code>, <code>stop_codes</code></td>
+<td><code>isid_keys</code>, <code>stop_codes</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_verify_z</code></td>
@@ -1542,9 +1550,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_stage</code></td>
-<td><code>io_warning_codes</code>, <code>stage_canonical_target</code>, <code>stage_lifecycle</code></td>
-<td><code>io_warning_codes</code>, <code>stage_canonical_target</code>, <code>stage_lifecycle</code></td>
-<td><code>io_warning_codes</code>, <code>stage_canonical_target</code>, <code>stage_lifecycle</code></td>
+<td><code>io_warning_codes</code>, <code>stage_canonical_target</code>, <code>stage_lifecycle</code>, <code>stop_codes</code></td>
+<td><code>io_warning_codes</code>, <code>stage_canonical_target</code>, <code>stage_lifecycle</code>, <code>stop_codes</code></td>
+<td><code>io_warning_codes</code>, <code>stage_canonical_target</code>, <code>stage_lifecycle</code>, <code>stop_codes</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_fetch_inputs</code></td>
@@ -1626,9 +1634,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_warnings</code></td>
-<td><code>analysis_warning_codes</code>, <code>io_warning_codes</code>, <code>warning_codes</code></td>
-<td><code>analysis_warning_codes</code>, <code>io_warning_codes</code>, <code>warning_codes</code></td>
-<td><code>analysis_warning_codes</code>, <code>io_warning_codes</code>, <code>warning_codes</code></td>
+<td><code>analysis_warning_codes</code>, <code>io_warning_codes</code>, <code>stop_codes</code>, <code>warning_codes</code></td>
+<td><code>analysis_warning_codes</code>, <code>io_warning_codes</code>, <code>stop_codes</code>, <code>warning_codes</code></td>
+<td><code>analysis_warning_codes</code>, <code>io_warning_codes</code>, <code>stop_codes</code>, <code>warning_codes</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_verbosity</code></td>
@@ -1656,9 +1664,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_api_fetch</code></td>
-<td><code>api_cached_read</code>, <code>fetch_frozen</code>, <code>fetch_kept</code>, <code>fetch_text_copy</code>, <code>reviewer_refuses_api</code>, <code>warning_codes</code></td>
-<td><code>api_cached_read</code>, <code>fetch_frozen</code>, <code>fetch_kept</code>, <code>fetch_text_copy</code>, <code>reviewer_refuses_api</code>, <code>warning_codes</code></td>
-<td><code>api_cached_read</code>, <code>fetch_frozen</code>, <code>fetch_kept</code>, <code>reviewer_refuses_api</code>, <code>warning_codes</code>; gap: <code>fetch_text_copy</code></td>
+<td><code>api_cached_read</code>, <code>fetch_frozen</code>, <code>fetch_kept</code>, <code>fetch_text_copy</code>, <code>reviewer_refuses_api</code>, <code>stop_codes</code>, <code>warning_codes</code></td>
+<td><code>api_cached_read</code>, <code>fetch_frozen</code>, <code>fetch_kept</code>, <code>fetch_text_copy</code>, <code>reviewer_refuses_api</code>, <code>stop_codes</code>, <code>warning_codes</code></td>
+<td><code>api_cached_read</code>, <code>fetch_frozen</code>, <code>fetch_kept</code>, <code>reviewer_refuses_api</code>, <code>stop_codes</code>, <code>warning_codes</code>; gap: <code>fetch_text_copy</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_api_inventory</code></td>
@@ -1668,9 +1676,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_require_no_api</code></td>
-<td><code>reviewer_guard_refuses</code></td>
-<td><code>reviewer_guard_refuses</code></td>
-<td><code>reviewer_guard_refuses</code></td>
+<td><code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
+<td><code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
+<td><code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_publish</code></td>
@@ -1716,9 +1724,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_groupings</code></td>
-<td><code>region_fetch_commit_check</code>, <code>region_map</code>, <code>region_map_live</code></td>
-<td><code>region_fetch_commit_check</code>, <code>region_map</code>, <code>region_map_live</code></td>
-<td><code>region_map</code>, <code>region_map_live</code>; gap: <code>region_fetch_commit_check</code></td>
+<td><code>region_fetch_commit_check</code>, <code>region_map</code>, <code>region_map_live</code>, <code>stop_codes</code></td>
+<td><code>region_fetch_commit_check</code>, <code>region_map</code>, <code>region_map_live</code>, <code>stop_codes</code></td>
+<td><code>region_map</code>, <code>region_map_live</code>, <code>stop_codes</code>; gap: <code>region_fetch_commit_check</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_aggregate_groupings</code></td>
