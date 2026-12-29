@@ -200,10 +200,11 @@ assert `"`r(v1)'"' == "`d'/src/out.csv" & "`r(v2)'" == "8"
 local tk "`r(v3)'"
 dw_toolkit_version
 assert "`tk'" == "`r(version)'"
-* ERR-03. dw_publish: live stops with 498, not yet implemented
+* ERR-03. dw_publish: live stops outside publisher mode (459). In a publisher's
+* session it stops with 498, not yet implemented: test_dw_publish_check.do.
 _run "`lf'" dw_publish "`d'/src/out.csv", indicator(U5MR) vintage(2025) sector(hva) live
-assert r(rc) == 498
-_log_has "`lf'" "[cso_toolkit.dw_publish] Live submission not yet implemented"
+assert r(rc) == 459
+_log_has "`lf'" "[cso_toolkit.dw_publish] NETWORK_NOT_ALLOWED: Only a publisher session"
 assert r(found) == "1"
 
 *------------------------------------------------------------------
