@@ -30,6 +30,7 @@ test_that("the root of a drive, a network share and letter case", {
 	expect_identical(swap("C:/none such/x/b.csv", "C:/none such", q), paste0(q, "x/b.csv"))
 	expect_identical(swap("C:/none such", "C:/none such", q), q)
 	expect_identical(rel("C:/None SUCH/X/b.csv", "c:/none such"), "X/b.csv")
+	expect_identical(.normalize_for_comparison("C:/none such/b.csv"), "C:/none such/b.csv")
 })
 
 test_that("on Linux and macOS letter case matters", {
@@ -37,6 +38,8 @@ test_that("on Linux and macOS letter case matters", {
 	d <- normalizePath(local_tempdir())
 	expect_true(is.na(rel(file.path(d, "TEAMS/a.csv"), file.path(d, "teams"))))
 	expect_identical(rel("/none/a.csv", "/"), "none/a.csv")
+	expect_identical(swap("/none/a.csv", "/none", "/"), "/a.csv")
+	expect_identical(rel("/none/a.csv", "/none"), "a.csv")
 })
 
 test_that("a producer's read falls back to the deposit, not to a folder beside it", {
