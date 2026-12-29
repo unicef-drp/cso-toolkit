@@ -794,16 +794,40 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Give the name of a column that the data have.</td>
 </tr>
 <tr class="odd">
+<td><code>REPORT_NOT_WRITTEN</code></td>
+<td>warning</td>
+<td>The file was saved, but the producer’s report in the folder for records could not be brought up to date.</td>
+<td>Check the folder <code>dw_records_dir</code> names, then save the file again.</td>
+</tr>
+<tr class="even">
 <td><code>REVIEW_CHECK_FAILED</code></td>
 <td>warning</td>
 <td>The file was saved, but it could not be checked against the deposit, or the review file could not be written.</td>
 <td>Compare the file with the deposit yourself, with <code>dw_compare</code>, or save it again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>REVIEW_NO_FOLDER</code></td>
 <td>warning</td>
 <td>The folder for records in the project profile cannot be used, so no review file was written.</td>
 <td>Set <code>dw_records_dir</code> to one folder, and load the profile that says where the project is.</td>
+</tr>
+<tr class="even">
+<td><code>REVIEW_Z_DIFFERS</code></td>
+<td>warning</td>
+<td>A reviewer’s run reproduces a file, but Z: has a different file or record at its place. Nothing on Z: is replaced, and the review’s verdict does not change.</td>
+<td>Ask the producer which one is right; saving the file again with <code>overwrite</code> writes both places.</td>
+</tr>
+<tr class="odd">
+<td><code>REVIEW_Z_FILLED</code></td>
+<td>warning</td>
+<td>A reviewer’s run reproduces a file that was not on Z:, or had no record there, so the deposit’s copy was added. Its record on Z: says so in the block <code>z_copy</code>.</td>
+<td>Nothing. Set <code>dw_fill_z</code> to <code>none</code> for a run that must add nothing to Z:.</td>
+</tr>
+<tr class="even">
+<td><code>REVIEW_Z_NOT_FILLED</code></td>
+<td>warning</td>
+<td>A reviewer’s run reproduces a file that is not complete on Z:, and the copy could not be added.</td>
+<td>Check that Z: can be written to and call again, or ask the producer to save the file again.</td>
 </tr>
 <tr class="odd">
 <td><code>RUN_OUTPUT_EMPTY</code></td>
