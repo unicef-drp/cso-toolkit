@@ -473,6 +473,7 @@ program define   dw_save, rclass
             local dep_was "`r(was)'"
             local dep_there = cond(`produced', r(there), 0)
         }
+        else local not_produced = _rc
     }
     * The record goes first, then the file takes its final name (#607): the
     * file is written to a temporary one, hashed there, and copied over the
@@ -701,10 +702,11 @@ program define   dw_save, rclass
     * 8a. A producer's copies in the deposit and on Z: (_dw_mirror)
     *----------------------------------------------------------
     if `is_prod' _dw_mirror `"`fullpath'"'
-    if `produced' {
+    if `produced' | "`not_produced'" != "" {
         local shaopt ""
         if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
-        capture noisily _dw_review produced after `"`fullpath'"', rows(`n_rows') from(`n_before') there(`dep_there') ///
+        if "`not_produced'" != "" capture error `not_produced'
+        else capture noisily _dw_review produced after `"`fullpath'"', rows(`n_rows') from(`n_before') there(`dep_there') ///
             was(`dep_was') keys(`isid_vars') user(`"`me'"') `shaopt'
         if _rc {
             local rc = _rc

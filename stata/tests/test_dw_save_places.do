@@ -214,6 +214,7 @@ di as result "SPLACE-07 PASS"
 global dw_mode "producer"
 global dw_records_dir "`d'/records"
 _row 5
+_dw_files mkdir "`d'/box/rep"
 dw_save, filename(r1) path("`d'/box/rep") idvars(id) vintage(2026)
 _has_line "`d'/records/rep/produced.yml" `"  "r1.dta":"'
 _has_line "`d'/records/rep/produced.yml" `"    changed: "first deposit""'

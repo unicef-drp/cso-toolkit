@@ -1628,7 +1628,7 @@ end
 
 mata:
 /* A role's report as JSON strings, with the user and the time of the review replaced. */
-string scalar _cert_role_report(string scalar file, string scalar me, real scalar short)
+string scalar _cert_role_report(string scalar file, string scalar me, real scalar brief)
 {
     string colvector L
     string scalar s, t, bs, dq
@@ -1642,7 +1642,7 @@ string scalar _cert_role_report(string scalar file, string scalar me, real scala
     for (i = 1; i <= rows(L); i++) {
         t = subinstr(L[i], me, "<user>")
         if (substr(t, 1, 20) == "> - **Reviewed by:**") t = ustrregexra(t, "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", "<time>")
-        if (short & !(substr(t, 1, 2) == "**" | substr(t, 1, 7) == "| a.csv" | substr(t, 1, 2) == "- ")) continue
+        if (brief & !(substr(t, 1, 2) == "**" | substr(t, 1, 7) == "| a.csv" | substr(t, 1, 2) == "- ")) continue
         t = subinstr(subinstr(t, bs, bs + bs), dq, bs + dq)
         s = s + (s == "" ? "" : ", ") + dq + t + dq
     }

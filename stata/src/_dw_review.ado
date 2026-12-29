@@ -525,9 +525,12 @@ capture mata: mata drop _dw_review_some()
 capture mata: mata drop _dw_review_section()
 capture mata: mata drop _dw_review_each()
 capture mata: mata drop _dw_review_report()
-foreach f in place size read write lines report {
-    capture mata: mata drop _dwpr_`f'()
-}
+capture mata: mata drop _dwpr_place()
+capture mata: mata drop _dwpr_size()
+capture mata: mata drop _dwpr_read()
+capture mata: mata drop _dwpr_write()
+capture mata: mata drop _dwpr_lines()
+capture mata: mata drop _dwpr_report()
 
 mata:
 
