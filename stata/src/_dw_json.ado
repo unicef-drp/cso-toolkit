@@ -1,4 +1,5 @@
-*! version 1.2 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.3 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! v1.3: under() lists the keys of an object.
 *! v1.2: an array's value is its number of elements, so a caller can walk it.
 *! v1.1: a string value holding a backquote no longer stops the reader.
 *! Author: João Pedro Azevedo
@@ -18,14 +19,15 @@
 * JSON, is not UTF-8, or starts with a byte-order mark reads as invalid, as
 * Python's json.load() with encoding "utf-8" rejects it.
 *
-*   _dw_json using <file> , keys(<key> [<key> ...])
+*   _dw_json using <file> , [keys(<key> [<key> ...]) under(<key>)]
 *
 * Returns r(ok) (1 when the file parsed), r(top) (the type of the document)
 * and, for the i-th requested key, r(t<i>) (its type: string, number, true,
 * false, null, object, array; empty when absent) and r(v<i>) (a string's
 * decoded value, a number's text, true or false, an array's number of
 * elements; empty otherwise).
-* r(nkeys) is the number of keys requested.
+* r(nkeys) is the number of keys requested. under() names an object: r(under)
+* lists the names in it, in byte order.
 *
 * The Mata functions below are private to this file (Mata defined in an
 * ado-file is local to it), so other commands read JSON through
@@ -36,12 +38,13 @@
 cap program drop _dw_json
 program define _dw_json, rclass
     version 16
-    syntax using/ , Keys(string)
+    syntax using/ [, Keys(string) UNDER(string)]
 
     confirm file `"`using'"'
     * Mata leaves the results in locals (__ok, __top, __n, __t<i>, __v<i>):
     * r() set from Mata would be replaced when this rclass program returns.
-    mata: _dw_json_publish(st_local("using"), tokens(st_local("keys")))
+    mata: _dw_json_publish(st_local("using"), tokens(st_local("keys")), st_local("under"))
+    if "`under'" != "" return local under `"`macval(__under)'"'
     return scalar ok = `__ok'
     return local top "`__top'"
     return scalar nkeys = `__n'
@@ -53,6 +56,7 @@ program define _dw_json, rclass
 end
 
 capture mata: mata drop _dw_json_publish()
+capture mata: mata drop _dw_json_inner()
 capture mata: mata drop _dw_json_read()
 capture mata: mata drop _dw_json_parse()
 capture mata: mata drop _dw_json_value()
@@ -252,10 +256,25 @@ transmorphic _dw_json_read(string scalar path)
     return(_dw_json_parse(buf))
 }
 
-void _dw_json_publish(string scalar path, string rowvector keys)
+/* 1 when rest, a path below under, goes through an object or an array. */
+real scalar _dw_json_inner(transmorphic A, string scalar under, string scalar rest)
+{
+    real scalar i
+    string scalar c
+    for (i = 2; i <= strlen(rest); i++) {
+        c = substr(rest, i, 1)
+        if (c != "." & c != "[") continue
+        if (anyof(("object", "array"), asarray(A, under + "." + substr(rest, 1, i - 1))[1])) return(1)
+    }
+    return(0)
+}
+
+void _dw_json_publish(string scalar path, string rowvector keys, string scalar under)
 {
     transmorphic A
     string rowvector tv
+    string colvector all
+    string scalar rest, out
     real scalar k, ok
     A = _dw_json_read(path)
     tv = asarray(A, "")
@@ -268,6 +287,17 @@ void _dw_json_publish(string scalar path, string rowvector keys)
         st_local("__t" + strofreal(k), tv[1])
         st_local("__v" + strofreal(k), tv[2])
     }
+    if (under == "" | !ok) return
+    /* A key of the object, not of something inside one of its values. */
+    all = sort(asarray_keys(A), 1)
+    out = ""
+    for (k = 1; k <= rows(all); k++) {
+        if (substr(all[k], 1, strlen(under) + 1) != under + ".") continue
+        rest = substr(all[k], strlen(under) + 2, .)
+        if (_dw_json_inner(A, under, rest)) continue
+        out = out + (out == "" ? "" : " ") + char(34) + rest + char(34)
+    }
+    st_local("__under", out)
 }
 
 end

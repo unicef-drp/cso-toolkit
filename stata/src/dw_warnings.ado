@@ -18,11 +18,17 @@ program define   dw_warnings, rclass
     local fields code level function mode user language toolkit_version at message why fix path sha256 fetched_at fetched_by fetched_with
     local nw 0
     local nn 0
+    local ns 0
     forvalues i = `=`from' + 1'/`n' {
         if "${DW_WARN`i'_level}" == "note" {
             local ++nn
             local at "note`nn'"
             local ncodes "`ncodes' ${DW_WARN`i'_code}"
+        }
+        else if "${DW_WARN`i'_level}" == "stop" {
+            local ++ns
+            local at "stop`ns'"
+            local scodes "`scodes' ${DW_WARN`i'_code}"
         }
         else {
             local ++nw
@@ -34,7 +40,7 @@ program define   dw_warnings, rclass
         }
         noi di as text `"{phang}${DW_WARN`i'_at}  ${DW_WARN`i'_level}  ${DW_WARN`i'_code}  ${DW_WARN`i'_function}: ${DW_WARN`i'_message}{p_end}"'
     }
-    if `nw' + `nn' == 0 noi di as text "{phang}No warning or note with a code.{p_end}"
+    if `nw' + `nn' + `ns' == 0 noi di as text "{phang}No warning or note with a code.{p_end}"
     if "`clear'" != "" {
         forvalues i = 1/`n' {
             foreach k of local fields {
@@ -43,8 +49,10 @@ program define   dw_warnings, rclass
         }
         global DW_WARN_N
     }
+    return local stop_codes = strtrim("`scodes'")
     return local note_codes = strtrim("`ncodes'")
     return local warning_codes = strtrim("`wcodes'")
+    return scalar n_stops = `ns'
     return scalar n_notes = `nn'
     return scalar n_warnings = `nw'
 end

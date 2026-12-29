@@ -1460,6 +1460,113 @@ def api_cached_read(cid: str) -> None:
         plain()
 
 
+def _fetch_stub(bodies: dict):
+    """Replace the HTTP call of dw_api by one that returns bodies[url]."""
+    from types import SimpleNamespace
+    from unittest import mock
+    from cso_toolkit import dw_api
+    calls = []
+
+    def call(method, url, **kw):
+        calls.append(url)
+        return SimpleNamespace(content=bodies[url], headers={}, url=url)
+    return mock.patch.object(dw_api, "_http_call", call), calls
+
+
+def fetch_frozen(cid: str) -> None:
+    """A frozen copy against its record and the call (#307, #607): see the case's notes."""
+    d = _fresh(cid)
+    src = str(d / "src.csv").replace("\\", "/")
+    Path(src).write_bytes(b"id,v\n004,1.0\n005,2.5\n")
+    body = b"id,v\n004,1\n005,2.5\n"
+    a, b = "https://x.org/a.csv", "https://x.org/b.csv"
+
+    def put(api, key, meta, text=body):
+        f = d / "_apis" / api / f"{key}.csv"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(text)
+        Path(f"{f}.provenance.json").write_text(json.dumps(
+            {"sha256": hashlib.sha256(body).hexdigest(), "metadata": meta}), encoding="utf-8")
+
+    def step(*args, **kw):
+        m.dw_warnings(clear=True)
+        stopped = False
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            try:
+                m.dw_api_fetch(*args, **kw)
+            except Exception:  # noqa: BLE001
+                stopped = True
+        got = list(m.dw_warnings(clear=True)["code"])
+        return got[-1] if got else "refused" if stopped else "silent"
+
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        res = {"first": step("csv", "live", url=src), "again": step("csv", "live", url=src)}
+        put("csv", "c", {"request": {"url": a}})
+        res["other_url"] = step("csv", "c", url=b)
+        res["ignored"] = step("csv", "c", url=b, ignore_args="url")
+        res["nothing_asked"] = step("csv", "c")
+        put("csv", "s", {"request": {"url": a + "?api_key=<redacted>&y=1"}})
+        res["new_secret"] = step("csv", "s", url=a + "?api_key=other&y=1")
+        put("github_raw", "g", {"request": {"owner_repo": "o/r", "path": "a.csv", "ref": "v1"}})
+        res["default_ref"] = step("github_raw", "g", owner_repo="o/r", path="a.csv")
+        put("csv", "o", {"fetch_args": f"url={a}"})
+        res["old_text_same"] = step("csv", "o", url=a)
+        res["old_text_other"] = step("csv", "o", url=b)
+        put("csv", "o", {"fetch_args": {"url": a}})
+        res["old_object_same"] = step("csv", "o", url=a)
+        put("csv", "n", {"api": "csv"})
+        res["no_arguments"] = step("csv", "n", url=a)
+        put("csv", "e", {"request": {"url": a}}, body.replace(b"\n", b"\r\n"))
+        res["line_endings"] = step("csv", "e", url=a)
+        put("csv", "e", {"request": {"url": a}}, body.replace(b"2.5", b"9.5"))
+        res["edited"] = step("csv", "e", url=a)
+        state.configure(dw_apis_allowed=None)
+        res["no_flag"] = step("csv", "absent", url=a)
+        state.configure(dw_mode="producr", dw_apis_allowed=True)
+        res["unknown_mode"] = step("csv", "absent", url=a)
+        meta = json.loads((d / "_apis" / "csv" / "live.csv.provenance.json").read_text(encoding="utf-8"))["metadata"]
+        out_json({**res, "record_keys": sorted(meta), "request_is_url": meta["request"] == {"url": src},
+                  "request_hash": meta["request_sha256"] == hashlib.sha256(f"url\t{src}\n".encode()).hexdigest()}, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
+def fetch_text_copy(cid: str) -> None:
+    """Text answers, kept as they were sent (#307)."""
+    d = _fresh(cid)
+    raw = "https://raw.githubusercontent.com/o/r/main/a.md"
+    sent = {"https://x.org/a.txt": "caf\u00e9 one\r\ntwo\n".encode("utf-8"),
+            "https://x.org/a.json": b'{"a": [1.5, 2], "b": null, "c": {"x": "004"}}\n', raw: b"# T\n\nline\n"}
+    patch, calls = _fetch_stub(sent)
+
+    def three():
+        return (m.dw_api_fetch("http", "h", url="https://x.org/a.txt"),
+                m.dw_api_fetch("json_get", "j", url="https://x.org/a.json"),
+                m.dw_api_fetch("github_raw", "g", owner_repo="o/r", path="a.md"))
+
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        with patch, warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            first = three()
+            n = len(calls)
+            again = three() == first and len(calls) == n
+        files = {str(f.relative_to(d / "_apis")).replace("\\", "/"): f.read_bytes()
+                 for f in sorted((d / "_apis").rglob("*.*")) if not f.name.endswith(".provenance.json")}
+        h, j, g = first
+        out_json({"files": sorted(files), "bytes_as_sent": sorted(files.values()) == sorted(sent.values()),
+                  "json_x": j["c"]["x"], "json_a": j["a"], "http": h, "github_raw": g, "same_again": again}, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
 def warning_codes(cid: str) -> None:
     """Warnings with a code (#602): see the case's notes."""
     import warnings
@@ -2664,6 +2771,8 @@ CASES = {
     "collab_out_of_band": collab_out_of_band,
     "recorded_identity": recorded_identity,
     "warning_codes": warning_codes,
+    "fetch_frozen": fetch_frozen,
+    "fetch_text_copy": fetch_text_copy,
     "stage_lifecycle": stage_lifecycle,
     "stage_canonical_target": stage_canonical_target,
     "file_sha256": file_sha256,

@@ -1,0 +1,41 @@
+{
+  "id": "fetch_text_copy",
+  "title": "dw_api_fetch keeps a text answer as it was sent (.json, .txt), and reads the copy to the same values in R and Python",
+  "surface": [
+    "dw_api_fetch"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "files": [
+      "github_raw/g.txt",
+      "http/h.txt",
+      "json_get/j.json"
+    ],
+    "bytes_as_sent": true,
+    "json_x": "004",
+    "json_a": [
+      1.5,
+      2
+    ],
+    "http": "caf\u00e9 one\r\ntwo\n",
+    "github_raw": [
+      "# T",
+      "",
+      "line"
+    ],
+    "same_again": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "notes": "The HTTP call is replaced by one that returns fixed text (#307). same_again: a second call reads the copy to the same values, without a call.",
+  "gaps": {
+    "stata": {
+      "issue": "#307",
+      "reason": "Stata keeps one table in memory and has no form for a JSON document or free text: dw_api_fetch stops on such a copy and says to read it in R or Python."
+    }
+  },
+  "divergences": {}
+}

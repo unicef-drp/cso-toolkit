@@ -1,7 +1,7 @@
 *! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
-* _dw_warn -- show and keep a warning, or a note, that carries a code (#602).
+* _dw_warn -- show and keep a warning, a note or a stop that carries a code (#602).
 *
 * Internal. R's .dw_warn() and Python's _warn(). The codes are listed in
 * conformance/warning_codes.json; conformance/tests/test_warning_codes.py
@@ -11,6 +11,8 @@
 *
 * path() is the file the finding is about: its SHA-256, and when, by whom and
 * with which language it was fetched, are read from its record.
+*
+* A code of the level stop is kept too, and then stops with error 459.
 *
 * Shown at once, whatever $dw_verbose is. Kept in the globals $DW_WARN_N and
 * $DW_WARN<#>_<field>, which -dw_warnings- returns. When $CSO_RUN_DIR (or the
@@ -26,8 +28,12 @@ program define   _dw_warn
     }
 
     * code: level in a producer's session, in a reviewer's, about a file
-    local FETCH_NEW       "note    warning 1"
-    local FETCH_NO_RECORD "warning warning 1"
+    local FETCH_COPY_CHANGED         "stop    stop    1"
+    local FETCH_NEW                  "note    warning 1"
+    local FETCH_NO_RECORD            "warning warning 1"
+    local FETCH_OLD_FORMAT           "note    warning 1"
+    local FETCH_REQUEST_DIFFERS      "stop    stop    1"
+    local FETCH_REQUEST_NOT_COMPARED "note    warning 1"
     if `"``code''"' == "" {
         noi di as error "{phang}[cso_toolkit.`fn'] Unknown warning code `code'.{p_end}"
         exit 198
@@ -52,6 +58,10 @@ program define   _dw_warn
             if `"`fetched_at'"' == "" local fetched_at `"`r(written_at)'"'
             local fetched_by `"`r(user)'"'
             local fetched_with "`r(written_with_language)'"
+            * A copy converted to an open format was fetched by whoever wrote
+            * the old one.
+            quietly _dw_json using `"`path'.provenance.json"', keys(metadata.converted_from.user)
+            if `"`r(v1)'"' != "" local fetched_by `"`r(v1)'"'
         }
         capture quietly _dw_sha256 using `"`path'"'
         if !_rc local sha256 "`r(sha256)'"
@@ -79,6 +89,7 @@ program define   _dw_warn
     if `"`known'"' != "" noi di as `as' `"{phang}  Fetched: `=strtrim(`"`known'"')'{p_end}"'
     noi di as `as' `"{phang}  Why: `why'{p_end}"'
     noi di as `as' `"{phang}  Fix: `fix'{p_end}"'
+    if "`level'" == "stop" exit 459
 end
 
 version 16

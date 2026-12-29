@@ -117,6 +117,7 @@ program define   dw_save, rclass
     local 0 `"`zero'"'
     syntax , FILEname(string) Path(string) IDvars(string) ///
         [ METAdata(string asis)              ///
+          METAFile(string)                   ///
           INPuts(string asis)                ///
           TItle(string asis)                 ///
           PROducer(string asis)              ///
@@ -429,12 +430,22 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 7. Save
     *----------------------------------------------------------
-    if "`fmt'" == "dta" quietly save `"`fullpath'"', replace
+    * The record goes first, then the file takes its final name (#607): the
+    * file is written to a temporary one, hashed there, and copied over the
+    * final one once the record is in place. Cut short, the save leaves a
+    * record that does not match the file, which every check reports, and never
+    * a file without a record. Without a record there is nothing to order.
+    local target `"`fullpath'"'
+    if "`nosidecar'" == "" {
+        tempfile target before
+        capture erase `"`target'"'
+    }
+    if "`fmt'" == "dta" quietly save `"`target'"', replace
     else {
         local wopts = cond(substr("`fmt'", 1, 3) == "tsv", "tab", "") + cond(strpos("`fmt'", ".gz"), " gzip", "")
-        _dw_csv_write using `"`fullpath'"', `wopts'
+        _dw_csv_write using `"`target'"', `wopts'
     }
-    if `verbose' noi di as txt `"{pstd}dw_save: wrote `n_rows' x `n_cols' to `fullpath'{p_end}"'
+    if "`nosidecar'" != "" & `verbose' noi di as txt `"{pstd}dw_save: wrote `n_rows' x `n_cols' to `fullpath'{p_end}"'
 
     *----------------------------------------------------------
     * 8. Provenance sidecar (unless suppressed)
@@ -450,7 +461,7 @@ program define   dw_save, rclass
             * Antivirus or a sync client can hold a file just written: try
             * the hash again, four times in all, half a second apart.
             forvalues try = 1/4 {
-                capture quietly _dw_sha256 using `"`ospath'"'
+                capture quietly _dw_sha256 using `"`target'"'
                 local hrc = _rc
                 local sha ""
                 if `hrc' == 0 local sha "`r(sha256)'"
@@ -490,8 +501,10 @@ program define   dw_save, rclass
             local isid_json `"`isid_json'"`v'""'
         }
 
+        capture copy `"`sidecarpath'"' `"`before'"', replace
+        local had = (_rc == 0)
         tempname fh
-        file open `fh' using `"`sidecarpath'"', write text replace
+        quietly file open `fh' using `"`sidecarpath'"', write text replace
 
         file write `fh' "{" _n
         file write `fh' `"  "format": "dw_save.provenance/1","' _n
@@ -592,11 +605,33 @@ program define   dw_save, rclass
             }
             file write `fh' `"    "inputs": [`recs'],"' _n
         }
+        * The part of the record a command of the toolkit writes itself.
+        if `"`metafile'"' != "" {
+            tempname fm
+            file open `fm' using `"`metafile'"', read text
+            file read `fm' line
+            while !r(eof) {
+                file write `fh' `"    `macval(line)',"' _n
+                file read `fm' line
+            }
+            file close `fm'
+        }
         file write `fh' `"    "_end": "true""' _n
         file write `fh' "  }" _n
         file write `fh' "}" _n
         file close `fh'
 
+        capture copy `"`target'"' `"`fullpath'"', replace
+        if _rc {
+            local rc = _rc
+            if `had' capture copy `"`before'"' `"`sidecarpath'"', replace
+            else capture erase `"`sidecarpath'"'
+            noi di as error `"{phang}[cso_toolkit.dw_save] Could not write `fullpath' (r(`rc')).{p_end}"'
+            noi di as error "{phang}  Fix: make sure the file is not open in another program (Excel locks .xlsx and .csv files), then run it again.{p_end}"
+            error `rc'
+        }
+        if "`fmt'" == "dta" global S_FN `"`fullpath'"'
+        if `verbose' noi di as txt `"{pstd}dw_save: wrote `n_rows' x `n_cols' to `fullpath'{p_end}"'
         if `verbose' noi di as txt `"{pstd}dw_save: wrote provenance sidecar -> `sidecarpath'{p_end}"'
 
         * The new file could not be hashed (decision 16,

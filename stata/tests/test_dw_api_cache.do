@@ -120,7 +120,7 @@ _log_has "`lf'" "[cso_toolkit.dw_pop] Unexpected wbstats response shape"
 assert r(found) == "1"
 _run "`lf'" dw_pop, fetchkey(absent)
 assert r(rc) == 459
-_log_has "`lf'" "Reason: cache missing at"
+_log_has "`lf'" "Reason: no frozen copy at"
 assert r(found) == "1"
 * ERR-03. dw_pop: cachekey() stops with 198 and names fetchkey()
 _run "`lf'" dw_pop, cachekey(kids)

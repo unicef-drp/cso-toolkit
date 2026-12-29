@@ -148,6 +148,18 @@ md_report <- function(p) {
 	     summaries = sums)
 }
 
+# Replace the HTTP call of dw_api by one that returns bodies[[url]], until the
+# calling case ends; $n counts the calls.
+fetch_stub <- function(bodies, env = parent.frame()) {
+	calls <- new.env()
+	calls$n <- 0L
+	testthat::local_mocked_bindings(
+		.dw_http_call = function(method, url, ...) { calls$n <- calls$n + 1L; url },
+		.dw_http_text = function(resp) bodies[[resp]],
+		.package = "csotoolkit", .env = env)
+	calls
+}
+
 cases <- list(
 	api_inventory = function(id) {
 		d <- .cert_fresh(id)
@@ -2496,6 +2508,93 @@ cases <- list(
 		              missing_refused = missing$refused, missing_envelope = missing$envelope,
 		              wrong_ext_refused = wrong_ext$refused,
 		              unset_root_refused = unset$refused, unset_root_envelope = unset$envelope), id)
+	},
+
+	# A frozen copy against its record and the call (#307, #607): see the
+	# case's notes.
+	fetch_frozen = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		src <- file.path(d, "src.csv")
+		writeBin(charToRaw("id,v\n004,1.0\n005,2.5\n"), src)
+		body <- "id,v\n004,1\n005,2.5\n"
+		a <- "https://x.org/a.csv"; b <- "https://x.org/b.csv"
+		put <- function(api, key, meta, text = body) {
+			f <- file.path(d, "_apis", api, paste0(key, ".csv"))
+			dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(text), f)
+			jsonlite::write_json(list(sha256 = digest::digest(body, "sha256", serialize = FALSE), metadata = meta),
+			                     paste0(f, ".provenance.json"), auto_unbox = TRUE)
+		}
+		step <- function(...) {
+			dw_warnings(clear = TRUE)
+			stopped <- tryCatch({suppressWarnings(suppressMessages(dw_api_fetch(...))); FALSE}, error = function(e) TRUE)
+			got <- dw_warnings(clear = TRUE)$code
+			if (length(got)) got[length(got)] else if (stopped) "refused" else "silent"
+		}
+		plain()
+		on.exit({set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		res <- list()
+		res$first <- step("csv", "live", url = src)
+		res$again <- step("csv", "live", url = src)
+		put("csv", "c", list(request = list(url = a)))
+		res$other_url <- step("csv", "c", url = b)
+		res$ignored <- step("csv", "c", url = b, ignore_args = "url")
+		res$nothing_asked <- step("csv", "c")
+		put("csv", "s", list(request = list(url = paste0(a, "?api_key=<redacted>&y=1"))))
+		res$new_secret <- step("csv", "s", url = paste0(a, "?api_key=other&y=1"))
+		put("github_raw", "g", list(request = list(owner_repo = "o/r", path = "a.csv", ref = "v1")))
+		res$default_ref <- step("github_raw", "g", owner_repo = "o/r", path = "a.csv")
+		put("csv", "o", list(fetch_args = paste0("url=", a)))
+		res$old_text_same <- step("csv", "o", url = a)
+		res$old_text_other <- step("csv", "o", url = b)
+		put("csv", "o", list(fetch_args = list(url = a)))
+		res$old_object_same <- step("csv", "o", url = a)
+		put("csv", "n", list(api = "csv"))
+		res$no_arguments <- step("csv", "n", url = a)
+		put("csv", "e", list(request = list(url = a)), gsub("\n", "\r\n", body, fixed = TRUE))
+		res$line_endings <- step("csv", "e", url = a)
+		put("csv", "e", list(request = list(url = a)), sub("2.5", "9.5", body, fixed = TRUE))
+		res$edited <- step("csv", "e", url = a)
+		set_state(dw_apis_allowed = NULL)
+		res$no_flag <- step("csv", "absent", url = a)
+		set_state(dw_mode = "producr", dw_apis_allowed = TRUE)
+		res$unknown_mode <- step("csv", "absent", url = a)
+		meta <- jsonlite::read_json(file.path(d, "_apis", "csv", "live.csv.provenance.json"))$metadata
+		out_json(c(res, list(
+			record_keys = I(sort(names(meta), method = "radix")),
+			request_is_url = identical(meta$request, list(url = src)),
+			request_hash = identical(meta$request_sha256,
+			                         digest::digest(enc2utf8(paste0("url\t", src, "\n")), "sha256", serialize = FALSE)))), id)
+	},
+
+	# Text answers, kept as they were sent (#307).
+	fetch_text_copy = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		sent <- c("https://x.org/a.txt" = "caf\u00e9 one\r\ntwo\n",
+		          "https://x.org/a.json" = '{"a": [1.5, 2], "b": null, "c": {"x": "004"}}\n',
+		          "https://raw.githubusercontent.com/o/r/main/a.md" = "# T\n\nline\n")
+		calls <- fetch_stub(sent)
+		plain()
+		on.exit({dw_warnings(clear = TRUE); set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		three <- function() suppressMessages(suppressWarnings(list(
+			dw_api_fetch("http", "h", url = "https://x.org/a.txt"),
+			dw_api_fetch("json_get", "j", url = "https://x.org/a.json"),
+			dw_api_fetch("github_raw", "g", owner_repo = "o/r", path = "a.md"))))
+		first <- three()
+		n <- calls$n
+		again <- identical(three(), first) && calls$n == n
+		files <- list.files(file.path(d, "_apis"), recursive = TRUE)
+		files <- sort(files[!grepl("\\.provenance\\.json$", files)], method = "radix")
+		bytes <- lapply(file.path(d, "_apis", files), function(f) readBin(f, "raw", 1000))
+		want <- lapply(unname(sent)[c(3, 1, 2)], function(s) charToRaw(enc2utf8(s)))
+		out_json(list(files = I(files), bytes_as_sent = identical(bytes, want), json_x = first[[2]]$c$x,
+		              json_a = I(first[[2]]$a), http = first[[1]], github_raw = I(first[[3]]), same_again = again), id)
 	},
 
 	# Warnings with a code (#602): see the case's notes.

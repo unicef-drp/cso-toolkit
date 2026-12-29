@@ -2245,6 +2245,93 @@ program define case_api_cached_read
     _cert_json, id(`id') body(`"{"rows": `rows', "columns": [`cols'], "value": [`vals'], `r(s)'}"')
 end
 
+* A frozen copy against its record and the call (#307, #607): see the case's
+* notes. <meta> is JSON with ' for a double quote.
+program define _cert_frozen_put
+    args api key meta text
+    local f "$teamsRawData/_apis/`api'/`key'.csv"
+    local body "id,v|004,1|005,2.5|"
+    _cert_mkdirs "$teamsRawData/_apis/`api'"
+    mata: _cert_put(st_local("f"), subinstr(st_local("body"), "|", char(10)))
+    quietly _dw_sha256 using "`f'"
+    local sha "`r(sha256)'"
+    if "`text'" == "crlf" mata: _cert_put(st_local("f"), subinstr(st_local("body"), "|", char(13) + char(10)))
+    if "`text'" == "edited" mata: _cert_put(st_local("f"), subinstr(subinstr(st_local("body"), "2.5", "9.5"), "|", char(10)))
+    mata: _cert_put(st_local("f") + ".provenance.json", subinstr("{'sha256': '`sha'', 'metadata': {" + st_local("meta") + "}}", "'", char(34)))
+end
+program define _cert_frozen_step
+    gettoken name 0 : 0
+    quietly dw_warnings, clear
+    capture noisily dw_api_fetch `0'
+    local rc = _rc
+    local got = cond(`rc', "refused", "silent")
+    if 0$DW_WARN_N > 0 local got "${DW_WARN${DW_WARN_N}_code}"
+    global CERT_FROZEN `"$CERT_FROZEN"`name'": "`got'", "'
+end
+program define case_fetch_frozen
+    local id fetch_frozen
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    global CERT_FROZEN ""
+    local src "`d'/src.csv"
+    mata: _cert_put("`src'", subinstr("id,v|004,1.0|005,2.5|", "|", char(10)))
+    local a "https://x.org/a.csv"
+    local b "https://x.org/b.csv"
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    global dw_mode "producer"
+    global dw_apis_allowed "true"
+    _cert_frozen_step first csv, fetchkey(live) url("`src'")
+    _cert_frozen_step again csv, fetchkey(live) url("`src'")
+    _cert_frozen_put csv c "'request': {'url': '`a''}"
+    _cert_frozen_step other_url csv, fetchkey(c) url("`b'")
+    _cert_frozen_step ignored csv, fetchkey(c) url("`b'") ignoreargs(url)
+    _cert_frozen_step nothing_asked csv, fetchkey(c)
+    _cert_frozen_put csv s "'request': {'url': '`a'?api_key=<redacted>&y=1'}"
+    _cert_frozen_step new_secret csv, fetchkey(s) url("`a'?api_key=other&y=1")
+    _cert_frozen_put github_raw g "'request': {'owner_repo': 'o/r', 'path': 'a.csv', 'ref': 'v1'}"
+    _cert_frozen_step default_ref github_raw, fetchkey(g) ownerrepo(o/r) path(a.csv)
+    _cert_frozen_put csv o "'fetch_args': 'url=`a''"
+    _cert_frozen_step old_text_same csv, fetchkey(o) url("`a'")
+    _cert_frozen_step old_text_other csv, fetchkey(o) url("`b'")
+    _cert_frozen_put csv o "'fetch_args': {'url': '`a''}"
+    _cert_frozen_step old_object_same csv, fetchkey(o) url("`a'")
+    _cert_frozen_put csv n "'api': 'csv'"
+    _cert_frozen_step no_arguments csv, fetchkey(n) url("`a'")
+    _cert_frozen_put csv e "'request': {'url': '`a''}" crlf
+    _cert_frozen_step line_endings csv, fetchkey(e) url("`a'")
+    _cert_frozen_put csv e "'request': {'url': '`a''}" edited
+    _cert_frozen_step edited csv, fetchkey(e) url("`a'")
+    global dw_apis_allowed ""
+    _cert_frozen_step no_flag csv, fetchkey(absent) url("`a'")
+    global dw_mode "producr"
+    global dw_apis_allowed "true"
+    _cert_frozen_step unknown_mode csv, fetchkey(absent) url("`a'")
+    quietly _dw_json using "`d'/_apis/csv/live.csv.provenance.json", keys(metadata.request.url metadata.request_sha256) under(metadata)
+    local same = `"`r(v1)'"' == `"`src'"'
+    local sha "`r(v2)'"
+    * _end is how dw_save closes the block.
+    local keys `"`r(under)'"'
+    local out _end
+    local keys : list keys - out
+    local kj ""
+    foreach k of local keys {
+        local kj `"`kj', "`k'""'
+    }
+    local kj = substr(`"`kj'"', 3, .)
+    mata: _cert_put("`d'/request.txt", "url" + char(9) + st_local("src") + char(10))
+    quietly _dw_sha256 using "`d'/request.txt"
+    local hash = "`r(sha256)'" == "`sha'"
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
+    _cert_flags request_is_url `same' request_hash `hash'
+    local flags `"`r(s)'"'
+    _cert_json, id(`id') body(`"{$CERT_FROZEN"record_keys": [`kj'], `flags'}"')
+    global CERT_FROZEN ""
+end
+
 * Warnings with a code (#602): see the case's notes.
 program define case_warning_codes
     local id warning_codes
