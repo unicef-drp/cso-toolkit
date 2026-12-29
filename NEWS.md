@@ -6,6 +6,32 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fixed
+
+- **`dw_download_raw()` and `dw_download_files()` keep a gzip file of
+  several members** (R, Python, Stata; #620). A gzip file may be several
+  compressed parts, one after the other; the United Nations publishes
+  the World Population Prospects 2024 files that way. The check of a
+  downloaded gzip file compared the bytes it read with the size in the
+  file's last four bytes, which is the size of the last part only. So a
+  complete file of several parts was refused with "the gzip file cannot
+  be read to its end". Such a file now passes when it reads to its end,
+  and a file cut short is still refused, whatever its number of parts:
+  - Python and Stata (Java) read every part and check the checksum and
+    the size each one gives, and stop when the file ends before a part
+    does. The comparison with the last four bytes is gone.
+  - R's `gzfile()` reads a file cut short without complaint, so R keeps
+    the comparison for a file of one part and, for a file of several,
+    checks that the file's last eight bytes are the checksum and the
+    size of the last bytes read.
+  - One limit stays, in the three languages: a file cut exactly where
+    one part ends and the next begins is a whole gzip file, and only the
+    size or the checksum the server gives can show that it is short.
+    Both are checked first, when the server gives them.
+  - Parity case `download_raw` has two more steps (a file of two parts,
+    and the same cut short), with two fixtures. Nothing changes for a
+    file that passed before.
+
 ## v0.20.1 (2026-12-28)
 
 A patch for R's `dw_api_fetch()`. A call that named a ref,
