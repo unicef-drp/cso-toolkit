@@ -284,7 +284,7 @@ References: [R](docs/dw_io_reference.md) · [Python](docs/dw_io_python_reference
 indicators or one indicator, the same way at each level, in RStudio or
 unattended. It logs and compares the outputs the plan names and gives a
 verdict per sector or domain and for the run. It is new: DW-Production
-adopts it after a pilot (#462). Stata has its own `dw_run`, which reads
+adopted it in December 2026, after a pilot (#462). Stata has its own `dw_run`, which reads
 the same plan and runs do-files; `help dw_run` lists what differs from R.
 The template plan is
 [`templates/metadata/run_plan.yml`](templates/metadata/run_plan.yml); the
