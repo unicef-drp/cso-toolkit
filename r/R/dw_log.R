@@ -712,7 +712,8 @@ dw_log_compare <- function(current, reference, by, ..., numeric_value_cols = NUL
 	# are not one file, #111).
 	ref_in <- reference
 	if (is.data.frame(cur_in) && is.character(reference) && length(reference) == 1) {
-		ref_in <- tryCatch(dw_use(reference, verbose = v, debug = d), error = function(e) reference)
+		ref_in <- tryCatch(.dw_expecting(c("FILE_NOT_FOUND", "FORMAT_NOT_SUPPORTED"), dw_use(reference, verbose = v, debug = d)),
+		                   error = function(e) reference)
 	}
 	.dw_dbg("dw_log_compare", "current ", if (is.data.frame(cur_in)) "in memory" else "left to dw_compare()",
 	        " | reference ", if (is.data.frame(ref_in)) "in memory" else "left to dw_compare()",

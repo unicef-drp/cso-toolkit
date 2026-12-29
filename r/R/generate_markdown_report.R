@@ -165,10 +165,10 @@ dw_generate_markdown_report <- function(csv_file_path, country_column, year_colu
   .dw_dbg("dw_generate_markdown_report", "csv_file_path=", csv_file_path, " output_path=", if (is.null(output_path)) "<cwd>" else output_path, d = d)
 
   if (!file.exists(csv_file_path)) {
-    stop(sprintf(
+    .dw_stop("FILE_NOT_FOUND", sprintf(
       "[cso_toolkit.dw_generate_markdown_report] Input CSV not found: %s\n  Fix: confirm the path; relative paths are resolved against the current working directory (%s).",
       csv_file_path, getwd()
-    ), call. = FALSE)
+    ), path = csv_file_path)
   }
 
   .dw_report_refresh_ok("dw_generate_markdown_report", refresh)

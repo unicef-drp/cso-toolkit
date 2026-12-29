@@ -71,24 +71,24 @@ assert r(N) == 1 & value[1] == 9 & `"`r(path)'"' == "`d'/sandbox/_apis/wb/pop.cs
 global dw_mode "reviewer"
 _run "`lf'" dw_api_fetch wb, fetchkey(absent)
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_api] Reviewer mode forbids live API calls."
+_log_has "`lf'" "[cso_toolkit.dw_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls."
 assert r(found) == "1"
-_log_has "`lf'" "Reason: no frozen copy at"
+_log_has "`lf'" "Why: no frozen copy at"
 assert r(found) == "1"
 _run "`lf'" dw_api_fetch wb, fetchkey(pop) overwrite
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_api_fetch] A reviewer session does not replace a frozen fetch."
+_log_has "`lf'" "[cso_toolkit.dw_api_fetch] WRITE_NOT_ALLOWED: A reviewer session does not replace a frozen fetch."
 assert r(found) == "1"
 * No mode and no dw_apis_allowed: the cache is there, and overwrite would need a producer.
 global dw_mode ""
 _run "`lf'" dw_api_fetch wb, fetchkey(pop) overwrite
 assert r(rc) == 459
-_log_has "`lf'" "Reason: overwrite requested; the frozen copy at"
+_log_has "`lf'" "Why: overwrite requested; the frozen copy at"
 assert r(found) == "1"
 * ERR-01b. dw_api_fetch: cachekey() and refresh stop with 198 and give the new name
 _run "`lf'" dw_api_fetch wb, cachekey(pop)
 assert r(rc) == 198
-_log_has "`lf'" "[cso_toolkit.dw_api_fetch] The option cachekey() was renamed fetchkey() in v0.21.0."
+_log_has "`lf'" "[cso_toolkit.dw_api_fetch] ARGUMENT_RENAMED: The option cachekey() was renamed fetchkey() in v0.21.0."
 assert r(found) == "1"
 _run "`lf'" dw_api_fetch wb, fetchkey(pop) refresh
 assert r(rc) == 198
@@ -209,7 +209,7 @@ local u "https://raw.githubusercontent.com/unicef-drp/repo/main/t.csv"
 * An empty allowlist reads no URL.
 _run "`lf'" dw_use, filename("`u'")
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_use] URL not in the dw_url_allowlist global"
+_log_has "`lf'" "[cso_toolkit.dw_use] NETWORK_NOT_ALLOWED: URL not in the dw_url_allowlist global"
 assert r(found) == "1"
 * DET-04. the default allowlist is set, and a frozen copy of an allowed URL is read in either mode
 dw_default_unicef_allowlist, set
@@ -230,7 +230,7 @@ assert _N == 2
 global dw_frozen_root "`d'/elsewhere"
 _run "`lf'" dw_use, filename("`u'")
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching from the network."
+_log_has "`lf'" "[cso_toolkit.dw_use:remote] NETWORK_NOT_ALLOWED: Reviewer mode forbids fetching from the network."
 assert r(found) == "1"
 _log_has "`lf'" "Missing frozen copy:"
 assert r(found) == "1"
@@ -280,7 +280,7 @@ assert r(found) == "1"
 foreach u in "https://`rr'/main/README.md" "https://`rr'/main/country_region.csv.bak" "https://raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB-fork/main/country_region.csv" "https://raw.githubusercontent.com/other-org/Country-and-Region-Metadata-API-DB/main/country_region.csv" {
     _run "`lf'" dw_use, filename("`u'")
     assert r(rc) == 459
-    _log_has "`lf'" "[cso_toolkit.dw_use] URL not in the dw_url_allowlist global"
+    _log_has "`lf'" "[cso_toolkit.dw_use] NETWORK_NOT_ALLOWED: URL not in the dw_url_allowlist global"
     assert r(found) == "1"
     _log_has "`lf'" "read with dw_groupings"
     assert r(found) == "0"

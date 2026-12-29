@@ -67,11 +67,11 @@ program define   dw_fetch_inputs, rclass
     if `"`local_rel'`teams_rel'`z_rel'"' == "" {
         local m ""
         if `"`pattern'"' != "" local m `" matching '`pattern''"'
-        noi di as error `"{phang}[cso_toolkit.dw_fetch_inputs] No input files`m' were found locally or in the deposit.{p_end}"'
-        noi di as error `"{phang}  Local: `root'  Teams: `wt'  Z: `wz'{p_end}"'
-        if `"`tdir'`zdir'"' == "" noi di as error "{phang}  Fix: deposit the input files in the Teams folder (same relative layout as the local folder); the deposit is not reachable either, so also run the consumer profile, sync Teams, or connect to Z:.{p_end}"
-        else noi di as error "{phang}  Fix: deposit the input files in the Teams folder above (same relative layout as the local folder) and rerun.{p_end}"
-        error 601
+        local fix "deposit the input files in the Teams folder above (same relative layout as the local folder) and rerun."
+        if `"`tdir'`zdir'"' == "" local fix "deposit the input files in the Teams folder (same relative layout as the local folder); the deposit is not reachable either, so also run the consumer profile, sync Teams, or connect to Z:."
+        _dw_warn FILE_NOT_FOUND, fn(dw_fetch_inputs) rc(601) ///
+            message(`"No input files`m' were found locally or in the deposit."') ///
+            d1(`"Local: `root'  Teams: `wt'  Z: `wz'"') fix("`fix'")
     }
 
     * Teams and Z: must agree wherever both hold a file.
@@ -89,11 +89,11 @@ program define   dw_fetch_inputs, rclass
             local same = "`th'" == "`r(sha256)'" & "`th'" != ""
         }
         if !`same' {
-            noi di as error `"{phang}[cso_toolkit.dw_fetch_inputs] Teams and Z: hold different versions of '`f''.{p_end}"'
-            noi di as error `"{phang}  Teams: `tdir'/`f'  Z: `zdir'/`f'{p_end}"'
-            noi di as error "{phang}  The deposit must have one version of each input before any run uses it.{p_end}"
-            noi di as error "{phang}  Fix: decide which version is correct, replace the other, and rerun.{p_end}"
-            error 459
+            _dw_warn FILE_DIFFERS, fn(dw_fetch_inputs) rc(459) path(`"`tdir'/`f'"') ///
+                message(`"Teams and Z: hold different versions of '`f''."') ///
+                d1(`"Teams: `tdir'/`f'  Z: `zdir'/`f'"') ///
+                d2("The deposit must have one version of each input before any run uses it.") ///
+                fix("decide which version is correct, replace the other, and rerun.")
         }
     }
 
@@ -277,11 +277,11 @@ program define _dw_fetch_copy
     capture erase `"`tmp'"'
     if !`done' {
         mata: st_local("base", pathbasename(st_local("dest")))
-        noi di as error `"{phang}[cso_toolkit.dw_fetch_inputs] Could not copy '`base'' from the deposit.{p_end}"'
-        noi di as error `"{phang}  Source: `src'  Target: `dest'{p_end}"'
-        noi di as error "{phang}  The copy failed or its SHA-256 did not match the source, twice.{p_end}"
-        noi di as error "{phang}  Fix: make sure the source is fully synced (OneDrive) or Z: is reachable, and that the target folder is writable; then rerun.{p_end}"
-        error 693
+        _dw_warn COPY_DAMAGED, fn(dw_fetch_inputs) rc(693) path(`"`dest'"') ///
+            message(`"Could not copy '`base'' from the deposit."') ///
+            d1(`"Source: `src'  Target: `dest'"') ///
+            d2("The copy failed or its SHA-256 did not match the source, twice.") ///
+            fix("make sure the source is fully synced (OneDrive) or Z: is reachable, and that the target folder is writable; then rerun.")
     }
 end
 

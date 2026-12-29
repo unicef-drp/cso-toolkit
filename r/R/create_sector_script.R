@@ -96,10 +96,10 @@ dw_create_sector_script <- function(sector_name,
   }
 
   if (file.exists(script_path) && !overwrite) {
-    stop(sprintf(
+    .dw_stop("FILE_EXISTS", sprintf(
       "[cso_toolkit.dw_create_sector_script] File already exists: %s\n  Fix: pass overwrite = TRUE to replace it, or delete the existing script first.",
       script_path
-    ), call. = FALSE)
+    ), path = script_path)
   }
 
   input_path_call  <- paste0(

@@ -559,7 +559,8 @@ def _collab_preflight(path: str, takeover: bool = False,
                 "each other."
             )
         if fired and not takeover:
-            raise PermissionError(
+            from .dw_warnings import _stop
+            raise _stop("FILE_DIFFERS", PermissionError,
                 "[cso_toolkit.dw_save] Multi-producer project: refusing to "
                 f"replace {path}.\n" + "\n".join(why) + "\n"
                 "  Fix:\n"
@@ -567,7 +568,7 @@ def _collab_preflight(path: str, takeover: bool = False,
                 "the file's history (git log, the sidecar's user and "
                 "written_at), and re-run, OR\n"
                 "    2. If you have checked it and mean to replace it, pass "
-                "`takeover=True`; the takeover is recorded in the new sidecar."
+                "`takeover=True`; the takeover is recorded in the new sidecar.", path=path
             )
         if fired:
             _log.info("[dw_save] takeover: replacing %s despite %s (recorded "
@@ -728,7 +729,8 @@ def dw_set_collaboration(
             "  Fix: pass 'single-producer' or 'multi-producer'."
         )
     if _state._get("dw_mode") == "reviewer":
-        raise PermissionError(
+        from .dw_warnings import _stop
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change "
             "the project's collaboration model: the call writes "
             "cso_project.yml and the provenance sidecars.\n"

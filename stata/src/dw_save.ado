@@ -172,10 +172,10 @@ program define   dw_save, rclass
     local is_canon = ("`r(canonical)'" == "1")
     if "$dw_mode" == "reviewer" & "`allow_canonical_write'" == "" {
         if `is_canon' {
-            noi di as error `"{phang}[cso_toolkit.dw_save] Reviewer mode forbids writes to the `r(where)' [`r(root)'].{p_end}"'
-            noi di as error "{phang}  Why: reviewer sessions keep the canonical deposit and its Z: copy read-only; writes go to the sandbox.{p_end}"
-            noi di as error "{phang}  Fix: write under the sandbox (your profile's teamsWrkData), or pass -allow_canonical_write- for a deliberate Database Manager bootstrap.{p_end}"
-            error 459
+            _dw_warn WRITE_NOT_ALLOWED, fn(dw_save) rc(459) path(`"`path'/`filename'"') ///
+                message(`"Reviewer mode forbids writes to the `r(where)' [`r(root)']."') ///
+                why("reviewer sessions keep the canonical deposit and its Z: copy read-only; writes go to the sandbox.") ///
+                fix("write under the sandbox (your profile's teamsWrkData), or pass -allow_canonical_write- for a deliberate Database Manager bootstrap.")
         }
     }
 
@@ -237,10 +237,10 @@ program define   dw_save, rclass
     else local ow = ("$dw_mode" == "reviewer" & !`is_canon')
     capture confirm file `"`fullpath'"'
     if !_rc & !`ow' {
-        noi di as error `"{phang}[cso_toolkit.dw_save] File exists and overwrite does not apply: `fullpath'.{p_end}"'
-        noi di as error "{phang}  Why: dw_save replaces a file only when asked (-overwrite-), or by default for a reviewer's write to the sandbox; a producer deposit, a canonical target and a session without dw_mode need the explicit option.{p_end}"
-        noi di as error "{phang}  Fix: pass -overwrite- to replace it on purpose, or write to a different filename() or path().{p_end}"
-        error 602
+        _dw_warn FILE_EXISTS, fn(dw_save) rc(602) path(`"`fullpath'"') ///
+            message(`"File exists and overwrite does not apply: `fullpath'."') ///
+            why("dw_save replaces a file only when asked (-overwrite-), or by default for a reviewer's write to the sandbox; a producer deposit, a canonical target and a session without dw_mode need the explicit option.") ///
+            fix("pass -overwrite- to replace it on purpose, or write to a different filename() or path().")
     }
 
     *----------------------------------------------------------
@@ -366,13 +366,10 @@ program define   dw_save, rclass
     else if `multi' {
         local fired `"`dwc_fired'"'
         if "`fired'" != "" & "`takeover'" == "" {
-            noi di as error "{phang}[cso_toolkit.dw_save] Multi-producer project: refusing to replace `fullpath'.{p_end}"
-            forvalues i = 1/`dwc_nwhy' {
-                noi di as error `"{phang}  `dwc_why`i''{p_end}"'
-            }
-            noi di as error "{phang}  Fix: 1. Reconcile first: sync or pull the other change, check the file's history (git log, the sidecar's user and written_at), and re-run, OR{p_end}"
-            noi di as error "{phang}  2. if you have checked it and mean to replace it, pass -takeover-; the takeover is recorded in the new sidecar.{p_end}"
-            error 459
+            _dw_warn FILE_DIFFERS, fn(dw_save) rc(459) path(`"`fullpath'"') ///
+                message("Multi-producer project: refusing to replace `fullpath'.") ///
+                d1(`"`dwc_why1'"') d2(`"`dwc_why2'"') d3(`"`dwc_why3'"') ///
+                fix("1. Reconcile first: sync or pull the other change, check the file's history (git log, the sidecar's user and written_at), and re-run, OR 2. if you have checked it and mean to replace it, pass -takeover-; the takeover is recorded in the new sidecar.")
         }
         if "`fired'" != "" {
             noi di as txt "{pstd}dw_save: takeover: replacing `filename' despite `fired' (recorded in the sidecar).{p_end}"
@@ -394,16 +391,16 @@ program define   dw_save, rclass
             local answer = lower(strtrim(`"$DW_SAVE_ANSWER"'))
             global DW_SAVE_ANSWER ""
             if !inlist(`"`answer'"', "y", "yes") {
-                noi di as error "{phang}[cso_toolkit.dw_save] Overwrite declined at the prompt; nothing written.{p_end}"
-                noi di as error "{phang}  Fix: run it again and answer y to overwrite, or write to a different filename() or path().{p_end}"
-                error 602
+                _dw_warn FILE_EXISTS, fn(dw_save) rc(602) path(`"`fullpath'"') ///
+                    message("Overwrite declined at the prompt; nothing written.") ///
+                    fix("run it again and answer y to overwrite, or write to a different filename() or path().")
             }
         }
         else {
-            noi di as error `"{phang}[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit non-interactively: `fullpath'.{p_end}"'
-            noi di as error "{phang}  Why: -overwrite- alone replaces a deposit only after a yes at the prompt.{p_end}"
-            noi di as error "{phang}  Fix: pass -force- to replace it on purpose in a script, or run it in an interactive session.{p_end}"
-            error 602
+            _dw_warn FILE_EXISTS, fn(dw_save) rc(602) path(`"`fullpath'"') ///
+                message(`"Refusing to overwrite an existing producer deposit non-interactively: `fullpath'."') ///
+                why("-overwrite- alone replaces a deposit only after a yes at the prompt.") ///
+                fix("pass -force- to replace it on purpose in a script, or run it in an interactive session.")
         }
     }
 

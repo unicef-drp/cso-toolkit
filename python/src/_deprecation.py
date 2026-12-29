@@ -107,7 +107,8 @@ def args_renamed(fn: str, renamed: Dict[str, str], given: Dict[str, Any]) -> Non
     holds the values the call passed under the old names."""
     used = [(old, new) for old, new in renamed.items() if given.get(old, RENAMED_ARG) is not RENAMED_ARG]
     if used:
-        raise RenamedArgumentError(
+        from .dw_warnings import _stop
+        raise _stop("ARGUMENT_RENAMED", RenamedArgumentError,
             f"[cso_toolkit.{fn}] " + " and ".join(f"`{o}` was renamed `{n}`" for o, n in used)
             + " in v0.21.0.\n  Fix: write "
             + " and ".join(f"`{n}=` in place of `{o}=`" for o, n in used) + ".")
@@ -117,9 +118,10 @@ def reviewer_no_overwrite(fn: str, what: str, overwrite: Any = True) -> None:
     """Raise when a reviewer session asks to replace data: only a producer
     replaces it (#307, #615). As R's ``.dw_reviewer_no_overwrite()``."""
     if overwrite and _state._get("dw_mode") == "reviewer":
-        raise PermissionError(
+        from .dw_warnings import _stop
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.{fn}] A reviewer session does not replace {what}.\n"
-            "  Reason: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n"
+            "  Why: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n"
             "  Fix: call without `overwrite`, or ask the producer to replace it.")
 
 

@@ -41,11 +41,13 @@
 # Internal helpers
 # -----------------------------------------------------------------------------
 
-#' Stop in the toolkit's envelope
+#' Stop in the toolkit's envelope, with a code when a script can act on it
 #' @keywords internal
 #' @noRd
-.dw_download_stop <- function(fn, what, why, fix) {
-	stop("[cso_toolkit.", fn, "] ", what, "\n  Why: ", why, "\n  Fix: ", fix, call. = FALSE)
+.dw_download_stop <- function(fn, what, why, fix, code = NULL, path = NULL) {
+	text <- paste0("[cso_toolkit.", fn, "] ", what, "\n  Why: ", why, "\n  Fix: ", fix)
+	if (!is.null(code)) .dw_stop(code, text, path = path)
+	stop(text, call. = FALSE)
 }
 
 #' Save an address to a file, and return what the server says about it
@@ -203,7 +205,8 @@
 		.dw_download_stop("dw_download_raw", sprintf("The provenance file cannot be read: %s (%s). Nothing was saved.",
 																							 side, conditionMessage(e)),
 											why = "it holds the record of the earlier downloads of this file, which a new record would replace.",
-											fix = "repair it, or move it away to start a new record; then call again.")
+											fix = "repair it, or move it away to start a new record; then call again.",
+											code = "RECORD_NOT_READABLE", path = sub("\\.provenance\\.json$", "", side))
 	})
 }
 
@@ -356,14 +359,16 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 	if (!type %in% .dw_download_types) {
 		.dw_download_stop(fn, sprintf("%s: a file of this type cannot be checked, so it is not downloaded.", name),
 											why = "a download is kept only when its content can be checked: .gz, .zip and .xlsx files.",
-											fix = "download the compressed file the source publishes, or place this file by hand.")
+											fix = "download the compressed file the source publishes, or place this file by hand.",
+											code = "FORMAT_NOT_SUPPORTED")
 	}
 	if (!.is_allowlisted_url(url)) {
 		allow <- .try_get("dw_url_allowlist")
 		.dw_download_stop(fn, sprintf("This address is not in `dw_url_allowlist`: %s", url),
 											why = sprintf("the toolkit fetches only from the sites the project profile lists (now: %s).",
 																		if (!length(allow) || all(is.na(allow))) "<empty>" else paste(allow, collapse = ", ")),
-											fix = "add the site to dw_url_allowlist in the project profile.")
+											fix = "add the site to dw_url_allowlist in the project profile.",
+											code = "NETWORK_NOT_ALLOWED")
 	}
 	raw_root <- .try_get("teamsRawData")
 	if (!one(raw_root)) {
@@ -380,7 +385,8 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 	if (reviewer && (isTRUE(dw_is_canonical(dest)) || isTRUE(.dw_path_is_under_z(dest)))) {
 		.dw_download_stop(fn, sprintf("A reviewer session does not download into the deposit: %s", dest),
 											why = "only a producer session writes to the deposit and to Z:.",
-											fix = "use the profile's reviewer mode, where teamsRawData is your sandbox.")
+											fix = "use the profile's reviewer mode, where teamsRawData is your sandbox.",
+											code = "WRITE_NOT_ALLOWED", path = dest)
 	}
 	# The places: the raw data folder and, for a producer only, the copies
 	# that dw_save() also makes.
@@ -398,13 +404,15 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 	said <- tryCatch(.dw_download_fetch(url, tmp), error = function(e) {
 		.dw_download_stop(fn, sprintf("%s could not be downloaded: %s. Nothing was saved.", name, conditionMessage(e)),
 											why = sprintf("the address is %s", url),
-											fix = "check the address and the connection, then call again.")
+											fix = "check the address and the connection, then call again.",
+											code = if (startsWith(conditionMessage(e), "the server answered")) "SOURCE_REFUSED" else "SOURCE_NO_ANSWER")
 	})
 	problem <- .dw_download_problem(tmp, type, said)
 	if (!is.null(problem)) {
 		.dw_download_stop(fn, sprintf("%s: %s. Nothing was saved.", name, problem),
 											why = "a file that is incomplete or of another type would be read as the source's.",
-											fix = "call again; if it happens again, open the address in a browser to see what the site sends.")
+											fix = "call again; if it happens again, open the address in a browser to see what the site sends.",
+											code = "COPY_DAMAGED")
 	}
 	bytes <- unname(file.size(tmp))
 	sha <- tolower(.dw_sha256_file(tmp))
@@ -420,7 +428,8 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 																	paste(places[different], collapse = "\n  ")),
 											why = "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one.",
 											fix = if (reviewer) "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
-											else "find out what changed; then call again with overwrite = TRUE.")
+											else "find out what changed; then call again with overwrite = TRUE.",
+											code = "FILE_DIFFERS", path = unname(places[different][1]))
 	}
 	status <- if (any(different)) "replaced" else if (!has[[1]]) "new" else "same"
 

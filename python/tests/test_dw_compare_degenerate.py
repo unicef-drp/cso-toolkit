@@ -44,7 +44,7 @@ def test_a_missing_reference_path_is_a_first_deposit(tmp_path):
     msgs = [str(w.message) for w in rec]
     hit = [s for s in msgs if s.startswith("[cso_toolkit.dw_compare] COMPARE_REFERENCE_EMPTY: `reference` is empty")]
     assert hit, msgs
-    assert "first deposit" in hit[0] and "(no file: [cso_toolkit.dw_use] File not found" in hit[0]
+    assert "first deposit" in hit[0] and "(no file: File not found" in hit[0]
     assert "Fix:" in hit[0]
     assert _counts(res) == (2, 0)
 

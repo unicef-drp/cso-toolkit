@@ -153,9 +153,9 @@ program define   dw_compare, rclass
                 error 603
             }
             else {
-                noi di as error "{phang}[cso_toolkit.dw_compare] File not found (`side'): `f'{p_end}"
-                noi di as error "{phang}  Fix: check the path; a name without .dta gets it added.{p_end}"
-                error 601
+                _dw_warn FILE_NOT_FOUND, fn(dw_compare) rc(601) path(`"`f'"') ///
+                    message("File not found (`side'): `f'") ///
+                    fix("check the path; a name without .dta gets it added.")
             }
         }
         local `side'_path "`f'"
@@ -237,13 +237,16 @@ program define   dw_compare, rclass
     * dw_isid's rule, as R and Python's dw_compare: one missing key is
     * accepted, two with the same missing key are duplicates (#512). Under
     * -capture- its own message stays silent; this one names the side.
+    local was_off "$DW_WARN_OFF"
+    global DW_WARN_OFF 1
     capture dw_isid `idvars', where(reference)
-    if _rc {
-        local saved_rc = _rc
-        noi di as error "{phang}[cso_toolkit.dw_compare] idvars [`idvars'] do not uniquely identify reference.{p_end}"
-        noi di as error "{phang}  Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.{p_end}"
+    local saved_rc = _rc
+    global DW_WARN_OFF "`was_off'"
+    if `saved_rc' {
         restore
-        error `saved_rc'
+        _dw_warn KEYS_NOT_UNIQUE, fn(dw_compare) rc(`saved_rc') ///
+            message("idvars [`idvars'] do not uniquely identify reference.") ///
+            fix("add the variables that make a row unique to idvars(), or remove the duplicate rows.")
     }
     quietly count
     local n_ref = r(N)
@@ -293,13 +296,16 @@ program define   dw_compare, rclass
     * 3. Load current, merge against reference
     *----------------------------------------------------------
     quietly use "`current_path'", clear
+    local was_off "$DW_WARN_OFF"
+    global DW_WARN_OFF 1
     capture dw_isid `idvars', where(current)
-    if _rc {
-        local saved_rc = _rc
-        noi di as error "{phang}[cso_toolkit.dw_compare] idvars [`idvars'] do not uniquely identify current.{p_end}"
-        noi di as error "{phang}  Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.{p_end}"
+    local saved_rc = _rc
+    global DW_WARN_OFF "`was_off'"
+    if `saved_rc' {
         restore
-        error `saved_rc'
+        _dw_warn KEYS_NOT_UNIQUE, fn(dw_compare) rc(`saved_rc') ///
+            message("idvars [`idvars'] do not uniquely identify current.") ///
+            fix("add the variables that make a row unique to idvars(), or remove the duplicate rows.")
     }
     quietly count
     local n_cur = r(N)

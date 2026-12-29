@@ -66,6 +66,16 @@ program define _dwdl_stop
     exit `rc'
 end
 
+* The same, for a stop that a script can act on: its code is in the message and
+* in dw_warnings.
+cap program drop _dwdl_coded
+program define _dwdl_coded
+    args code rc what why fix path
+    _dw_warn `code', fn(dw_download_raw) keeponly path(`"`path'"') ///
+        message(`"`macval(what)'"') why(`"`macval(why)'"') fix(`"`macval(fix)'"')
+    _dwdl_stop `rc' `"`code': `macval(what)'"' `"`macval(why)'"' `"`macval(fix)'"'
+end
+
 * Copy a file beside its target, then give it the target's name, so that a
 * copy that stops half way never has the file's name. r(ok) 1 or 0.
 cap program drop _dwdl_put
@@ -158,13 +168,13 @@ program define _dwdl_body, rclass
     local type ""
     if strpos(`"`name'"', ".") local type = lower(substr(`"`name'"', strrpos(`"`name'"', ".") + 1, .))
     if !inlist("`type'", "gz", "zip", "xlsx") {
-        _dwdl_stop 198 `"`name': a file of this type cannot be checked, so it is not downloaded."' "a download is kept only when its content can be checked: .gz, .zip and .xlsx files." "download the compressed file the source publishes, or place this file by hand."
+        _dwdl_coded FORMAT_NOT_SUPPORTED 198 `"`name': a file of this type cannot be checked, so it is not downloaded."' "a download is kept only when its content can be checked: .gz, .zip and .xlsx files." "download the compressed file the source publishes, or place this file by hand."
     }
     quietly _dw_url_allowed `"`url'"'
     if !r(allowed) {
         local allow `"$dw_url_allowlist"'
         if strtrim(`"`allow'"') == "" local allow "<empty>"
-        _dwdl_stop 459 `"This address is not in the global dw_url_allowlist: `url'"' `"the toolkit fetches only from the sites the project profile lists (now: `allow')."' "add the site, as a quoted pattern, to the global dw_url_allowlist in the project profile."
+        _dwdl_coded NETWORK_NOT_ALLOWED 459 `"This address is not in the global dw_url_allowlist: `url'"' `"the toolkit fetches only from the sites the project profile lists (now: `allow')."' "add the site, as a quoted pattern, to the global dw_url_allowlist in the project profile."
     }
     if strtrim(`"$teamsRawData"') == "" {
         _dwdl_stop 198 "The project profile is not loaded: the global teamsRawData is not set, so nothing was downloaded." "the file is saved under the raw data folder that the profile sets." "run the project profile, then call again."
@@ -179,7 +189,7 @@ program define _dwdl_body, rclass
     quietly dw_is_canonical `"`dest'"'
     local iscanon = r(canonical)
     if "`mode'" == "reviewer" & `iscanon' {
-        _dwdl_stop 459 `"A reviewer session does not download into the deposit: `dest'"' "only a producer session writes to the deposit and to Z:." "use the profile's reviewer mode, where the raw data folder is your sandbox."
+        _dwdl_coded WRITE_NOT_ALLOWED 459 `"A reviewer session does not download into the deposit: `dest'"' "only a producer session writes to the deposit and to Z:." "use the profile's reviewer mode, where the raw data folder is your sandbox." `"`dest'"'
     }
     if c(stata_version) < 17 {
         _dwdl_stop 693 `"`name' was not downloaded: this command needs Stata 17 or later."' "a download is kept only when its content is checked, and Stata reads a gzip or zip file through Java, which it has from version 17." "run it in Stata 17 or later, or use dw_download_raw() in R or Python."
@@ -208,7 +218,7 @@ program define _dwdl_body, rclass
         local side`i' `"`place`i''.provenance.json"'
         mata: st_local("bad", _dwdl_record_problem(st_local("side`i'")))
         if `"`bad'"' != "" {
-            _dwdl_stop 459 `"The provenance file cannot be read: `side`i'' (`bad'). Nothing was saved."' "it holds the record of the earlier downloads of this file, which a new record would replace." "repair it, or move it away to start a new record; then call again."
+            _dwdl_coded RECORD_NOT_READABLE 459 `"The provenance file cannot be read: `side`i'' (`bad'). Nothing was saved."' "it holds the record of the earlier downloads of this file, which a new record would replace." "repair it, or move it away to start a new record; then call again." `"`=subinstr(`"`side`i''"', ".provenance.json", "", .)'"'
         }
         if `debug' noi di as txt `"{pstd}[cso_toolkit.`fn'] place `i': `place`i''{p_end}"'
     }
@@ -229,7 +239,8 @@ program define _dwdl_body, rclass
         local how "Java could not read the address (r(`jrc'))"
         if "`jcode'" != "" & real("0`jcode'") >= 300 local how "the server answered `jcode'"
         capture erase `"`jtmp'"'
-        _dwdl_stop 631 `"`name' could not be downloaded: `how'. Nothing was saved."' `"the address is `url'"' "check the address and the connection, then call again."
+        if substr("`how'", 1, 10) == "the server" _dwdl_coded SOURCE_REFUSED 631 `"`name' could not be downloaded: `how'. Nothing was saved."' `"the address is `url'"' "check the address and the connection, then call again."
+        _dwdl_coded SOURCE_NO_ANSWER 631 `"`name' could not be downloaded: `how'. Nothing was saved."' `"the address is `url'"' "check the address and the connection, then call again."
     }
     foreach v in jmd5 jlm jenc {
         if `"``v''"' == "null" local `v' ""
@@ -288,7 +299,7 @@ program define _dwdl_body, rclass
     }
     if "`problem'" != "" {
         capture erase `"`jtmp'"'
-        _dwdl_stop 459 `"`name': `problem'. Nothing was saved."' "a file that is incomplete or of another type would be read as the source's." "call again; if it happens again, open the address in a browser to see what the site sends."
+        _dwdl_coded COPY_DAMAGED 459 `"`name': `problem'. Nothing was saved."' "a file that is incomplete or of another type would be read as the source's." "call again; if it happens again, open the address in a browser to see what the site sends."
     }
     quietly _dw_sha256 using `"`jtmp'"'
     local sha = lower("`r(sha256)'")
@@ -321,7 +332,7 @@ program define _dwdl_body, rclass
         capture erase `"`jtmp'"'
         local dofix "find out what changed; then call again with the option overwrite."
         if "$dw_mode" == "reviewer" local dofix "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
-        _dwdl_stop 459 `"`name' is different from the file already in `differ'. Nothing was saved. (`=strtrim(`"`differ_paths'"')')"' "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one." "`dofix'"
+        _dwdl_coded FILE_DIFFERS 459 `"`name' is different from the file already in `differ'. Nothing was saved. (`=strtrim(`"`differ_paths'"')')"' "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one." "`dofix'" `"`dest'"'
     }
     local status = cond(`n_differ', "replaced", cond("`was1'" == "", "new", "same"))
 

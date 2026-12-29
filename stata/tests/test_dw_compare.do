@@ -137,7 +137,7 @@ assert _N == 2 & keepme[2] == 2
 _run "`lf'" dw_compare, current("`d'/nope.dta") reference("`d'/ref.dta") idvars(id)
 assert r(rc) == 601
 * (the log wraps the long temp path mid-word, so only the text before it)
-foreach t in "[cso_toolkit.dw_compare] File not found (current):" "Fix:" {
+foreach t in "[cso_toolkit.dw_compare] FILE_NOT_FOUND: File not found (current):" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
@@ -179,7 +179,7 @@ replace id = 1 if id == 2
 quietly save "`d'/cur_dup.dta"
 _run "`lf'" dw_compare, current("`d'/cur_dup.dta") reference("`d'/ref.dta") idvars(id)
 assert r(rc) == 459
-foreach t in "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify current" "Fix:" {
+foreach t in "[cso_toolkit.dw_compare] KEYS_NOT_UNIQUE: idvars [id] do not uniquely identify current" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
@@ -322,7 +322,7 @@ foreach side in current reference {
     else                     local args current("`d'/kcur.dta") reference("`d'/kcur2.dta")
     _run "`lf'" dw_compare, `args' idvars(id)
     assert r(rc) == 459
-    _log_has "`lf'" "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify `side'"
+    _log_has "`lf'" "[cso_toolkit.dw_compare] KEYS_NOT_UNIQUE: idvars [id] do not uniquely identify `side'"
     assert "`r(found)'" == "1"
 }
 

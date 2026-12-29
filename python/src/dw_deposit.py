@@ -31,6 +31,7 @@ import pandas as pd
 
 from . import _state
 from .dw_io import _sha256_file
+from .dw_warnings import _stop
 
 __all__ = ["dw_check_deposit", "dw_fetch_inputs"]
 
@@ -126,12 +127,12 @@ def _copy(src: str, dest: str) -> str:
             pass
     if os.path.exists(tmp):
         os.remove(tmp)
-    raise OSError(
+    raise _stop("COPY_DAMAGED", OSError,
         f"[cso_toolkit.dw_fetch_inputs] Could not copy '{os.path.basename(dest)}' from the deposit.\n"
         f"  Source: {src}\n  Target: {dest}\n"
         "  The copy failed or its SHA-256 did not match the source, twice.\n"
         "  Fix: make sure the source is fully synced (OneDrive) or Z: is reachable, and that "
-        "the target folder is writable; then rerun."
+        "the target folder is writable; then rerun.", path=dest
     )
 
 
@@ -349,7 +350,7 @@ def dw_fetch_inputs(
     if not (local_rel or teams_rel or z_rel):
         tail = ("; the deposit is not reachable either, so also source the consumer profile, sync "
                 "Teams, or connect to Z:." if dirs["teams"] is None and dirs["z"] is None else ".")
-        raise FileNotFoundError(
+        raise _stop("FILE_NOT_FOUND", FileNotFoundError,
             "[cso_toolkit.dw_fetch_inputs] No input files"
             + (f" matching '{pattern}'" if pattern else "")
             + " were found locally or in the deposit.\n"
@@ -361,11 +362,11 @@ def dw_fetch_inputs(
     for f in sorted(set(teams_rel) & set(z_rel)):
         tp, zp = os.path.join(dirs["teams"], f), os.path.join(dirs["z"], f)
         if os.path.getsize(tp) != os.path.getsize(zp) or _sha256_file(tp) != _sha256_file(zp):
-            raise ValueError(
+            raise _stop("FILE_DIFFERS", ValueError,
                 f"[cso_toolkit.dw_fetch_inputs] Teams and Z: hold different versions of '{f}'.\n"
                 f"  Teams: {tp}\n  Z:     {zp}\n"
                 "  The deposit must have one version of each input before any run uses it.\n"
-                "  Fix: decide which version is correct, replace the other, and rerun."
+                "  Fix: decide which version is correct, replace the other, and rerun.", path=tp
             )
 
     z_set = set(z_rel)

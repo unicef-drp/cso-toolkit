@@ -151,7 +151,7 @@ Errors carry a `[cso_toolkit.<func>]` prefix, say what went wrong,
 and end with a `Fix:` line; most also give the reason. For example:
 
 ```text
-[cso_toolkit.dw_save] Reviewer mode forbids writes to canonical (Teams) deposit: /path
+[cso_toolkit.dw_save] WRITE_NOT_ALLOWED: Reviewer mode forbids writes to canonical (Teams) deposit: /path
   Reviewer sessions must keep canonical + Z: deposits read-only to preserve
   vintage permanence; writes go to the sandbox.
   Fix:

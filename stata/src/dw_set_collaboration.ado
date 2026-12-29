@@ -51,9 +51,9 @@ program define   dw_set_collaboration, rclass
         error 198
     }
     if "$dw_mode" == "reviewer" {
-        noi di as error "{phang}[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.{p_end}"
-        noi di as error "{phang}  Fix: run it in a producer session, then open one pull request with the result for review.{p_end}"
-        error 459
+        _dw_warn WRITE_NOT_ALLOWED, fn(dw_set_collaboration) rc(459) ///
+            message("Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.") ///
+            fix("run it in a producer session, then open one pull request with the result for review.")
     }
     if `"`root'"' == "" local root `"$rootFolder"'
     if `"`root'"' == "" local root `"`c(pwd)'"'

@@ -140,9 +140,9 @@
 		}
 	}
 	if (file.exists(tmp)) file.remove(tmp)
-	stop(sprintf(
+	.dw_stop("COPY_DAMAGED", sprintf(
 		"[cso_toolkit.dw_fetch_inputs] Could not copy '%s' from the deposit.\n Source: %s\n Target: %s\n The copy failed or its SHA-256 did not match the source, twice.\n Fix: make sure the source is fully synced (OneDrive) or Z: is reachable, and that the target folder is writable; then rerun.",
-		basename(dest), src, dest), call. = FALSE)
+		basename(dest), src, dest), path = dest)
 }
 
 #' Text block naming the deposit folders, for messages
@@ -392,7 +392,7 @@ dw_fetch_inputs <- function(local_root, rel_dir, pattern = NULL, copy = TRUE,
 	z_rel <- .dw_deposit_list(dirs$z, pattern)
 
 	if (length(local_rel) + length(teams_rel) + length(z_rel) == 0) {
-		stop(paste0(
+		.dw_stop("FILE_NOT_FOUND", paste0(
 			"[cso_toolkit.dw_fetch_inputs] No input files",
 			if (is.null(pattern)) "" else paste0(" matching '", pattern, "'"),
 			" were found locally or in the deposit.\n",
@@ -401,7 +401,7 @@ dw_fetch_inputs <- function(local_root, rel_dir, pattern = NULL, copy = TRUE,
 			" Fix: deposit the input files in the Teams folder above (same relative layout as the local folder) and rerun",
 			if (is.na(dirs$teams) && is.na(dirs$z))
 				"; the deposit is not reachable either, so also source the consumer profile, sync Teams, or connect to Z:." else "."
-		), call. = FALSE)
+		))
 	}
 
 	# Teams and Z: must agree wherever both hold a file.
@@ -409,9 +409,9 @@ dw_fetch_inputs <- function(local_root, rel_dir, pattern = NULL, copy = TRUE,
 		tp <- file.path(dirs$teams, f); zp <- file.path(dirs$z, f)
 		if (!identical(file.size(tp), file.size(zp)) ||
 		 !identical(.dw_deposit_sha(tp), .dw_deposit_sha(zp))) {
-			stop(sprintf(
+			.dw_stop("FILE_DIFFERS", sprintf(
 				"[cso_toolkit.dw_fetch_inputs] Teams and Z: hold different versions of '%s'.\n Teams: %s\n Z:     %s\n The deposit must have one version of each input before any run uses it.\n Fix: decide which version is correct, replace the other, and rerun.",
-				f, tp, zp), call. = FALSE)
+				f, tp, zp), path = tp)
 		}
 	}
 

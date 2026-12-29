@@ -67,7 +67,7 @@ import pandas as pd
 from . import _state
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso,
                          _report_header, _sha256_file)
-from .dw_warnings import DwDeprecationWarning, _quiet, _warn
+from .dw_warnings import DwDeprecationWarning, DwError, _expecting, _quiet, _stop, _warn
 
 _log = logging.getLogger(__name__)
 
@@ -735,7 +735,7 @@ def dw_isid(
     dups = df[df.duplicated(subset=list(keys), keep=False)]
     if len(dups) > 0:
         sample = dups.sort_values(list(keys)).head(5).to_string()
-        raise ValueError(
+        raise _stop("KEYS_NOT_UNIQUE", ValueError,
             f"[cso_toolkit.dw_isid] ({where}) {len(dups)} duplicate row(s) "
             f"on key ({', '.join(keys)}).\n"
             f"  First duplicates:\n{sample}\n"
@@ -1202,7 +1202,7 @@ def dw_save(
 
     if is_reviewer and not allow_canonical_write and (is_canon or is_under_z):
         where = "Z: drive" if is_under_z else "canonical (Teams) deposit"
-        raise PermissionError(
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_save] Reviewer mode forbids writes to "
             f"{where}: {path}\n"
             "  Reviewer sessions must keep canonical + Z: deposits "
@@ -1212,7 +1212,7 @@ def dw_save(
             "    1. Resolve a sandbox path instead (the profile's "
             "teamsWrkData usually points there in reviewer mode), OR\n"
             "    2. If this is a deliberate Database Manager bootstrap, "
-            "pass `allow_canonical_write=True` to bypass the guard."
+            "pass `allow_canonical_write=True` to bypass the guard.", path=path
         )
 
     # Compression: append .gz for CSV/TSV/TXT, and auto-enable
@@ -1323,12 +1323,12 @@ def dw_save(
     else:
         Path(tmp_path).unlink(missing_ok=True)
         supported = "csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml"
-        raise ValueError(
+        raise _stop("FORMAT_NOT_SUPPORTED", ValueError,
             f"[cso_toolkit.dw_save] Unsupported file extension "
             f"{fmt_dispatch!r} (path: {path}).\n"
             f"  Supported extensions: {supported}\n"
             "  Fix: rename the output so it has one of the supported "
-            "extensions, or extend dw_save's dispatch table."
+            "extensions, or extend dw_save's dispatch table.", path=path
         )
 
     # v0.4.0 overwrite gate: refuse if ANY of primary / Teams / Z: exists.
@@ -1351,11 +1351,11 @@ def dw_save(
         if existing:
             Path(tmp_path).unlink(missing_ok=True)
             where = "\n    ".join(f"{label}: {p}" for label, p in existing)
-            raise FileExistsError(
+            raise _stop("FILE_EXISTS", FileExistsError,
                 f"[cso_toolkit.dw_save] Refusing to overwrite existing "
                 f"deposit (overwrite=False):\n    {where}\n"
                 "  Fix: pass overwrite=True to replace the deposit, or "
-                "write to a different path / vintage."
+                "write to a different path / vintage.", path=path
             )
     # The record first, then the file's final name.
     psha = _commit(tmp_path, path, record=(lambda: _write_provenance(
@@ -1439,16 +1439,16 @@ def _confirm_overwrite(paths: Sequence[str]) -> None:
         if answer in ("y", "yes"):
             return
         if answer is not None:
-            raise FileExistsError(
+            raise _stop("FILE_EXISTS", FileExistsError,
                 "[cso_toolkit.dw_save] Overwrite declined at the prompt -- nothing written.\n"
-                "  Fix: run it again and answer 'y' to overwrite, or write to a different path."
+                "  Fix: run it again and answer 'y' to overwrite, or write to a different path.", path=paths[0]
             )
-    raise FileExistsError(
+    raise _stop("FILE_EXISTS", FileExistsError,
         "[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit "
         f"non-interactively:\n    {where}\n"
         "  Why: overwrite=True alone replaces a deposit only after a yes at the prompt.\n"
         "  Fix: pass force=True to replace it on purpose in a script, or run it in an "
-        "interactive session."
+        "interactive session.", path=paths[0]
     )
 
 
@@ -1715,7 +1715,7 @@ def _resolve_remote_url(url: str) -> str:
     if not _is_allowlisted_url(url):
         allow = _state._get("dw_url_allowlist", ())
         allow_str = ", ".join(allow) if allow else "<empty>"
-        raise PermissionError(
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_use] URL not in `dw_url_allowlist`: {url}\n"
             f"  Configured allowlist: {allow_str}\n"
             "  Fix: extend dw_url_allowlist in the consumer's profile, "
@@ -1730,7 +1730,7 @@ def _resolve_remote_url(url: str) -> str:
                   frozen_path.replace(_dw_frozen_root(), "<dw_frozen_root>"))
         return frozen_path
     if _state._get("dw_mode") == "reviewer":
-        raise PermissionError(
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching "
             f"from the network.\n"
             f"  Missing frozen copy: {frozen_path}\n"
@@ -1753,11 +1753,11 @@ def _resolve_for_read_producer(path: str, fallback_canonical: bool) -> str:
     if Path(path).exists():
         return path
     if not fallback_canonical:
-        raise FileNotFoundError(
+        raise _stop("FILE_NOT_FOUND", FileNotFoundError,
             f"[cso_toolkit.dw_use] File not found and fallback_canonical=False:\n"
             f"  {path}\n"
             "  Fix: drop the fallback_canonical=False argument, "
-            "or verify the path exists."
+            "or verify the path exists.", path=path
         )
     # Normalise both sides (Copilot finding on PR #7): the profile may
     # supply Windows-style roots with backslashes while `path` from
@@ -1782,12 +1782,12 @@ def _resolve_for_read_producer(path: str, fallback_canonical: bool) -> str:
                 _log.info("[dw_use] Falling back to canonical: %s", alt)
                 return alt
     attempted_str = "\n    ".join(attempted)
-    raise FileNotFoundError(
+    raise _stop("FILE_NOT_FOUND", FileNotFoundError,
         f"[cso_toolkit.dw_use] File not found at literal path or under "
         f"any configured canonical root.\n"
         f"  Attempted:\n    {attempted_str}\n"
         "  Fix: confirm the file was produced by the upstream pipeline, "
-        "or that _state.team*Canonical globals are set to the right roots."
+        "or that _state.team*Canonical globals are set to the right roots.", path=path
     )
 
 
@@ -1840,12 +1840,12 @@ def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
     # 4. Hard stop
     attempted.append(path)
     attempted_str = "\n    ".join(attempted)
-    raise FileNotFoundError(
+    raise _stop("FILE_NOT_FOUND", FileNotFoundError,
         f"[cso_toolkit.dw_use] Reviewer mode could not resolve a read "
         f"path: file is missing in Teams, Z:, and locally.\n"
         f"  Attempted:\n    {attempted_str}\n"
         "  Fix: confirm the file exists on Teams / Z:, OR contact the "
-        "sector producer to publish the missing artefact."
+        "sector producer to publish the missing artefact.", path=path
     )
 
 
@@ -2008,11 +2008,11 @@ def dw_use(
         x = _read_yaml(resolved, **kwargs)
     else:
         supported = "csv, tsv, txt, xlsx, xlsm, pkl, dta, parquet, json, yml, yaml"
-        raise ValueError(
+        raise _stop("FORMAT_NOT_SUPPORTED", ValueError,
             f"[cso_toolkit.dw_use] Unsupported file extension {fmt!r} "
             f"(path: {resolved}).\n"
             f"  Supported extensions: {supported}\n"
-            "  Fix: ensure the file has one of the supported extensions."
+            "  Fix: ensure the file has one of the supported extensions.", path=resolved
         )
 
     return x
@@ -2110,7 +2110,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
     # onto itself and leave a .staged.json beside it).  Stop before any
     # I/O.  dw_is_canonical() counts dwZDrive paths too.
     if dw_is_canonical(sandbox_path):
-        raise PermissionError(
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_stage] Refusing to stage '{Path(sandbox_path).name}': "
             "the target is inside the canonical deposit or its Z: copy.\n"
             f" Target: {sandbox_path}\n"
@@ -2118,7 +2118,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
             "does not map to one, so staging would write into the deposit.\n"
             " Fix: redirect teamsFolder, teamsRawData and teamsWrkData to the "
             "sandbox in reviewer mode (the standard profile does), or pass the "
-            "sandbox path."
+            "sandbox path.", path=sandbox_path
         )
     mirrors = _dw_remote_mirrors(sandbox_path)
     src_candidates = {k: mirrors.get(k) for k in ("z", "teams")}
@@ -2151,24 +2151,24 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         src = first_src()
         if src is None:
             looked = "\n        ".join(dict.fromkeys([sandbox_path, *src_candidates.values()]))
-            raise FileNotFoundError(
+            raise _stop("FILE_NOT_FOUND", FileNotFoundError,
                 f"[cso_toolkit.dw_stage] '{name}' not found in sandbox, Z:, or Teams.\n"
                 f" Looked: {looked}\n"
                 " Fix: ask the producer to deposit this input, or remount "
-                "the missing canonical drive."
+                "the missing canonical drive.", path=sandbox_path
             )
         src_path, src_root = src
         z_p, t_p = src_candidates.get("z"), src_candidates.get("teams")
         if z_p and t_p and Path(z_p).is_file() and Path(t_p).is_file():
             zsha, tsha = sha(z_p), sha(t_p)
             if zsha and tsha and zsha != tsha:
-                raise RuntimeError(
+                raise _stop("FILE_DIFFERS", RuntimeError,
                     f"[cso_toolkit.dw_stage] CANONICAL INTEGRITY: Z: and Teams "
                     f"disagree for '{name}'.\n"
                     f" Z={short(zsha)} Teams={short(tsha)}\n"
                     " Fix: re-deposit the canonical artifact on whichever "
                     "mirror is stale and re-stage; the producer's deposit "
-                    "pipeline must converge Z: and Teams before any reviewer reads."
+                    "pipeline must converge Z: and Teams before any reviewer reads.", path=sandbox_path
                 )
         src_sha = sha(src_path)
         # Atomic copy: stage to a temp file, check its hash, then replace.
@@ -2204,13 +2204,13 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         finally:
             drop_tmp()
         if not ok_copy:
-            raise RuntimeError(
+            raise _stop("COPY_DAMAGED", RuntimeError,
                 f"[cso_toolkit.dw_stage] COPY INTEGRITY: sandbox copy of '{name}' "
                 f"does not match source after re-copy (src {short(src_sha)} != "
                 f"sandbox {short(sha(sandbox_path))}).\n"
                 f" Fix: investigate the filesystem between {src_root.upper()} "
                 "and the sandbox (disk full / antivirus / permission); re-stage "
-                "with overwrite=True once the filesystem is healthy."
+                "with overwrite=True once the filesystem is healthy.", path=sandbox_path
             )
         try:
             version: Optional[str] = dw_toolkit_version()
@@ -2233,10 +2233,10 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
 
     # ---- later run, overwrite=False: verify, do NOT re-copy ----
     if not Path(sidecar).exists():
-        raise RuntimeError(
+        raise _stop("RECORD_NOT_READABLE", RuntimeError,
             f"[cso_toolkit.dw_stage] '{name}' present in sandbox but has no "
             f"archived hash sidecar at {sidecar}.\n"
-            " Fix: re-stage with overwrite=True to establish the baseline."
+            " Fix: re-stage with overwrite=True to establish the baseline.", path=sandbox_path
         )
     try:
         sc: Optional[dict] = json.loads(Path(sidecar).read_text(encoding="utf-8"))
@@ -2246,23 +2246,23 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         sc = None
     # A missing `type` is tolerated (sidecars from the v0.4.5-dev era).
     if sc is not None and sc.get("type") and sc.get("type") != "dw_stage":
-        raise RuntimeError(
+        raise _stop("RECORD_NOT_READABLE", RuntimeError,
             f"[cso_toolkit.dw_stage] sidecar at {sidecar} has type='{sc['type']}' "
             "(expected 'dw_stage').\n"
             " Fix: re-stage with overwrite=True to refresh -- the sidecar was "
             "likely written by another tool (e.g. dw_save) and shouldn't be "
-            "interpreted as a dw_stage archive."
+            "interpreted as a dw_stage archive.", path=sandbox_path
         )
     live = sha(sandbox_path)
     if sc is None or live is None or live != sc.get("sha256"):
         archived = sc.get("sha256") if sc else None
-        raise RuntimeError(
+        raise _stop("FILE_DIFFERS", RuntimeError,
             f"[cso_toolkit.dw_stage] SANDBOX DRIFT: '{name}' no longer matches "
             f"its archived hash (archived {short(archived)} != live {short(live)}).\n"
             " The staged copy was modified out of band.\n"
             " Fix: re-stage with overwrite=True to restore the canonical "
             "version, or investigate which tool wrote to the sandbox before "
-            "re-running the review."
+            "re-running the review.", path=sandbox_path
         )
     # Upstream drift: size + mtime fast path, sha256 only on change.
     src = first_src()
@@ -2562,9 +2562,10 @@ def dw_compare(
                 "deposited one."
             )
         try:
-            reference = dw_use(reference)
+            with _expecting("FILE_NOT_FOUND"):
+                reference = dw_use(reference)
         except FileNotFoundError as exc:
-            ref_missing = str(exc)
+            ref_missing = exc.dw["message"] if isinstance(exc, DwError) else str(exc)
             reference = None
         except Exception as exc:  # noqa: BLE001 -- any other read failure
             raise _unreadable(str(exc)) from exc
@@ -2627,11 +2628,12 @@ def dw_compare(
             lines += [f"columns of current: {_cols(current)}",
                       f"columns of the reference: {_cols(reference)}"]
         body = (":\n  " + "\n  ".join(lines)) if lines else "."
-        raise ValueError(
-            f"[cso_toolkit.dw_compare] {problem['what']}{body}\n"
-            f"  Why: {problem['why']}\n"
-            f"  Fix: {problem['fix']}"
-        )
+        text = (f"[cso_toolkit.dw_compare] {problem['what']}{body}\n"
+                f"  Why: {problem['why']}\n"
+                f"  Fix: {problem['fix']}")
+        if problem["kind"] == "duplicated":
+            raise _stop("KEYS_NOT_UNIQUE", ValueError, text)
+        raise ValueError(text)
 
     if value_cols is None:
         value_cols = [c for c in common if c not in by]

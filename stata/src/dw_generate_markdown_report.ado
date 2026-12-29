@@ -41,9 +41,9 @@ program define   dw_generate_markdown_report, rclass
     local csv = subinstr(`"`csv'"', "\", "/", .)
     mata: st_local("isfile", strofreal(fileexists(st_local("csv")) & !direxists(st_local("csv"))))
     if !`isfile' {
-        noi di as error `"{phang}[cso_toolkit.dw_generate_markdown_report] Input CSV not found: `csv'{p_end}"'
-        noi di as error `"{phang}  Fix: confirm the path; relative paths are resolved against the current working directory (`c(pwd)').{p_end}"'
-        error 601
+        _dw_warn FILE_NOT_FOUND, fn(dw_generate_markdown_report) rc(601) path(`"`csv'"') ///
+            message(`"Input CSV not found: `csv'"') ///
+            fix(`"confirm the path; relative paths are resolved against the current working directory (`c(pwd)')."')
     }
     local name = substr(`"`csv'"', strrpos(`"`csv'"', "/") + 1, .)
     local stem = cond(strrpos(`"`name'"', ".") > 1, substr(`"`name'"', 1, strrpos(`"`name'"', ".") - 1), `"`name'"')

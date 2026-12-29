@@ -182,7 +182,7 @@ assert "`r(v4)'" == "`r(v5)'" & "`r(v4)'" != "`written1'"
 *------------------------------------------------------------------
 _run "`lf'" dw_download_raw "`site'/population_corrected.csv.gz", to("src/2024/population.csv.gz")
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_download_raw] population.csv.gz is different from the file already in the raw data folder and Z:"
+_log_has "`lf'" "[cso_toolkit.dw_download_raw] FILE_DIFFERS: population.csv.gz is different from the file already in the raw data folder and Z:"
 assert r(found) == "1"
 _log_has "`lf'" "Fix:"
 assert r(found) == "1"
@@ -437,11 +437,11 @@ assert _rc != 0
 *------------------------------------------------------------------
 _run "`lf'" dw_download_raw "`site'/population.csv.gz", to("src/reviewer/population.csv.gz") overwrite
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_download_raw] A reviewer session does not replace a downloaded file."
+_log_has "`lf'" "[cso_toolkit.dw_download_raw] WRITE_NOT_ALLOWED: A reviewer session does not replace a downloaded file."
 assert r(found) == "1"
 _run "`lf'" dw_download_files using "`d'/any.csv", sector(census) overwrite(pop)
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_download_files] A reviewer session does not replace a downloaded file."
+_log_has "`lf'" "[cso_toolkit.dw_download_files] WRITE_NOT_ALLOWED: A reviewer session does not replace a downloaded file."
 assert r(found) == "1"
 _run "`lf'" dw_download_raw "`site'/population.csv.gz", to("src/reviewer/population.csv.gz") replace
 assert r(rc) == 198
@@ -577,7 +577,7 @@ local run2 : list runs - run1
 local run2 = strtrim("`run2'")
 _dw_json using "`P'/records/census/runs/`run2'/download.json", keys(files_listed files_failed files[1].status files[1].error files[1].sha256 files[2].status files[3].status files[3].error)
 assert "`r(v1)'" == "3" & "`r(v2)'" == "2" & "`r(v3)'" == "failed" & "`r(t5)'" == ""
-assert strpos(`"`r(v4)'"', "[cso_toolkit.dw_download_raw] absent.csv.gz could not be downloaded") == 1
+assert strpos(`"`r(v4)'"', "[cso_toolkit.dw_download_raw] SOURCE_NO_ANSWER: absent.csv.gz could not be downloaded") == 1
 assert "`r(v6)'" == "new" & "`r(v7)'" == "failed" & strpos(`"`r(v8)'"', "cannot be read to its end") > 0
 confirm file "`Z'/records/census/runs/`run2'/download.json"
 

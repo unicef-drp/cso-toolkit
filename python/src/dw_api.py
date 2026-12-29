@@ -71,7 +71,7 @@ from .dw_io import (_commit, _dw_remote_mirrors, _FrozenText, _normalize, _resol
                     dw_save, dw_stage, dw_use)
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _sha256_eol_variants,
                          _sha256_file, _str1)
-from .dw_warnings import _quiet, _warn
+from .dw_warnings import _quiet, _stop, _warn
 
 _log = logging.getLogger(__name__)
 
@@ -180,10 +180,10 @@ def _dw_api_canonical_cache_path(api: str, fetch_key: str, ext: str = "csv") -> 
 def _dw_require_no_api(api_name: str, reason: str, why: str = "Reviewer mode") -> None:
     """Raise: this session may not call the API.  ``why`` is what the session
     lacks, from :func:`_live_refusal`."""
-    raise PermissionError(
+    raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
         f"[cso_toolkit.dw_api] {why} forbids live API calls.\n"
         f"  Call:   {api_name}\n"
-        f"  Reason: {reason}\n"
+        f"  Why: {reason}\n"
         "  Fix:\n"
         "    1. The expected workflow is that a Database Manager has "
         "already frozen the answer under teamsRawDataCanonical/_apis/. "
@@ -958,15 +958,15 @@ def _fetch_earlier(api: str, fetch_key: str, fetched_at: Any, args: Mapping[str,
         # A fetch that brought the same bytes as another: read that one's file.
         same = [w for w in every if v["sha256"] and w["sha256"] == v["sha256"] and _version_intact(w)]
         if not same:
-            raise FileNotFoundError(
+            raise _stop("FILE_NOT_FOUND", FileNotFoundError,
                 f"[cso_toolkit.dw_api_fetch] The copy of {api}/{fetch_key} fetched at {fetched_at} is not on file, "
                 f"only its record: {path}.provenance.json\n"
-                "  Fix: ask who keeps the deposit whether a file was removed from it.")
+                "  Fix: ask who keeps the deposit whether a file was removed from it.", path=path)
         path = same[0]["path"]
     if _ext_of(path) == "rds":
-        raise ValueError(
+        raise _stop("FORMAT_NOT_SUPPORTED", ValueError,
             f"[cso_toolkit.dw_api_fetch] That copy of {api}/{fetch_key} is an .rds, the format R used before "
-            f"v0.21.0, and Python cannot read it.\n  File: {path}\n  Fix: read it in R.")
+            f"v0.21.0, and Python cannot read it.\n  File: {path}\n  Fix: read it in R.", path=path)
     _log.info("[dw_api/%s/%s] the copy fetched at %s: %s", api, fetch_key, v["fetched_at"] or v["stamp"], path)
     exts = _fetch_exts(api, args)
     old_format = _ext_of(path) == "pkl"
@@ -1319,12 +1319,12 @@ def dw_api_fetch(
             return _fetch_old(hit_old, api, fetch_key, exts, kwargs, ignore)
         r_copy = _fetch_find(api, fetch_key, ("rds",))
         if r_copy is not None:
-            raise ValueError(
+            raise _stop("FORMAT_NOT_SUPPORTED", ValueError,
                 f"[cso_toolkit.dw_api_fetch] The frozen copy of {api}/{fetch_key} is an .rds, the format R used "
                 "before v0.21.0, and Python cannot read it.\n"
                 f"  File: {r_copy}\n"
                 "  Fix: call dw_api_fetch() for it once in R, in a producer's session. That writes the copy in "
-                "an open format, with its original fetch time.")
+                "an open format, with its original fetch time.", path=r_copy)
 
     # No copy (or `overwrite`): only a producer may call the API.
     ext_new = exts[0]                    # github_raw without a path: its fetcher stops
@@ -1578,7 +1578,7 @@ def _http_call(method: str, url: str, **kwargs: Any) -> Any:
         resp.raise_for_status()
         return resp
     except requests.Timeout as exc:
-        raise TimeoutError(
+        raise _stop("SOURCE_NO_ANSWER", TimeoutError,
             f"[cso_toolkit.dw_api] HTTP {method.upper()} timed out: {shown}\n"
             f"  Underlying error: {why(exc)}\n"
             "  Fix: pass a longer timeout in seconds (dw_api_fetch(..., "
@@ -1588,7 +1588,7 @@ def _http_call(method: str, url: str, **kwargs: Any) -> Any:
             "long-lived API calls invisibly."
         ) from (exc if clean else None)
     except requests.ConnectionError as exc:
-        raise ConnectionError(
+        raise _stop("SOURCE_NO_ANSWER", ConnectionError,
             f"[cso_toolkit.dw_api] HTTP {method.upper()} could not reach: {shown}\n"
             f"  Underlying error: {why(exc)}\n"
             "  Fix: verify network reachability; if on the UNICEF "
@@ -1600,7 +1600,7 @@ def _http_call(method: str, url: str, **kwargs: Any) -> Any:
         body_snippet = ""
         if getattr(exc, "response", None) is not None:
             body_snippet = (exc.response.text or "")[:300]
-        raise RuntimeError(
+        raise _stop("SOURCE_REFUSED", RuntimeError,
             f"[cso_toolkit.dw_api] HTTP {method.upper()} {shown} returned "
             f"status {status}.\n"
             f"  Body (truncated): {body_snippet!r}\n"

@@ -138,16 +138,15 @@ dw_publish <- function(path,
 	# Helix; only the producer running the canonical promotion job has
 	# the credentials + the authority for that endpoint.
 	if (isTRUE(.try_get("dw_mode") == "reviewer")) {
-		stop(
-			"[cso_toolkit.dw_publish] Reviewer mode forbids API submissions ",
+		.dw_stop("NETWORK_NOT_ALLOWED",
+		paste0("[cso_toolkit.dw_publish] Reviewer mode forbids API submissions ",
 			"to '", endpoint, "'.\n",
 			"  Why: only producer sessions hold Helix credentials and may ",
 			"submit deposits; reviewer sessions read frozen caches and ",
 			"publish nothing.\n",
 			"  Fix: re-run this script in producer mode (set ",
 			"`dw_mode <- \"producer\"` in your profile_<repo>.R), or ask ",
-			"the producer to publish.",
-			call. = FALSE
+			"the producer to publish.")
 		)
 	}
 
@@ -210,10 +209,10 @@ dw_publish <- function(path,
 
 	# Path must exist (and be a file, not a directory)
 	if (!file.exists(path) || dir.exists(path)) {
-		stop(sprintf(
+		.dw_stop("FILE_NOT_FOUND", sprintf(
 			"[cso_toolkit.dw_publish] Local artifact not found at path: %s\n  Why: dw_publish() submits an EXISTING file -- it does not write one. Call dw_save() first if the artifact has not been deposited yet.\n  Fix: confirm the path, OR call dw_save(...) first to produce the file.",
 			path
-		), call. = FALSE)
+		), path = path)
 	}
 
 	# Endpoint must be a recognised value (only "helix" today)

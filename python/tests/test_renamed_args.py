@@ -31,7 +31,7 @@ OLD = [
 def test_an_old_argument_name_stops_with_the_new_one(fn, old, new, call):
     with pytest.raises(RenamedArgumentError) as e:
         call()
-    assert str(e.value) == (f"[cso_toolkit.{fn}] `{old}` was renamed `{new}` in v0.21.0.\n"
+    assert str(e.value) == (f"[cso_toolkit.{fn}] ARGUMENT_RENAMED: `{old}` was renamed `{new}` in v0.21.0.\n"
                             f"  Fix: write `{new}=` in place of `{old}=`.")
 
 

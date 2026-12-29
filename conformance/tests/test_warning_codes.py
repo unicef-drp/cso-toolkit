@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LIST = json.loads((ROOT / "conformance" / "warning_codes.json").read_text(encoding="utf-8"))
 CODES = {c["code"]: c for c in LIST["codes"]}
 WANT = {k: (c["level"]["producer"], c["level"]["reviewer"], c["file"]) for k, c in CODES.items()}
-SOURCES = {"r": ("r/R", "*.R", r'\.dw_warn\(\s*"([A-Z0-9_]+)"'),
-           "python": ("python/src", "*.py", r'(?<![\w.])_warn\(\s*"([A-Z0-9_]+)"'),
-           "stata": ("stata/src", "*.ado", r'(?:_dw_warn\s+|_(?:csov|dwrun)_warn\(")([A-Z0-9_]+)"?\s*,')}
+SOURCES = {"r": ("r/R", "*.R", r'(?:\.dw_(?:warn|stop)\(\s*|\bcode = (?:if \(.*\) )?|\belse )"([A-Z][A-Z0-9_]+)"'),
+           "python": ("python/src", "*.py", r'(?<![\w.])_(?:warn|stop)\(\s*"([A-Z0-9_]+)"'),
+           "stata": ("stata/src", "*.ado", r'(?:_dw_warn\s+|_(?:csov|dwrun)_(?:warn|stop)\(")([A-Z0-9_]+)"?\s*,|_dwdl_coded ([A-Z_]+) ')}
 
 
 def read(path: str) -> str:
@@ -41,7 +41,8 @@ def table(lang: str) -> dict:
 
 def raised(lang: str) -> set:
     folder, pattern, call = SOURCES[lang]
-    return {c for p in (ROOT / folder).glob(pattern) for c in re.findall(call, p.read_text(encoding="utf-8"))}
+    return {next(filter(None, m.groups())) for p in (ROOT / folder).glob(pattern)
+            for m in re.finditer(call, p.read_text(encoding="utf-8"))}
 
 
 def test_the_list_is_sorted_and_complete():
@@ -127,6 +128,6 @@ def test_the_fields_are_the_same():
 def test_the_handbook_explains_each_stata_error_number():
     """Appendix C says what each number that a command stops with means here."""
     used = {n for p in (ROOT / "stata" / "src").glob("*.ado") for line in p.read_text(encoding="utf-8").splitlines()
-            if not line.lstrip().startswith("*") for n in re.findall(r"\b(?:exit|error|_dwdl_stop) (\d+)\b", line)}
+            if not line.lstrip().startswith("*") for n in re.findall(r"\b(?:exit |error |_dwdl_stop |_dwdl_coded \w+ |rc\()(\d+)\b", line)}
     page = read("book/appendices/c-error-taxonomy.qmd").split("{#sec-stata-numbers}", 1)[1].split("\n## ", 1)[0]
     assert set(re.findall(r"^\| (\d+) \|", page, re.M)) == used - {"0"}

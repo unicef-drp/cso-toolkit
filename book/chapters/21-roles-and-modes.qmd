@@ -152,7 +152,7 @@ dw_require_no_api(context = "ed/06_pull_uis")
 dw_api_fetch("uis", fetch_key = "uis_entrance_age_primary")
 #> Error: [cso_toolkit.dw_api] Reviewer mode forbids live API calls.
 #>   Call:   dw_api_fetch('uis', fetch_key='uis_entrance_age_primary')
-#>   Reason: no frozen copy at .../_apis/uis/uis_entrance_age_primary.csv
+#>   Why: no frozen copy at .../_apis/uis/uis_entrance_age_primary.csv
 #>   Fix:
 #>     1. The expected workflow is that a Database Manager has already frozen the answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.
 #>     2. If you ARE the producer, switch modes: set dw_mode: producer in user_config.yml and re-source the profile.

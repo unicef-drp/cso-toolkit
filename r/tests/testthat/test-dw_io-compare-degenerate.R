@@ -139,7 +139,7 @@ test_that("the first-deposit warning says the file is missing, and why", {
   cur <- data.frame(k = c("a", "b"), v = c("1", "2"), stringsAsFactors = FALSE)
   missing_ref <- file.path(local_tempdir(), "no_such_reference.csv")
   expect_warning(dw_compare(cur, missing_ref, by = "k", verbose = FALSE),
-                 "`reference` is empty (no file: [cso_toolkit.dw_use] File not found", fixed = TRUE)
+                 "`reference` is empty (no file: File not found", fixed = TRUE)
   # dw_use()'s not-found error has a class of its own, which dw_compare() tests.
   err <- tryCatch(dw_use(missing_ref, verbose = FALSE), error = identity)
   expect_s3_class(err, "cso_toolkit_not_found")

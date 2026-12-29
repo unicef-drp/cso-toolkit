@@ -1771,6 +1771,63 @@ def io_warning_codes(cid: str) -> None:
         plain()
 
 
+def stop_codes(cid: str) -> None:
+    """The codes of the errors a script can act on (#602): see the case's notes."""
+    d = _fresh(cid).resolve()
+    teams, sb = d / "teams", d / "sandbox"
+    for r in (teams, sb):
+        r.mkdir(parents=True)
+    plain()
+    one = pd.DataFrame({"k": ["x"], "v": [1]})
+    (d / "a.xyz").write_text("a", encoding="utf-8")
+    m.dw_save(one, path=str(d / "there.csv"), isid=["k"])
+    one.to_csv(teams / "in.csv", index=False)
+    ref = _cert_ref("e")
+    _cert_region_release(d, ref, one)
+    m.dw_warnings(clear=True)
+    same, coded = [], []
+
+    def stops(was, call) -> None:
+        try:
+            call()
+        except Exception as e:  # noqa: BLE001
+            same.append(isinstance(e, was) and isinstance(e, m.DwError))
+            coded.append(re.match(r"\[cso_toolkit\.[^\]]+\] " + str(e.code) + ": ", str(e)) is not None)
+        else:
+            same.append(False)
+
+    try:
+        stops(TypeError, lambda: m.dw_api_fetch("http", cache_key="x"))
+        stops(FileNotFoundError, lambda: m.dw_use(str(d / "none.csv")))
+        stops(ValueError, lambda: m.dw_use(str(d / "a.xyz")))
+        stops(ValueError, lambda: m.dw_isid(pd.concat([one, one]), ["k"]))
+        stops(FileExistsError, lambda: m.dw_save(one, path=str(d / "there.csv"), isid=["k"]))
+        state.configure(dw_mode="producer", dw_apis_allowed=True, teamsRawData=str(d / "raw"),
+                        teamsRawDataCanonical=str(d / "raw"))
+        stops(RuntimeError, lambda: m.dw_api_fetch("http", "x", url="http://127.0.0.1:9/a.txt"))
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False, teamsWrkData=str(sb), teamsFolder=str(sb),
+                        teamsWrkDataCanonical=str(teams), teamsFolderCanonical=str(teams), dw_frozen_root=str(d / "_frozen"))
+        stops(PermissionError, lambda: m.dw_save(one, path=str(teams / "out.csv"), isid=["k"]))
+        stops(RuntimeError, m.dw_require_no_api)
+        staged = m.dw_stage(str(teams / "in.csv"))
+        Path(staged).write_text("k,v\nx,2\n", encoding="utf-8")
+        stops(RuntimeError, lambda: m.dw_stage(staged))
+        Path(f"{staged}.staged.json").unlink()
+        stops(RuntimeError, lambda: m.dw_stage(staged))
+        next((d / "_frozen").rglob("country_region.csv")).write_text("k\n", encoding="utf-8")
+        stops(ValueError, lambda: m.dw_groupings(ref=ref, verbose=False))
+        w = m.dw_warnings(clear=True)
+        plain()
+        m.dw_compare(one, str(d / "none.csv"), by=["k"])
+        out_json({"codes": list(w["code"]), "functions": list(w["function"]),
+                  "about_a_file": [p is not None for p in w["path"]], "all_stops": set(w["level"]) == {"stop"},
+                  "code_in_the_message": all(coded), "same_errors_as_before": all(same),
+                  "first_deposit": list(m.dw_warnings(clear=True)["code"])}, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsWrkData=None, teamsFolder=None, dw_frozen_root=None)
+        plain()
+
+
 def _git(d: Path, *args: str) -> str:
     import subprocess
     res = subprocess.run(["git", "-C", str(d), "-c", "user.name=certify",
@@ -3040,6 +3097,7 @@ CASES = {
     "warning_codes": warning_codes,
     "analysis_warning_codes": analysis_warning_codes,
     "io_warning_codes": io_warning_codes,
+    "stop_codes": stop_codes,
     "fetch_frozen": fetch_frozen,
     "fetch_kept": fetch_kept,
     "fetch_text_copy": fetch_text_copy,

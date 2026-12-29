@@ -140,7 +140,7 @@ _data 1
 _logged "`root'/oob.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 * The out-of-band guard fired, alone, with the envelope and the Fix.
-_log_has "`root'/oob.log" "[cso_toolkit.dw_save] Multi-producer project: refusing to replace"
+_log_has "`root'/oob.log" "[cso_toolkit.dw_save] FILE_DIFFERS: Multi-producer project: refusing to replace"
 assert "`r(found)'" == "1"
 _log_has "`root'/oob.log" "Why (out-of-band change): the file's SHA-256"
 assert "`r(found)'" == "1"

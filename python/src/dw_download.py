@@ -58,7 +58,7 @@ from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
 from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
                     _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
 from .dw_project import _current_user, _git_info, _now_iso
-from .dw_warnings import _warn
+from .dw_warnings import _stop, _warn
 
 __all__ = ["dw_download_files", "dw_download_raw"]
 
@@ -191,11 +191,11 @@ def _record(side: str) -> Dict[str, Any]:
         return old
     except (OSError, ValueError) as exc:
         reason = "it is not JSON" if isinstance(exc, json.JSONDecodeError) else str(exc)
-        raise ValueError(_envelope(
+        raise _stop("RECORD_NOT_READABLE", ValueError, _envelope(
             "dw_download_raw",
             f"The provenance file cannot be read: {side} ({reason}). Nothing was saved.",
             "it holds the record of the earlier downloads of this file, which a new record would replace.",
-            "repair it, or move it away to start a new record; then call again.")) from exc
+            "repair it, or move it away to start a new record; then call again."), path=side[:-len(".provenance.json")]) from exc
 
 
 def _put(source: str, to: str) -> None:
@@ -381,12 +381,12 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
     name = rel.rsplit("/", 1)[-1]
     kind = name.rsplit(".", 1)[-1].lower() if "." in name else ""
     if kind not in _TYPES:
-        raise ValueError(_envelope(fn, f"{name}: a file of this type cannot be checked, so it is not downloaded.",
+        raise _stop("FORMAT_NOT_SUPPORTED", ValueError, _envelope(fn, f"{name}: a file of this type cannot be checked, so it is not downloaded.",
                                    "a download is kept only when its content can be checked: .gz, .zip and .xlsx files.",
                                    "download the compressed file the source publishes, or place this file by hand."))
     if not _is_allowlisted_url(url):
         allow = _state._get("dw_url_allowlist", ())
-        raise PermissionError(_envelope(
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError, _envelope(
             fn, f"This address is not in `dw_url_allowlist`: {url}",
             "the toolkit fetches only from the sites the session lists (now: "
             f"{', '.join(allow) if allow else '<empty>'}).",
@@ -402,9 +402,9 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
     mode = _state._get("dw_mode")
     mode = mode if _one(mode) else "unknown"
     if mode == "reviewer" and (dw_is_canonical(dest) or _dw_path_is_under_z(dest)):
-        raise PermissionError(_envelope(fn, f"A reviewer session does not download into the deposit: {dest}",
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError, _envelope(fn, f"A reviewer session does not download into the deposit: {dest}",
                                         "only a producer session writes to the deposit and to Z:.",
-                                        "use the session's reviewer mode, where teamsRawData is your sandbox."))
+                                        "use the session's reviewer mode, where teamsRawData is your sandbox."), path=dest)
     # The places: the raw data folder and, for a producer only, the copies
     # that dw_save() also makes.
     places: Dict[str, str] = {"the raw data folder": dest}
@@ -426,12 +426,15 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
         try:
             said = _fetch(url, tmp)
         except Exception as exc:  # noqa: BLE001 - every failure of the download is reported the same way
-            raise OSError(_envelope(fn, f"{name} could not be downloaded: {exc}. Nothing was saved.",
-                                    f"the address is {url}",
-                                    "check the address and the connection, then call again.")) from exc
+            text = _envelope(fn, f"{name} could not be downloaded: {exc}. Nothing was saved.",
+                             f"the address is {url}",
+                             "check the address and the connection, then call again.")
+            if str(exc).startswith("the server answered"):
+                raise _stop("SOURCE_REFUSED", OSError, text) from exc
+            raise _stop("SOURCE_NO_ANSWER", OSError, text) from exc
         problem = _problem(tmp, kind, said)
         if problem is not None:
-            raise OSError(_envelope(fn, f"{name}: {problem}. Nothing was saved.",
+            raise _stop("COPY_DAMAGED", OSError, _envelope(fn, f"{name}: {problem}. Nothing was saved.",
                                     "a file that is incomplete or of another type would be read as the source's.",
                                     "call again; if it happens again, open the address in a browser to see what the site sends."))
         size = os.path.getsize(tmp)
@@ -442,13 +445,13 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
         same = {k: w == sha for k, w in was.items()}
         different = [k for k, w in was.items() if w is not None and w != sha]
         if different and not overwrite:
-            raise FileExistsError(_envelope(
+            raise _stop("FILE_DIFFERS", FileExistsError, _envelope(
                 fn, f"{name} is different from the file already in {' and '.join(different)}. Nothing was saved.\n  "
                 + "\n  ".join(places[k] for k in different),
                 "a file that is there is never replaced unless asked: the source may have corrected it, "
                 "or the file there may be another one.",
                 "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
-                if mode == "reviewer" else "find out what changed; then call again with overwrite=True."))
+                if mode == "reviewer" else "find out what changed; then call again with overwrite=True."), path=places[different[0]])
         first = "the raw data folder"
         status = "replaced" if different else ("new" if was[first] is None else "same")
 

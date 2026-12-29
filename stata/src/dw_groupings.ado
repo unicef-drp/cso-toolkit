@@ -88,16 +88,17 @@ program define   dw_groupings, rclass
     capture confirm file `"`path'"'
     if _rc {
         if "$dw_mode" == "reviewer" {
-            noi di as error `"{phang}[cso_toolkit.`fn'] Reviewer mode forbids fetching from the network.{p_end}"'
-            noi di as error `"{phang}  Missing frozen copy: `path'{p_end}"'
-            noi di as error "{phang}  Fix: 1. If the path above is wrong, set the global dw_frozen_root to the canonical frozen folder in your profile. 2. Otherwise, a producer must run dw_groupings() once and deposit the frozen file and its .provenance.json.{p_end}"
+            _dw_warn NETWORK_NOT_ALLOWED, fn(`fn') rc(601) ///
+                message("Reviewer mode forbids fetching from the network.") ///
+                d1(`"Missing frozen copy: `path'"') ///
+                fix("1. If the path above is wrong, set the global dw_frozen_root to the canonical frozen folder in your profile. 2. Otherwise, a producer must run dw_groupings() once and deposit the frozen file and its .provenance.json.")
         }
         else {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The region release is not frozen on this computer, and Stata does not fetch it.{p_end}"'
-            noi di as error `"{phang}  Missing frozen copy: `path'{p_end}"'
-            noi di as error "{phang}  Fix: run dw_groupings() once in R or Python as a producer (it fetches and freezes the file), or copy the frozen file and its .provenance.json from the deposit to the path above.{p_end}"
+            _dw_warn FILE_NOT_FOUND, fn(`fn') rc(601) path(`"`path'"') ///
+                message("The region release is not frozen on this computer, and Stata does not fetch it.") ///
+                d1(`"Missing frozen copy: `path'"') ///
+                fix("run dw_groupings() once in R or Python as a producer (it fetches and freezes the file), or copy the frozen file and its .provenance.json from the deposit to the path above.")
         }
-        error 601
     }
 
     * --- the file's bytes --------------------------------------------------
@@ -111,12 +112,12 @@ program define   dw_groupings, rclass
     }
     if "`ref'" == "`known_ref'" {
         if "`got'" != "`known_sha'" {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The region file is not the release of `known_date'.{p_end}"'
-            noi di as error `"{phang}  File: `path'{p_end}"'
-            noi di as error "{phang}  SHA-256 expected: `known_sha'{p_end}"
-            noi di as error "{phang}  SHA-256 found:    `got'{p_end}"
-            noi di as error "{phang}  Fix: delete the file and its .provenance.json, then fetch it again in producer mode with R or Python, or copy the frozen file from the deposit.{p_end}"
-            error 459
+            _dw_warn COPY_DAMAGED, fn(`fn') rc(459) path(`"`path'"') ///
+                message(`"The region file is not the release of `known_date'."') ///
+                d1(`"File: `path'"') ///
+                d2("SHA-256 expected: `known_sha'") ///
+                d3("SHA-256 found:    `got'") ///
+                fix("delete the file and its .provenance.json, then fetch it again in producer mode with R or Python, or copy the frozen file from the deposit.")
         }
     }
     else {
@@ -127,19 +128,19 @@ program define   dw_groupings, rclass
             if _rc == 0 & "`r(t1)'" == "string" local recorded = lower(`"`r(v1)'"')
         }
         if `"`recorded'"' == "" {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The region file has no provenance record to check it against.{p_end}"'
-            noi di as error `"{phang}  File: `path'{p_end}"'
-            noi di as error "{phang}  The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the sha256 in its .provenance.json, which is missing or cannot be read.{p_end}"
-            noi di as error "{phang}  Fix: copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with R or Python.{p_end}"
-            error 459
+            _dw_warn RECORD_NOT_READABLE, fn(`fn') rc(459) path(`"`path'"') ///
+                message(`"The region file has no provenance record to check it against."') ///
+                d1(`"File: `path'"') ///
+                d2("The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the sha256 in its .provenance.json, which is missing or cannot be read.") ///
+                fix("copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with R or Python.")
         }
         if `"`recorded'"' != "`got'" {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The region file does not match its provenance record.{p_end}"'
-            noi di as error `"{phang}  File: `path'{p_end}"'
-            noi di as error "{phang}  SHA-256 recorded: `recorded'{p_end}"
-            noi di as error "{phang}  SHA-256 found:    `got'{p_end}"
-            noi di as error "{phang}  Fix: delete the file and its .provenance.json, then fetch it again in producer mode with R or Python.{p_end}"
-            error 459
+            _dw_warn COPY_DAMAGED, fn(`fn') rc(459) path(`"`path'"') ///
+                message(`"The region file does not match its provenance record."') ///
+                d1(`"File: `path'"') ///
+                d2("SHA-256 recorded: `recorded'") ///
+                d3("SHA-256 found:    `got'") ///
+                fix("delete the file and its .provenance.json, then fetch it again in producer mode with R or Python.")
         }
     }
 

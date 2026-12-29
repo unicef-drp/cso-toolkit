@@ -107,7 +107,7 @@ def test_reviewer_without_cache_refuses(tmp_path, monkeypatch):
     with pytest.raises(PermissionError) as err:
         _fetch(fetch_key="k", url=str(src))
     msg = str(err.value)
-    assert msg.startswith("[cso_toolkit.dw_api] Reviewer mode forbids live API calls.")
+    assert msg.startswith("[cso_toolkit.dw_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls.")
     assert "Call:   dw_api_fetch('csv', fetch_key='k')" in msg
-    assert "Reason: no frozen copy at " in msg
+    assert "Why: no frozen copy at " in msg
     assert "Fix:" in msg

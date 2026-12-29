@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .dw_project import _current_user, _report_header
-from .dw_warnings import _warn
+from .dw_warnings import _stop, _warn
 
 
 def _fmt(x: float) -> str:
@@ -182,11 +182,11 @@ def dw_generate_markdown_report(
     """
     csv_file_path = Path(csv_file_path)
     if not csv_file_path.exists():
-        raise FileNotFoundError(
+        raise _stop("FILE_NOT_FOUND", FileNotFoundError,
             f"[cso_toolkit.dw_generate_markdown_report] Input CSV not found: "
             f"{csv_file_path}\n"
             "  Fix: confirm the path; relative paths are resolved against "
-            f"the current working directory ({os.getcwd()})."
+            f"the current working directory ({os.getcwd()}).", path=csv_file_path
         )
     _refresh_ok("dw_generate_markdown_report", refresh)
     out_name = csv_file_path.stem + ".md"

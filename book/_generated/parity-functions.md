@@ -2,8 +2,8 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer` |
-| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `save_line_endings`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `save_line_endings`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `save_line_endings`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` |
+| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer`, `stop_codes` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer`, `stop_codes` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer`, `stop_codes` |
+| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `save_line_endings`, `stop_codes`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `save_line_endings`, `stop_codes`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `save_line_endings`, `stop_codes`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` |
 | `dw_compare` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `io_warning_codes`, `report_header` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `io_warning_codes`, `report_header` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `io_warning_codes`, `report_header`; gap: `compare_float_text` |
 | `dw_profile_diff` | `compare_diagnose` | `compare_diagnose` | `compare_diagnose` |
 | `dw_log_output` | `log_records` | — | — |
@@ -14,9 +14,9 @@
 | `dw_indicator_register` | `indicator_register` | — | — |
 | `dw_indicator_register_seed` | `indicator_register_seed` | — | — |
 | `dw_merge` | `io_warning_codes`, `merge_cardinality`, `merge_shared_column` | `io_warning_codes`, `merge_cardinality`, `merge_shared_column` | `io_warning_codes`, `merge_cardinality`, `merge_shared_column` |
-| `dw_isid` | `isid_keys` | `isid_keys` | `isid_keys` |
+| `dw_isid` | `isid_keys`, `stop_codes` | `isid_keys`, `stop_codes` | `isid_keys`, `stop_codes` |
 | `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | `verify_z_mirror` |
-| `dw_stage` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle` |
+| `dw_stage` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` |
 | `dw_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` |
 | `dw_check_deposit` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` |
 | `dw_download_raw` | `download_kept`, `download_raw` | `download_kept`, `download_raw` | `download_kept`, `download_raw` |
@@ -30,14 +30,14 @@
 | `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
 | `dw_is_canonical` | `canonical_paths` | `canonical_paths` | `canonical_paths` |
 | `dw_mkdir` | `mkdir_nested` | `mkdir_nested` | `mkdir_nested` |
-| `dw_warnings` | `analysis_warning_codes`, `io_warning_codes`, `warning_codes` | `analysis_warning_codes`, `io_warning_codes`, `warning_codes` | `analysis_warning_codes`, `io_warning_codes`, `warning_codes` |
+| `dw_warnings` | `analysis_warning_codes`, `io_warning_codes`, `stop_codes`, `warning_codes` | `analysis_warning_codes`, `io_warning_codes`, `stop_codes`, `warning_codes` | `analysis_warning_codes`, `io_warning_codes`, `stop_codes`, `warning_codes` |
 | `dw_verbosity` | `verbosity_options` | `verbosity_options` | `verbosity_options` |
 | `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | `toolkit_version_stamp` |
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` |
 | `dw_map_drive` | `map_drive_dryrun` | `map_drive_dryrun` | `map_drive_dryrun` |
-| `dw_api_fetch` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `fetch_text_copy`, `reviewer_refuses_api`, `warning_codes` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `fetch_text_copy`, `reviewer_refuses_api`, `warning_codes` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `reviewer_refuses_api`, `warning_codes`; gap: `fetch_text_copy` |
+| `dw_api_fetch` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `fetch_text_copy`, `reviewer_refuses_api`, `stop_codes`, `warning_codes` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `fetch_text_copy`, `reviewer_refuses_api`, `stop_codes`, `warning_codes` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `reviewer_refuses_api`, `stop_codes`, `warning_codes`; gap: `fetch_text_copy` |
 | `dw_api_inventory` | `api_inventory`, `fetch_kept` | `api_inventory`, `fetch_kept` | `api_inventory`, `fetch_kept` |
-| `dw_require_no_api` | `reviewer_guard_refuses` | `reviewer_guard_refuses` | `reviewer_guard_refuses` |
+| `dw_require_no_api` | `reviewer_guard_refuses`, `stop_codes` | `reviewer_guard_refuses`, `stop_codes` | `reviewer_guard_refuses`, `stop_codes` |
 | `dw_publish` | `publish_dry_run` | `publish_dry_run` | `publish_dry_run` |
 | `dw_aggregate_data` | `aggregate_v1` | `aggregate_v1` | `aggregate_v1` |
 | `dw_aggregate_data_v2` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes` |
@@ -45,7 +45,7 @@
 | `dw_generate_agg_footnote` | `agg_footnote` | `agg_footnote` | `agg_footnote` |
 | `dw_nestweight` | `analysis_warning_codes`, `nestweight_redistribute` | `analysis_warning_codes`, `nestweight_redistribute` | `analysis_warning_codes`, `nestweight_redistribute` |
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
-| `dw_groupings` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_map`, `region_map_live`; gap: `region_fetch_commit_check` |
+| `dw_groupings` | `region_fetch_commit_check`, `region_map`, `region_map_live`, `stop_codes` | `region_fetch_commit_check`, `region_map`, `region_map_live`, `stop_codes` | `region_map`, `region_map_live`, `stop_codes`; gap: `region_fetch_commit_check` |
 | `dw_aggregate_groupings` | `analysis_warning_codes`, `regions_append`, `regions_not_a_frame` | `analysis_warning_codes`, `regions_append`, `regions_not_a_frame` | `analysis_warning_codes`, `regions_append`; gap: `regions_not_a_frame` |
 | `cso_toolkit_check` | `analysis_warning_codes`, `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `analysis_warning_codes`, `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `analysis_warning_codes`, `vendor_check_target`, `vendor_language_folders`; gap: `removed_names_scan` |
 | `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |

@@ -198,16 +198,16 @@ def test_http_call_translates_timeout_connection_and_status(monkeypatch):
         return get
 
     monkeypatch.setattr(requests, "get", raising(requests.Timeout("slow")))
-    with pytest.raises(TimeoutError, match=r"^\[cso_toolkit\.dw_api\] HTTP GET timed out: https://example\.org/a\n(?s:.*)Fix: pass a longer timeout"):
+    with pytest.raises(TimeoutError, match=r"^\[cso_toolkit\.dw_api\] SOURCE_NO_ANSWER: HTTP GET timed out: https://example\.org/a\n(?s:.*)Fix: pass a longer timeout"):
         dw_api._http_call("get", "https://example.org/a")
     monkeypatch.setattr(requests, "get", raising(requests.ConnectionError("refused")))
-    with pytest.raises(ConnectionError, match=r"^\[cso_toolkit\.dw_api\] HTTP GET could not reach: https://example\.org/a\n(?s:.*)Fix:"):
+    with pytest.raises(ConnectionError, match=r"^\[cso_toolkit\.dw_api\] SOURCE_NO_ANSWER: HTTP GET could not reach: https://example\.org/a\n(?s:.*)Fix:"):
         dw_api._http_call("get", "https://example.org/a")
     monkeypatch.setattr(requests, "get", lambda url, **kw: _response(404, b"no such series"))
     with pytest.raises(RuntimeError) as ei:
         dw_api._http_call("get", "https://example.org/a")
     msg = str(ei.value)
-    assert msg.startswith("[cso_toolkit.dw_api] HTTP GET https://example.org/a returned status 404.")
+    assert msg.startswith("[cso_toolkit.dw_api] SOURCE_REFUSED: HTTP GET https://example.org/a returned status 404.")
     assert "no such series" in msg and "Fix:" in msg
     assert isinstance(ei.value.__cause__, requests.HTTPError)
 

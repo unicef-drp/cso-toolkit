@@ -45,6 +45,21 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   that can raise a warning returns its codes; `r(warning)` and `r(nwarnings)`
   of the `cso_toolkit_*` commands stay.
 
+- **Codes for the errors a script can act on (R, Python, Stata; part of issue
+  602).** 12 codes, the same in the three languages: `ARGUMENT_RENAMED`,
+  `COPY_DAMAGED`, `FILE_DIFFERS`, `FILE_EXISTS`, `FILE_NOT_FOUND`,
+  `FORMAT_NOT_SUPPORTED`, `KEYS_NOT_UNIQUE`, `NETWORK_NOT_ALLOWED`,
+  `RECORD_NOT_READABLE`, `SOURCE_NO_ANSWER`, `SOURCE_REFUSED` and
+  `WRITE_NOT_ALLOWED`. The code comes after the function's name in the
+  message, whose text is otherwise the same (in Stata, a line "Reason:" is now
+  "Why:"), and `dw_warnings()` and a run's `warnings.jsonl` list the error. The
+  type of an error stays: in Python it is still the `FileNotFoundError`,
+  `PermissionError` or other class it was, and now a `DwError` too; R's classes
+  and Stata's error numbers do not change. A script that looks for the words
+  right after `[cso_toolkit.<func>]` must now look for the code. What is kept
+  of a warning or an error has no password, token or key of a web address in
+  it.
+
 ### Fixed
 
 - **R's `dw_save(..., mirror_to_z = TRUE)` saves the file again.** The

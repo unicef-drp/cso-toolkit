@@ -18,14 +18,14 @@ program define   _dw_args
     version 16
     args check cmd a b
     if "`check'" == "renamed" {
-        noi di as error "{phang}[cso_toolkit.`cmd'] The option `a' was renamed `b' in v0.21.0.{p_end}"
-        noi di as error "{phang}  Fix: write `b' in place of `a'.{p_end}"
-        exit 198
+        _dw_warn ARGUMENT_RENAMED, fn(`cmd') rc(198) ///
+            message("The option `a' was renamed `b' in v0.21.0.") ///
+            fix("write `b' in place of `a'.")
     }
     if "`check'" == "producer" & "$dw_mode" == "reviewer" {
-        noi di as error "{phang}[cso_toolkit.`cmd'] A reviewer session does not replace `a'.{p_end}"
-        noi di as error "{phang}  Reason: overwrite is for the producer; a reviewer works from what the producer deposited.{p_end}"
-        noi di as error "{phang}  Fix: call without overwrite, or ask the producer to replace it.{p_end}"
-        exit 459
+        _dw_warn WRITE_NOT_ALLOWED, fn(`cmd') rc(459) ///
+            message("A reviewer session does not replace `a'.") ///
+            why("overwrite is for the producer; a reviewer works from what the producer deposited.") ///
+            fix("call without overwrite, or ask the producer to replace it.")
     }
 end

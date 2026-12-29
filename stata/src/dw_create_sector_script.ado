@@ -60,9 +60,9 @@ program define dw_create_sector_script, rclass
     }
     capture confirm file `"`__path'"'
     if !_rc & "`overwrite'" == "" {
-        di as error `"{phang}[cso_toolkit.`__fn'] File already exists: `__path'{p_end}"'
-        di as error `"{phang}  Fix: pass overwrite to replace it, or delete the existing script first.{p_end}"'
-        error 602
+        _dw_warn FILE_EXISTS, fn(`__fn') rc(602) path(`"`__path'"') ///
+            message(`"File already exists: `__path'"') ///
+            fix("pass overwrite to replace it, or delete the existing script first.")
     }
     mata: _dwcss_write()
     if `__verbose' {

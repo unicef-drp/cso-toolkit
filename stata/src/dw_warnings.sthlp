@@ -66,6 +66,10 @@ row per group, and a group held more than one series, or more than one row for
 its latest year. A warning.{p_end}
 
 {phang}
+{cmd:ARGUMENT_RENAMED} {hline 2} The call uses the old name of an argument or
+an option. A stop.{p_end}
+
+{phang}
 {cmd:COMPARE_CURRENT_EMPTY} {hline 2} {cmd:dw_compare} got no new rows, so
 every row of the reference reports as removed. A warning.{p_end}
 
@@ -76,6 +80,11 @@ removed or changed against the deposited file. A warning. R only.{p_end}
 {phang}
 {cmd:COMPARE_REFERENCE_EMPTY} {hline 2} {cmd:dw_compare} has no reference to
 compare with, so every row reports as added. A warning.{p_end}
+
+{phang}
+{cmd:COPY_DAMAGED} {hline 2} A file is not the one it should be: a copy or a
+download is incomplete, or the file does not match the checksum on record. A
+stop.{p_end}
 
 {phang}
 {cmd:DOWNLOAD_COPY_FAILED} {hline 2} A download is saved in the raw data
@@ -135,7 +144,7 @@ nothing says who fetched it, when, or whether it has changed since. A warning.{p
 {phang}
 {cmd:FETCH_OLD_FORMAT} {hline 2} The frozen copy is in a format of before
 v0.21.0 that only one language reads (.rds or .pkl). A producer's read
-converts it; Stata stops without a code, because it reads neither. A note for
+converts it; Stata reads neither, and stops with FORMAT_NOT_SUPPORTED. A note for
 a producer, a warning for a reviewer. R and Python only.{p_end}
 
 {phang}
@@ -156,12 +165,33 @@ check. A note for a producer, a warning for a reviewer.{p_end}
 apart from the flow, and was not sent. A warning. R and Python only.{p_end}
 
 {phang}
+{cmd:FILE_DIFFERS} {hline 2} A file is not the same as the one it should equal
+or would replace: two copies of the deposit, a staged copy that was edited, a
+download, or an output that somebody else has written. A stop.{p_end}
+
+{phang}
+{cmd:FILE_EXISTS} {hline 2} The file is there already, and the call does not
+say that it may be replaced. A stop.{p_end}
+
+{phang}
+{cmd:FILE_NOT_FOUND} {hline 2} The file to read is in none of the places the
+call looked in. A stop.{p_end}
+
+{phang}
+{cmd:FORMAT_NOT_SUPPORTED} {hline 2} This language does not read or write the
+type of the file. A stop.{p_end}
+
+{phang}
 {cmd:GROUP_COUNTRY_OUTSIDE} {hline 2} {cmd:dw_aggregate_groupings} got
 countries that are in no group, so no group counts them. A warning.{p_end}
 
 {phang}
 {cmd:GROUP_SEVERAL_NAMES} {hline 2} The release of country groups gives a
 country more than one UNICEF name; the first in byte order is used. A warning.{p_end}
+
+{phang}
+{cmd:KEYS_NOT_UNIQUE} {hline 2} The columns that should identify each row do
+not: several rows have the same values. A stop.{p_end}
 
 {phang}
 {cmd:MERGE_HOW_DIFFERS} {hline 2} In {cmd:dw_merge}, one side has repeated
@@ -172,6 +202,11 @@ keys where {cmd:how} says that they are unique, or the reverse. A warning.{p_end
 without a stratum; their weight is 0. A warning.{p_end}
 
 {phang}
+{cmd:NETWORK_NOT_ALLOWED} {hline 2} This session may not reach the network or
+this address: it is not a producer's, {cmd:dw_apis_allowed} is not on, or the
+address is not in {cmd:dw_url_allowlist}. A stop.{p_end}
+
+{phang}
 {cmd:PROJECT_RECORD_NOT_UPDATED} {hline 2} {cmd:dw_set_collaboration} changed
 the project's setting, but could not update the provenance record of a file. A
 warning.{p_end}
@@ -179,6 +214,11 @@ warning.{p_end}
 {phang}
 {cmd:PROVENANCE_OUTPUT_CHANGED} {hline 2} {cmd:dw_provenance_diff} found the
 same inputs as in the previous run, but another output. A warning.{p_end}
+
+{phang}
+{cmd:RECORD_NOT_READABLE} {hline 2} The record that should be beside a file is
+missing, cannot be read, or is of another kind, so the file cannot be checked.
+A stop.{p_end}
 
 {phang}
 {cmd:REGISTER_FINDINGS} {hline 2} The indicator register has findings of a
@@ -221,6 +261,15 @@ only.{p_end}
 {phang}
 {cmd:SAVE_RECORD_INCOMPLETE} {hline 2} The file was written, but its
 provenance record was not, or lacks the file's SHA-256. A warning.{p_end}
+
+{phang}
+{cmd:SOURCE_NO_ANSWER} {hline 2} The source could not be reached or did not
+answer in time. A stop.{p_end}
+
+{phang}
+{cmd:SOURCE_REFUSED} {hline 2} The source answered with an error, such as 404
+(not found), 401 or 403 (not allowed) or 429 (too many requests). A
+stop.{p_end}
 
 {phang}
 {cmd:STAGE_SOURCE_CHANGED} {hline 2} The deposited file changed after it was
@@ -278,6 +327,11 @@ finds them. A warning.{p_end}
 {phang}
 {cmd:USE_LOCAL_COPY} {hline 2} A reviewer's session could not reach the
 deposit or Z:, and read a local copy that nothing confirms. A warning.{p_end}
+
+{phang}
+{cmd:WRITE_NOT_ALLOWED} {hline 2} The call would write where this session may
+not: in the deposit or on Z: from a reviewer's session, or in something only a
+producer changes. A stop.{p_end}
 
 {marker examples}{...}
 {title:Examples}
