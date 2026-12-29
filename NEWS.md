@@ -6,6 +6,20 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Added
+
+- **`dw_download_raw()` and `dw_download_files()` keep the file they replace
+  (R, Python, Stata; the rest of issue 601).** With `overwrite`, the file
+  that is there and its record are first copied to the folder `_superseded`
+  beside it, in each place that is overwritten, as `dw_api_fetch()` does
+  since v0.21.0. Before, only the file's SHA-256 stayed. The call shows the
+  note `DOWNLOAD_REPLACED`, which names the kept file and its size, and the
+  record of the download names it in the new field `kept_as`. A file that
+  cannot be kept is not replaced: in the raw data folder the call stops, and
+  in the deposit or on Z: it warns. The toolkit never deletes a kept file, so
+  each takes its space until somebody removes it. In Stata the two commands
+  also return what `dw_warnings` returns.
+
 ### Documentation
 
 - **The codes and the error numbers are in one place (part of issue 602).**

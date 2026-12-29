@@ -30,6 +30,7 @@ program define   _dw_warn
     }
 
     * code: level in a producer's session, in a reviewer's, about a file
+    local DOWNLOAD_REPLACED          "note    note    1"
     local FETCH_COPY_CHANGED         "stop    stop    1"
     local FETCH_NEW                  "note    warning 1"
     local FETCH_NOT_DEPOSITED        "warning warning 1"

@@ -207,6 +207,14 @@
 	})
 }
 
+#' The end of a download's name: `csv.gz` for `population.csv.gz`
+#' @keywords internal
+#' @noRd
+.dw_download_ext <- function(name) {
+	at <- regexpr("(\\.[A-Za-z][A-Za-z0-9]{0,4})?\\.[Gg][Zz]$", name)
+	if (at > 1L) substring(name, at + 1L) else tools::file_ext(name)
+}
+
 #' Copy a file beside its target, then rename it
 #'
 #' So that a copy that stops half way never has the file's name.
@@ -243,6 +251,14 @@
 #' download is added to its record. One with a different content stops the
 #' call, unless `overwrite = TRUE`. Only a producer may ask for that.
 #'
+#' The file that `overwrite = TRUE` replaces is never lost. It is kept first,
+#' with its record, in the folder `_superseded` beside it, in each place that
+#' is overwritten, as `<name>__<fetch time>__<start of its SHA-256>.<ext>`.
+#' The call shows the note `DOWNLOAD_REPLACED`, which says where and how large
+#' it is (see [dw_warnings()]). A file that cannot be kept is not replaced: in
+#' the raw data folder the call stops, and in the deposit or on Z: it warns.
+#' The toolkit never deletes a kept file.
+#'
 #' In a producer session the file is saved in the deposit and copied to the
 #' Z: drive when it is available. Each place gets the file and then, at
 #' once, its record. When only the copy fails, the call warns and the file
@@ -259,8 +275,8 @@
 #' (`fetched_at`) and `downloads`: one entry for every completed download,
 #' oldest first, with its time, user, size, checksum, status, the date of
 #' the file on the server (`last_modified`) and, when the download replaced
-#' a file, the checksum of that file (`replaced_sha256`). `written_at`,
-#' `user` and `dw_mode` say who saved the file that is there now; they are
+#' a file, the checksum of that file (`replaced_sha256`) and the name it is
+#' kept under (`kept_as`). `written_at`, `user` and `dw_mode` say who saved the file that is there now; they are
 #' empty for a file that was placed by hand.
 #'
 #' @param url Character. The address of the file: `http://`, `https://` or
@@ -270,8 +286,8 @@
 #'   and inside it: no `..`, drive or root. The name ends in `.gz`, `.zip`
 #'   or `.xlsx`, the types that can be checked.
 #' @param vintage Character or `NULL`. The edition, such as `"2024"`.
-#' @param overwrite Logical. Replace a file whose content is different. A
-#'   reviewer session stops.
+#' @param overwrite Logical. Replace a file whose content is different, and
+#'   keep the one it replaces. A reviewer session stops.
 #' @param replace Renamed `overwrite` in v0.21.0; a call that uses it stops.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -408,6 +424,26 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 	}
 	status <- if (any(different)) "replaced" else if (!has[[1]]) "new" else "same"
 
+	# Each file that is about to be replaced is kept first, where it is (#601).
+	# Where that cannot be done, the file is not replaced: in the raw data
+	# folder the call stops, and elsewhere it warns, as for a failed copy.
+	cannot <- function(path, why) stop(why, call. = FALSE)
+	kept <- stats::setNames(vector("list", length(places)), names(places))   # NULL: nothing replaced
+	for (place in names(places)[different]) {
+		kept[[place]] <- tryCatch({
+			.dw_keep_folder(places[[place]], fail = cannot)
+			.dw_keep_copy(places[[place]], ext = .dw_download_ext(name), fail = cannot)
+		}, error = function(e) conditionMessage(e))
+		if (is.character(kept[[place]]) && place == names(places)[1]) {
+			.dw_download_stop(fn, sprintf("The file that would be replaced could not be kept: %s (%s). Nothing was replaced.",
+																		places[[place]], kept[[place]]),
+												why = "an overwrite never drops a file that a result may have been made from.",
+												fix = sprintf("check that you can write to the %s folder beside it, then call again.", .DW_KEPT_DIR))
+		}
+	}
+	kept_as <- function(place) paste0(.DW_KEPT_DIR, "/", basename(kept[[place]]$kept))
+	first <- names(places)[different][1]
+
 	now <- .dw_now_iso()
 	user <- .dw_current_user()
 	text <- function(x) if (is.null(x) || !length(x)) NA_character_ else as.character(x)[1]
@@ -436,13 +472,15 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 	prov$metadata$downloads <- c(history, list(list(
 		fetched_at = now, user = user, last_modified = text(said$last_modified),
 		bytes = bytes, sha256 = sha, status = status,
-		replaced_sha256 = if (any(different)) unname(was[different][1]) else NA_character_)))
+		replaced_sha256 = if (any(different)) unname(was[[first]]) else NA_character_,
+		kept_as = if (any(different) && is.list(kept[[first]])) kept_as(first) else NA_character_)))
 	prov <- c(prov[names(prov) != "metadata"], prov["metadata"])
 	side_tmp <- tempfile("dw_download_", fileext = ".json")
 	on.exit(unlink(side_tmp), add = TRUE)
 	jsonlite::write_json(prov, side_tmp, auto_unbox = TRUE, pretty = TRUE, na = "null", null = "null", digits = NA)
 
 	save_in <- function(place) {
+		if (is.character(kept[[place]])) stop("the file there could not be kept: ", kept[[place]], call. = FALSE)
 		if (!same[[place]]) .dw_download_put(tmp, places[[place]])
 		.dw_download_put(side_tmp, sides[[place]])
 	}
@@ -451,12 +489,29 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 											why = "the file or its record could not be written in the raw data folder.",
 											fix = "close the file if it is open, check the folder, then call again.")
 	})
-	for (place in names(places)[-1]) tryCatch(save_in(place), error = function(e) {
+	written <- names(places)[1]
+	for (place in names(places)[-1]) tryCatch({
+		save_in(place)
+		written <- c(written, place)
+	}, error = function(e) {
 		warning(sprintf("[cso_toolkit.%s] %s is saved in the raw data folder, but the copy to %s failed: %s\n  Fix: when %s can be reached, call again; the call completes the copy.",
 										fn, name, place, conditionMessage(e), place), call. = FALSE)
 	})
 
-	.dw_msg(fn, name, ": ", status, if (any(different)) paste0(" (in ", paste(names(places)[different], collapse = " and "), ")"),
+	replaced <- intersect(names(places)[different], written)
+	if (length(replaced)) {
+		at <- vapply(replaced, kept_as, "")
+		where <- vapply(unique(at), function(x) paste(replaced[at == x], collapse = " and "), "")
+		.dw_warn("DOWNLOAD_REPLACED", fn, path = places[[replaced[1]]],
+						 sprintf("%s was replaced in %s by a file that is different.", name, paste(replaced, collapse = " and ")),
+						 why = "overwrite was given, and what the address sends now is not the file that was there.",
+						 fix = sprintf("nothing, if you meant to bring the new file. The earlier one is kept beside it: %s.",
+													 paste(sprintf("%s (%.0f bytes)%s", unique(at),
+																				 vapply(unique(at), function(x) file.size(kept[[replaced[at == x][1]]]$kept), 0),
+																				 if (length(where) > 1L) paste0(" in ", where) else ""), collapse = ", ")))
+	}
+
+	.dw_msg(fn, name, ": ", status, if (length(replaced)) paste0(" (in ", paste(replaced, collapse = " and "), ")"),
 					v = v)
 	canonical <- .try_get("teamsRawDataCanonical")
 	deposit <- if (one(canonical)) file.path(canonical, rel) else NA_character_

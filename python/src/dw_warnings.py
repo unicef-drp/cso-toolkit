@@ -24,6 +24,7 @@ __all__ = ["DwError", "DwWarning", "dw_warnings"]
 # code: level in a producer's session, in a reviewer's, and whether the
 # finding is about a file.
 _CODES = {
+    "DOWNLOAD_REPLACED": ("note", "note", True),
     "FETCH_COPY_CHANGED": ("stop", "stop", True),
     "FETCH_NEW": ("note", "warning", True),
     "FETCH_NOT_DEPOSITED": ("warning", "warning", True),

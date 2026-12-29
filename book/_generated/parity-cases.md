@@ -24,6 +24,7 @@
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
+| `download_kept` | json | A download with overwrite keeps the file it replaces and its record, in each place, the new record names it, and a file that cannot be kept is not replaced | checked | checked | checked |
 | `download_raw` | values | dw_download_raw and dw_download_files: the same status, checksum, record and Z: copy for each of eight downloads | checked | checked | checked |
 | `fetch_frozen` | json | dw_api_fetch checks a frozen copy against its record and the call before it reads it, and a fetch writes the same record in every language | checked | checked | checked |
 | `fetch_kept` | json | An overwrite of dw_api_fetch keeps the copy it replaces and its record, the new record names it, and the copy reads back by its fetch time | checked | checked | checked |
@@ -92,7 +93,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-89 cases: 255 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+90 cases: 258 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

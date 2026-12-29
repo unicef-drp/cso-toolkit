@@ -19,7 +19,7 @@
 | `dw_stage` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` |
 | `dw_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` |
 | `dw_check_deposit` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` |
-| `dw_download_raw` | `download_raw` | `download_raw` | `download_raw` |
+| `dw_download_raw` | `download_kept`, `download_raw` | `download_kept`, `download_raw` | `download_kept`, `download_raw` |
 | `dw_download_files` | `download_raw` | `download_raw` | `download_raw` |
 | `dw_provenance_read` | `provenance_diff_status` | `provenance_diff_status` | `provenance_diff_status` |
 | `dw_provenance_diff` | `provenance_diff_status` | `provenance_diff_status` | `provenance_diff_status` |

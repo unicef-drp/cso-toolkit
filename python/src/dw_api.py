@@ -794,26 +794,31 @@ def _keep_failed(path: str, exc: Exception) -> OSError:
         f"  Fix: check that you can write to the {_KEPT_DIR} folder beside it, and run the call again.")
 
 
-def _keep_folder(path: str) -> None:
-    """Make the folder of the kept copies, before the API is called."""
+def _keep_folder(path: str, fail: Any = _keep_failed) -> None:
+    """Make the folder of the kept copies, before the API is called.
+
+    ``fail`` makes the error to raise, from the path and the cause."""
     try:
         (Path(path).parent / _KEPT_DIR).mkdir(exist_ok=True)
     except OSError as exc:
-        raise _keep_failed(path, exc) from exc
+        raise fail(path, exc) from exc
 
 
-def _keep_copy(path: str) -> Dict[str, Any]:
-    """Copy a frozen copy and its record to ``_superseded/``.
+def _keep_copy(path: str, ext: Optional[str] = None, fail: Any = _keep_failed) -> Dict[str, Any]:
+    """Copy a frozen copy or a download, and its record, to ``_superseded/``.
 
     A copy, not a move: until the new file takes its place, the current one is
     where it was.  The name carries the fetch time and the start of the
-    SHA-256, so keeping the same copy twice changes nothing.
+    SHA-256, so keeping the same copy twice changes nothing.  ``ext`` is the
+    end of the file's name, which stays at the end.
     """
     try:
         rec = _read_record(path)
         sha = _sha256_file(path).lower()
         # The file's own name: a key with a slash in it is a folder and a name.
-        name = f"{Path(path).stem}__{_fetch_stamp(rec, path)}__{sha[:8]}{Path(path).suffix}"
+        end = f".{ext}" if ext else Path(path).suffix
+        stem = Path(path).name[:-len(end)] if end else Path(path).name
+        name = f"{stem}__{_fetch_stamp(rec, path)}__{sha[:8]}{end}"
         dest = Path(path).parent / _KEPT_DIR / name
         made = not (dest.exists() and _sha256_file(str(dest)).lower() == sha)
         for src, to in ((f"{path}.provenance.json", f"{dest}.provenance.json"), (path, str(dest))):
@@ -824,7 +829,7 @@ def _keep_copy(path: str) -> Dict[str, Any]:
         if _sha256_file(str(dest)).lower() != sha:
             raise OSError(f"{dest} is not the same as the original")
     except OSError as exc:
-        raise _keep_failed(path, exc) from exc
+        raise fail(path, exc) from exc
     return {"path": path, "kept": str(dest), "made": made, "sha256": sha,
             "user": _str1((rec or {}).get("user")), "fetched_at": _record_time(rec)}
 

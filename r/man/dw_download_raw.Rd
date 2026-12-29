@@ -25,8 +25,8 @@ or `.xlsx`, the types that can be checked.}
 
 \item{vintage}{Character or `NULL`. The edition, such as `"2024"`.}
 
-\item{overwrite}{Logical. Replace a file whose content is different. A
-reviewer session stops.}
+\item{overwrite}{Logical. Replace a file whose content is different, and
+keep the one it replaces. A reviewer session stops.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -61,6 +61,14 @@ A file that is already there with the same content is kept, and the
 download is added to its record. One with a different content stops the
 call, unless `overwrite = TRUE`. Only a producer may ask for that.
 
+The file that `overwrite = TRUE` replaces is never lost. It is kept first,
+with its record, in the folder `_superseded` beside it, in each place that
+is overwritten, as `<name>__<fetch time>__<start of its SHA-256>.<ext>`.
+The call shows the note `DOWNLOAD_REPLACED`, which says where and how large
+it is (see [dw_warnings()]). A file that cannot be kept is not replaced: in
+the raw data folder the call stops, and in the deposit or on Z: it warns.
+The toolkit never deletes a kept file.
+
 In a producer session the file is saved in the deposit and copied to the
 Z: drive when it is available. Each place gets the file and then, at
 once, its record. When only the copy fails, the call warns and the file
@@ -78,8 +86,8 @@ still the publisher's, but never into the deposit.
 (`fetched_at`) and `downloads`: one entry for every completed download,
 oldest first, with its time, user, size, checksum, status, the date of
 the file on the server (`last_modified`) and, when the download replaced
-a file, the checksum of that file (`replaced_sha256`). `written_at`,
-`user` and `dw_mode` say who saved the file that is there now; they are
+a file, the checksum of that file (`replaced_sha256`) and the name it is
+kept under (`kept_as`). `written_at`, `user` and `dw_mode` say who saved the file that is there now; they are
 empty for a file that was placed by hand.
 }
 

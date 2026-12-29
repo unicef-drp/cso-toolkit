@@ -4328,6 +4328,133 @@ program define case_download_raw
     frame drop _certdl
 end
 
+* The two places of the case download_kept, with the old file in each: rec 1
+* writes ana's record too, and blocked names the root where a file takes the
+* place of the folder _superseded.
+program define _cert_dk_place
+    args d rel old sha rec blocked
+    foreach root in teams z {
+        local f "`d'/`root'/raw/`rel'"
+        local dir = substr("`f'", 1, strrpos("`f'", "/") - 1)
+        _cert_mkdirs "`dir'"
+        quietly copy "`old'" "`f'", replace
+        if `rec' mata: _cert_put("`f'.provenance.json", subinstr("{'sha256': '`sha'', 'user': 'ana', 'metadata': {'fetched_at': '2026-12-01T05:31:00Z', 'downloads': []}}", "'", char(34)))
+        if "`blocked'" == "`root'" mata: _cert_put("`dir'/_superseded", "x")
+    }
+end
+
+* One download of the case: r(status), and r(code) of the last finding.
+program define _cert_dk_step, rclass
+    args url rel overwrite
+    quietly dw_warnings, clear
+    capture quietly dw_download_raw "`url'", to("`rel'") `overwrite'
+    if _rc {
+        return local status "refused"
+        return local code "refused"
+        exit
+    }
+    return local status "`r(status)'"
+    local codes "`r(warning_codes)' `r(note_codes)'"
+    local n : word count `codes'
+    return local code = cond(`n' == 0, "silent", word("`codes'", `n'))
+end
+
+* 1 when the file has this SHA-256.
+program define _cert_dk_is, rclass
+    args f sha
+    quietly _dw_sha256 using "`f'"
+    return scalar is = lower("`r(sha256)'") == "`sha'"
+end
+
+* A download that replaces a file keeps it (#601): see the case's notes.
+program define case_download_kept
+    local id download_kept
+    local d "$CERT_WORK/`id'"
+    mata: _cert_rmtree("`d'")
+    foreach r in teams z {
+        _cert_mkdirs "`d'/`r'/raw"
+    }
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    local old "`fix'/download/population.csv.gz"
+    local new "`fix'/download/population_corrected.csv.gz"
+    local url = "file://" + cond(substr("`fix'", 1, 1) == "/", "", "/") + "`new'"
+    quietly _dw_sha256 using "`old'"
+    local sha = lower("`r(sha256)'")
+    quietly _dw_sha256 using "`new'"
+    local sha_new = lower("`r(sha256)'")
+    local sv "$dw_verbose"
+    local srec "$dw_records_dir"
+    global dw_records_dir ""
+    global dw_verbose "0"
+    global dw_mode "producer"
+    global teamsFolder "`d'/teams"
+    global teamsFolderCanonical "`d'/teams"
+    global teamsRawData "`d'/teams/raw"
+    global teamsRawDataCanonical "`d'/teams/raw"
+    global dwZDrive "`d'/z"
+    global dw_z_available "1"
+    global dw_url_allowlist `""^file://""'
+    local raw "`d'/teams/raw"
+    local z "`d'/z/raw"
+
+    local rel "census/2024/population.csv.gz"
+    _cert_dk_place "`d'" "`rel'" "`old'" "`sha'" 1
+    _cert_dk_step "`url'" "`rel'" overwrite
+    local code "`r(code)'"
+    local kept "`raw'/census/2024/_superseded"
+    local names : dir "`kept'" files "*", respectcase
+    local names : list sort names
+    local on_z : dir "`z'/census/2024/_superseded" files "*", respectcase
+    local on_z : list on_z === names
+    local first : word 1 of `names'
+    local second : word 2 of `names'
+    _cert_dk_is "`kept'/`first'" `sha'
+    local bytes = r(is)
+    quietly _dw_json using "`kept'/`second'", keys(user)
+    local by "`r(v1)'"
+    quietly _dw_json using "`raw'/`rel'.provenance.json", keys(metadata.downloads[1].replaced_sha256 metadata.downloads[1].kept_as)
+    local named = "`r(v1)'" == "`sha'" & "`r(v2)'" == "_superseded/`first'"
+    _cert_dk_is "`raw'/`rel'" `sha_new'
+    local replaced = r(is)
+    _cert_dk_is "`z'/`rel'" `sha_new'
+    local replaced = `replaced' & r(is)
+    _cert_dk_step "`url'" "`rel'"
+    local again "`r(code)'"
+    local after : dir "`kept'" files "*", respectcase
+    local n_after : word count `after'
+
+    _cert_dk_place "`d'" "hand/a.csv.gz" "`old'" "`sha'" 0
+    _cert_dk_step "`url'" "hand/a.csv.gz" overwrite
+    local hand : dir "`raw'/hand/_superseded" files "*", respectcase
+    local n_hand : word count `hand'
+    local hand : word 1 of `hand'
+    local hand_ok = ustrregexm("`hand'", "^a__[0-9]{8}T[0-9]{6}Z__c50c3926[.]csv[.]gz$")
+
+    _cert_dk_place "`d'" "z/a.csv.gz" "`old'" "`sha'" 1 z
+    _cert_dk_step "`url'" "z/a.csv.gz" overwrite
+    local zb "`r(status)'"
+    _cert_dk_is "`raw'/z/a.csv.gz" `sha_new'
+    local zb_raw = r(is)
+    _cert_dk_is "`z'/z/a.csv.gz" `sha'
+    local zb_z = r(is)
+    _cert_dk_place "`d'" "raw/a.csv.gz" "`old'" "`sha'" 1 teams
+    _cert_dk_step "`url'" "raw/a.csv.gz" overwrite
+    local rb "`r(status)'"
+    _cert_dk_is "`raw'/raw/a.csv.gz" `sha'
+    local rb_same = r(is)
+    _cert_dk_is "`z'/raw/a.csv.gz" `sha'
+    local rb_same = `rb_same' & r(is)
+
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical dwZDrive dw_z_available dw_url_allowlist
+    global dw_verbose "`sv'"
+    global dw_records_dir "`srec'"
+    _cert_flags kept_on_z `on_z' same_bytes `bytes' record_names_it `named' replaced `replaced' by_hand_name `hand_ok' z_blocked_raw_new `zb_raw' z_blocked_z_untouched `zb_z' raw_blocked_untouched `rb_same'
+    local flags `"`r(s)'"'
+    _cert_json, id(`id') body(`"{"code": "`code'", "kept": ["`first'", "`second'"], `flags', "kept_record_user": "`by'", "same_again": "`again'", "kept_after_same": `n_after', "by_hand_kept": `n_hand', "z_blocked": "`zb'", "raw_blocked": "`rb'"}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

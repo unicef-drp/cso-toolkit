@@ -34,7 +34,8 @@ a warning: a producer who fetches a new series sees {cmd:FETCH_NEW} as a
 note. A stop is kept too, and the command then ends with error 459.{p_end}
 
 {pstd}
-{helpb dw_api_fetch} also returns, in the same names, what it raised itself.
+{helpb dw_api_fetch}, {helpb dw_download_raw} and {helpb dw_download_files} also
+return, in the same names, what they raised themselves.
 In a run of {helpb dw_run} that keeps records, the run's folder has
 {bf:warnings.jsonl}, with one line of JSON for each finding.{p_end}
 
@@ -50,6 +51,10 @@ after.{p_end}
 
 {marker codes}{...}
 {title:Codes}
+
+{phang}
+{cmd:DOWNLOAD_REPLACED} {hline 2} A download with {cmd:overwrite} replaced a file
+that was different; the file it replaced is kept. A note.{p_end}
 
 {phang}
 {cmd:FETCH_COPY_CHANGED} {hline 2} The frozen copy is not the file its record

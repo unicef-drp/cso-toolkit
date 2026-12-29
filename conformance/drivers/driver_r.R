@@ -2791,6 +2791,72 @@ cases <- list(
 		set_state(dw_mode = "reviewer", teamsRawData = file.path(sb, "raw"))
 		add("reviewer", dw_download_raw(paste0(site, "/population.csv.gz"), rel), rel)
 		out_csv(do.call(rbind, rows), id)
+	},
+
+	# A download that replaces a file keeps it (#601): see the case's notes.
+	download_kept = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		raw <- file.path(d, "teams", "raw"); z <- file.path(d, "z", "raw")
+		old <- file.path(fix_dir, "download", "population.csv.gz")
+		new <- file.path(fix_dir, "download", "population_corrected.csv.gz")
+		url <- paste0("file://", if (!startsWith(fix_dir, "/")) "/", new)
+		sha <- function(f) digest::digest(file = f, algo = "sha256")
+		same <- function(a, b) identical(sha(a), sha(b))
+		place <- function(rel, record = TRUE, blocked = NULL) {
+			for (root in c(raw, z)) {
+				f <- file.path(root, rel)
+				dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+				file.copy(old, f, overwrite = TRUE)
+				if (record) jsonlite::write_json(list(sha256 = sha(old), user = "ana",
+				                                      metadata = list(fetched_at = "2026-12-01T05:31:00Z", downloads = list())),
+				                                 paste0(f, ".provenance.json"), auto_unbox = TRUE)
+			}
+			if (!is.null(blocked)) writeLines("x", file.path(dirname(file.path(blocked, rel)), "_superseded"))
+			rel
+		}
+		step <- function(rel, ...) {
+			dw_warnings(clear = TRUE)
+			r <- tryCatch(suppressMessages(suppressWarnings(dw_download_raw(url, rel, ...))), error = function(e) NULL)
+			if (is.null(r)) return(c("refused", "refused"))
+			got <- dw_warnings(clear = TRUE)$code
+			c(r$status, if (length(got)) got[length(got)] else "silent")
+		}
+		set_state(dw_mode = "producer", teamsFolder = file.path(d, "teams"), teamsFolderCanonical = file.path(d, "teams"),
+		          teamsRawData = raw, teamsRawDataCanonical = raw, dwZDrive = file.path(d, "z"),
+		          dw_z_available = TRUE, dw_url_allowlist = "^file://", dw_records_dir = NULL)
+		on.exit({
+			set_state(teamsFolder = NULL, teamsFolderCanonical = NULL, teamsRawData = NULL,
+			          teamsRawDataCanonical = NULL, dwZDrive = NULL, dw_z_available = NULL,
+			          dw_url_allowlist = NULL)
+			plain()
+		})
+		rel <- place("census/2024/population.csv.gz")
+		code <- step(rel, overwrite = TRUE)[2]
+		kept <- file.path(dirname(file.path(raw, rel)), "_superseded")
+		names <- sort(list.files(kept), method = "radix")
+		downloads <- jsonlite::read_json(paste0(file.path(raw, rel), ".provenance.json"))$metadata$downloads
+		last <- downloads[[length(downloads)]]
+		res <- list(code = code, kept = names,
+		            kept_on_z = setequal(list.files(file.path(dirname(file.path(z, rel)), "_superseded")), names),
+		            same_bytes = same(file.path(kept, names[1]), old),
+		            kept_record_user = jsonlite::read_json(file.path(kept, names[2]))$user,
+		            record_names_it = identical(last$replaced_sha256, sha(old)) && identical(last$kept_as, paste0("_superseded/", names[1])),
+		            replaced = same(file.path(raw, rel), new) && same(file.path(z, rel), new))
+		res$same_again <- step(rel)[2]
+		res$kept_after_same <- length(list.files(kept))
+		step(place("hand/a.csv.gz", record = FALSE), overwrite = TRUE)
+		names <- list.files(file.path(raw, "hand", "_superseded"))
+		res$by_hand_kept <- length(names)
+		res$by_hand_name <- grepl("^a__[0-9]{8}T[0-9]{6}Z__c50c3926\\.csv\\.gz$", names[1])
+		rel <- place("z/a.csv.gz", blocked = z)
+		res$z_blocked <- step(rel, overwrite = TRUE)[1]
+		res$z_blocked_raw_new <- same(file.path(raw, rel), new)
+		res$z_blocked_z_untouched <- same(file.path(z, rel), old)
+		rel <- place("raw/a.csv.gz", blocked = raw)
+		res$raw_blocked <- step(rel, overwrite = TRUE)[1]
+		res$raw_blocked_untouched <- same(file.path(raw, rel), old) && same(file.path(z, rel), old)
+		out_json(res, id)
 	}
 )
 

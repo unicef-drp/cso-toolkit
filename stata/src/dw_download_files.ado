@@ -121,6 +121,7 @@ program define   dw_download_files, rclass
     if `"`run_dir'"' == "" & `verbose' noi di as txt "{pstd}[cso_toolkit.`fn'] No manifest of this download is written: the project profile does not set the global dw_records_dir.{p_end}"
 
     local n_failed 0
+    local n_before = 0$DW_WARN_N
     forvalues i = 1/`n' {
         local rep : list posof `"`key`i''"' in overwrite
         local opt = cond(`rep', "overwrite", "")
@@ -196,6 +197,8 @@ program define   dw_download_files, rclass
     return local status "`=strtrim("`statuses'")'"
     return local sha256 `"`=strtrim(`"`shas'"')'"'
     return local record `"`record'"'
+    quietly dw_warnings, from(`n_before')
+    return add
 
     if `n_failed' {
         noi di as error "{phang}[cso_toolkit.`fn'] `n_failed' of `n' files failed:{p_end}"

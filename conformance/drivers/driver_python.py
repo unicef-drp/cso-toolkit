@@ -2806,6 +2806,74 @@ def download_raw(cid: str) -> None:
     out_csv(out, cid)
 
 
+def download_kept(cid: str) -> None:
+    """A download that replaces a file keeps it (#601): see the case's notes."""
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    raw, z = d / "teams" / "raw", d / "z" / "raw"
+    old = (fix_dir / "download" / "population.csv.gz").read_bytes()
+    new = (fix_dir / "download" / "population_corrected.csv.gz").read_bytes()
+    url = (fix_dir / "download" / "population_corrected.csv.gz").as_uri()
+    sha = hashlib.sha256(old).hexdigest()
+
+    def place(rel: str, record: bool = True, blocked: Optional[Path] = None) -> str:
+        for root in (raw, z):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_bytes(old)
+            if record:
+                Path(f"{root / rel}.provenance.json").write_text(json.dumps(
+                    {"sha256": sha, "user": "ana", "metadata": {"fetched_at": "2026-12-01T05:31:00Z", "downloads": []}}),
+                    encoding="utf-8")
+        if blocked is not None:
+            ((blocked / rel).parent / "_superseded").write_text("x", encoding="utf-8")
+        return rel
+
+    def step(rel: str, **kw):
+        m.dw_warnings(clear=True)
+        try:
+            status = m.dw_download_raw(url, rel, **kw)["status"].iloc[0]
+        except OSError:
+            return "refused", "refused"
+        got = list(m.dw_warnings(clear=True)["code"])
+        return status, got[-1] if got else "silent"
+
+    plain()
+    try:
+        state.configure(dw_mode="producer", dw_records_dir=None, teamsFolder=str(d / "teams"), teamsFolderCanonical=str(d / "teams"),
+                        teamsRawData=str(raw), teamsRawDataCanonical=str(raw), dwZDrive=str(d / "z"),
+                        dw_z_available=True, dw_url_allowlist=["^file://"])
+        rel = place("census/2024/population.csv.gz")
+        code = step(rel, overwrite=True)[1]
+        kept = (raw / rel).parent / "_superseded"
+        names = sorted(p.name for p in kept.iterdir())
+        last = json.loads(Path(f"{raw / rel}.provenance.json").read_text(encoding="utf-8"))["metadata"]["downloads"][-1]
+        res = {"code": code, "kept": names,
+               "kept_on_z": sorted(p.name for p in ((z / rel).parent / "_superseded").iterdir()) == names,
+               "same_bytes": (kept / names[0]).read_bytes() == old,
+               "kept_record_user": json.loads((kept / names[1]).read_text(encoding="utf-8"))["user"],
+               "record_names_it": last["replaced_sha256"] == sha and last["kept_as"] == f"_superseded/{names[0]}",
+               "replaced": (raw / rel).read_bytes() == new and (z / rel).read_bytes() == new,
+               "same_again": step(rel)[1], "kept_after_same": len(list(kept.iterdir()))}
+        step(place("hand/a.csv.gz", record=False), overwrite=True)
+        names = [p.name for p in (raw / "hand" / "_superseded").iterdir()]
+        res["by_hand_kept"] = len(names)
+        res["by_hand_name"] = bool(re.fullmatch(r"a__\d{8}T\d{6}Z__c50c3926\.csv\.gz", names[0]))
+        rel = place("z/a.csv.gz", blocked=z)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            res["z_blocked"] = step(rel, overwrite=True)[0]
+        res["z_blocked_raw_new"] = (raw / rel).read_bytes() == new
+        res["z_blocked_z_untouched"] = (z / rel).read_bytes() == old
+        rel = place("raw/a.csv.gz", blocked=raw)
+        res["raw_blocked"] = step(rel, overwrite=True)[0]
+        res["raw_blocked_untouched"] = (raw / rel).read_bytes() == old and (z / rel).read_bytes() == old
+        out_json(res, cid)
+    finally:
+        state.configure(teamsFolder=None, teamsFolderCanonical=None, teamsRawData=None, teamsRawDataCanonical=None,
+                        dwZDrive=None, dw_z_available=None, dw_url_allowlist=None)
+        plain()
+
+
 CASES = {
     "api_inventory": api_inventory,
     "pop_from_cache": pop_from_cache,
@@ -2891,6 +2959,7 @@ CASES = {
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,
+    "download_kept": download_kept,
     "download_raw": download_raw,
 }
 

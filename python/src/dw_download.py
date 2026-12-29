@@ -55,9 +55,11 @@ import pandas as pd
 
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
+from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
 from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
                     _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
 from .dw_project import _current_user, _git_info, _now_iso
+from .dw_warnings import _warn
 
 __all__ = ["dw_download_files", "dw_download_raw"]
 
@@ -213,6 +215,12 @@ def _put(source: str, to: str) -> None:
         raise OSError(f"could not write {to}") from exc
 
 
+def _ext(name: str) -> str:
+    """The end of a download's name: ``csv.gz`` for ``population.csv.gz``."""
+    m = re.search(r"(?<=.)((?:\.[A-Za-z][A-Za-z0-9]{0,4})?\.[Gg][Zz])$", name)
+    return m.group(1)[1:] if m else name.rsplit(".", 1)[-1]
+
+
 def _text(x: Any) -> Optional[str]:
     return None if x is None or x == "" else str(x)
 
@@ -237,6 +245,15 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, over
     download is added to its record. One with a different content stops the
     call, unless ``overwrite=True``. Only a producer may ask for that.
 
+    The file that ``overwrite=True`` replaces is never lost. It is kept
+    first, with its record, in the folder ``_superseded`` beside it, in each
+    place that is overwritten, as
+    ``<name>__<fetch time>__<start of its SHA-256>.<ext>``. The call shows
+    the note ``DOWNLOAD_REPLACED``, which says where and how large it is (see
+    :func:`dw_warnings`). A file that cannot be kept is not replaced: in the
+    raw data folder the call stops, and in the deposit or on Z: it warns. The
+    toolkit never deletes a kept file.
+
     In a producer session the file is saved in the deposit and copied to the
     Z: drive when it is available. Each place gets the file and then, at
     once, its record. When only the copy fails, the call warns and the file
@@ -253,7 +270,8 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, over
     for every completed download, oldest first, with its time, user, size,
     checksum, status, the date of the file on the server
     (``last_modified``) and, when the download replaced a file, the checksum
-    of that file (``replaced_sha256``). ``written_at``, ``user`` and
+    of that file (``replaced_sha256``) and the name it is kept under
+    (``kept_as``). ``written_at``, ``user`` and
     ``dw_mode`` say who saved the file that is there now; they are empty for
     a file that was placed by hand.
 
@@ -269,7 +287,8 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, over
     vintage
         The edition, such as ``"2024"``.
     overwrite
-        Replace a file whose content is different. A reviewer session stops.
+        Replace a file whose content is different, and keep the one it
+        replaces. A reviewer session stops.
     verbose, debug
         ``None`` follows the session (:func:`dw_verbosity`).
     replace
@@ -434,6 +453,25 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
         first = "the raw data folder"
         status = "replaced" if different else ("new" if was[first] is None else "same")
 
+        # Each file that is about to be replaced is kept first, where it is
+        # (#601). Where that cannot be done, the file is not replaced: in the
+        # raw data folder the call stops, and elsewhere it warns, as for a
+        # failed copy.
+        kept: Dict[str, str] = {}
+        not_kept: Dict[str, OSError] = {}
+        for k in different:
+            try:
+                _keep_folder(places[k], fail=lambda _, exc: exc)
+                kept[k] = _keep_copy(places[k], ext=_ext(name), fail=lambda _, exc: exc)["kept"]
+            except OSError as exc:
+                if k == first:
+                    raise OSError(_envelope(
+                        fn, f"The file that would be replaced could not be kept: {places[k]} ({exc}). Nothing was replaced.",
+                        "an overwrite never drops a file that a result may have been made from.",
+                        f"check that you can write to the {_KEPT_DIR} folder beside it, then call again.")) from exc
+                not_kept[k] = exc
+        kept_as = {k: f"{_KEPT_DIR}/{os.path.basename(p)}" for k, p in kept.items()}
+
         now = _now_iso()
         user = _current_user()
 
@@ -466,7 +504,8 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
         meta["downloads"] = history + [{
             "fetched_at": now, "user": user, "last_modified": _text(said.get("last_modified")),
             "bytes": size, "sha256": sha, "status": status,
-            "replaced_sha256": was[different[0]] if different else None}]
+            "replaced_sha256": was[different[0]] if different else None,
+            "kept_as": kept_as.get(different[0]) if different else None}]
         prov.pop("metadata", None)
         prov["metadata"] = meta
         side_tmp = os.path.join(work, "provenance.json")
@@ -475,6 +514,8 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
             f.write("\n")
 
         def save_in(place: str) -> None:
+            if place in not_kept:
+                raise OSError(f"the file there could not be kept: {not_kept[place]}")
             if not same[place]:
                 _put(tmp, places[place])
             _put(side_tmp, sides[place])
@@ -489,13 +530,25 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
             try:
                 save_in(place)
             except OSError as exc:
+                kept_as.pop(place, None)
                 warnings.warn(
                     f"[cso_toolkit.{fn}] {name} is saved in the raw data folder, but the copy to {place} failed: {exc}\n"
                     f"  Fix: when {place} can be reached, call again; the call completes the copy.", stacklevel=2)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
-    _say(fn, v, name, ": ", status, f" (in {' and '.join(different)})" if different else "")
+    if kept_as:
+        at: Dict[str, List[str]] = {}
+        for k, x in kept_as.items():
+            at.setdefault(x, []).append(k)
+        copies = ", ".join(f"{x} ({os.path.getsize(kept[ks[0]])} bytes)" + (f" in {' and '.join(ks)}" if len(at) > 1 else "")
+                           for x, ks in at.items())
+        _warn("DOWNLOAD_REPLACED", fn, f"{name} was replaced in {' and '.join(kept_as)} by a file that is different.",
+              why="overwrite was given, and what the address sends now is not the file that was there.",
+              fix=f"nothing, if you meant to bring the new file. The earlier one is kept beside it: {copies}.",
+              path=places[next(iter(kept_as))])
+
+    _say(fn, v, name, ": ", status, f" (in {' and '.join(kept_as)})" if kept_as else "")
     canonical = _state._get("teamsRawDataCanonical")
     deposit = f"{os.fspath(canonical).rstrip('/')}/{rel}" if isinstance(canonical, (str, os.PathLike)) and str(canonical) else None
     same_as_deposit = (_sha256_file(deposit).lower() == sha) if deposit and os.path.exists(deposit) else None
