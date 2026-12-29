@@ -303,6 +303,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the header and but for the date and the user. R wrote longer separator
   rows, `NA` for a missing key and Windows line endings; Python wrote
   `nan`, and years as `2020.0` in a column with a missing year.
+- **A parity certificate no longer leaves consoles running** (Windows). Where
+  Windows Terminal is the default terminal, each `shell` of a Stata suite left
+  its console host behind, over a thousand in a full run, until Terminal
+  crashed. `tools/certify` now ends what a run started when the run ends.
 
 ## v0.20.2 (2026-12-29)
 
