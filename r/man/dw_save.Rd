@@ -22,6 +22,7 @@ dw_save(
   allow_canonical_write = FALSE,
   takeover = FALSE,
   review = TRUE,
+  fill_z = NULL,
   verbose = NULL,
   debug = NULL
 )
@@ -115,6 +116,13 @@ says the result in one line and, when the project profile sets
 section "The reviewer's check"). `FALSE` skips the check. Ignored in
 producer mode, where the file written is the deposit.}
 
+\item{fill_z}{Character or `NULL`. Reviewer mode only: which files the
+check may add to Z: when they are not there (see the section "The
+reviewer's check"). `"reproduced"` adds the deposit's copy of a file that
+this run gives again and `"none"` adds nothing; `"all"` is reserved for
+files that a run only reads, and today does the same as `"reproduced"`.
+`NULL` (the default) takes the session's `dw_fill_z`, and `"reproduced"` when that is not set.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -164,6 +172,14 @@ verdict on the parts covered, with the rest named. It holds no date
 and no path, so a rerun with the same result leaves it as it was (but
 for a \code{.dta}, whose checksum changes with the time it holds). The
 check never stops a save: if it fails, a warning says so.
+
+A file that is `same` or `same rows` is also looked for on Z:, at the same
+path below `dwZDrive`. If it is not there, the deposit's file and its record
+are copied to Z:, and the record there gets the block `z_copy`: who added the
+copy, when and why (code `REVIEW_Z_FILLED`). Nothing on Z: is replaced:
+another file or another record there warns (`REVIEW_Z_DIFFERS`), and so does a
+copy that cannot be made (`REVIEW_Z_NOT_FILLED`). The entry's line `z` says
+what Z: has, and the verdict does not depend on it.
 }
 
 \value{

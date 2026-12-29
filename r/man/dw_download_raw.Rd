@@ -9,6 +9,7 @@ dw_download_raw(
   rel_path,
   vintage = NULL,
   overwrite = FALSE,
+  fill_z = NULL,
   verbose = NULL,
   debug = NULL,
   replace
@@ -28,6 +29,10 @@ or `.xlsx`, the types that can be checked.}
 \item{overwrite}{Logical. Replace a file whose content is different, and
 keep the one it replaces. A reviewer session stops.}
 
+\item{fill_z}{Character or `NULL`. Reviewer mode only: whether a file that
+equals the deposit's and is not on Z: is added there, as in [dw_save()].
+`NULL` (the default) takes the session's `dw_fill_z`.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -43,7 +48,10 @@ A data frame with one row: `file` (`rel_path`), `status`
   (`"new"`, `"same"` or `"replaced"`), `bytes`, `sha256`, `last_modified`
   (the date of the file on the server, `NA` when it gives none) and
   `same_as_deposit` (does the file equal the one at the same place under
-  `teamsRawDataCanonical`; `NA` when the deposit does not have it).
+  `teamsRawDataCanonical`; `NA` when the deposit does not have it), and
+  `z` and `z_filled_by` (in a reviewer session, for a file equal to the
+  deposit's: what Z: has at its place, and who put it there if a review
+  did; else `NA`).
 }
 \description{
 Saves a file that a source publishes at a web address, unchanged, under

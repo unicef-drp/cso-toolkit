@@ -36,6 +36,14 @@ deposited files of those parts that were not rerun are listed
 (``not_rerun``), and the deposit's other parts too (``not_covered``).  An
 entry stays while its file is in the sandbox.
 
+A file that is ``same`` or ``same rows`` is also looked for on Z:, at the same
+path below ``dwZDrive``.  If it is not there, the deposit's file and its record
+are copied to Z:, and the record there gets the block ``z_copy``: who added the
+copy, when and why (``REVIEW_Z_FILLED``).  Nothing on Z: is replaced: another
+file or another record there warns (``REVIEW_Z_DIFFERS``), and so does a copy
+that cannot be made (``REVIEW_Z_NOT_FILLED``).  The entry's line ``z`` says what
+Z: has, and the verdict does not depend on it.
+
 The same as R's ``dw_review.R``: the same statuses, lines and file bytes.
 """
 

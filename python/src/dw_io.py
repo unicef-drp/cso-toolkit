@@ -1268,9 +1268,10 @@ def dw_save(
     fill_z
         Reviewer mode only: which files the check may add to Z: when they
         are not there.  ``"reproduced"`` adds the deposit's copy of a file
-        that this run gives again, ``"all"`` also files that a run only
-        read, and ``"none"`` adds nothing.  ``None`` (the default) takes the
-        session's ``dw_fill_z``, and ``"reproduced"`` when that is not set.
+        that this run gives again and ``"none"`` adds nothing; ``"all"`` is
+        reserved for files that a run only reads, and today does the same
+        as ``"reproduced"``.  ``None`` (the default) takes the session's
+        ``dw_fill_z``, and ``"reproduced"`` when that is not set.
     **kwargs
         Format-specific arguments passed through to the underlying writer.
 
