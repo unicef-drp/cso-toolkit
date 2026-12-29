@@ -17,6 +17,7 @@ dw_use(
   verify_z = TRUE,
   stage = NULL,
   overwrite = FALSE,
+  fill_z = NULL,
   verbose = NULL,
   debug = NULL
 )
@@ -88,6 +89,13 @@ fallback chain. Only applies in reviewer mode and only to local
 `stage = TRUE` -- forces a re-copy of the sandbox file from the
 canonical source and re-archives the hash sidecar. No effect when
 `stage` is not active.}
+
+\item{fill_z}{Character or `NULL`. Reviewer mode only. `"all"` adds a file of
+the deposit that this run only reads to Z: when it is not there, with its
+record and a mark that says it was not reproduced. `"reproduced"` and
+`"none"` only list it, in the `reads.yml` of its folder of the profile's
+`dw_records_dir` and in the reviewer's report. `NULL` (the default) takes
+the session's `dw_fill_z`, and `"reproduced"` when that is not set.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;

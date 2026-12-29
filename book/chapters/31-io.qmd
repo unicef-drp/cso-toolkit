@@ -203,9 +203,22 @@ A file is published only when the deposit and Z: both have it, with its record. 
 
 **Nothing on Z: is replaced.** When Z: has another file or another record, the call warns with `REVIEW_Z_DIFFERS`, and the producer settles which one is right. `dw_publish` stops on such a file until that is done. A copy that cannot be made, because Z: cannot be written to or because the deposited file is no longer the one its record describes, warns with `REVIEW_Z_NOT_FILLED`. In every case the save stands, the verdict of the review stays the same, and nothing is written to the deposit.
 
-`fill_z` (Stata: `fillz()`) decides what a run may add, and the profile's `dw_fill_z` sets it for the session. The default, `"reproduced"`, adds the files the run reproduces. `"none"` adds nothing and still reports what Z: has: use it in tests, and in a run that must leave no trace. `"all"` is reserved for the files a run only reads, and today does the same as the default. Another word stops the call.
+`fill_z` (Stata: `fillz()`) decides what a run may add, and the profile's `dw_fill_z` sets it for the session. The default, `"reproduced"`, adds the files the run reproduces. `"none"` adds nothing and still reports what Z: has: use it in tests, and in a run that must leave no trace. `"all"` also adds [the files a run only reads](#sec-only-read). Another word stops the call.
 
 `dw_download_raw` and `dw_download_files` do the same for a reviewer's download that equals the deposit's file, and return it in `z` and `z_filled_by`.
+
+### Files a run only reads {#sec-only-read}
+
+A reviewer's run also reads files of the deposit that it does not write, such as a source file somebody placed there by hand. Reading a file does not confirm it, so by default nothing is copied. When `dw_use` reads such a file and Z: lacks it, or lacks its record, the file is listed in `<dw_records_dir>/<folder>/reads.yml`, and the reviewer's report names it from the next save on:
+
+```yaml
+files:
+  "raw/ed/schools.csv": {z: "missing", filled_by: null}
+```
+
+The path is the one below the deposit's root. With `fill_z = "all"`, in the call of `dw_use` or as `dw_fill_z` in the profile, the deposit's file and record are added to Z: under the same rules as above, and `z_copy` says `"review": "not reproduced"`. The entry then says `filled`, and by whom.
+
+A file that the run has written itself is not only read, so it has no entry here: the reviewer's check covers it, and one that differs from the deposit is never added. An entry goes when Z: is complete again, unless a review filled it. A frozen fetch that a reviewer reads with `dw_api_fetch` counts too. If the list cannot be written, the file is still read and `REVIEW_CHECK_FAILED` warns.
 
 ### The producer's and the reviewer's report {#sec-role-reports}
 
@@ -214,7 +227,7 @@ With `dw_records_dir` set, `dw_save` also keeps a short report for people to rea
 | Report | Written by | From | What it says |
 |---|---|---|---|
 | `report_producer.md` | `dw_save` in producer mode | `produced.yml` | who saved the files and when; for each file its rows, keys and vintage, whether it changed since the last deposit, and whether it is in the deposit and on Z:; the inputs the records name; the codes of the warnings; what is left for somebody to do |
-| `report_reviewer.md` | `dw_save` in reviewer mode | `review.yml` | who produced and who reviewed the files, and when; the verdict; for each file the result, the rows that differ, and what Z: has; what was not rerun or not covered; what a review added to Z:; what the producer has to settle |
+| `report_reviewer.md` | `dw_save` in reviewer mode | `review.yml` and `reads.yml` | who produced and who reviewed the files, and when; the verdict; for each file the result, the rows that differ, and what Z: has; what was not rerun or not covered; the files only read that Z: lacks; what a review added to Z:; what the producer has to settle |
 | `report_publisher.md` | `dw_publish` in publisher mode | `publish/<file>.json` | [the publisher's check](21-roles-and-modes.qmd#what-is-kept) |
 
 `produced.yml` has one entry per file a producer saved. A file is `in place` when the copy and its record have the size of the ones just saved; otherwise the entry says `missing`, `different`, `no record` or `not connected`, or `no Z:` when the project names none. An entry stays while its file is in the working folder or in the deposit. It describes the last save of that file, so a copy that is removed later shows in the publisher's check, not here.

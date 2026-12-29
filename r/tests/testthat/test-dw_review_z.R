@@ -213,3 +213,38 @@ test_that("the producer's report says what was saved and where it is, and a repo
 	expect_identical(dw_warnings(clear = TRUE)$code, "REPORT_NOT_WRITTEN")
 	expect_true(file.exists(sub("x.csv", "w.csv", p$z, fixed = TRUE)))
 })
+
+test_that("a file only read is listed, or added with fill_z all, and a read never stops for it", {
+	p <- local_z_project()
+	unlink(file.path(p$dir, "z/01"), recursive = TRUE)
+	use <- function(...) {
+		dw_warnings(clear = TRUE)
+		x <- suppressWarnings(suppressMessages(dw_use(p$mine, verify_z = FALSE, ...)))
+		expect_identical(nrow(x), 2L)
+		dw_warnings(clear = TRUE)$code
+	}
+	list_file <- file.path(p$dir, "records/s1/reads.yml")
+	expect_length(use(), 0L)
+	expect_identical(yaml::read_yaml(list_file)$files, list("01/wrk/s1/v 1/x.csv" = list(z = "missing", filled_by = NULL)))
+	expect_false(file.exists(p$z))
+	# a staged copy is still a file that the run only reads
+	expect_identical(use(stage = TRUE, fill_z = "all"), "REVIEW_Z_FILLED")
+	expect_true(file.exists(paste0(p$mine, ".staged.json")))
+	mark <- jsonlite::read_json(side(p$z))$z_copy
+	expect_identical(mark[c("review", "method", "reviewed_sha256")], list(review = "not reproduced", method = "dw_use", reviewed_sha256 = NULL))
+	# one that the run writes itself is not
+	unlink(c(p$mine, paste0(p$mine, ".staged.json"), p$z, side(p$z)))
+	expect_identical(review(p, transform(DF, V = V + 1))$z$status, "not checked")
+	expect_length(use(fill_z = "all"), 0L)
+	expect_false(file.exists(p$z))
+	expect_length(yaml::read_yaml(list_file)$files, 0L)
+	expect_error(dw_use(p$mine, fill_z = "yes"), "Unknown fill_z")
+	# the list cannot be written: a code, and the file is read
+	unlink(p$mine)
+	writeLines("a file", file.path(p$dir, "shut"))
+	assign("dw_records_dir", file.path(p$dir, "shut"), envir = globalenv())
+	expect_identical(use(), "REVIEW_CHECK_FAILED")
+	# a producer's read looks at nothing
+	assign("dw_mode", "producer", envir = globalenv())
+	expect_length(use(), 0L)
+})

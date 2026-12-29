@@ -195,7 +195,7 @@ From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposi
 | `copied_from` | string | `Teams folder`: the copy is the deposit's file, not the reviewer's |
 | `file` | string | the file's path below the deposit's folder |
 | `sha256` | string | the checksum of the copied file |
-| `review` | string | what the check found: `same` or `same rows` |
+| `review` | string | what the check found: `same` or `same rows`; `not reproduced` for [a file that the run only read](../chapters/31-io.qmd#sec-only-read) |
 | `reviewed_sha256` | string | the checksum of the reviewer's own file |
 | `code_commit` | string or null | the commit of the project's code |
 | `run` | string or null | the name of the run's folder, when the file was saved in a `dw_run` that keeps one |

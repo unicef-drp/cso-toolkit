@@ -2007,6 +2007,46 @@ def review_z(cid: str) -> None:
         res["download"] = [codes(True), r["z"], user(f'"{r["z_filled_by"]}"'), on_z()]
         r = m.dw_download_files([{"key": "p", "url": url, "rel_path": name}], sector="s1").iloc[0]
         res["download_list"] = [codes(True), r["z"], user(f'"{r["z_filled_by"]}"'), on_z()]
+
+        # The files a run only reads: a.csv, and b.csv of the raw data beside it.
+        def read(rel: str = f, **kw) -> list:
+            m.dw_warnings(clear=True)
+            ok = True
+            try:
+                m.dw_use(str(sand / rel), **kw)
+            except Exception:  # noqa: BLE001
+                ok = False
+            said = codes(ok)
+            file = w / "records" / "s1" / "reads.yml"
+            lines = file.read_text(encoding="utf-8").splitlines() if file.exists() else ["no file"]
+            return [said, *(user(x) for x in lines), on_z()]
+
+        for s in ("read_complete", "read_missing", "read_no_record", "read_all", "read_told_all", "read_own", "read_z_away"):
+            project()
+            if s not in ("read_complete", "read_no_record"):
+                (z / f).unlink()
+            if s != "read_complete":
+                (z / side).unlink()
+            if s == "read_all":
+                state.configure(dw_fill_z="all")
+            if s == "read_own":
+                put(sand / f, text)
+            if s == "read_z_away":
+                state.configure(dw_z_available=False)
+            res[s] = read(**{"read_told_all": {"fill_z": "all"}, "read_z_away": {"verify_z": False}}.get(s, {}))
+            if s == "read_all":
+                res["read_all_record"] = kept()
+                state.configure(dw_fill_z=None)
+                res["read_again"] = read()
+            if s == "read_missing":
+                (teams / "raw/s1").mkdir()
+                put(teams / "raw/s1/b.csv", text)
+                res["read_two"] = read("raw/s1/b.csv")
+                res["read_then_saved"] = save(fill_z="none")
+                res["read_then_saved_report"] = _role_report(review.with_name("report_reviewer.md"), short=True)
+                res["read_after"] = read("raw/s1/b.csv", fill_z="all")
+                res["read_after_saved"] = save()
+                res["read_after_saved_report"] = _role_report(review.with_name("report_reviewer.md"), short=True)
     finally:
         state.configure(**was)
         plain()

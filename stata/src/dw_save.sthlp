@@ -178,8 +178,8 @@ any other mode, where there is no check.{p_end}
 {phang}
 {cmd:fillz(}{it:word}{cmd:)} — reviewer mode only: which files the check may
 add to Z: when they are missing there. {bf:reproduced} (the default) adds
-those the run reproduces, {bf:none} adds nothing, and {bf:all} does today
-the same as {bf:reproduced}. Without the option, {bf:$dw_fill_z} decides.
+those the run reproduces, {bf:none} adds nothing, and {bf:all} does here
+the same as {bf:reproduced} (it matters for {help dw_use}). Without the option, {bf:$dw_fill_z} decides.
 Another word stops with error 198.{p_end}
 
 {marker overwrite}{...}

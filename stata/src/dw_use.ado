@@ -65,8 +65,11 @@ program define   dw_use, rclass
           COLs(string)        ///
           VERIFY_z(string)    ///
           CASE(string)        ///
+          FILLz(string)       ///
           noFALLBACK_canonical ]
     _dw_mode, fn(dw_use)
+    _dw_z_check setting, fn(dw_use) value(`"`fillz'"')
+    local fillz "`r(fill)'"
 
     *---------------------------------------------------------------
     * 1. Defaults + flag normalisation
@@ -470,6 +473,21 @@ program define   dw_use, rclass
                     local z_status "sha256_unsupported_for_ext"
                 }
             }
+        }
+    }
+
+    *---------------------------------------------------------------
+    * 6b. Reviewer: a file of the deposit that this run only reads, and that
+    *     is not complete on Z:, is listed, or added there (_dw_review reads)
+    *---------------------------------------------------------------
+    if "$dw_mode" == "reviewer" {
+        capture noisily _dw_review reads `"`resolved'"', fill(`fillz')
+        if _rc {
+            local rc = _rc
+            _dw_warn REVIEW_CHECK_FAILED, fn(dw_use) path(`"`resolved'"') ///
+                message(`"The list of the files only read could not be brought up to date with `filename' (error `rc'). The file itself was read."') ///
+                why("Z: or the folder for records could not be read or written.") ///
+                fix("check the folder dw_records_dir names, then read the file again.")
         }
     }
 

@@ -21,7 +21,7 @@
 {p 8 17 2}
 {cmd:dw_use} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)}
 {break}    [ {cmdab:p:ath(}{it:string}{cmd:)} {cmd:as(}{it:string}{cmd:)} {cmdab:col:s(}{it:string}{cmd:)}
-{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:case(}{it:string}{cmd:)} {cmd:nofallback_canonical} ]
+{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:case(}{it:string}{cmd:)} {cmd:fillz(}{it:word}{cmd:)} {cmd:nofallback_canonical} ]
 
 {marker description}{...}
 {title:Description}
@@ -165,6 +165,15 @@ variables to keep. Only honoured for {bf:.dta} reads (passed as the
 {bf:lower} or {bf:upper} change it. {bf:Changed in v1.3} (cso-toolkit
 0.16.0): the names used to be lower-cased; pass {bf:case(lower)} to keep a
 script that relies on that working.{p_end}
+
+{phang}
+{cmd:fillz(}{it:word}{cmd:)} -- reviewer mode only: what to do with a file of
+the deposit that this run only reads and that is not complete on Z:.
+{bf:reproduced} (the default) and {bf:none} list it, in
+{it:dw_records_dir}/{it:folder}/reads.yml and in the reviewer's report;
+{bf:all} adds the deposit's file and record to Z:, with a mark that says it
+was not reproduced. Without the option, {bf:$dw_fill_z} decides. Another word
+stops with error 198.{p_end}
 
 {phang}
 {cmd:nofallback_canonical} -- in producer mode, skip the canonical

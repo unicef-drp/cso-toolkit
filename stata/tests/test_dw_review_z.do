@@ -282,5 +282,44 @@ _data
 quietly dw_save, filename(x.csv) path("$D/Teams (CSO)/wrk/s1/v 1") idvars(ISO3) overwrite force
 mata: assert(_t_get("$X.provenance.json") == _t_get("$Z.provenance.json"))
 
+di as txt "== 9. a file only read is listed, or added with fillz(all), and a read never stops for it"
+_project 6
+capture program drop _use
+program define _use
+    args codes opts
+    quietly dw_warnings, clear
+    quietly dw_use, filename(x.csv) path("$D/sand/wrk/s1/v 1") verify_z(off) `opts'
+    assert _N == 2
+    quietly dw_warnings, clear
+    assert "`r(warning_codes)'" == "`codes'"
+end
+erase "$Z"
+erase "$Z.provenance.json"
+_use ""
+_is_there "$D/records/s1/reads.yml" 1
+_is_there "$Z" 0
+_use "REVIEW_Z_FILLED" "fillz(all)"
+_dw_json using "$Z.provenance.json", keys(z_copy.review z_copy.method z_copy.reviewed_sha256)
+assert "`r(v1)'" == "not reproduced" & "`r(v2)'" == "dw_use" & "`r(t3)'" == "null"
+* one that the run writes itself is not only read
+erase "$Z"
+erase "$Z.provenance.json"
+_data
+quietly replace V = V + 1
+quietly dw_save, filename(x.csv) path("$D/sand/wrk/s1/v 1") idvars(ISO3)
+_use "" "fillz(all)"
+_is_there "$Z" 0
+mata: assert(cat("$D/records/s1/reads.yml")[3] == "files: {}")
+capture dw_use, filename(x.csv) path("$D/sand/wrk/s1/v 1") fillz(yes)
+assert _rc == 198
+* the list cannot be written: a code, and the file is read
+erase "$D/sand/wrk/s1/v 1/x.csv"
+mata: _t_put("$D/shut", "a file")
+global dw_records_dir "$D/shut"
+_use "REVIEW_CHECK_FAILED"
+* a producer's read looks at nothing
+global dw_mode "producer"
+_use ""
+
 di as res "test_dw_review_z: all checks passed"
 global cert_suite_done 1

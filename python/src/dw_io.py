@@ -1271,9 +1271,9 @@ def dw_save(
     fill_z
         Reviewer mode only: which files the check may add to Z: when they
         are not there.  ``"reproduced"`` adds the deposit's copy of a file
-        that this run gives again and ``"none"`` adds nothing; ``"all"`` is
-        reserved for files that a run only reads, and today does the same
-        as ``"reproduced"``.  ``None`` (the default) takes the session's
+        that this run gives again and ``"none"`` adds nothing; ``"all"`` does
+        the same here as ``"reproduced"``, and in :func:`dw_use` adds the
+        files that a run only reads.  ``None`` (the default) takes the session's
         ``dw_fill_z``, and ``"reproduced"`` when that is not set.
     **kwargs
         Format-specific arguments passed through to the underlying writer.
@@ -2139,6 +2139,7 @@ def dw_use(
     verify_z: Union[bool, str] = True,
     stage: Optional[bool] = None,
     overwrite: bool = False,
+    fill_z: Optional[str] = None,
     **kwargs: Any,
 ) -> Any:
     """Read a file from disk, dispatching on the file extension.
@@ -2175,6 +2176,14 @@ def dw_use(
     overwrite
         Forwarded to :func:`dw_stage` when staging: re-copy from the
         canonical source even when a staged copy exists.
+    fill_z
+        Reviewer mode only.  ``"all"`` adds a file of the deposit that this
+        run only reads to Z: when it is not there, with its record and a mark
+        that says it was not reproduced.  ``"reproduced"`` and ``"none"`` only
+        list it, in the ``reads.yml`` of its folder of the session's
+        ``dw_records_dir`` and in the reviewer's report.  ``None`` (the
+        default) takes the session's ``dw_fill_z``, and ``"reproduced"`` when
+        that is not set.
     **kwargs
         Format-specific arguments passed through to the underlying reader.
         For ``.csv``, ``.tsv`` and ``.txt`` that is ``pandas.read_csv``, and
@@ -2229,6 +2238,7 @@ def dw_use(
     >>> list(dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk", cols=["OBS_VALUE"]).columns)
     ['OBS_VALUE']
     """
+    fill_z = _fill_z("dw_use", fill_z)
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind)
     path = str(path)
@@ -2281,6 +2291,10 @@ def dw_use(
             "  Fix: ensure the file has one of the supported extensions.", path=resolved
         )
 
+    if _state._mode("dw_use") == "reviewer":
+        # Is the file complete on Z:? (dw_review.py)
+        from . import dw_review
+        dw_review._reads_note(resolved, fill_z)
     return x
 
 

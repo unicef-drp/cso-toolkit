@@ -119,8 +119,8 @@ producer mode, where the file written is the deposit.}
 \item{fill_z}{Character or `NULL`. Reviewer mode only: which files the
 check may add to Z: when they are not there (see the section "The
 reviewer's check"). `"reproduced"` adds the deposit's copy of a file that
-this run gives again and `"none"` adds nothing; `"all"` is reserved for
-files that a run only reads, and today does the same as `"reproduced"`.
+this run gives again and `"none"` adds nothing; `"all"` does the
+same here as `"reproduced"`, and in [dw_use()] adds the files that a run only reads.
 `NULL` (the default) takes the session's `dw_fill_z`, and `"reproduced"` when that is not set.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result

@@ -1,7 +1,7 @@
 *! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
-* _dw_z_check -- the copy on Z: of a file that a reviewer's run reproduces (#663).
+* _dw_z_check -- the copy on Z: of a file that a reviewer's run reproduces or reads (#663).
 *
 * Internal (_dw_review, _dw_download). The same in R (r/R/dw_review.R) and
 * Python (python/src/dw_review.py); parity case review_z.
@@ -31,8 +31,9 @@
 *       what a reviewer's run does with a file that Z: lacks: fillz(), else
 *       $dw_fill_z, else reproduced. r(fill): reproduced, all or none;
 *       another word stops (198).
-*   _dw_z_check check "<file>", fn(<command>) review(same|same rows)
-*                               sha(<SHA-256 of the file>) fill(<word>)
+*   _dw_z_check check "<file>", fn(<command>) review(same|same rows|not reproduced)
+*                               fill(<word>) [sha(<SHA-256 of the file>)]
+*       "not reproduced" is for a file that the run only read.
 *       r(status) and r(filled_by), who put the copy there.
 
 cap program drop _dw_z_check
@@ -53,7 +54,9 @@ program define   _dw_z_check, rclass
         return local fill "`value'"
         exit
     }
-    syntax anything(name=path id="file"), FN(string) REVIEW(string) SHA(string) FILL(string)
+    syntax anything(name=path id="file"), FN(string) REVIEW(string) FILL(string) [ SHA(string) ]
+    local because "the run reproduces the file"
+    if "`review'" == "not reproduced" local because "the run only read the file, and dw_fill_z is all"
     local path `path'
     _dw_publish_check places `"`path'"'
     foreach k in teams z folder key z_state {
@@ -155,7 +158,7 @@ program define   _dw_z_check, rclass
         local added = cond(`z_file', "record", "copy and its record")
         _dw_warn REVIEW_Z_FILLED, fn(`fn') path(`"`z'"') ///
             message(`"`what' was not on Z:, so this review added the deposit's `added'."') ///
-            why("the run reproduces the file, and a file is published only when the deposit and Z: both have it.") ///
+            why("`because'; a file is published only when the deposit and Z: both have it.") ///
             fix("nothing; the record on Z: says who added it. Set dw_fill_z to none for a run that must add nothing.")
         return local status "filled"
         return local filled_by `"`me'"'
@@ -163,7 +166,7 @@ program define   _dw_z_check, rclass
     }
     _dw_warn REVIEW_Z_NOT_FILLED, fn(`fn') path(`"`z'"') ///
         message(`"`name' is not complete on Z:, and could not be added: `why'."') ///
-        why("the run reproduces the file, but a file is published only when the deposit and Z: both have it and its record.") ///
+        why("`because'; a file is published only when the deposit and Z: both have it and its record.") ///
         fix("check that Z: can be written to and call again, or ask the producer to save the file again.")
     mata: st_local("z_file", strofreal(fileexists(st_local("z"))))
     return local status = cond(`z_file', "no record", "missing")

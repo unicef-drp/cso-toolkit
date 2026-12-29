@@ -220,3 +220,43 @@ def test_the_producers_report_says_what_was_saved_and_a_report_never_stops_a_sav
         m.dw_save(DF, str(p.teams.with_name("w.csv")), isid=["ISO3"])
     assert list(m.dw_warnings(clear=True)["code"]) == ["REPORT_NOT_WRITTEN"]
     assert p.z.with_name("w.csv").exists()
+
+
+def test_a_file_only_read_is_listed_or_added_with_fill_z_all_and_a_read_never_stops_for_it(p):
+    shutil.rmtree(p.z_root / "01")
+    listed = p.dir / "records/s1/reads.yml"
+
+    def use(**kwargs) -> list:
+        m.dw_warnings(clear=True)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            assert len(m.dw_use(str(p.mine), verify_z=False, **kwargs)) == 2
+        return list(m.dw_warnings(clear=True)["code"])
+
+    assert use() == []
+    assert yaml.safe_load(listed.read_text(encoding="utf-8"))["files"] == {
+        "01/wrk/s1/v 1/x.csv": {"z": "missing", "filled_by": None}}
+    assert not p.z.exists()
+    # a staged copy is still a file that the run only reads
+    staged = Path(f"{p.mine}.staged.json")
+    assert use(stage=True, fill_z="all") == ["REVIEW_Z_FILLED"]
+    assert staged.exists()
+    mark = json.loads(side(p.z).read_text(encoding="utf-8"))["z_copy"]
+    assert (mark["review"], mark["method"], mark["reviewed_sha256"]) == ("not reproduced", "dw_use", None)
+    # one that the run writes itself is not
+    for f in (p.mine, staged, p.z, side(p.z)):
+        f.unlink()
+    assert p.review(DF.assign(V=DF["V"] + 1))[1]["status"] == "not checked"
+    assert use(fill_z="all") == []
+    assert not p.z.exists()
+    assert yaml.safe_load(listed.read_text(encoding="utf-8"))["files"] == {}
+    with pytest.raises(ValueError, match="Unknown fill_z"):
+        m.dw_use(str(p.mine), fill_z="yes")
+    # the list cannot be written: a code, and the file is read
+    p.mine.unlink()
+    (p.dir / "shut").write_text("a file", encoding="utf-8")
+    _state.configure(dw_records_dir=str(p.dir / "shut"))
+    assert use() == ["REVIEW_CHECK_FAILED"]
+    # a producer's read looks at nothing
+    _state.configure(dw_mode="producer")
+    assert use() == []
