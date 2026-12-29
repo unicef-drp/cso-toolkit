@@ -65,7 +65,8 @@ from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 import pandas as pd
 
 from . import _state
-from .dw_project import _collab_preflight, _current_user, _iso, _now_iso, _parse_iso, _sha256_file
+from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso,
+                         _report_header, _sha256_file)
 
 _log = logging.getLogger(__name__)
 
@@ -2343,6 +2344,7 @@ def dw_compare(
     group_col: Optional[str] = None,
     level_names: Sequence[str] = ("units", "aggregates"),
     max_lines: int = 1000,
+    refresh: bool = True,
 ) -> dict:
     """Compare a current dataset against a reference.
 
@@ -2417,6 +2419,11 @@ def dw_compare(
     max_lines
         The most lines a table by unit shows in the report;
         ``report["cells"]`` and the CSV file keep every line. Default 1000.
+    refresh
+        With ``report`` and ``write_report_to``, ``True``, the default,
+        writes the report again; ``False`` keeps a report that is there, and
+        the files beside it, and says so. The comparison is made and
+        returned either way.
 
     Returns
     -------
@@ -2438,9 +2445,13 @@ def dw_compare(
     holds its lower limit. A percentage is rounded half up: two decimals
     below 10%, one below 100%, none above, and ``<0.01%`` for a change that
     would print as 0.00%. Units, statuses (changed, added, removed) and
-    groups are listed in that order, the codes by their code points. The
-    report holds no date, path or user name, so the same data give the
-    same file.
+    groups are listed in that order, the codes by their code points.
+    ``text`` holds no date, path or user name, so the same data give the
+    same lines. The file has, below its title, a header that ``text`` leaves
+    out: who produced the reference and when, in which language and with
+    which version of the toolkit, read from the record beside the file
+    (``not recorded`` when ``reference`` is a DataFrame or has no record);
+    in a reviewer's session, who reviewed it and when; and the mode.
 
     Raises
     ------
@@ -2497,6 +2508,16 @@ def dw_compare(
             )
     if current is not None and not isinstance(current, pd.DataFrame):
         current = dw_use(current)
+    # The file the reference comes from, whose record names the producer in
+    # the report.
+    ref_file = None
+    if report and write_report_to is not None and isinstance(reference, (str, Path)):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                ref_file = _resolve_for_read(str(reference), True)
+        except Exception:  # noqa: BLE001 -- missing or unreadable: said below
+            ref_file = None
     # The reference (the deposited "old" side) is absent on a first producer
     # run: a missing file becomes None, warned below as a first deposit, as
     # in R (step 4, decision 6). A file that is there but cannot be read
@@ -2604,7 +2625,8 @@ def dw_compare(
     level_names = list(level_names) if level_names is not None else []
     if base_units is not None and not isinstance(base_units, str):
         base_units = list(base_units)
-    rp = _dw_compare_report_problem(bool(report), by, unit_col, base_units, group_col, level_names, max_lines)
+    rp = _dw_compare_report_problem(bool(report), by, unit_col, base_units, group_col, level_names, max_lines,
+                                    refresh)
     if rp is not None:
         raise ValueError(f"[cso_toolkit.dw_compare] {rp['what']}\n  Why: {rp['why']}\n  Fix: {rp['fix']}")
 
@@ -2661,6 +2683,14 @@ def dw_compare(
         "completed_at": _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }])
 
+    # With refresh=False a report that exists is kept, and with it the files
+    # written beside it, which belong to the same comparison (#615).
+    if write_report_to is not None and report and not refresh:
+        kept = Path(write_report_to) / f"{label}_compare.md"
+        if kept.is_file():
+            print(f"[cso_toolkit.dw_compare] `refresh` is False: kept the report that was there, "
+                  f"and the files beside it: {kept}")
+            write_report_to = None
     if write_report_to is not None:
         out = Path(write_report_to)
         out.mkdir(parents=True, exist_ok=True)
@@ -2682,8 +2712,11 @@ def dw_compare(
             unit_col, base_units, group_col, level_names, int(max_lines))
         if write_report_to is not None:
             # The same bytes on every system: UTF-8, line feeds.
+            # The header goes below the title, in the file only.
+            text = result["report"]["text"]
+            text = [*text[:2], *_report_header(ref_file), "", *text[2:]]
             (Path(write_report_to) / f"{label}_compare.md").write_bytes(
-                ("\n".join(result["report"]["text"]) + "\n").encode("utf-8"))
+                ("\n".join(text) + "\n").encode("utf-8"))
             cells = result["report"]["cells"]
             if cells is not None and len(cells):
                 cells.to_csv(Path(write_report_to) / f"{label}_by_unit.csv", index=False)
@@ -2692,12 +2725,20 @@ def dw_compare(
 
 def _dw_compare_report_problem(report: bool, by: Sequence[str], unit_col: Any, base_units: Any,
                                group_col: Any, level_names: Sequence[Any],
-                               max_lines: Any) -> Optional[dict]:
+                               max_lines: Any, refresh: Any = True) -> Optional[dict]:
     """What is wrong with the settings of dw_compare()'s report, or ``None``."""
     def one(x: Any) -> bool:
         return isinstance(x, str) and x != ""
 
+    if not isinstance(refresh, bool):
+        return {"what": "`refresh` must be `True` or `False`.",
+                "why": "it says whether a report that exists is written again.",
+                "fix": "leave it out to write the report again, or pass `refresh=False` to keep it."}
     if not report:
+        if not refresh:
+            return {"what": "`refresh` is about the report, and `report` is not `True`.",
+                    "why": "without the report it would be ignored without a message.",
+                    "fix": "add `report=True`, or leave it out."}
         if unit_col is None and base_units is None and group_col is None:
             return None
         return {"what": "`unit_col`, `base_units` and `group_col` describe the report, and `report` is not `True`.",

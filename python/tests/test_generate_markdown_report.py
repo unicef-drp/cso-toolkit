@@ -119,3 +119,41 @@ def test_an_infinite_value_prints_as_inf_and_minus_inf(tmp_path):
     md = _report(tmp_path, *COLS, csv=csv)
     assert "| AAA | 2 | inf |  | 1.50 | inf |" in md
     assert "| BBB | 1 | -inf |  | -inf | -inf |" in md
+
+
+def test_refresh_false_keeps_a_report_that_is_there(tmp_path, capsys):
+    """For one file and for a folder (#615)."""
+    for n in ("a", "b"):
+        (tmp_path / f"{n}.csv").write_text("REF_AREA,OBS_VALUE\nAAA,1\n", encoding="utf-8")
+    cols = ("REF_AREA", "Y", "I", "OBS_VALUE")
+    a = tmp_path / "a.md"
+    a.write_text("kept", encoding="utf-8")
+    dw_generate_markdown_report(tmp_path / "a.csv", *cols, output_path=tmp_path, refresh=False)
+    assert "`refresh` is False: kept the report" in capsys.readouterr().out
+    dw_process_all_csv_files(tmp_path, *cols, output_path=tmp_path, refresh=False)
+    assert a.read_text(encoding="utf-8") == "kept"
+    assert (tmp_path / "b.md").is_file()                      # not there: written
+    dw_generate_markdown_report(tmp_path / "a.csv", *cols, output_path=tmp_path)
+    assert a.read_text(encoding="utf-8").splitlines()[:3] == [
+        "# Descriptive Statistics Report", "", "> - **Produced by:** not recorded"]
+    with pytest.raises(ValueError, match=r"dw_generate_markdown_report\] `refresh` must be"):
+        dw_generate_markdown_report(tmp_path / "a.csv", *cols, output_path=tmp_path, refresh="no")
+    with pytest.raises(ValueError, match=r"dw_process_all_csv_files\] `refresh` must be"):
+        dw_process_all_csv_files(tmp_path, *cols, refresh=None)
+
+
+def test_a_key_is_blank_when_missing_and_a_whole_number_has_no_decimals(tmp_path):
+    (tmp_path / "k.csv").write_text("K,OBS_VALUE\n1,1\n2.5,2\n,3\n", encoding="utf-8")
+    dw_generate_markdown_report(tmp_path / "k.csv", "K", "Y", "I", "OBS_VALUE", output_path=tmp_path)
+    raw = (tmp_path / "k.md").read_bytes()
+    assert b"\r" not in raw
+    txt = raw.decode("utf-8").split("\n")
+    for line in ("| 1 | 1 | 1.00 |  | 1.00 | 1.00 |", "| 2.5 | 1 | 2.00 |  | 2.00 | 2.00 |",
+                 "|  | 1 | 3.00 |  | 3.00 | 3.00 |"):
+        assert line in txt
+
+
+def test_a_csv_with_no_rows_gives_a_report(tmp_path):
+    (tmp_path / "e.csv").write_text("K,OBS_VALUE\n", encoding="utf-8")
+    dw_generate_markdown_report(tmp_path / "e.csv", "K", "Y", "I", "OBS_VALUE", output_path=tmp_path)
+    assert "- **Number of Observations**: 0" in (tmp_path / "e.md").read_text(encoding="utf-8")

@@ -714,6 +714,11 @@ _put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    selects: all" "   
 _refused 198 "can only be" dw_run, plan(p_bad.yml)
 _in_log "has settings of the report (unit_col) but no"
 _in_log "output /abs/dw_gn.dta: must be relative to the working-data root"
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR], report: true, refresh: sometimes}" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR], refresh: false}"
+_refused 198 "must be true or false" dw_run, plan(p_bad.yml)
+_in_log "has settings of the report (refresh) but no"
 
 * ERR-01j. Is an output, a label or a sector name that leads out of its folder refused (#581)?
 _put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    indicators:" ///
@@ -1364,6 +1369,22 @@ dw_run, plan(p_rep.yml) log_file(logs/rep2.txt)
 assert "`r(verdict)'" == "differs"
 _has "$P/logs/compare/gn/dw_gn.dta_compare.md" "countries"
 _has "$P/logs/compare/gn/dw_gn.dta_compare.md" "groups"
+
+* META-07b. Does refresh: false keep the report that is there, and say it is of an earlier run (#615)?
+_settings
+_put "$P/logs/compare/gn/dw_gn.dta_compare.md" "kept"
+_put "$P/p_rep.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], report: true, refresh: false}"
+global T_DIFF "gn/01"
+dw_run, plan(p_rep.yml) log_file(logs/rep2.txt)
+_has "$P/logs/compare/gn/dw_gn.dta_compare.md" "kept"
+_hasnt "$P/logs/compare/gn/dw_gn.dta_compare.md" "Comparison report"
+_has "$P/logs/rep2.txt" "(of an earlier run, kept: refresh is false)"
+_put "$P/p_rep.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], report: true, refresh: true}"
+dw_run, plan(p_rep.yml) log_file(logs/rep2.txt)
+_has "$P/logs/compare/gn/dw_gn.dta_compare.md" "Comparison report"
+_has "$P/logs/compare/gn/dw_gn.dta_compare.md" "> - **Produced by:**"
 
 * META-08. Is a records folder that .. takes out of the repository kept local, with nothing written beside the shared store?
 _settings

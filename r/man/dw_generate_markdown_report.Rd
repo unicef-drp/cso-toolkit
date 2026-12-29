@@ -12,7 +12,8 @@ dw_generate_markdown_report(
   value_column,
   output_path = NULL,
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  refresh = TRUE
 )
 }
 \arguments{
@@ -37,6 +38,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{refresh}{Logical. `TRUE`, the default, writes the report again;
+`FALSE` keeps a report that is there, and says so.}
 }
 \value{
 Invisibly, `NULL`. Side effect: writes a `.md` file.
@@ -55,6 +59,11 @@ includes:
 }
 }
 \details{
+Below the title, a header says who produced the CSV and when, in which
+language and with which version of the toolkit, read from the record
+[dw_save()] writes beside the file (`not recorded` without one); in a
+reviewer's session, who reviewed it and when; and the mode.
+
 Columns that are not present are skipped silently — the preamble still
 renders.
 

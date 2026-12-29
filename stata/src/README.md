@@ -47,7 +47,9 @@ sector that runs partly in Stata and partly in R uses the same producer
   then Stata's Java in Stata 17+, then Mata up to 1 MB), [`_dw_utc.ado`](_dw_utc.ado) (UTC time),
   [`_dw_json.ado`](_dw_json.ado) (a JSON reader in Mata),
   [`_dw_git.ado`](_dw_git.ado) (branch, commit, settled),
-  [`_dw_iso_ms.ado`](_dw_iso_ms.ado) (an ISO-8601 time in milliseconds UTC) and
+  [`_dw_iso_ms.ado`](_dw_iso_ms.ado) (an ISO-8601 time in milliseconds UTC),
+  [`_dw_report_header.ado`](_dw_report_header.ado) (who produced and who
+  reviewed the data, for a Markdown report) and
   [`_dw_preflight.ado`](_dw_preflight.ado) (the multi-producer guards).
 - [`dw_compare.ado`](dw_compare.ado) — `dw_compare(current, reference,
   idvars, valuevars, tol, report, label)`. Checks each side's id key

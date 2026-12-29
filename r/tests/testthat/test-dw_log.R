@@ -598,7 +598,9 @@ test_that("report_to: the detailed report is written, recorded and named in the 
 	}
 	same_as_expected <- function(out) {
 		md <- file.path(out, "compare_report_compare.md")
-		identical(readBin(md, "raw", file.size(md)), fixture_bytes("expected", "compare_report.md"))
+		# the file without its header (#615)
+		text <- sub("(> [^\n]*\n)+\n", "", rawToChar(readBin(md, "raw", file.size(md))))
+		identical(text, rawToChar(fixture_bytes("expected", "compare_report.md")))
 	}
 
 	# A pattern for the base units: three capital letters are AAA, BBB, CCC and DDD.
@@ -623,6 +625,25 @@ test_that("report_to: the detailed report is written, recorded and named in the 
 	rep_run(out, base_units = c("AAA", "BBB", "CCC", "DDD"))
 	expect_true(same_as_expected(out))
 
+	# The header names who produced the deposit, from its record (#615).
+	expect_true("> - **Produced by:** not recorded" %in% readLines(md))
+	writeLines('{"user": "alice", "written_at": "2026-12-01T10:00:00Z"}', paste0(ref, ".provenance.json"))
+	rep_run(out, base_units = c("AAA", "BBB", "CCC", "DDD"))
+	md <- file.path(out, "compare_report_compare.md")
+	expect_true("> - **Produced by:** alice, 2026-12-01T10:00:00Z" %in% readLines(md))
+	rep_run(out, base_units = c("AAA", "BBB", "CCC", "DDD"), indicators = "POP", indicator_col = "INDICATOR")
+	expect_true("> - **Produced by:** alice, 2026-12-01T10:00:00Z" %in% readLines(md))
+	unlink(paste0(ref, ".provenance.json"))
+
+	# refresh = FALSE keeps the report, and the lines say it is an earlier one.
+	writeLines("kept", md)
+	r <- rep_run(out, base_units = c("AAA", "BBB", "CCC", "DDD"), refresh = FALSE)
+	expect_identical(readLines(md), "kept")
+	expect_match(paste(r$messages, collapse = "\n"), "(of an earlier run, kept: `refresh` is FALSE)", fixed = TRUE)
+	expect_no_match(paste(r$messages, collapse = "\n"), "Fix: read the report", fixed = TRUE)
+	e <- expect_error(dw_log_compare(cur, ref, by = keys, refresh = FALSE), "`report_to` was not given", fixed = TRUE)
+	expect_envelope(e, "dw_log_compare")
+
 	# No difference: the report is written all the same, and says so.
 	ref2 <- file.path(d, "ref2.csv")
 	file.copy(ref, ref2)
@@ -636,7 +657,7 @@ test_that("report_to: the detailed report is written, recorded and named in the 
 
 	# Without report_to: no report in the record.
 	.capture(dw_log_compare(cur, ref, by = keys, numeric_value_cols = "OBS_VALUE"))
-	expect_null(log_globals()$dw_compare_log[[4]]$report)
+	expect_null(log_globals()$dw_compare_log[[7]]$report)
 })
 
 test_that("report_to: settings that cannot work stop before anything is read", {

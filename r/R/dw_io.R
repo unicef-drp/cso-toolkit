@@ -3185,6 +3185,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #'   others. Default `c("units", "aggregates")`.
 #' @param max_lines Number. The most lines a table by unit shows in the
 #'   report; `report$cells` and the CSV file keep every line. Default 1000.
+#' @param refresh Logical. With `report` and `write_report_to`, `TRUE`, the
+#'   default, writes the report again; `FALSE` keeps a report that is there,
+#'   and the files beside it, and says so. The comparison is made and
+#'   returned either way.
 #'
 #' @return A list with `summary` (one-row tibble) and `added`, `removed`,
 #' `changed` data frames; with `diagnose = TRUE` also `profile`; with
@@ -3201,8 +3205,12 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' two decimals below 10%, one below 100%, none above, and `<0.01%` for a
 #' change that would print as 0.00%. Units, statuses (changed, added,
 #' removed) and groups are listed in that order, the codes by their bytes.
-#' The report holds no date, path or user name, so the same data give the
-#' same file.
+#' `text` holds no date, path or user name, so the same data give the same
+#' lines. The file has, below its title, a header that `text` leaves out:
+#' who produced the reference and when, in which language and with which
+#' version of the toolkit, read from the record beside the file (`not
+#' recorded` when `reference` is a data frame or has no record); in a
+#' reviewer's session, who reviewed it and when; and the mode.
 #'
 #' @section Errors:
 #' When `current` and `reference` are both paths that resolve to the same
@@ -3262,6 +3270,7 @@ dw_compare <- function(current, reference,
  group_col = NULL,
  level_names = c("units", "aggregates"),
  max_lines = 1000L,
+ refresh = TRUE,
  verbose = NULL,
  debug = NULL) {
 
@@ -3290,6 +3299,15 @@ dw_compare <- function(current, reference,
 	if (is.character(current) && length(current) == 1) {
 		current <- dw_use(current, verbose = v, debug = d)
 		.dw_compare_check_utf8(current, "current", NULL)
+	}
+	# The file the reference comes from, whose record names the producer in the
+	# report. dw_log_compare() reads the reference first and leaves the path
+	# in an attribute.
+	ref_file <- if (is.data.frame(reference)) attr(reference, "dw_source", exact = TRUE) else reference
+	if (is.data.frame(reference)) attr(reference, "dw_source") <- NULL
+	ref_file <- if (isTRUE(report) && !is.null(write_report_to) && is.character(ref_file) && length(ref_file) == 1) {
+		tryCatch(suppressWarnings(suppressMessages(
+			.resolve_for_read(ref_file, fallback_canonical = TRUE))), error = function(e) NULL)
 	}
 	# The reference (deposited "old" side) is absent on a first producer run:
 	# a missing file becomes NULL, warned below as a first deposit. A file
@@ -3366,7 +3384,7 @@ dw_compare <- function(current, reference,
 	value_cols <- if (is.null(value_cols)) setdiff(common, by) else value_cols[value_cols %in% common]
 	numeric_value_cols <- intersect(numeric_value_cols, value_cols)
 	# The report's settings, checked before the comparison is made.
-	rp <- .dw_compare_report_problem(isTRUE(report), by, unit_col, base_units, group_col, level_names, max_lines)
+	rp <- .dw_compare_report_problem(isTRUE(report), by, unit_col, base_units, group_col, level_names, max_lines, refresh)
 	if (!is.null(rp)) {
 		stop(sprintf("[cso_toolkit.dw_compare] %s\n Why: %s\n Fix: %s", rp$what, rp$why, rp$fix), call. = FALSE)
 	}
@@ -3426,6 +3444,15 @@ dw_compare <- function(current, reference,
 	 "%s: added=%d | removed=%d | changed=%d | row delta %+d",
 	 label, nrow(added), nrow(removed), nrow(changed), nrow(current) - nrow(reference)), v = v)
 
+	# With refresh = FALSE a report that exists is kept, and with it the files
+	# written beside it, which belong to the same comparison (#615).
+	if (!is.null(write_report_to) && isTRUE(report) && !refresh) {
+		kept <- file.path(write_report_to, paste0(label, "_compare.md"))
+		if (file.exists(kept)) {
+			.dw_msg("dw_compare", "`refresh` is FALSE: kept the report that was there, and the files beside it: ", kept, v = v)
+			write_report_to <- NULL
+		}
+	}
 	if (!is.null(write_report_to)) {
 		dir.create(write_report_to, recursive = TRUE, showWarnings = FALSE)
 		prefix <- file.path(write_report_to, label)
@@ -3453,7 +3480,9 @@ dw_compare <- function(current, reference,
 		if (!is.null(write_report_to)) {
 			# The same bytes on every system: UTF-8, line feeds.
 			con <- file(file.path(write_report_to, paste0(label, "_compare.md")), open = "wb")
-			writeLines(enc2utf8(out$report$text), con, sep = "\n", useBytes = TRUE)
+			# The header goes below the title, in the file only.
+			text <- append(out$report$text, c(.dw_report_header(ref_file), ""), after = 2L)
+			writeLines(enc2utf8(text), con, sep = "\n", useBytes = TRUE)
 			close(con)
 			if (is.data.frame(out$report$cells) && nrow(out$report$cells)) {
 				data.table::fwrite(out$report$cells, file.path(write_report_to, paste0(label, "_by_unit.csv")))
@@ -3600,9 +3629,20 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' What is wrong with the settings of dw_compare()'s report, or `NULL`
 #' @keywords internal
 #' @noRd
-.dw_compare_report_problem <- function(report, by, unit_col, base_units, group_col, level_names, max_lines) {
+.dw_compare_report_problem <- function(report, by, unit_col, base_units, group_col, level_names, max_lines,
+                                       refresh = TRUE) {
 	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+	if (!isTRUE(refresh) && !identical(refresh, FALSE)) {
+		return(list(what = "`refresh` must be `TRUE` or `FALSE`.",
+		            why = "it says whether a report that exists is written again.",
+		            fix = "leave it out to write the report again, or pass `refresh = FALSE` to keep it."))
+	}
 	if (!report) {
+		if (!refresh) {
+			return(list(what = "`refresh` is about the report, and `report` is not `TRUE`.",
+			            why = "without the report it would be ignored without a message.",
+			            fix = "add `report = TRUE`, or leave it out."))
+		}
 		if (is.null(unit_col) && is.null(base_units) && is.null(group_col)) return(NULL)
 		return(list(what = "`unit_col`, `base_units` and `group_col` describe the report, and `report` is not `TRUE`.",
 		            why = "without the report they would be ignored without a message.",
@@ -4106,6 +4146,44 @@ dw_current_user <- function() .dw_current_user()
 	list(language = "R",
 	     version = paste(R.version$major, R.version$minor, sep = "."),
 	     toolkit = dw_toolkit_version(debug = FALSE))
+}
+
+#' The header of a Markdown report: who produced the data, who reviewed it (#615)
+#'
+#' The producer comes from the record of the file the report is about, the
+#' reviewer from the session. The lines go in a quote below the title, so
+#' that they stay apart from the list that may follow, and so that a check
+#' can take them out: the rest of the report is the same for the same data.
+#' @param path The file, or `NULL` when it is not known.
+#' @return Character vector, one element for each line.
+#' @keywords internal
+#' @noRd
+.dw_report_header <- function(path = NULL) {
+	rec <- if (is.null(path)) NULL else tryCatch(
+		jsonlite::read_json(paste0(path, ".provenance.json")),
+		error = function(e) NULL, warning = function(w) NULL)
+	if (!is.list(rec)) rec <- list()
+	with <- if (is.list(rec$written_with)) rec$written_with else list()
+	at <- .dw_str1(rec$written_at)
+	t <- .dw_parse_iso(at)
+	lang <- c(.dw_str1(with$language), .dw_str1(with$version))
+	kit <- .dw_str1(with$toolkit)
+	who <- c(.dw_str1(rec$user), if (is.na(t)) at else .dw_iso(t),
+	         if (is.na(lang[1])) NA_character_ else paste(lang[!is.na(lang)], collapse = " "),
+	         if (is.na(kit)) NA_character_ else paste("cso-toolkit", kit))
+	who <- who[!is.na(who)]
+	produced <- if (length(who)) paste(who, collapse = ", ") else "not recorded"
+	sha <- .dw_str1(rec$sha256)
+	if (length(who) && !is.na(sha)) {
+		now <- tryCatch(.dw_sha256_file(path), error = function(e) NA_character_)
+		if (!is.na(now) && !identical(tolower(now), tolower(sha))) {
+			produced <- paste(produced, "(the file has changed since this record)")
+		}
+	}
+	mode <- .dw_str1(.try_get("dw_mode"))
+	c(paste("> - **Produced by:**", produced),
+	  if (identical(mode, "reviewer")) paste0("> - **Reviewed by:** ", .dw_current_user(), ", ", .dw_now_iso()),
+	  paste("> - **Mode:**", if (is.na(mode)) "not set" else mode))
 }
 
 # ============================================================================

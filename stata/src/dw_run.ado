@@ -342,7 +342,7 @@ program define _dw_run_main, rclass
                     reference(`"`R`i'_ref'"') by(`R`i'_by') valuecols(`R`i'_vcols') numcols(`R`i'_ncols') ///
                     tol(`R`i'_tol') label(`"`R`i'_label'"') indicators(`cmp_inds') icol(`R`i'_icol') ///
                     reportdir(`"`rd'"') unit(`R`i'_unit') base(`R`i'_base') basepat(`"`R`i'_basepat'"') ///
-                    group(`R`i'_group') levels(`R`i'_levels') maxlines(`R`i'_maxlines') verbose(`v')
+                    group(`R`i'_group') levels(`R`i'_levels') maxlines(`R`i'_maxlines') refresh(`R`i'_refresh') verbose(`v')
                 local crc = _rc
                 capture quietly cd `"`root'"'
                 if `crc' == 1 {
@@ -484,7 +484,7 @@ program define _dw_run_compare, rclass
     syntax , CURrent(string) OUTput(string) REFerence(string) BY(string) ///
         [ VALuecols(string) NUMcols(string) TOL(string) LABel(string) INDicators(string) ICol(string) ///
           REPortdir(string) UNIT(string) BASE(string) BASEPat(string) GROUP(string) ///
-          LEVels(string) MAXLines(string) Verbose(integer 1) ]
+          LEVels(string) MAXLines(string) REFResh(string) Verbose(integer 1) ]
 
     * The output's file name, for the messages: not `base', which holds the
     * plan's base_units for dw_compare (review of #579).
@@ -619,13 +619,20 @@ program define _dw_run_compare, rclass
     if `"`valuecols'"' != "" local opts `"`opts' valuevars(`valuecols')"'
     if `"`numcols'"' != "" local opts `"`opts' numericvars(`numcols')"'
     local report_file ""
+    local kept 0
     if `"`reportdir'"' != "" {
         mata: st_local("sub", _dwrun_dirname(st_local("output")))
         local rdir `"`reportdir'"'
         if `"`sub'"' != "." & `"`sub'"' != "" local rdir `"`reportdir'/`sub'"'
         mata: (void) _dwrun_mkdirs(st_local("rdir"))
         local report_file `"`rdir'/`label'_compare.md"'
-        local opts `"`opts' report(`"`report_file'"')"'
+        * The record of the deposit names the producer: the reference compared
+        * may be a copy, read into a .dta.
+        local opts `"`opts' report(`"`report_file'"') refsource(`"`ref'"')"'
+        if "`refresh'" == "false" {
+            local opts `"`opts' norefresh"'
+            mata: st_local("kept", strofreal(fileexists(st_local("report_file"))))
+        }
         if "`unit'" != "" local opts `"`opts' unitvar(`unit')"'
         if `"`base'"' != "" local opts `"`opts' baseunits(`base')"'
         if "`group'" != "" local opts `"`opts' groupvar(`group')"'
@@ -657,6 +664,7 @@ program define _dw_run_compare, rclass
     }
 
     local n_diff = `n_added' + `n_removed' + `n_changed_rows'
+    local report_txt `"report: `report_file'`=cond(`kept', " (of an earlier run, kept: refresh is false)", "")'"'
     return local kind "comparison"
     return scalar diff = (`n_diff' > 0)
     return local report `"`report_file'"'
@@ -667,14 +675,14 @@ program define _dw_run_compare, rclass
         mata: _dwrun_say(st_local("m"), 0, 1)
         local m "  result: added=`n_added' removed=`n_removed' changed=`n_changed_rows' (reference=`n_ref' rows, current=`n_cur' rows)"
         mata: _dwrun_say(st_local("m"), 0, 1)
-        if `"`report_file'"' != "" mata: _dwrun_say("  report: " + st_local("report_file"), 0, 1)
+        if `"`report_file'"' != "" mata: _dwrun_say("  " + st_local("report_txt"), 0, 1)
     }
     if `n_diff' > 0 {
         mata: st_local("refshort", _dwrun_basename(st_local("ref")))
         local l1 "`n_added' added / `n_removed' removed / `n_changed_rows' changed   (reference = `n_ref' rows, current = `n_cur' rows, tol = `tol')"
         local fixl "Fix: investigate before relying on this output; take the differences to the sector lead."
-        if `"`report_file'"' != "" local fixl "Fix: read the report, which lists the units that differ; take the differences to the sector lead."
-        mata: _dwrun_alert("dw_run", "REPRODUCIBILITY ALERT: " + st_local("label") + " DIFFERS from the canonical reference", _dwrun_nonempty(st_local("l1") \ st_local("scope_txt") \ "reference: " + st_local("refshort") \ (st_local("report_file") != "" ? "report: " + st_local("report_file") : "") \ "Why: the code or the input vintage may have moved since the deposit." \ st_local("fixl")))
+        if `"`report_file'"' != "" & !`kept' local fixl "Fix: read the report, which lists the units that differ; take the differences to the sector lead."
+        mata: _dwrun_alert("dw_run", "REPRODUCIBILITY ALERT: " + st_local("label") + " DIFFERS from the canonical reference", _dwrun_nonempty(st_local("l1") \ st_local("scope_txt") \ "reference: " + st_local("refshort") \ (st_local("report_file") != "" ? st_local("report_txt") : "") \ "Why: the code or the input vintage may have moved since the deposit." \ st_local("fixl")))
         if `verbose' & "`diag_nlines'" != "." & "`diag_nlines'" != "" {
             mata: _dwrun_say("  --- diff profile (where the differences are) ---", 0, 1)
             forvalues k = 1/`=min(`diag_nlines', 50)' {
@@ -1536,14 +1544,14 @@ struct dwrun_plan {
     string colvector i_node, i_code, i_script, i_output, i_needs
     real colvector i_cmp
     string colvector c_node, c_output, c_ref, c_by, c_ncols, c_vcols, c_tol, c_label, c_icol
-    string colvector c_unit, c_base, c_basepat, c_group, c_levels, c_maxlines
+    string colvector c_unit, c_base, c_basepat, c_group, c_levels, c_maxlines, c_refresh
     real colvector c_report
 }
 
 // A comparison's settings, from an indicator entry or a compare entry.
 struct dwrun_c {
     string scalar output, ref, by, ncols, vcols, tol, label, icol
-    string scalar unit, base, basepat, group, levels, maxlines
+    string scalar unit, base, basepat, group, levels, maxlines, refresh
     real scalar report
 }
 
@@ -1657,7 +1665,7 @@ struct dwrun_c scalar _dwrun_cmp_of(struct dwrun_plan scalar p, struct dwrun_y s
         if (txt != "true" & txt != "false") _dwrun_err(p, where, "`report` must be true or false")
         c.report = (txt == "true")
     }
-    rep = ("unit_col" \ "base_units" \ "base_units_pattern" \ "group_col" \ "level_names" \ "max_lines")
+    rep = ("unit_col" \ "base_units" \ "base_units_pattern" \ "group_col" \ "level_names" \ "max_lines" \ "refresh")
     keys = y.key[_dwrun_kids(y, e)]
     given = J(0, 1, "")
     for (i = 1; i <= rows(keys); i++) if (anyof(rep, keys[i])) given = given \ keys[i]
@@ -1678,6 +1686,12 @@ struct dwrun_c scalar _dwrun_cmp_of(struct dwrun_plan scalar p, struct dwrun_y s
         }
         else c.maxlines = strtrim(strofreal(ml, "%12.0f"))
     }
+    c.refresh = ""
+    if (_dwrun_has(y, e, "refresh")) {
+        k = _dwrun_get(y, e, "refresh")
+        if (y.type[k] == "str") c.refresh = strlower(y.val[k])
+        if (c.refresh != "true" & c.refresh != "false") _dwrun_err(p, where, "`refresh` must be true or false")
+    }
     if (!c.report & rows(given)) _dwrun_err(p, where, sprintf("has settings of the report (%s) but no `report: true`", _dwrun_join(given, ", ")))
     else if (c.report & c.ref != "") {
         rp = _dwrun_rep_problem(by, c.unit, base, c.basepat, c.group, (rows(levels) ? levels : ("units" \ "aggregates")), ml)
@@ -1691,7 +1705,7 @@ struct dwrun_c scalar _dwrun_cmp_of(struct dwrun_plan scalar p, struct dwrun_y s
     c.icol = _dwrun_str1(p, y, e, "indicator_col", where, 0)
     c.base = _dwrun_join(base, " ")
     c.levels = _dwrun_join(levels, " ")
-    if (!c.report) c.unit = c.base = c.basepat = c.group = c.levels = c.maxlines = ""
+    if (!c.report) c.unit = c.base = c.basepat = c.group = c.levels = c.maxlines = c.refresh = ""
     return(c)
 }
 
@@ -1712,6 +1726,7 @@ real scalar _dwrun_c_add(struct dwrun_plan scalar p, struct dwrun_c scalar c, st
     p.c_group = p.c_group \ c.group
     p.c_levels = p.c_levels \ c.levels
     p.c_maxlines = p.c_maxlines \ c.maxlines
+    p.c_refresh = p.c_refresh \ c.refresh
     p.c_report = p.c_report \ c.report
     return(rows(p.c_node))
 }
@@ -1785,7 +1800,7 @@ void _dwrun_node(struct dwrun_plan scalar p, struct dwrun_y scalar y, real scala
         if (y.type[k] == "str" & y.val[k] == "indicators") p.selects[rows(p.selects)] = 1
         else _dwrun_err(p, id, "`selects` can only be `indicators`: its steps read dw_run_indicators and make only the codes asked for")
     }
-    rep = ("unit_col" \ "base_units" \ "base_units_pattern" \ "group_col" \ "level_names" \ "max_lines")
+    rep = ("unit_col" \ "base_units" \ "base_units_pattern" \ "group_col" \ "level_names" \ "max_lines" \ "refresh")
     indkeys = ("code" \ "script" \ "output" \ "needs" \ "reference" \ "by" \ "numeric_value_cols" \ "value_cols" \ "tol" \ "indicator_col" \ "report") \ rep
     cmpkeys = ("output" \ "reference" \ "by" \ "numeric_value_cols" \ "value_cols" \ "tol" \ "label" \ "indicator_col" \ "report") \ rep
     setkeys = ("by" \ "numeric_value_cols" \ "value_cols" \ "tol" \ "indicator_col" \ "report") \ rep
@@ -1904,7 +1919,7 @@ struct dwrun_plan scalar _dwrun_read_plan(string scalar file, string scalar root
     p.i_node = p.i_code = p.i_script = p.i_output = p.i_needs = J(0, 1, "")
     p.i_cmp = J(0, 1, .)
     p.c_node = p.c_output = p.c_ref = p.c_by = p.c_ncols = p.c_vcols = p.c_tol = p.c_label = p.c_icol = J(0, 1, "")
-    p.c_unit = p.c_base = p.c_basepat = p.c_group = p.c_levels = p.c_maxlines = J(0, 1, "")
+    p.c_unit = p.c_base = p.c_basepat = p.c_group = p.c_levels = p.c_maxlines = p.c_refresh = J(0, 1, "")
     p.c_report = J(0, 1, .)
 
     y = _dwrun_y_read(file)
@@ -2613,6 +2628,7 @@ void _dwrun_prep2()
             _dwrun_put(i, "group", p.c_group[c])
             _dwrun_put(i, "levels", p.c_levels[c])
             _dwrun_put(i, "maxlines", p.c_maxlines[c])
+            _dwrun_put(i, "refresh", p.c_refresh[c])
         }
     }
     st_local("NN", strofreal(rows(b.notes)))

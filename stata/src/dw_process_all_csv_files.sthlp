@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 14DEC2026}{...}
+{* *! version 1.1 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_process_all_csv_files##syntax"}{...}
 {viewerjumpto "Description" "dw_process_all_csv_files##description"}{...}
 {viewerjumpto "Examples" "dw_process_all_csv_files##examples"}{...}
@@ -16,7 +16,7 @@
 
 {p 8 17 2}
 {cmd:dw_process_all_csv_files} {it:"folder"}{cmd:,} {opt country(name)} {opt year(name)}
-{opt indicator(name)} {opt value(name)} [{opt out:putpath(folder)}]
+{opt indicator(name)} {opt value(name)} [{opt out:putpath(folder)} {opt norefr:esh}]
 
 {marker description}{...}
 {title:Description}
@@ -36,7 +36,7 @@ missing folder stops with error 601.{p_end}
 {title:Stored results}
 
 {synoptset 22 tabbed}{...}
-{synopt:{cmd:r(n)}}the number of reports written{p_end}
+{synopt:{cmd:r(n)}}the number of reports written or kept{p_end}
 {synopt:{cmd:r(files)}}their paths{p_end}
 
 {marker author}{...}

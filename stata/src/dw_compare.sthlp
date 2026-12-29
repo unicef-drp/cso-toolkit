@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.8 25DEC2026}{...}
+{* *! version 1.10 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_compare##syntax"}{...}
 {viewerjumpto "Description" "dw_compare##description"}{...}
 {viewerjumpto "Options" "dw_compare##options"}{...}
@@ -20,7 +20,8 @@
 {cmd:dw_compare} {cmd:,} {cmdab:cur:rent(}{it:string}{cmd:)} {cmdab:ref:erence(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
 {break}    [ {cmdab:val:uevars(}{it:string}{cmd:)} {cmd:tol(}{it:#}{cmd:)} {cmdab:rep:ort(}{it:string}{cmd:)} {cmdab:lab:el(}{it:string}{cmd:)}
 {break}      {cmdab:diag:nose} {cmdab:num:ericvars(}{it:varlist}{cmd:)} {cmd:top(}{it:#}{cmd:)}
-{break}      {cmdab:unit:var(}{it:varname}{cmd:)} {cmdab:base:units(}{it:string}{cmd:)} {cmdab:group:var(}{it:varname}{cmd:)} {cmdab:level:names(}{it:string}{cmd:)} {cmdab:maxl:ines(}{it:#}{cmd:)} ]
+{break}      {cmdab:unit:var(}{it:varname}{cmd:)} {cmdab:base:units(}{it:string}{cmd:)} {cmdab:group:var(}{it:varname}{cmd:)} {cmdab:level:names(}{it:string}{cmd:)} {cmdab:maxl:ines(}{it:#}{cmd:)}
+{break}      {cmdab:norefr:esh} {cmdab:refs:ource(}{it:string}{cmd:)} ]
 
 {marker description}{...}
 {title:Description}
@@ -53,8 +54,11 @@ unit that has a changed, added or removed row, with its number of rows and
 its median and largest change. {cmd:baseunits()} splits the units in two
 levels (countries and the aggregates made from them, for example), so that
 a reader sees at once whether the underlying numbers moved or only the
-aggregates. The file holds no date, path or user name: two runs on the
-same data write the same file.{p_end}
+aggregates. Below its title, a header says who produced the reference and
+when, in which language and with which version of the toolkit, read from
+the record beside the file ({bf:not recorded} without one); in a reviewer's
+session, who reviewed it and when; and the mode. The rest holds no date,
+path or user name: two runs on the same data write the same lines.{p_end}
 
 {pstd}
 For per-row diff tables, wiggle room and varlist
@@ -128,6 +132,16 @@ Without {cmd:baseunits()} only the first is used.{p_end}
 {phang}
 {cmdab:maxlines(}{it:#}{cmd:)} — the most lines a table of units shows
 (default 1000); a table that is cut says so.{p_end}
+
+{phang}
+{cmdab:norefresh} — with {cmd:report()}, keep a report that is there, and
+the profile beside it, and say so. The comparison is made and returned
+either way. By default the report is written again.{p_end}
+
+{phang}
+{cmdab:refsource(}{it:string}{cmd:)} — with {cmd:report()}, the file that
+{cmd:reference()} was made from, when it is a {bf:.dta} copy of a deposit
+in another format: the header reads the record of this file.{p_end}
 
 {phang}
 {cmdab:label(}{it:string}{cmd:)} — label printed in the summary header

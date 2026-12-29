@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 14DEC2026}{...}
+{* *! version 1.1 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_generate_markdown_report##syntax"}{...}
 {viewerjumpto "Description" "dw_generate_markdown_report##description"}{...}
 {viewerjumpto "Examples" "dw_generate_markdown_report##examples"}{...}
@@ -16,7 +16,7 @@
 
 {p 8 17 2}
 {cmd:dw_generate_markdown_report} {it:"file.csv"}{cmd:,} {opt country(name)} {opt year(name)}
-{opt indicator(name)} {opt value(name)} [{opt out:putpath(folder)}]
+{opt indicator(name)} {opt value(name)} [{opt out:putpath(folder)} {opt norefr:esh}]
 
 {marker description}{...}
 {title:Description}
@@ -37,6 +37,16 @@ that the file holds, the {opt value()} column summarised by its groups: N,
 mean, SD, minimum and maximum.{p_end}
 
 {pstd}
+Below the title, a header says who produced the CSV and when, in which
+language and with which version of the toolkit, read from the record
+{help dw_save} writes beside the file ({bf:not recorded} without one); in a
+reviewer's session, who reviewed it and when; and the mode.{p_end}
+
+{pstd}
+The report is written again each time. With {opt norefresh} a report that
+is there is kept, and the command says so.{p_end}
+
+{pstd}
 The statistics print as in R and Python: two decimals with a thousands
 separator, three significant digits below 1, blank for a missing value and
 for the SD of one value; noise below 1e-9 of the largest absolute value
@@ -54,8 +64,8 @@ The column names are case-sensitive. The data in memory are kept.{p_end}
 {title:Stored results}
 
 {synoptset 22 tabbed}{...}
-{synopt:{cmd:r(file)}}the report written{p_end}
-{synopt:{cmd:r(N)}, {cmd:r(k)}}the CSV's observations and variables{p_end}
+{synopt:{cmd:r(file)}}the report written, or kept{p_end}
+{synopt:{cmd:r(N)}, {cmd:r(k)}}the CSV's observations and variables; not with a kept report{p_end}
 
 {marker author}{...}
 {title:Author}

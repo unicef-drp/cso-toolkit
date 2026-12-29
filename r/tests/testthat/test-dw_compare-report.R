@@ -19,7 +19,11 @@ test_that("the report is the expected text, byte for byte", {
 	r <- rep_full(write_report_to = d)
 	written <- file.path(d, "compare_report_compare.md")
 	expect_true(file.exists(written))
-	expect_identical(readBin(written, "raw", file.size(written)), fixture_bytes("expected", "compare_report.md"))
+	# the file has the header below the title (#615), and is otherwise the text
+	got <- readLines(written, encoding = "UTF-8")
+	expect_identical(got[3:5], c("> - **Produced by:** not recorded", "> - **Mode:** not set", ""))
+	expect_identical(got[-(3:5)], r$report$text)
+	expect_false(any(readBin(written, "raw", file.size(written)) == as.raw(13L)))
 	expect_identical(paste0(paste(r$report$text, collapse = "\n"), "\n"),
 	                 rawToChar(fixture_bytes("expected", "compare_report.md")))
 	expect_true(file.exists(file.path(d, "compare_report_by_unit.csv")))
@@ -118,4 +122,63 @@ test_that("settings that cannot work are refused, with the fix", {
 	expect_error(dw_compare(rep_read("compare_report_current.csv"), rep_read("compare_report_reference.csv"),
 	                        by = REP_KEYS, unit_col = "REF_AREA", verbose = FALSE),
 	             "`report` is not `TRUE`", fixed = TRUE)
+})
+
+test_that("the header names the producer of the reference, and the reviewer in a reviewer's session (#615)", {
+	d <- withr::local_tempdir()
+	withr::local_envvar(CSO_USER_ID = "Reviewer One")
+	withr::defer(suppressWarnings(rm("dw_mode", envir = globalenv())))
+	ref <- file.path(d, "ref.csv")
+	writeBin(charToRaw("k,v\nx,1\n"), ref)
+	rec <- function(...) writeLines(jsonlite::toJSON(list(...), auto_unbox = TRUE), paste0(ref, ".provenance.json"))
+	head_of <- function(reference = ref) {
+		# (a reviewer without Teams or Z: reads the local file, with a warning)
+		suppressWarnings(dw_compare(data.frame(k = "x", v = 1), reference, by = "k", label = "h", report = TRUE,
+		                            write_report_to = d, verbose = FALSE))
+		grep("^> ", readLines(file.path(d, "h_compare.md")), value = TRUE)
+	}
+	# a record from before the language was recorded: the name and the time
+	rec(user = "alice", written_at = "2026-06-01T23:30:00-0200")
+	assign("dw_mode", "producer", envir = globalenv())
+	expect_identical(head_of(), c("> - **Produced by:** alice, 2026-06-02T01:30:00Z", "> - **Mode:** producer"))
+	rec(user = "alice", written_at = "2026-06-01T23:30:00Z", written_with = list(language = "Stata", version = "17", toolkit = "0.21.0"))
+	assign("dw_mode", "reviewer", envir = globalenv())
+	h <- head_of()
+	expect_identical(h[1], "> - **Produced by:** alice, 2026-06-01T23:30:00Z, Stata 17, cso-toolkit 0.21.0")
+	expect_match(h[2], "^> - \\*\\*Reviewed by:\\*\\* Reviewer One, [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$")
+	expect_identical(h[3], "> - **Mode:** reviewer")
+	# a time that does not parse is given as it is; a record that is not JSON is no record
+	rec(user = "alice", written_at = "last week")
+	expect_identical(head_of()[1], "> - **Produced by:** alice, last week")
+	writeLines("not json", paste0(ref, ".provenance.json"))
+	expect_identical(head_of()[1], "> - **Produced by:** not recorded")
+	# a data frame has no record
+	expect_identical(head_of(data.frame(k = "x", v = 1))[1], "> - **Produced by:** not recorded")
+})
+
+test_that("refresh = FALSE keeps the report and the files beside it, and says so (#615)", {
+	d <- withr::local_tempdir()
+	old <- rep_full(write_report_to = d)                      # no report yet: written
+	files <- list.files(d, full.names = TRUE)
+	for (f in files) writeLines("kept", f)
+	msgs <- character()
+	r <- withCallingHandlers(
+		dw_compare(data.frame(k = "x", v = 1), data.frame(k = "x", v = 2), by = "k", label = "compare_report",
+		           report = TRUE, write_report_to = d, diagnose = TRUE, refresh = FALSE, verbose = TRUE),
+		message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })
+	expect_match(paste(msgs, collapse = ""), "`refresh` is FALSE: kept the report", fixed = TRUE)
+	expect_setequal(list.files(d, full.names = TRUE), files)
+	for (f in files) expect_identical(readLines(f), "kept")
+	expect_equal(r$summary$changed, 1L)                       # the comparison is made all the same
+	rep_full(write_report_to = d)
+	expect_match(readLines(file.path(d, "compare_report_compare.md"))[1], "^# Comparison report")
+	# no report there: written, whatever refresh says
+	unlink(file.path(d, "compare_report_compare.md"))
+	rep_full(write_report_to = d, refresh = FALSE)
+	expect_true(file.exists(file.path(d, "compare_report_compare.md")))
+	x <- data.frame(k = "x", v = 1)
+	e <- expect_error(dw_compare(x, x, by = "k", refresh = FALSE), "`report` is not `TRUE`", fixed = TRUE)
+	expect_envelope(e, "dw_compare")
+	e <- expect_error(dw_compare(x, x, by = "k", report = TRUE, refresh = NA), "must be `TRUE` or `FALSE`", fixed = TRUE)
+	expect_envelope(e, "dw_compare")
 })

@@ -64,7 +64,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 
 # What a plan's parts may hold.
 .dw_run_node_keys <- c("setup", "steps", "indicators", "finish", "compare", "selects")
-.dw_run_rep_keys <- c("unit_col", "base_units", "base_units_pattern", "group_col", "level_names", "max_lines")
+.dw_run_rep_keys <- c("unit_col", "base_units", "base_units_pattern", "group_col", "level_names", "max_lines", "refresh")
 .dw_run_ind_keys <- c("code", "script", "output", "needs", "reference", "by",
                       "numeric_value_cols", "value_cols", "tol", "indicator_col", "report", .dw_run_rep_keys)
 .dw_run_cmp_keys <- c("output", "reference", "by", "numeric_value_cols", "value_cols", "tol",
@@ -774,6 +774,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				ml <- NULL
 			}
 			rs$max_lines <- ml
+		}
+		if (!is.null(e$refresh)) {
+			txt <- if (length(e$refresh) == 1L && (is.character(e$refresh) || is.logical(e$refresh))) tolower(as.character(e$refresh)) else NA
+			if (!(txt %in% c("true", "false"))) err(where, "`refresh` must be true or false")
+			rs$refresh <- !identical(txt, "false")
 		}
 		if (!report && length(given)) {
 			err(where, sprintf("has settings of the report (%s) but no `report: true`", paste(given, collapse = ", ")))
@@ -2113,7 +2118,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   folder, with the rows that differ in CSV files beside it; `unit_col`,
 #'   `base_units` or `base_units_pattern`, `group_col`, `level_names` and
 #'   `max_lines` are its settings, as in [dw_log_compare()]. Each run
-#'   replaces those files, unless the profile's `dw_records_dir` gives each
+#'   replaces those files; `refresh: false` keeps a report that is there.
+#'   Nothing is replaced when the profile's `dw_records_dir` gives each
 #'   run a folder of its own (see `log_file`): the reports of a run are
 #'   then kept in that folder, in `compare/`.
 #'
