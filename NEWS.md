@@ -20,6 +20,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   - Python and Stata (Java) read every part and check the checksum and
     the size each one gives, and stop when the file ends before a part
     does. The comparison with the last four bytes is gone.
+  - Java's reader takes a file cut in the first bytes of a later part for
+    a whole one. So Stata adds a part with a known text to the end of a
+    copy and checks that this text is the last it reads. The copy is in
+    the temporary folder, which needs room for it while the check runs.
   - R's `gzfile()` reads a file cut short without complaint, so R keeps
     the comparison for a file of one part and, for a file of several,
     checks that the file's last eight bytes are the checksum and the
@@ -31,6 +35,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   - Parity case `download_raw` has two more steps (a file of two parts,
     and the same cut short), with two fixtures. Nothing changes for a
     file that passed before.
+- **`dw_map_drive()` no longer waits for a drive that does not answer** (R,
+  Python, Stata; #617). A letter that is mapped to a share that cannot be
+  reached, for example off the VPN, could hold the session for the whole
+  network timeout. The check now gives up after 3 seconds, or 15 for a
+  share it has just mapped, and counts the drive as not there. In R, the
+  check has the same name and arguments as the one in the profile template,
+  so a session that loads both behaves the same whichever comes last.
 
 ## v0.20.1 (2026-12-28)
 

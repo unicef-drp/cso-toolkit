@@ -41,6 +41,33 @@ global dwZDriveUNC ""
 cap dw_map_drive, config("`cfg2'") dryrun
 assert _rc==198
 
+* DET-02. the drive check finds a local disk, and no drive behind a letter that has none (#617)
+if "`c(os)'" == "Windows" {
+    _dw_drive_available "C:"
+    assert r(available) == 1
+    local free ""
+    foreach l in Q R T U V W X Y P O N M {
+        mata: st_local("there", strofreal(direxists("`l':/")))
+        if "`there'" == "0" & "`free'" == "" local free "`l':"
+    }
+    if "`free'" != "" {
+        _dw_drive_available "`free'"
+        assert r(available) == 0
+    }
+}
+
+* EDGE-01. a drive that does not answer counts as not there once the time limit has passed (#617)
+*    A command that takes 20 seconds, added to the letter, stands for the share.
+if "`c(os)'" == "Windows" {
+    timer clear 1
+    timer on 1
+    _dw_drive_available "C: >nul & ping -n 21 127.0.0.1" 1
+    timer off 1
+    assert r(available) == 0
+    quietly timer list 1
+    assert r(t1) < 10
+}
+
 display as result "PASS: dw_map_drive dryrun + config read + no-share error OK."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
