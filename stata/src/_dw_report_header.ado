@@ -57,5 +57,10 @@ program define   _dw_report_header, rclass
         quietly _dw_utc
         return local reviewed `"> - **Reviewed by:** `user', `r(now)'"'
     }
+    if "$dw_mode" == "publisher" {
+        _dw_current_user user
+        quietly _dw_utc
+        return local reviewed `"> - **Checked by:** `user', `r(now)'"'
+    }
     return local mode `"> - **Mode:** `=cond("$dw_mode" == "", "not set", "$dw_mode")'"'
 end

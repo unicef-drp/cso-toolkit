@@ -102,7 +102,8 @@ the same behaviour, checked by the parity certificate:
   [`_dw_warn.ado`](_dw_warn.ado), which raises one.
 - Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
   for comparing), [`_dw_swap_root.ado`](_dw_swap_root.ado) (the same place
-  below another root), [`_dw_places.ado`](_dw_places.ado) (where a file's
+  below another root), [`_dw_mode.ado`](_dw_mode.ado) (the session's mode;
+  an unknown one stops), [`_dw_places.ado`](_dw_places.ado) (where a file's
   copies are on Teams and on Z:), [`_dw_mirror.ado`](_dw_mirror.ado) (copies
   a producer's file and its record there), [`_dw_same_record.ado`](_dw_same_record.ado)
   (two records compared without the mark of a copy to Z:) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
@@ -162,7 +163,10 @@ the same behaviour, checked by the parity certificate:
   [`dw_default_unicef_allowlist.sthlp`](dw_default_unicef_allowlist.sthlp).
 - [`dw_publish.ado`](dw_publish.ado) — the Helix dry run: the checks R and
   Python make and the payload in `r()`; `live` stops until live submission
-  lands (#15). Companion help: [`dw_publish.sthlp`](dw_publish.sthlp).
+  lands (#15). Internal, **vendor it too**:
+  [`_dw_publish_check.ado`](_dw_publish_check.ado), the check of the deposit
+  and Z:, the publication record and the publisher's report. Companion help:
+  [`dw_publish.sthlp`](dw_publish.sthlp).
 - [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per frozen copy
   (api, fetch key, extension, size, time, `fetched_at` from the sidecar).
   Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
@@ -409,7 +413,7 @@ session globals:
 adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 dw_load_config
 * sets $dw_mode + the team* globals; hard-stops if `dw_mode` is missing
-* or set to anything other than producer | reviewer.
+* or set to anything other than producer | reviewer | publisher.
 
 * any script that would otherwise call a live API runs this first:
 dw_require_no_api , context("ed/06_pull_uis")

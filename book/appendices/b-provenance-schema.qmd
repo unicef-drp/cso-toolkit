@@ -54,7 +54,7 @@ The following fields appear in every sidecar. The table gives the JSON key, its 
 
 ::: {.callout-note}
 ## When the session mode is unset
-`dw_mode` reflects whatever the profile placed in the session state. If no profile set a mode, the key is still emitted as `null`, in R and Python alike. The key is therefore always present — a sidecar with a `null` `dw_mode` was written by a session that never declared producer or reviewer mode. (The remote-URL freeze sidecar below substitutes the literal `"unknown"` in this case; the write sidecar does not.)
+`dw_mode` reflects whatever the profile placed in the session state. If no profile set a mode, the key is still emitted as `null`, in R and Python alike. The key is therefore always present — a sidecar with a `null` `dw_mode` was written by a session that never declared a mode. It is never `publisher`: such a session saves no data. (The remote-URL freeze sidecar below substitutes the literal `"unknown"` in this case; the write sidecar does not.)
 :::
 
 ### The `schema` object

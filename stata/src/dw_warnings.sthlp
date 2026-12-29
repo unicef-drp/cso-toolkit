@@ -216,6 +216,27 @@ warning.{p_end}
 same inputs as in the previous run, but another output. A warning.{p_end}
 
 {phang}
+{cmd:PUBLISH_COPIES_DIFFER} {hline 2} The deposit and Z: hold different
+versions of the file to publish, or of its record. Stops a publisher's
+session; a warning in a producer's.{p_end}
+
+{phang}
+{cmd:PUBLISH_FILE_MISSING} {hline 2} The file to publish is not in the
+deposit, or not on Z:. Stops a publisher's session; a warning in a
+producer's.{p_end}
+
+{phang}
+{cmd:PUBLISH_NOT_CHECKED} {hline 2} One of the two places could not be
+checked: the deposit or Z: cannot be reached, the file cannot be read, or the
+file has no place there. Stops a publisher's session; a warning in a
+producer's.{p_end}
+
+{phang}
+{cmd:PUBLISH_RECORD_MISSING} {hline 2} The record beside the file to publish
+is not in the deposit, or not on Z:. Stops a publisher's session; a warning in
+a producer's.{p_end}
+
+{phang}
 {cmd:RECORD_NOT_READABLE} {hline 2} The record that should be beside a file is
 missing, cannot be read, or is of another kind, so the file cannot be checked.
 A stop.{p_end}

@@ -24,7 +24,7 @@
     },
     "project_file": [
       "# cso_project.yml -- project-level cso-toolkit settings. Commit this file.",
-      "# Session modes (dw_mode: producer | reviewer) stay per person in",
+      "# Session modes (dw_mode: producer | reviewer | publisher) stay per person in",
       "# ~/.config/user_config.yml; this file says how many people may produce.",
       "# Change it with dw_set_collaboration() in one reviewed pull request.",
       "schema: cso_project/1",

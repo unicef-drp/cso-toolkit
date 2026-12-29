@@ -29,13 +29,9 @@ program define   dw_require_no_api, rclass
 
     syntax , [ CONtext(string) ]
 
-    if !inlist("$dw_mode", "", "producer", "reviewer") {
-        noi di as error `"{phang}[cso_toolkit.dw_api] Unknown dw_mode "$dw_mode".{p_end}"'
-        noi di as error "{phang}  Fix: set dw_mode to producer or reviewer.{p_end}"
-        error 198
-    }
+    _dw_mode, fn(dw_require_no_api)
     local refusal ""
-    if "$dw_mode" == "reviewer" local refusal "Reviewer mode"
+    if inlist("$dw_mode", "reviewer", "publisher") local refusal "`=strproper("$dw_mode")' mode"
     else if "$dw_mode" == "" local refusal "A session without dw_mode"
     else if !inlist(lower("$dw_apis_allowed"), "true", "1", "yes") local refusal "A session where dw_apis_allowed is not true"
     if "`refusal'" != "" {

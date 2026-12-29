@@ -247,7 +247,7 @@ if not os.environ.get("CSO_USER_ID", "").strip() and user_block.get("dw_user_id"
     mode_block = ""
     if include_dw_mode:
         mode_block = '''# ----------------------------------------
-# 6. Producer / reviewer mode (cso-toolkit contract)
+# 6. Producer / reviewer / publisher mode (cso-toolkit contract)
 # ----------------------------------------
 # No default. Precedence (as DW-Production's dw_mode_by_sector):
 # dw_mode_by_project for this repository, then dw_mode; each from the
@@ -256,14 +256,14 @@ dw_mode_by_project = user_setting("dw_mode_by_project")
 if dw_mode_by_project is not None and not isinstance(dw_mode_by_project, dict):
     raise ValueError(
         f"[X] dw_mode_by_project in {config_path} must map project names to "
-        '"producer" or "reviewer", not a single value.'
+        '"producer", "reviewer" or "publisher", not a single value.'
     )
 dw_mode = (dw_mode_by_project or {}).get(repo_name)
 if dw_mode is None:
     dw_mode = user_setting("dw_mode")
-if dw_mode not in ("producer", "reviewer"):
+if dw_mode not in ("producer", "reviewer", "publisher"):
     raise ValueError(
-        f'[X] No valid dw_mode ("producer" or "reviewer") for {repo_name}.\\n'
+        f'[X] No valid dw_mode ("producer", "reviewer" or "publisher") for {repo_name}.\\n'
         f"    Add it to {config_path}, in your user block:\\n"
         f'      {USERNAME}:\\n        dw_mode: "reviewer"\\n'
         "    or, for this project only:\\n"
@@ -287,10 +287,10 @@ _cso_state.configure(
 )
 
 def dw_require_no_api(context: str | None = None) -> None:
-    """Hard-stop when running in reviewer mode.  Use to gate ad-hoc
-    network calls in analysis scripts."""
-    if dw_mode == "reviewer":
-        msg = "[X] External API access is forbidden in reviewer mode."
+    """Hard-stop when running in reviewer or publisher mode.  Use to gate
+    ad-hoc network calls in analysis scripts."""
+    if dw_mode in ("reviewer", "publisher"):
+        msg = f"[X] External API access is forbidden in {dw_mode} mode."
         if context:
             msg += f" Context: {context}"
         raise PermissionError(msg)

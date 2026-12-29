@@ -330,16 +330,16 @@
 	resolved <- .dw_frozen_root_resolved()
 	.dw_frozen_root_notify_once(resolved)
 	frozen <- file.path(resolved$path, sub("^https?://", "", url))
-	is_reviewer <- isTRUE(.try_get("dw_mode") == "reviewer")
+	mode <- .dw_mode("dw_groupings")
 	.dw_dbg("dw_groupings", "frozen file: ", frozen, d = d)
 	if (file.exists(frozen) && !isTRUE(overwrite)) {
 		.dw_grouping_verify(frozen, ref)
 		return(frozen)
 	}
-	if (is_reviewer) {
+	if (mode %in% c("reviewer", "publisher")) {
 		.dw_stop("NETWORK_NOT_ALLOWED", sprintf(
-			"[cso_toolkit.dw_groupings] Reviewer mode forbids fetching from the network.\n  Missing frozen copy: %s\n  Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_groupings() once and deposit the frozen file and its .provenance.json.",
-			frozen
+			"[cso_toolkit.dw_groupings] %s mode forbids fetching from the network.\n  Missing frozen copy: %s\n  Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_groupings() once and deposit the frozen file and its .provenance.json.",
+			if (identical(mode, "publisher")) "Publisher" else "Reviewer", frozen
 		))
 	}
 	tmp <- tempfile(fileext = ".csv")

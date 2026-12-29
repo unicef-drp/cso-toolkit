@@ -3,8 +3,9 @@
 # Before outputs leave the project: a markdown report for each output file
 # (its countries, years and values), a list of the API fetches the outputs
 # were built from, a check that a remote input's address is on the
-# allowlist, and a dry run of the publication, which checks the file and
-# returns the submission it would send without contacting anything.
+# allowlist, and a dry run of the publication, which checks that the deposit
+# and Z: hold the same file and record, and returns the submission it would
+# send without contacting anything.
 #
 # The outputs and fetches are made-up files in a temporary folder, so the
 # script runs offline anywhere. Run it from the repository root:
@@ -21,7 +22,12 @@ outputs <- file.path(root, "outputs")
 dir.create(outputs, recursive = TRUE)
 file.copy(file.path(fixtures, "report_input.csv"), file.path(outputs, "dw_xx_education.csv"))
 file.copy(file.path(fixtures, "use_cases", "national.csv"), file.path(outputs, "dw_xx_example.csv"))
-teamsRawData <- teamsRawDataCanonical <- file.path(root, "raw")
+teamsFolderCanonical <- file.path(root, "teams")
+teamsRawData <- teamsRawDataCanonical <- file.path(teamsFolderCanonical, "raw")
+teamsWrkData <- teamsWrkDataCanonical <- file.path(teamsFolderCanonical, "wrk")
+dwZDrive <- file.path(root, "z")
+dw_z_available <- TRUE
+for (d in c(file.path(teamsWrkData, "xx"), dwZDrive)) dir.create(d, recursive = TRUE)
 for (api in c("wb", "unsd_sdg")) {
   dir.create(file.path(teamsRawData, "_apis", api), recursive = TRUE)
   write.csv(data.frame(REF_AREA = "AAA", value = 1),
@@ -48,8 +54,11 @@ allowed <- function(url) any(vapply(dw_default_unicef_allowlist(), grepl, TRUE, 
 unicef_url <- "https://raw.githubusercontent.com/unicef-drp/example/main/data.csv"
 other_url <- "https://example.org/data.csv"
 
-# 5. A dry run of the publication: nothing is sent
-file <- file.path(outputs, "dw_xx_example.csv")
+# 5. The producer's save puts the file and its record in the deposit and on
+#    Z:, where a publication looks for them. Then a dry run: nothing is sent.
+file <- file.path(teamsWrkData, "xx", "dw_xx_example.csv")
+dw_save(dw_use(file.path(outputs, "dw_xx_example.csv")), file,
+        isid = c("REF_AREA", "TIME_PERIOD", "INDICATOR"))
 sub <- dw_publish(path = file, indicator = "XX_EXAMPLE", vintage = "2026", sector = "xx")
 
 # 6. R only for now (#462): the indicator register says what each published

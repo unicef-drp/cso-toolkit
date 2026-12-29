@@ -224,13 +224,13 @@
 #' the file was written already, and a setting must not undo a save.
 #' @keywords internal
 #' @noRd
-.dw_records_dir <- function() {
+.dw_records_dir <- function(fn = "dw_save", what = "review file") {
 	if (!exists("dw_records_dir", envir = .GlobalEnv)) return(NULL)
 	x <- get("dw_records_dir", envir = .GlobalEnv)
 	if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) {
-		.dw_warn("REVIEW_NO_FOLDER", "dw_save",
-			message = "`dw_records_dir` in the project profile must be one folder name; no review file was written.",
-			why = "the review file goes to the project's folder for records.",
+		.dw_warn("REVIEW_NO_FOLDER", fn,
+			message = sprintf("`dw_records_dir` in the project profile must be one folder name; no %s was written.", what),
+			why = sprintf("the %s goes to the project's folder for records.", what),
 			fix = "set it to one path, such as dw_records_dir <- \"records\", or remove it.")
 		return(NULL)
 	}
@@ -238,9 +238,9 @@
 	if (grepl("^([A-Za-z]:|/|\\\\|~)", x)) return(x)
 	root <- .try_get("projectFolder")
 	if (!is.character(root) || length(root) != 1L || is.na(root) || !nzchar(root)) {
-		.dw_warn("REVIEW_NO_FOLDER", "dw_save",
-			message = "`dw_records_dir` is a relative folder and `projectFolder` is not set; no review file was written.",
-			why = "the review file goes to the project's folder for records.",
+		.dw_warn("REVIEW_NO_FOLDER", fn,
+			message = sprintf("`dw_records_dir` is a relative folder and `projectFolder` is not set; no %s was written.", what),
+			why = sprintf("the %s goes to the project's folder for records.", what),
 			fix = "source the project profile, or give `dw_records_dir` as a full path.")
 		return(NULL)
 	}

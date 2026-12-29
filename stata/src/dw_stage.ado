@@ -33,6 +33,7 @@ program define   dw_stage, rclass
     syntax anything(name=path id="path") [, OVERwrite]
     local path `path'
     local pn = subinstr(`"`path'"', "\", "/", .)
+    _dw_mode, fn(dw_stage)
     if "$dw_mode" != "reviewer" {
         return local path `"`path'"'
         return local status "not_reviewer"

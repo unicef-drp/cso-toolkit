@@ -50,6 +50,7 @@ program define   dw_set_collaboration, rclass
         noi di as error "{phang}  Fix: pass single-producer or multi-producer.{p_end}"
         error 198
     }
+    _dw_mode, fn(dw_set_collaboration) notpublisher("does not change the project's collaboration model")
     if "$dw_mode" == "reviewer" {
         _dw_warn WRITE_NOT_ALLOWED, fn(dw_set_collaboration) rc(459) ///
             message("Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.") ///
@@ -269,7 +270,7 @@ void _dwsc_write_project(string scalar f, string scalar model, string scalar sin
     real scalar i
     nl = char(10)
     t = "# cso_project.yml -- project-level cso-toolkit settings. Commit this file." + nl +
-        "# Session modes (dw_mode: producer | reviewer) stay per person in" + nl +
+        "# Session modes (dw_mode: producer | reviewer | publisher) stay per person in" + nl +
         "# ~/.config/user_config.yml; this file says how many people may produce." + nl +
         "# Change it with dw_set_collaboration() in one reviewed pull request." + nl +
         "schema: cso_project/1" + nl +

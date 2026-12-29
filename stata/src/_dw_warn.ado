@@ -34,7 +34,8 @@ program define   _dw_warn
         mata: st_local("`k'", _dwwarn_bare(st_local("`k'")))
     }
 
-    * code: level in a producer's session, in a reviewer's, about a file
+    * code: level in a producer's session, in a reviewer's or a publisher's,
+    * about a file
     local AGGREGATE_NO_COUNTRY_COLUMN "warning warning 0"
     local AGGREGATE_ROWS_DROPPED      "warning warning 0"
     local ARGUMENT_RENAMED            "stop    stop    0"
@@ -72,6 +73,10 @@ program define   _dw_warn
     local NETWORK_NOT_ALLOWED         "stop    stop    0"
     local PROJECT_RECORD_NOT_UPDATED  "warning warning 1"
     local PROVENANCE_OUTPUT_CHANGED   "warning warning 0"
+    local PUBLISH_COPIES_DIFFER       "warning stop    1"
+    local PUBLISH_FILE_MISSING        "warning stop    1"
+    local PUBLISH_NOT_CHECKED         "warning stop    1"
+    local PUBLISH_RECORD_MISSING      "warning stop    1"
     local RECORD_NOT_READABLE         "stop    stop    1"
     local REGISTER_FINDINGS           "warning warning 0"
     local REPORT_COLUMN_NOT_FOUND     "warning warning 0"
@@ -103,7 +108,7 @@ program define   _dw_warn
         noi di as error "{phang}[cso_toolkit.`fn'] Unknown warning code `code'.{p_end}"
         exit 198
     }
-    local level : word `=1 + ("$dw_mode" == "reviewer")' of ``code''
+    local level : word `=1 + inlist("$dw_mode", "reviewer", "publisher")' of ``code''
 
     * A command that deals itself with what an inner call finds sets
     * $DW_WARN_OFF around it: nothing is shown or kept, and a stop still stops.

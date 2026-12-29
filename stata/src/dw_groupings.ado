@@ -51,6 +51,7 @@ program define   dw_groupings, rclass
     local n_before = 0$DW_WARN_N
     syntax [, groupings(string asis) ref(string) noderive]
     local fn "dw_groupings"
+    _dw_mode, fn(`fn')
     local repo "unicef-drp/Country-and-Region-Metadata-API-DB"
     local file "country_region.csv"
     local known_ref "bcb388cbb101b21ae555e6a2222f6b1fefae6564"
@@ -87,9 +88,9 @@ program define   dw_groupings, rclass
     if `d' noi di as txt `"{pstd}`fn': frozen file: `path'{p_end}"'
     capture confirm file `"`path'"'
     if _rc {
-        if "$dw_mode" == "reviewer" {
+        if inlist("$dw_mode", "reviewer", "publisher") {
             _dw_warn NETWORK_NOT_ALLOWED, fn(`fn') rc(601) ///
-                message("Reviewer mode forbids fetching from the network.") ///
+                message("`=strproper("$dw_mode")' mode forbids fetching from the network.") ///
                 d1(`"Missing frozen copy: `path'"') ///
                 fix("1. If the path above is wrong, set the global dw_frozen_root to the canonical frozen folder in your profile. 2. Otherwise, a producer must run dw_groupings() once and deposit the frozen file and its .provenance.json.")
         }

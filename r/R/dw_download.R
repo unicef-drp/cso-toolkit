@@ -347,6 +347,7 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 											why = "it says whether a file with a different content may be replaced.",
 											fix = "pass overwrite = TRUE only after finding out what changed.")
 	}
+	.dw_not_publisher(fn, "downloads nothing")
 	.dw_reviewer_no_overwrite(fn, "a downloaded file", overwrite)
 	rel <- gsub("\\\\", "/", rel_path)
 	if (grepl("^([A-Za-z]:|/|~)", rel) || any(strsplit(rel, "/", fixed = TRUE)[[1]] == "..")) {
@@ -379,8 +380,8 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 	.require("digest")
 	.require("jsonlite")
 	dest <- file.path(raw_root, rel)
-	mode <- .try_get("dw_mode")
-	mode <- if (one(mode)) mode else "unknown"
+	mode <- .dw_mode(fn)
+	if (is.na(mode)) mode <- "unknown"
 	reviewer <- identical(mode, "reviewer")
 	if (reviewer && (isTRUE(dw_is_canonical(dest)) || isTRUE(.dw_path_is_under_z(dest)))) {
 		.dw_download_stop(fn, sprintf("A reviewer session does not download into the deposit: %s", dest),
@@ -668,6 +669,7 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 											fix = "pass the edition, such as vintage = \"2024\", or leave it out.")
 	}
 	overwrite <- as.character(overwrite)
+	.dw_not_publisher(fn, "downloads nothing")
 	.dw_reviewer_no_overwrite(fn, "a downloaded file", length(overwrite) > 0L)
 	unknown <- setdiff(overwrite, files$key)
 	if (length(unknown)) {

@@ -344,6 +344,9 @@ def dw_fetch_inputs(
     True
     """
     verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
+    if copy:
+        from ._deprecation import not_publisher
+        not_publisher("dw_fetch_inputs", "copies no inputs")
     local_root = str(local_root)
     dirs = _deposit_dirs(rel_dir, teams_root, z_root)
     if debug:

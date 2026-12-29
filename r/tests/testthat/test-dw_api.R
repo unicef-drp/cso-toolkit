@@ -128,5 +128,6 @@ test_that("dw_require_no_api returns only in a session that may call an API", {
   expect_match(gate("reviewer", TRUE), "Fix: switch the call to dw_use()", fixed = TRUE)
   expect_match(gate("producer", FALSE), "A session where dw_apis_allowed is not TRUE forbids live API calls", fixed = TRUE)
   expect_match(gate(NULL, TRUE), "A session without dw_mode forbids(.|\n)*Fix: run the profile")
-  expect_match(gate("publisher", TRUE), "Unknown dw_mode", fixed = TRUE)
+  expect_match(gate("publisher", TRUE), "Publisher mode forbids live API calls (context: xx).", fixed = TRUE)
+  expect_match(gate("editor", TRUE), "Unknown dw_mode", fixed = TRUE)
 })

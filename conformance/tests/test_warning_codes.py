@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LIST = json.loads((ROOT / "conformance" / "warning_codes.json").read_text(encoding="utf-8"))
 CODES = {c["code"]: c for c in LIST["codes"]}
 WANT = {k: (c["level"]["producer"], c["level"]["reviewer"], c["file"]) for k, c in CODES.items()}
-SOURCES = {"r": ("r/R", "*.R", r'(?:\.dw_(?:warn|stop)\(\s*|\bcode = (?:if \(.*\) )?|\belse )"([A-Z][A-Z0-9_]+)"'),
-           "python": ("python/src", "*.py", r'(?<![\w.])_(?:warn|stop)\(\s*"([A-Z0-9_]+)"'),
-           "stata": ("stata/src", "*.ado", r'(?:_dw_warn\s+|_(?:csov|dwrun)_(?:warn|stop)\(")([A-Z0-9_]+)"?\s*,|_dwdl_coded ([A-Z_]+) ')}
+SOURCES = {"r": ("r/R", "*.R", r'(?:\.dw_(?:warn|stop)\(\s*|\bcode = (?:if \(.*\) )?|\belse |\badd\()"([A-Z][A-Z0-9_]+)"'),
+           "python": ("python/src", "*.py", r'(?:(?<![\w.])_(?:warn|stop)|\badd)\(\s*"([A-Z0-9_]+)"'),
+           "stata": ("stata/src", "*.ado", r'(?:_dw_warn\s+|_(?:csov|dwrun)_(?:warn|stop)\(")([A-Z0-9_]+)"?\s*,|_dwdl_coded ([A-Z_]+) |"([A-Z][A-Z_]+)\|')}
 
 
 def read(path: str) -> str:

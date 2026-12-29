@@ -4,7 +4,7 @@
 # The toolkit finds it by walking up from the working directory (or the
 # profile's `rootFolder`) and stops at the repository root.
 #
-# Session MODES stay per person: `dw_mode: producer | reviewer` lives in each
+# Session MODES stay per person: `dw_mode: producer | reviewer | publisher` lives in each
 # user's ~/.config/user_config.yml and can differ between collaborators and
 # over time. This file sets a PROJECT property instead -- how many people may
 # produce -- and is the same for everyone because it is committed.

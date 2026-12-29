@@ -274,7 +274,7 @@ def _line(rec: Dict[str, Any]) -> str:
     return f"review: {file} was NOT CHECKED: {reason}"
 
 
-def _dir() -> Optional[str]:
+def _dir(fn: str = "dw_save", what: str = "review file") -> Optional[str]:
     """The folder for records: the session's ``dw_records_dir``.
 
     ``None`` when it is not set.  A value that is not one folder name, or a
@@ -287,9 +287,9 @@ def _dir() -> Optional[str]:
     if isinstance(x, os.PathLike):
         x = os.fspath(x)
     if not isinstance(x, str) or not x.strip():
-        _warn("REVIEW_NO_FOLDER", "dw_save",
-              message="`dw_records_dir` must be one folder name; no review file was written.",
-              why="the review file goes to the project's folder for records.",
+        _warn("REVIEW_NO_FOLDER", fn,
+              message=f"`dw_records_dir` must be one folder name; no {what} was written.",
+              why=f"the {what} goes to the project's folder for records.",
               fix='set it to one path, such as _state.configure(dw_records_dir="records"), or to None.')
         return None
     x = x.strip()
@@ -298,9 +298,9 @@ def _dir() -> Optional[str]:
         return os.path.expanduser(x)
     root = _state._get("rootFolder")
     if not isinstance(root, (str, os.PathLike)) or not str(root):
-        _warn("REVIEW_NO_FOLDER", "dw_save",
-              message="`dw_records_dir` is a relative folder and `rootFolder` is not set; no review file was written.",
-              why="the review file goes to the project's folder for records.",
+        _warn("REVIEW_NO_FOLDER", fn,
+              message=f"`dw_records_dir` is a relative folder and `rootFolder` is not set; no {what} was written.",
+              why=f"the {what} goes to the project's folder for records.",
               fix="set rootFolder with _state.configure(), or give `dw_records_dir` as a full path.")
         return None
     return f"{str(root).rstrip('/')}/{x}"

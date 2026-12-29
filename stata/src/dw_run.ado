@@ -71,6 +71,7 @@ program define _dw_run_main, rclass
     local v = ("$dw_verbose" != "0") | ("$dw_debug" == "1") | ("`verbose'" != "") | ("`debug'" != "")
     local d = ("$dw_debug" == "1") | ("`debug'" != "")
     if `"`action'"' == "" local action "export"
+    if `"`action'"' == "export" _dw_mode, fn(dw_run) notpublisher("runs no code")
     if `"`on_error'"' == "" local on_error = cond("`c(mode)'" == "batch", "continue", "stop")
     local nolog = ("`log'" == "nolog")
 

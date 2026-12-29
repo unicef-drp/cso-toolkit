@@ -141,6 +141,7 @@ program define   dw_save, rclass
           OVERwrite                          ///
           FORCE                              ///
           noREView ]
+    _dw_mode, fn(dw_save) notpublisher("saves no data")
     local ow_yes = ("`overwrite'" == "overwrite")
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 

@@ -3,8 +3,9 @@
 Before outputs leave the project: a markdown report for each output file
 (its countries, years and values), a list of the API fetches the outputs
 were built from, a check that a remote input's address is on the
-allowlist, and a dry run of the publication, which checks the file and
-returns the submission it would send without contacting anything.
+allowlist, and a dry run of the publication, which checks that the deposit
+and Z: hold the same file and record, and returns the submission it would
+send without contacting anything.
 
 The outputs and fetches are made-up files in a temporary folder, so the
 script runs offline anywhere. Run it from the repository root, with the
@@ -23,7 +24,8 @@ from pathlib import Path
 import pandas as pd
 
 from cso_toolkit import (_state, dw_api_inventory, dw_default_unicef_allowlist, dw_publish,
-                         dw_verbosity, dw_generate_markdown_report, dw_process_all_csv_files)
+                         dw_save, dw_use, dw_verbosity, dw_generate_markdown_report,
+                         dw_process_all_csv_files)
 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures"))
 dw_verbosity(verbose=False)
@@ -34,12 +36,17 @@ outputs = root / "outputs"
 outputs.mkdir()
 shutil.copy(fixtures / "report_input.csv", outputs / "dw_xx_education.csv")
 shutil.copy(fixtures / "use_cases" / "national.csv", outputs / "dw_xx_example.csv")
-raw = root / "raw"
+teams, z = root / "teams", root / "z"
+raw, wrk = teams / "raw", teams / "wrk"
+z.mkdir()
+(wrk / "xx").mkdir(parents=True)
 for api in ("wb", "unsd_sdg"):
     (raw / "_apis" / api).mkdir(parents=True)
     pd.DataFrame({"REF_AREA": ["AAA"], "value": [1]}).to_csv(
         raw / "_apis" / api / f"{api}_example.csv", index=False)
-_state.configure(teamsRawData=str(raw), teamsRawDataCanonical=str(raw), dw_mode="producer")
+_state.configure(teamsFolderCanonical=str(teams), teamsRawData=str(raw), teamsRawDataCanonical=str(raw),
+                 teamsWrkData=str(wrk), teamsWrkDataCanonical=str(wrk),
+                 dwZDrive=str(z), dw_z_available=True, dw_mode="producer")
 
 # 2. A report for one output, then one for every output in the folder
 dw_generate_markdown_report(str(outputs / "dw_xx_example.csv"), country_column="REF_AREA",
@@ -62,8 +69,11 @@ def allowed(url):
 unicef_url = "https://raw.githubusercontent.com/unicef-drp/example/main/data.csv"
 other_url = "https://example.org/data.csv"
 
-# 5. A dry run of the publication: nothing is sent
-file = outputs / "dw_xx_example.csv"
+# 5. The producer's save puts the file and its record in the deposit and on
+#    Z:, where a publication looks for them. Then a dry run: nothing is sent.
+file = wrk / "xx" / "dw_xx_example.csv"
+dw_save(dw_use(str(outputs / "dw_xx_example.csv")), str(file),
+        isid=["REF_AREA", "TIME_PERIOD", "INDICATOR"])
 sub = dw_publish(str(file), indicator="XX_EXAMPLE", vintage="2026", sector="xx")
 
 result = pd.DataFrame({

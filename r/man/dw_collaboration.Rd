@@ -36,7 +36,7 @@ Character: `"single-producer"` or `"multi-producer"`.
 Returns whether the project is `"single-producer"` or `"multi-producer"`.
 The model is a **project** property, committed in `cso_project.yml` at
 the repository root, the same for every collaborator; the session
-**mode** (`dw_mode`: producer or reviewer) stays per person. An absent
+**mode** (`dw_mode`: producer, reviewer or publisher) stays per person. An absent
 file means `"single-producer"`, the toolkit's behaviour before the file
 existed.
 }

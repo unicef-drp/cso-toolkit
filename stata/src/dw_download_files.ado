@@ -111,6 +111,7 @@ program define   dw_download_files, rclass
 
     * The folder of this download in the records of the runs, when the
     * profile says where they are.
+    _dw_mode, fn(dw_download_files) notpublisher("downloads nothing")
     local mode "$dw_mode"
     if "`mode'" == "" local mode "local"
     _dw_current_user me, session

@@ -381,14 +381,14 @@ def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) ->
     """Path of the frozen release file, fetching it once in producer mode."""
     url = _url(ref)
     frozen = _url_to_frozen_path(url)
-    is_reviewer = _state._get("dw_mode") == "reviewer"
+    mode = _state._mode("dw_groupings")
     _dbg("dw_groupings", d, f"frozen file: {frozen}")
     if Path(frozen).is_file() and not overwrite:
         _verify(frozen, ref)
         return frozen
-    if is_reviewer:
+    if mode in ("reviewer", "publisher"):
         raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
-            "[cso_toolkit.dw_groupings] Reviewer mode forbids fetching from the network.\n"
+            f"[cso_toolkit.dw_groupings] {mode.capitalize()} mode forbids fetching from the network.\n"
             f"  Missing frozen copy: {frozen}\n"
             "  Fix:\n"
             "   1. If the path above is wrong, set `dw_frozen_root` in your profile "

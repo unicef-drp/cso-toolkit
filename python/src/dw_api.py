@@ -202,12 +202,11 @@ def _live_refusal() -> Optional[str]:
     ``dw_apis_allowed`` is ``True`` (#607).  The flag alone let a reviewer's
     session reach the network.
     """
-    mode = _str1(_state._get("dw_mode"))
-    if mode is not None and mode not in ("producer", "reviewer"):
-        raise ValueError(f'[cso_toolkit.dw_api] Unknown dw_mode "{mode}".\n'
-                         "  Fix: set dw_mode to producer or reviewer.")
+    mode = _state._mode("dw_api")
     if mode == "reviewer":
         return "Reviewer mode"
+    if mode == "publisher":
+        return "Publisher mode"
     if mode is None:
         return "A session without dw_mode"
     if _state._get("dw_apis_allowed") is not True:
@@ -622,7 +621,7 @@ def _fetch_read(path: str, api: str, args: Mapping[str, Any]) -> Any:
     ext = _ext_of(path)
     if not _fetch_is_text(api, ext):
         return dw_use(path)
-    if _state._get("dw_autostage") and _state._get("dw_mode") == "reviewer":
+    if _state._get("dw_autostage") and _state._mode("dw_api_fetch") == "reviewer":
         path = dw_stage(path)
     else:
         path = _resolve_for_read(path, fallback_canonical=True)
@@ -688,7 +687,7 @@ def _fetch_old(old: str, api: str, fetch_key: str, exts: Tuple[str, ...],
     rec = _fetch_check(api, fetch_key, path, args, ignore=ignore, text=old_text)
     x = dw_use(old)
     what = f"The frozen copy of {api}/{fetch_key} is a .pkl, the format used before v0.21.0"
-    if _state._get("dw_mode") != "producer":
+    if _state._mode("dw_api_fetch") != "producer":
         _warn("FETCH_OLD_FORMAT", "dw_api_fetch", f"{what}; it is read as it is.",
               why="only Python can read it.",
               fix="ask the producer to call dw_api_fetch() for it once in Python, which writes the copy in an open format.",
@@ -921,7 +920,7 @@ def _fetch_all_versions(api: str, fetch_key: str) -> List[Dict[str, Any]]:
     if _normalize(here) == _normalize(deposit):
         return at(here)
     theirs = at(deposit)
-    if _state._get("dw_mode") == "reviewer" and theirs:
+    if _state._reads_deposit("dw_api_fetch") and theirs:
         return theirs
     every = at(here) + theirs
     # A staged file has no record, and its time is not a fetch time: it counts

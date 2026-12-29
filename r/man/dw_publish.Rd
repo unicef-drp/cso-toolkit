@@ -17,8 +17,9 @@ dw_publish(
 )
 }
 \arguments{
-\item{path}{Character.  Path to a local artifact (must exist).
-Typically the output of a `dw_save()` call.}
+\item{path}{Character.  Path to the file: in the working or raw data
+folder, in the deposit or on Z:.  Typically the output of a `dw_save()`
+call.  In a publisher's session the deposit's copy is the one described.}
 
 \item{indicator}{Character.  Indicator code (e.g. `"U5MR"`).}
 
@@ -62,6 +63,11 @@ A list with elements:
     \item{`idempotent`}{Logical.  `NA` in dry-run.  In v0.5.0 will
       be `TRUE` when re-submitting the same `(indicator, vintage,
       sha256)` triple returns an existing submission ID.}
+    \item{`decision`}{Character. `"ready"`, or `"stopped"` when a
+      publisher's session would stop.}
+    \item{`codes`}{Character vector. The codes of the problems found.}
+    \item{`report`}{Character. The publisher's report, or `NA` when none
+      was written.}
   }
 }
 \description{
@@ -81,14 +87,29 @@ the v0.5.0 live branch will POST -- it does NOT check Helix
 network reachability or credentials.  Live reachability + auth
 checks land with the live-submission branch.
 }
-\section{Mode contract}{
+\section{The check of the two places}{
 
-Producer-only.  Reviewer-mode calls raise BEFORE any other
-validation with an envelope-shaped `[cso_toolkit.dw_publish]`
-message.  The shape mirrors the consumer-profile-generated
-`dw_require_no_api()` helper used elsewhere in the toolkit
-(which is profile-defined, not exported by the package, so this
-helper carries its own equivalent guard inline).
+A file is ready to be published when the deposit and Z: both hold it and
+its record (`<file>.provenance.json`), and the two copies are the same: the
+files byte for byte, the records apart from the mark of a copy that a
+review added to Z: (`z_copy`). The script that made the file is not run
+again, and nothing is copied. The codes are `PUBLISH_NOT_CHECKED`,
+`PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING` and
+`PUBLISH_COPIES_DIFFER`. A project whose profile names no Z: is checked in
+the deposit only, and the report says so.
+}
+
+\section{By mode}{
+
+\describe{
+  \item{publisher}{A problem stops. When the profile sets
+    `dw_records_dir`, each check is kept, also when it stops, in
+    `<dw_records_dir>/<folder>/publish/<file>.json`, and
+    `report_publisher.md` in the same folder is written from all of them.}
+  \item{producer, or no mode}{The same problems are warnings, nothing is
+    written, and only the dry run is allowed.}
+  \item{reviewer}{Stops before anything else.}
+}
 }
 
 \section{Scope boundary}{

@@ -10,7 +10,7 @@
 *       stops (198) and names the new option; the caller runs it when the
 *       old one was given
 *   _dw_args producer <command> "<what would be replaced>"
-*       stops (459) in a reviewer session; the caller runs it when
+*       stops (459) in a reviewer or publisher session; the caller runs it when
 *       overwrite was given
 
 cap program drop _dw_args
@@ -22,10 +22,11 @@ program define   _dw_args
             message("The option `a' was renamed `b' in v0.21.0.") ///
             fix("write `b' in place of `a'.")
     }
-    if "`check'" == "producer" & "$dw_mode" == "reviewer" {
+    _dw_mode, fn(`cmd')
+    if "`check'" == "producer" & inlist("$dw_mode", "reviewer", "publisher") {
         _dw_warn WRITE_NOT_ALLOWED, fn(`cmd') rc(459) ///
-            message("A reviewer session does not replace `a'.") ///
-            why("overwrite is for the producer; a reviewer works from what the producer deposited.") ///
+            message("A $dw_mode session does not replace `a'.") ///
+            why("overwrite is for the producer; a $dw_mode works from what the producer deposited.") ///
             fix("call without overwrite, or ask the producer to replace it.")
     }
 end

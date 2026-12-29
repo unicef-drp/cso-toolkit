@@ -59,7 +59,7 @@ def dw_require_no_api(context: Optional[str] = None) -> dict:
     from .dw_api import _live_refusal
 
     refusal = _live_refusal()
-    mode = _state._get("dw_mode") or ""
+    mode = _state._mode("dw_require_no_api") or ""
     if refusal is not None:
         ctx = f" (context: {context})" if context else ""
         raise _stop("NETWORK_NOT_ALLOWED", PermissionError,

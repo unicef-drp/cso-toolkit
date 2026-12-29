@@ -32,6 +32,7 @@ program define   dw_fetch_inputs, rclass
     syntax , LOCALroot(string) RELdir(string) ///
         [ PATtern(string asis) NOCOPY NOGITKEEP TEAMSroot(string) Zroot(string) FRAME(name) ]
     local pattern `pattern'
+    if "`nocopy'" == "" _dw_mode, fn(dw_fetch_inputs) notpublisher("copies no inputs")
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local debug = ("$dw_debug" == "1")
     local root = subinstr(`"`localroot'"', "\", "/", .)

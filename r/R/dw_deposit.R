@@ -388,6 +388,7 @@ dw_fetch_inputs <- function(local_root, rel_dir, pattern = NULL, copy = TRUE,
                             teams_root = NULL, z_root = NULL,
                             verbose = NULL, debug = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	if (isTRUE(copy)) .dw_not_publisher("dw_fetch_inputs", "copies no inputs")
 	dirs <- .dw_deposit_dirs(rel_dir, teams_root, z_root)
 	.dw_dbg("dw_fetch_inputs", "local=", local_root, " | teams=", dirs$teams,
 	        " | z=", dirs$z, " | copy=", copy, d = d)

@@ -64,6 +64,10 @@ _CODES = {
     "NETWORK_NOT_ALLOWED": ("stop", "stop", False),
     "PROJECT_RECORD_NOT_UPDATED": ("warning", "warning", True),
     "PROVENANCE_OUTPUT_CHANGED": ("warning", "warning", False),
+    "PUBLISH_COPIES_DIFFER": ("warning", "stop", True),
+    "PUBLISH_FILE_MISSING": ("warning", "stop", True),
+    "PUBLISH_NOT_CHECKED": ("warning", "stop", True),
+    "PUBLISH_RECORD_MISSING": ("warning", "stop", True),
     "RECORD_NOT_READABLE": ("stop", "stop", True),
     "REGISTER_FINDINGS": ("warning", "warning", False),
     "REPORT_COLUMN_NOT_FOUND": ("warning", "warning", False),
@@ -278,7 +282,7 @@ def _warn(code: str, fn: str, message: str, why: str, fix: str,
         raise ValueError(f"[cso_toolkit.{fn}] Unknown warning code {code}.")
     producer, reviewer, _ = _CODES[code]
     mode = _str1(_state._get("dw_mode"))
-    level = reviewer if mode == "reviewer" else producer
+    level = reviewer if mode in ("reviewer", "publisher") else producer    # a publisher's level is the reviewer's
     if _muted and level != "stop":
         return {}
     rec = _keep(code, level, fn, message, why, fix, path)

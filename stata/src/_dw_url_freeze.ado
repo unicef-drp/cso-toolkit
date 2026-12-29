@@ -71,9 +71,9 @@ program define   _dw_url_freeze, rclass
         return local path `"`frozen'"'
         exit
     }
-    if "$dw_mode" == "reviewer" {
+    if inlist("$dw_mode", "reviewer", "publisher") {
         _dw_warn NETWORK_NOT_ALLOWED, fn(dw_use:remote) rc(459) ///
-            message("Reviewer mode forbids fetching from the network.") ///
+            message("`=strproper("$dw_mode")' mode forbids fetching from the network.") ///
             d1(`"Missing frozen copy: `frozen'"') ///
             d2(`"URL:                 `url'"') ///
             fix(`"a producer must read this URL once with dw_use and commit the frozen file + sidecar before the reviewer pipeline can read it."')
