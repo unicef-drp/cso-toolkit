@@ -46,7 +46,6 @@ import shutil
 import subprocess
 import tempfile
 import urllib.request
-import warnings
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
@@ -58,6 +57,7 @@ from .aggregate_data import dw_aggregate_data_v2
 from .dw_io import _url_to_frozen_path, _write_remote_provenance
 from .dw_pop import dw_pop
 from .dw_project import _sha256_file
+from .dw_warnings import _warn
 
 __all__ = ["dw_groupings", "dw_aggregate_groupings"]
 
@@ -512,13 +512,13 @@ def _country_names(code: pd.Series, name: pd.Series) -> Dict[str, str]:
         by_code.setdefault(c, set()).add(n)
     several = sorted(c for c, ns in by_code.items() if len(ns) > 1)
     if several:
-        warnings.warn(
-            f"[cso_toolkit.dw_groupings] {len(several)} country code(s) have more than one UNICEF "
-            f"name in this release: {', '.join(several[:10])}\n"
-            "  Used: the first name in byte order.\n"
-            "  Fix: read a commit of the release that gives each country one unicef_country_name, "
-            "or report the rows to the release's maintainers.",
-            UserWarning, stacklevel=3,
+        _warn(
+            "GROUP_SEVERAL_NAMES", "dw_groupings",
+            f"{len(several)} country code(s) have more than one UNICEF name in this release: "
+            f"{', '.join(several[:10])}",
+            why="one name is needed for each country, so the first in byte order is used.",
+            fix="read a commit of the release that gives each country one unicef_country_name, "
+                "or report the rows to the release's maintainers.",
         )
     return {c: sorted(ns)[0] for c, ns in by_code.items()}
 
@@ -924,12 +924,13 @@ def dw_aggregate_groupings(
     joined = working.merge(region_map, on="REF_AREA", how="left")
     missing_region = sorted(set(joined.loc[joined["GROUP"].isna(), "REF_AREA"].astype(str)))
     if missing_region:
-        warnings.warn(
-            f"[cso_toolkit.{fn}] {len(missing_region)} country code(s) in no group of {scope_any} "
-            f"-- excluded from the group aggregates: {', '.join(missing_region[:10])}\n"
-            "  Fix: if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); "
-            "otherwise nothing to do -- they stay in the output as country rows.",
-            UserWarning, stacklevel=2,
+        _warn(
+            "GROUP_COUNTRY_OUTSIDE", fn,
+            f"{len(missing_region)} country code(s) in no group of {scope_any} "
+            f"-- excluded from the group aggregates: {', '.join(missing_region[:10])}",
+            why="the map of groups has no row for them, so no group can count them.",
+            fix="if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); "
+                "otherwise nothing to do -- they stay in the output as country rows.",
         )
         joined = joined[joined["GROUP"].notna()]
 

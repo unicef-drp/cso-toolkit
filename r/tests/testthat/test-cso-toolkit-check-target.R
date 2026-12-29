@@ -35,7 +35,8 @@ test_that("T2: reviewer mode, manifest target ahead -> warning envelope, no box 
   expect_match(conditionMessage(w), 'cso_toolkit_sync(target_version = "v0.9.1")', fixed = TRUE)
   expect_no_match(conditionMessage(w), "cso_toolkit_pull(", fixed = TRUE)   # #213
   expect_match(conditionMessage(w), "re-pins the manifest", fixed = TRUE)
-  expect_match(conditionMessage(w), "Reviewer mode: no network call")
+  expect_match(conditionMessage(w), "a reviewer's session makes no network call")
+  expect_s3_class(w, "SYNC_BEHIND_TARGET")
   expect_true(res$behind_target)
   expect_identical(res$target_source, "manifest")
   expect_true(is.na(res$upstream_version))
@@ -77,11 +78,11 @@ test_that("T6: reviewer mode without a target returns NULL, silently", {
   expect_null(res)
 })
 
-test_that("T7: producer mode, newer upstream -> boxed notice, no warning", {
+test_that("T7: producer mode, newer upstream -> a note, no warning", {
   local_state(dw_apis_allowed = TRUE, dwFunct = local_manifest("v0.9.0"))
   local_mocked_bindings(.cso_upstream_latest_tag = function(...) "v0.9.1")
   expect_no_warning(
-    expect_message(res <- cso_toolkit_check(quiet = FALSE), "newer cso-toolkit release")
+    expect_message(res <- cso_toolkit_check(quiet = FALSE), "newer cso-toolkit release", class = "SYNC_NEWER_RELEASE")
   )
   expect_true(res$updates_available)
   expect_identical(res$upstream_version, "v0.9.1")
@@ -167,15 +168,15 @@ test_that("check lists the calls to names the newer release removes, with quiet 
   expect_null(res$removed_calls)
   expect_identical(asked, character(0))       # quiet: no network read for the scan
   msgs <- character(0)
-  res <- withCallingHandlers(cso_toolkit_check(quiet = FALSE),
-    message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })
+  expect_warning(res <- withCallingHandlers(cso_toolkit_check(quiet = FALSE),
+    message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") }),
+    "does not rename them", class = "SYNC_NAMES_REMOVED")
   expect_identical(asked, "v0.2.0")
   expect_identical(res$removed_calls$calls$file, "use.R")   # not the vendored copy
   expect_identical(res$removed_calls$calls$line, 1L)
   box <- paste(msgs, collapse = "\n")
   expect_match(box, "1 call(s) to names v0.2.0 removes", fixed = TRUE)
   expect_match(box, "use.R:1  old_a() -> dw_a()", fixed = TRUE)
-  expect_match(box, "does not rename them", fixed = TRUE)
 })
 
 test_that("check: behind a target, the target's list; reviewer mode skips; an unreadable list is said (#363)", {

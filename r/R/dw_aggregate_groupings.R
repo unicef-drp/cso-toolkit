@@ -297,11 +297,11 @@ dw_aggregate_groupings <- function(data,
 	# silently drop them.
 	missing_region <- unique(joined$REF_AREA[is.na(joined$GROUP)])
 	if (length(missing_region) > 0) {
-		warning(sprintf(
-			"[cso_toolkit.dw_aggregate_groupings] %d country code(s) in no group of %s -- excluded from the group aggregates: %s\n  Fix: if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); otherwise nothing to do -- they stay in the output as country rows.",
-			length(missing_region), scope_any,
-			paste(utils::head(missing_region, 10), collapse = ", ")
-		), call. = FALSE)
+		.dw_warn("GROUP_COUNTRY_OUTSIDE", "dw_aggregate_groupings",
+			sprintf("%d country code(s) in no group of %s -- excluded from the group aggregates: %s",
+			        length(missing_region), scope_any, paste(utils::head(missing_region, 10), collapse = ", ")),
+			why = "the map of groups has no row for them, so no group can count them.",
+			fix = "if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); otherwise nothing to do -- they stay in the output as country rows.")
 		joined <- joined[!is.na(joined$GROUP), , drop = FALSE]
 	}
 

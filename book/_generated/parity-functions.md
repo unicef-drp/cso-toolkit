@@ -30,7 +30,7 @@
 | `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
 | `dw_is_canonical` | `canonical_paths` | `canonical_paths` | `canonical_paths` |
 | `dw_mkdir` | `mkdir_nested` | `mkdir_nested` | `mkdir_nested` |
-| `dw_warnings` | `io_warning_codes`, `warning_codes` | `io_warning_codes`, `warning_codes` | `io_warning_codes`, `warning_codes` |
+| `dw_warnings` | `analysis_warning_codes`, `io_warning_codes`, `warning_codes` | `analysis_warning_codes`, `io_warning_codes`, `warning_codes` | `analysis_warning_codes`, `io_warning_codes`, `warning_codes` |
 | `dw_verbosity` | `verbosity_options` | `verbosity_options` | `verbosity_options` |
 | `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | `toolkit_version_stamp` |
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` |
@@ -40,14 +40,14 @@
 | `dw_require_no_api` | `reviewer_guard_refuses` | `reviewer_guard_refuses` | `reviewer_guard_refuses` |
 | `dw_publish` | `publish_dry_run` | `publish_dry_run` | `publish_dry_run` |
 | `dw_aggregate_data` | `aggregate_v1` | `aggregate_v1` | `aggregate_v1` |
-| `dw_aggregate_data_v2` | `aggregate_total`, `aggregate_weighted_mean` | `aggregate_total`, `aggregate_weighted_mean` | `aggregate_total`, `aggregate_weighted_mean` |
-| `dw_apply_time_window` | `time_window_by`, `time_window_latest`, `time_window_warnings` | `time_window_by`, `time_window_latest`, `time_window_warnings` | `time_window_by`, `time_window_latest`, `time_window_warnings` |
+| `dw_aggregate_data_v2` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes` |
+| `dw_apply_time_window` | `analysis_warning_codes`, `time_window_by`, `time_window_latest`, `time_window_warnings` | `analysis_warning_codes`, `time_window_by`, `time_window_latest`, `time_window_warnings` | `analysis_warning_codes`, `time_window_by`, `time_window_latest`, `time_window_warnings` |
 | `dw_generate_agg_footnote` | `agg_footnote` | `agg_footnote` | `agg_footnote` |
-| `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | `nestweight_redistribute` |
+| `dw_nestweight` | `analysis_warning_codes`, `nestweight_redistribute` | `analysis_warning_codes`, `nestweight_redistribute` | `analysis_warning_codes`, `nestweight_redistribute` |
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
 | `dw_groupings` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_map`, `region_map_live`; gap: `region_fetch_commit_check` |
-| `dw_aggregate_groupings` | `regions_append`, `regions_not_a_frame` | `regions_append`, `regions_not_a_frame` | `regions_append`; gap: `regions_not_a_frame` |
-| `cso_toolkit_check` | `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `vendor_check_target`, `vendor_language_folders`; gap: `removed_names_scan` |
+| `dw_aggregate_groupings` | `analysis_warning_codes`, `regions_append`, `regions_not_a_frame` | `analysis_warning_codes`, `regions_append`, `regions_not_a_frame` | `analysis_warning_codes`, `regions_append`; gap: `regions_not_a_frame` |
+| `cso_toolkit_check` | `analysis_warning_codes`, `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `analysis_warning_codes`, `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `analysis_warning_codes`, `vendor_check_target`, `vendor_language_folders`; gap: `removed_names_scan` |
 | `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_pull` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_sync` | `vendor_update_path` | `vendor_update_path` | `vendor_update_path` |
@@ -58,7 +58,7 @@
 | `create_dw_sector_script` | `sector_scripts` | `sector_scripts` | `sector_scripts` |
 | `create_research_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` |
 | `create_official_stats_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` |
-| `dw_generate_markdown_report` | `markdown_report`, `markdown_report_noise`, `report_header` | `markdown_report`, `markdown_report_noise`, `report_header` | `markdown_report`, `markdown_report_noise`, `report_header` |
+| `dw_generate_markdown_report` | `analysis_warning_codes`, `markdown_report`, `markdown_report_noise`, `report_header` | `analysis_warning_codes`, `markdown_report`, `markdown_report_noise`, `report_header` | `analysis_warning_codes`, `markdown_report`, `markdown_report_noise`, `report_header` |
 | `dw_process_all_csv_files` | `markdown_report`, `report_header` | `markdown_report`, `report_header` | `markdown_report`, `report_header` |
 | `dw_test_scripts` | `script_rules` | `script_rules` | `script_rules` |
 | `dw_load_config` | — | — | `config_user_block` |

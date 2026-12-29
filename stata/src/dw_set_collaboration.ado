@@ -39,6 +39,7 @@
 cap program drop dw_set_collaboration
 program define   dw_set_collaboration, rclass
     version 16
+    local n_before = 0$DW_WARN_N
     syntax anything(name=model id="model") [, ROOT(string) MEMbers(string) NOBASEline ]
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local debug = ("$dw_debug" == "1")
@@ -136,8 +137,10 @@ program define   dw_set_collaboration, rclass
             }
             capture erase `"`tmp'"'
             if !`ok' {
-                noi di as error `"{phang}[cso_toolkit.dw_set_collaboration] Could not update `sc'.{p_end}"'
-                noi di as error "{phang}  Fix: close any program holding the file and run dw_set_collaboration again (it skips sidecars already baselined).{p_end}"
+                _dw_warn PROJECT_RECORD_NOT_UPDATED, fn(dw_set_collaboration) path(`"`sc'"') ///
+                    message(`"Could not update `sc'."') ///
+                    why("another program holds the file, or this session may not write there.") ///
+                    fix("close any program holding the file and run dw_set_collaboration again (it skips sidecars already baselined).")
                 continue
             }
             if strpos(`"`f'"', " ") local updated `"`updated' "`f'""'
@@ -154,6 +157,8 @@ program define   dw_set_collaboration, rclass
     global dw_project_file `"`file'"'
     global dw_session_start "`now'"
 
+    quietly dw_warnings, from(`n_before')
+    return add
     return local project_file `"`file'"'
     return local collaboration "`model'"
     return scalar project_file_changed = `changed'

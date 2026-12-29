@@ -95,10 +95,10 @@ dw_map_drive <- function(letter = NULL, unc = NULL, config = NULL, persistent = 
 		        v = vd$v)
 		return(result("mapped"))
 	}
-	warning("[cso_toolkit.dw_map_drive] Failed to map ", letter, " -> ", unc, ". net use said:\n  ",
-	        paste(out, collapse = "\n  "), "\n",
-	        "  Fix: check the share name and that you are on the network (VPN), then run again.",
-	        call. = FALSE)
+	.dw_warn("DRIVE_NOT_MAPPED", "dw_map_drive",
+	         paste0("Failed to map ", letter, " -> ", unc, ". net use said:\n  ", paste(out, collapse = "\n  ")),
+	         why = "Windows could not reach the share, or was refused.",
+	         fix = "check the share name and that you are on the network (VPN), then run again.")
 	result("failed")
 }
 

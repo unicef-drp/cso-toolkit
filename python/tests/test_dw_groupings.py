@@ -132,7 +132,7 @@ def test_a_code_with_two_unicef_names_takes_the_first_in_byte_order_with_a_warni
     with pytest.warns(UserWarning, match="more than one UNICEF name") as w:
         out = q()
     msg = assert_envelope(str(w[0].message), "dw_groupings")
-    assert msg.startswith("[cso_toolkit.dw_groupings] 1 country code")
+    assert msg.startswith("[cso_toolkit.dw_groupings] GROUP_SEVERAL_NAMES: 1 country code")
     assert "release: KEN\n" in msg
     assert out.loc[out["REF_AREA"] == "KEN", "REF_AREA_NAME"].unique().tolist() == ["KENYA"]
     assert out.loc[out["REF_AREA"] == "AGO", "REF_AREA_NAME"].tolist() == ["Angola"]

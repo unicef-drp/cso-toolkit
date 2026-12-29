@@ -43,6 +43,7 @@
 
 cap program drop dw_aggregate_data_v2
 program define   dw_aggregate_data_v2, rclass
+    local n_before = 0$DW_WARN_N
     syntax , value(string) weight(string) by(string) ///
         [method(string) countryid(string) noglobal globallabel(string asis) ///
          coveragethreshold(string) nopopcoverage nocountrycoverage ///
@@ -77,7 +78,10 @@ program define   dw_aggregate_data_v2, rclass
         if "`countrycoverage'" == "" {
             capture confirm variable `countryid', exact
             if _rc {
-                noi di as txt `"{phang}[cso_toolkit.`fn'] Warning: \`country_id\` column '`countryid'' not found. Country coverage will use row count instead, which may overcount when a country has multiple rows.{p_end}"'
+                _dw_warn AGGREGATE_NO_COUNTRY_COLUMN, fn(`fn') ///
+                    message("country_id column '`countryid'' not found. Country coverage will use row count instead, which may overcount when a country has multiple rows.") ///
+                    why("the countries behind each aggregate are counted from this column.") ///
+                    fix("name the variable that holds the country codes in countryid(), or give nocountrycoverage.")
             }
         }
         if `"`coveragethreshold'"' != "" {
@@ -235,6 +239,8 @@ program define   dw_aggregate_data_v2, rclass
     }
     restore, not
     if `v' noi di as txt "{pstd}`fn': produced `=_N' x `=c(k)' aggregate row(s){p_end}"
+    quietly dw_warnings, from(`n_before')
+    return add
     return scalar N = _N
     return local method "`method'"
 end

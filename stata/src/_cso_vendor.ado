@@ -77,6 +77,7 @@ program define _cso_vendor, rclass
     }
 
     local __cleanup ""
+    local n_before = 0$DW_WARN_N
     capture noisily mata: _csov_main("`sub'")
     local rc = _rc
     if `"`__cleanup'"' != "" {
@@ -85,6 +86,8 @@ program define _cso_vendor, rclass
     }
     if `rc' exit `rc'
 
+    quietly dw_warnings, from(`n_before')
+    return add
     foreach k of local __rm {
         return local `k' `"`macval(__m_`k')'"'
     }
@@ -230,15 +233,27 @@ void _csov_fail(string scalar msg, real scalar rc)
     exit(rc)
 }
 
-// A warning: printed always (as R and Python warn whatever the verbosity),
-// and returned in r(warning).
-void _csov_warn(string scalar msg)
+// A local macro as a quoted argument, its text not expanded again.
+string scalar _csov_mac(string scalar name)
+{
+    return(char(96) + char(34) + char(96) + "macval(" + name + ")" + char(39) + char(34) + char(39))
+}
+
+// A warning, or a note, with a code. Shown always, as in R and Python; a
+// warning's text is also returned in r(warning) and r(warning#). In macros,
+// and macval(): a text can hold a quote.
+void _csov_warn(string scalar code, string scalar fn, string scalar what, string scalar why, string scalar fix)
 {
     external string colvector _csov_W
-    string scalar m
-    m = _csov_t(msg)
-    _csov_W = _csov_W \ m
-    _csov_say("Warning: " + m)
+    st_local("w_what", _csov_t(what))
+    st_local("w_why", _csov_t(why))
+    st_local("w_fix", _csov_t(fix))
+    if (code != "SYNC_NEWER_RELEASE") {
+        _csov_W = _csov_W \ ("[cso_toolkit." + fn + "] " + code + ": " + st_local("w_what") + char(10) +
+            "  Why: " + st_local("w_why") + char(10) + "  Fix: " + st_local("w_fix"))
+    }
+    stata("_dw_warn " + code + ", fn(" + fn + ") message(" + _csov_mac("w_what") + ") why(" + _csov_mac("w_why") +
+        ") fix(" + _csov_mac("w_fix") + ")")
 }
 
 void _csov_dbg(string scalar fn, real scalar debug, string scalar msg)
@@ -683,11 +698,11 @@ void _csov_warn_pins(string scalar pinned)
     }
     if (cols(_csov_uniq(tags)) < 2) return
     list = _csov_join((have :+ "/ ") :+ tags, ", ")
-    _csov_warn("[cso_toolkit.cso_toolkit_check] The languages' vendored copies are pinned to different " +
-        "cso-toolkit releases: " + list + "." + char(10) +
-        " Why: the toolkit behaves the same in R, Python and Stata only within one release." + char(10) +
-        " Fix: in producer mode, update the older copies to the same release (the handbook, " +
-        `""Vendoring and updates", One folder per language)."')
+    _csov_warn("SYNC_PINS_DIFFER", "cso_toolkit_check",
+        "The languages' vendored copies are pinned to different cso-toolkit releases: " + list + ".",
+        "the toolkit behaves the same in R, Python and Stata only within one release.",
+        "in producer mode, update the older copies to the same release (the handbook, " +
+        char(34) + "Vendoring and updates" + char(34) + ", One folder per language).")
 }
 
 // One YAML scalar: ("s", value) or ("n") for null.
@@ -1591,20 +1606,22 @@ void _csov_check()
                 "  cso_toolkit_diff " + tag, "  cso_toolkit_sync " + tag
             _csov_say(_csov_box(box))
         }
-        _csov_warn("[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (" + _csov_tag(pinned) +
-            ") is behind its target version " + tag + " (from the " +
-            (tsrc == "argument" ? "target_version argument" : "manifest target_version key") + ")." + char(10) +
-            " " + (reviewer ? "Reviewer mode: no network call was made and nothing was changed; ask the " +
-            "producer to re-vendor." : "Pipelines run on the older helpers until the re-vendor.") + char(10) +
-            " Fix: in producer mode, run cso_toolkit_sync " + tag + ": it prints the release notes, then " +
-            "updates the vendored copy and re-pins the manifest. (Re-vendoring " + tag + " by hand also " +
-            "means updating pulled_version in .toolkit_manifest.yml.)")
+        _csov_warn("SYNC_BEHIND_TARGET", "cso_toolkit_check",
+            "The vendored cso-toolkit (" + _csov_tag(pinned) + ") is behind its target version " + tag + " (from the " +
+            (tsrc == "argument" ? "target_version argument" : "manifest target_version key") + ").",
+            (reviewer ? "a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor." :
+            "pipelines run on the older helpers until the re-vendor."),
+            "in producer mode, run cso_toolkit_sync " + tag + ": it prints the release notes, then updates the vendored " +
+            "copy and re-pins the manifest. (Re-vendoring " + tag + " by hand also means updating pulled_version in " +
+            ".toolkit_manifest.yml.)")
     }
     else if (updates == 1 & !quiet) {
         tag = _csov_tag(upstream)
-        _csov_say(_csov_box(("A newer cso-toolkit release is available", "  vendored : " + _csov_tag(pinned),
-            "  latest   : " + tag + "  (" + source + ")", "", "To see the changes and update:",
-            "  cso_toolkit_diff " + tag, "  cso_toolkit_sync " + tag)))
+        _csov_warn("SYNC_NEWER_RELEASE", "cso_toolkit_check",
+            "A newer cso-toolkit release is available: " + source + " has " + tag + ", and " + _csov_tag(pinned) +
+            " is vendored here.",
+            "the vendored copy has no target version, or has reached it, so nothing here asks for the newer release.",
+            "nothing, to stay. To see the changes and update: cso_toolkit_diff " + tag + ", then cso_toolkit_sync " + tag + ".")
     }
     else if (!quiet & upstream != "") {
         _csov_say("[cso-toolkit] " + source + ": vendored " + _csov_tag(pinned) + ", latest upstream " +
@@ -1747,11 +1764,11 @@ real scalar _csov_pull(string scalar fn, string scalar tv, real scalar confirm, 
     if (same) {
         pc = _csov_mget(M, "pulled_commit")
         if (pc != "" & pc != T[3]) {
-            _csov_warn(_csov_fname(fn) + "Tag " + tag + " now points to " + substr(T[3], 1, 7) +
-                ", but the manifest records pulled_commit " + substr(pc, 1, 7) + "." + char(10) +
-                "  Why: the tag was moved or re-created upstream after this repository vendored it." + char(10) +
-                "  Fix: compare with cso_toolkit_diff " + tag + " and ask the toolkit maintainers which " +
-                "commit is the release.")
+            _csov_warn("SYNC_TAG_MOVED", fn,
+                "Tag " + tag + " now points to " + substr(T[3], 1, 7) + ", but the manifest records pulled_commit " +
+                substr(pc, 1, 7) + ".",
+                "the tag was moved or re-created upstream after this repository vendored it.",
+                "compare with cso_toolkit_diff " + tag + " and ask the toolkit maintainers which commit is the release.")
         }
         if (verbose) _csov_say(_csov_fname(fn) + "already at " + tag + ": nothing written")
         return(1)
@@ -1778,10 +1795,10 @@ real scalar _csov_pull(string scalar fn, string scalar tv, real scalar confirm, 
     kept = J(1, 0, "")
     for (i = 1; i <= rows(R); i++) if (R[i, 2] == "missing_upstream") kept = kept, R[i, 1]
     if (cols(kept)) {
-        _csov_warn(_csov_fname(fn) + "Not in cso-toolkit " + tag + ", kept as vendored: " +
-            _csov_join(kept, ", ") + char(10) +
-            "  Why: the release no longer has these files (removed or renamed upstream)." + char(10) +
-            "  Fix: read NEWS.md for " + tag + "; delete them and their @@vendored:@@ entries if nothing uses them.")
+        _csov_warn("SYNC_FILES_REMOVED", fn,
+            "Not in cso-toolkit " + tag + ", kept as vendored: " + _csov_join(kept, ", "),
+            "the release no longer has these files (removed or renamed upstream).",
+            "read NEWS.md for " + tag + "; delete them and their vendored: entries if nothing uses them.")
     }
     declined = J(1, 0, "")
     if (!dry) {

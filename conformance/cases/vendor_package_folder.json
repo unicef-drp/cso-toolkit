@@ -102,7 +102,7 @@
       "cso_toolkit/templates/t.txt": "none"
     },
     "pull_warning_kept": [
-      "[cso_toolkit.cso_toolkit_pull] Not in cso-toolkit v0.2.0, kept as vendored: cso_toolkit/old.py"
+      "[cso_toolkit.cso_toolkit_pull] SYNC_FILES_REMOVED: Not in cso-toolkit v0.2.0, kept as vendored: cso_toolkit/old.py"
     ],
     "pull_hashes": {
       "README.md": "ed72cdde7449b3fd12cd20dab1c7fee493448d6030bafa11674dd8caaea9b0f2",

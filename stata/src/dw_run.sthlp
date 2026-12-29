@@ -454,6 +454,10 @@ A run that stops at a step ({cmd:on_error(stop)}) returns nothing: it ends
 with the step's return code, the log says where it stopped, and its
 {bf:run.json} has the verdict {bf:STOPPED}.{p_end}
 
+{pstd}
+{cmd:r(warning_codes)} has the codes of the warnings raised during the call;
+{helpb dw_warnings} has the rest of each.{p_end}
+
 {marker seealso}{...}
 {title:See also}
 

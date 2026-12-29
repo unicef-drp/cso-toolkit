@@ -205,7 +205,7 @@
       "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "country_id": "ISO"},
-      "warning": "`country_id` column 'ISO' not found",
+      "warning": "column 'ISO' not found",
       "expect": {
         "columns": ["Region_Code", "Aggregate", "Pop_Covered", "Country_Coverage", "Total_Countries"],
         "keys": ["Region_Code"], "compare": ["Region_Code", "Country_Coverage", "Total_Countries"],

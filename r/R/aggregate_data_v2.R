@@ -143,10 +143,11 @@ dw_aggregate_data_v2 <- function(data,
       ), call. = FALSE)
     }
     if (country.coverage && !country_id %in% names(data)) {
-      warning(sprintf(
-        "[cso_toolkit.dw_aggregate_data_v2] `country_id` column '%s' not found. Country coverage will use row count instead, which may overcount when a country has multiple rows.",
-        country_id
-      ), call. = FALSE)
+      .dw_warn("AGGREGATE_NO_COUNTRY_COLUMN", "dw_aggregate_data_v2",
+        sprintf("`country_id` column '%s' not found. Country coverage will use row count instead, which may overcount when a country has multiple rows.",
+                country_id),
+        why = "the countries behind each aggregate are counted from this column.",
+        fix = "name the column that holds the country codes in `country_id`, or pass country.coverage = FALSE.")
     }
     if (!is.null(coverage_threshold)) {
       if (coverage_threshold < 0 || coverage_threshold > 1) {
@@ -519,12 +520,12 @@ dw_apply_time_window <- function(data,
                                 length(tie_rows), example(tie_rows[1])))
     }
     per <- if (length(keys) == 1) keys else paste0("combination of ", paste(keys, collapse = ", "))
-    warning(sprintf(paste0(
-      "[cso_toolkit.dw_apply_time_window] Only one row is kept per %s, so rows of other series ",
-      "may have been dropped: %s.\n",
-      "  Fix: name the columns that tell the series apart in `by`, for example ",
-      "by = \"INDICATOR\" or by = c(\"INDICATOR\", \"SEX\")."),
-      per, paste(parts, collapse = "; ")), call. = FALSE)
+    .dw_warn("AGGREGATE_ROWS_DROPPED", "dw_apply_time_window",
+      sprintf("Only one row is kept per %s, so rows of other series may have been dropped: %s.",
+              per, paste(parts, collapse = "; ")),
+      why = "the window keeps the latest row of each group, and `by` says what a group is.",
+      fix = paste0("name the columns that tell the series apart in `by`, for example ",
+                   "by = \"INDICATOR\" or by = c(\"INDICATOR\", \"SEX\")."))
   }
   .dw_msg("dw_apply_time_window", "kept ", nrow(out), " row(s) (", nrow(data), " in)", v = v)
   out

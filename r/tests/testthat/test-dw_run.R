@@ -547,6 +547,16 @@ test_that("the plan rules stop the run before anything runs", {
 	expect_error(.capture(dw_run(quit_on_failure = FALSE)), "`projectFolder` is not set")
 })
 
+test_that("a record that cannot be completed is a warning, and the run stands (#602)", {
+	local_project()
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	on.exit(rm("dw_records_dir", envir = globalenv()), add = TRUE)
+	local_mocked_bindings(.dw_run_records_mirror = function(...) stop("no space left"))
+	r <- .capture(dw_run(sector = "gn"))
+	expect_match(r$warnings, "RUN_RECORD_INCOMPLETE: The record of this run could not be completed: no space left", fixed = TRUE, all = FALSE)
+	expect_true(file.exists(r$value$log_file))
+})
+
 test_that("the profile's dw_records_dir gives every run a folder of its own, by sector", {
 	root <- local_project()
 	assign("dw_records_dir", "work/records", envir = globalenv())
@@ -895,7 +905,7 @@ test_that("action = \"load\" reads the deposit, keeps the codes asked for, and w
 	expect_setequal(unique(x$INDICATOR), c("A", "C"))
 	# a node with no output in the plan is said, not silently empty
 	w <- .capture(dw_run(sector = "cpd", action = "load"))
-	expect_match(w$warnings, "The plan lists no output for cpd, cpd/pt, so nothing of them was read", all = FALSE)
+	expect_match(w$warnings, "RUN_OUTPUT_EMPTY: The plan lists no output for cpd, cpd/pt, so nothing of them was read", all = FALSE)
 	expect_equal(nrow(w$value), 6L)
 	expect_length(trail(), 0L)
 	expect_equal(list.files(root, recursive = TRUE, all.files = TRUE), before)
@@ -1469,7 +1479,7 @@ test_that("the register next to the plan: its findings warn and the run goes on;
 	reset_trail()
 	res <- run(sector = "gn")
 	expect_length(res$warnings, 1L)
-	expect_match(res$warnings, "^\\[cso_toolkit\\.dw_run\\] 1 required_fields finding: ")
+	expect_match(res$warnings, "^\\[cso_toolkit\\.dw_run\\] REGISTER_FINDINGS: 1 required_fields finding: ")
 	expect_match(res$warnings, "GN_B: `name` is required and is not set", fixed = TRUE)
 	expect_match(res$warnings, "under `enforcement:` in register/_schema.yml, or pass strict = TRUE", fixed = TRUE)
 	expect_equal(ran(), c("gn/01", "gn/02"))

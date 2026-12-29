@@ -183,7 +183,7 @@ _t_put("`up'/r/R/a.R", "# a at v0.2.0, re-tagged`nl'")
 end
 cso_toolkit_pull v0.2.0, noconfirm `s'
 assert r(nwarnings) == 1
-assert strpos(`"`r(warning1)'"', "[cso_toolkit.cso_toolkit_pull] Tag v0.2.0 now points to") == 1
+assert strpos(`"`r(warning1)'"', "[cso_toolkit.cso_toolkit_pull] SYNC_TAG_MOVED: Tag v0.2.0 now points to") == 1 & "`r(warning_codes)'" == "SYNC_TAG_MOVED"
 mata: st_local("ok", strofreal(_t_get("`c1'/a.R") == "# a at v0.2.0`nl'"))
 assert `ok'
 mata:
@@ -265,7 +265,7 @@ _log_has "`lf'" "Producer mode is needed to update (reviewer mode only warns):"
 assert r(found) == "1"
 cso_toolkit_check v0.2.0
 assert r(nwarnings) == 1
-assert strpos(`"`r(warning1)'"', "[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.1.0) is behind its target version v0.2.0") == 1
+assert strpos(`"`r(warning1)'"', "[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.1.0) is behind its target version v0.2.0") == 1
 * ERR-02. pull in reviewer mode stops with 459
 * Reviewer mode never writes: pull stops with 459.
 _run "`lf'" cso_toolkit_pull v0.2.0, noconfirm `s'

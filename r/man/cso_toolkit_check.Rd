@@ -47,16 +47,16 @@ Compares the version recorded in the consumer's
     manifest's optional `target_version:` key: the version a project
     has decided it must run on. The comparison is offline, so it runs in
     **both** producer and reviewer mode. When the vendored copy is
-    behind the target, the check is loud: it raises a warning (error
-    envelope) carrying the exact `cso_toolkit_sync(target_version = ...)`
+    behind the target, the check is loud: it raises a warning
+    (`SYNC_BEHIND_TARGET`) carrying the exact `cso_toolkit_sync(target_version = ...)`
     command and, with `quiet = FALSE`, prints a boxed alert. Reviewer
     mode only warns: it never polls GitHub or changes any file.}
   \item{The latest upstream tag}{Producer mode only (the mode contract
     forbids API calls in reviewer mode). The lookup tries the gh CLI,
     the GitHub API, then `git ls-remote --tags` over HTTPS (for networks
     that block api.github.com). A newer tag is informational: with
-    `quiet = FALSE` it prints a boxed notice with the same commands, but
-    it does not warn.}
+    `quiet = FALSE` it shows a note, `SYNC_NEWER_RELEASE`, with the same
+    commands, but it does not warn.}
 }
 
 Versions are compared numerically (`0.10.0` is newer than `0.9.1`); a

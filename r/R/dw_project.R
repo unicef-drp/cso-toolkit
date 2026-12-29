@@ -185,9 +185,10 @@ dw_set_collaboration <- function(model = c("single-producer", "multi-producer"),
 			writeBin(charToRaw(new), tmp)
 			if (!file.rename(tmp, sc)) {
 				unlink(tmp)
-				warning(sprintf(
-					"[cso_toolkit.dw_set_collaboration] Could not update %s.\n Fix: close any program holding the file and run dw_set_collaboration() again (it skips sidecars already baselined).",
-					sc), call. = FALSE)
+				.dw_warn("PROJECT_RECORD_NOT_UPDATED", "dw_set_collaboration", path = sc,
+					message = sprintf("Could not update %s.", sc),
+					why = "another program holds the file, or this session may not write there.",
+					fix = "close any program holding the file and run dw_set_collaboration() again (it skips sidecars already baselined).")
 				next
 			}
 			updated <- c(updated, sc)

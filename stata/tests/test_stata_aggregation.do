@@ -393,7 +393,7 @@ dw_apply_time_window, startyear(2015) endyear(2023) by(INDICATOR)
 assert _N == 3 & "`r(warnings)'" == "ties"
 use `series', clear
 dw_apply_time_window, startyear(2015) endyear(2023)
-assert _N == 2 & "`r(warnings)'" == "indicators ties"
+assert _N == 2 & "`r(warnings)'" == "indicators ties" & "`r(warning_codes)'" == "AGGREGATE_ROWS_DROPPED"
 * exemptions and exclusions still apply by country; the country in by() is ignored
 use `series', clear
 dw_apply_time_window, startyear(2015) endyear(2023) by(REF_AREA INDICATOR SEX) exemptions(CCC) exclusions(AAA)
@@ -512,7 +512,7 @@ global dw_frozen_root "`d'/_frozen"
 global dw_verbose ""
 _run "`d'/names.log" dw_groupings, ref(`ref')
 assert r(rc) == 0
-_log_has "`d'/names.log" "1 country code(s) have more than one UNICEF name in this release: AAA"
+_log_has "`d'/names.log" "GROUP_SEVERAL_NAMES: 1 country code(s) have more than one UNICEF name in this release: AAA"
 assert "`r(found)'" == "1"
 * the name over the whole file: "Alpha name" < "Beta name"; is_latest read
 * loosely (" true ", "TRUE"); the group name is the words the names share

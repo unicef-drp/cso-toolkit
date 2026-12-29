@@ -462,10 +462,11 @@
 	by_code <- lapply(split(name[keep], code[keep]), function(n) sort(unique(n), method = "radix"))
 	several <- names(by_code)[lengths(by_code) > 1L]
 	if (length(several) > 0) {
-		warning(sprintf(
-			"[cso_toolkit.dw_groupings] %d country code(s) have more than one UNICEF name in this release: %s\n  Used: the first name in byte order.\n  Fix: read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.",
-			length(several), paste(utils::head(sort(several, method = "radix"), 10), collapse = ", ")
-		), call. = FALSE)
+		.dw_warn("GROUP_SEVERAL_NAMES", "dw_groupings",
+			sprintf("%d country code(s) have more than one UNICEF name in this release: %s",
+			        length(several), paste(utils::head(sort(several, method = "radix"), 10), collapse = ", ")),
+			why = "one name is needed for each country, so the first in byte order is used.",
+			fix = "read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.")
 	}
 	vapply(by_code, function(n) n[[1L]], character(1))
 }

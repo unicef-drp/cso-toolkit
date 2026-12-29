@@ -399,7 +399,7 @@ if _rc == 459 {
 
 Each has these fields: `code`, `level`, `function`, `mode`, `user` ([the recorded name](profiles-and-modes.qmd#sec-recorded-name)), `language`, `toolkit_version`, `at` (UTC), `message`, `why` and `fix`; and, about a file, `path`, `sha256`, `fetched_at`, `fetched_by` and `fetched_with`.
 
-The toolkit's other warnings have no code yet.
+Every warning the toolkit raises has a code, whatever the function: [Appendix C](../appendices/c-error-taxonomy.qmd#sec-codes) has them all.
 
 ## Auditing what is frozen
 

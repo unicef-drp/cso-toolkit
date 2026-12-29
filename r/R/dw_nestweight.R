@@ -138,10 +138,10 @@ dw_nestweight <- function(data,
   }
   stratum <- data[[by]]
   if (any(is.na(stratum))) {
-    warning(sprintf(
-      "[cso_toolkit.dw_nestweight] `%s` has %d NA stratum value(s); those rows get weight 0.",
-      by, sum(is.na(stratum))
-    ), call. = FALSE)
+    .dw_warn("NESTWEIGHT_MISSING_STRATUM", "dw_nestweight",
+      sprintf("`%s` has %d NA stratum value(s); those rows get weight 0.", by, sum(is.na(stratum))),
+      why = "weights are shared out within a stratum, and these rows are in none.",
+      fix = sprintf("fill `%s` for these rows, or drop them before the call; nothing to do if they should not count.", by))
   }
 
   eligible <- v_obs & !is.na(w_orig) & !is.na(stratum)

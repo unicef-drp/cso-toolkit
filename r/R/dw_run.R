@@ -70,22 +70,17 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 .dw_run_cmp_keys <- c("output", "reference", "by", "numeric_value_cols", "value_cols", "tol",
                       "label", "indicator_col", "report", .dw_run_rep_keys)
 
-#' Stop, or warn, in the toolkit's envelope
+#' Stop in the toolkit's envelope
 #'
 #' @param what The first line: what happened.
 #' @param lines Detail lines, indented under it.
 #' @param why,fix The Why and Fix lines.
 #' @param fn The function the message is for.
-#' @return Nothing: `.dw_run_stop()` stops; `.dw_run_warn()` warns and
-#'   returns `NULL`, invisibly.
+#' @return Nothing: it stops.
 #' @keywords internal
 #' @noRd
 .dw_run_stop <- function(what, lines = character(0), why, fix, fn = "dw_run") {
 	stop(.dw_run_envelope(fn, what, lines, why, fix), call. = FALSE)
-}
-.dw_run_warn <- function(what, lines = character(0), why, fix, fn = "dw_run") {
-	warning(.dw_run_envelope(fn, what, lines, why, fix), call. = FALSE)
-	invisible(NULL)
 }
 .dw_run_envelope <- function(fn, what, lines, why, fix) {
 	paste0("[cso_toolkit.", fn, "] ", what,
@@ -385,8 +380,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		.dw_run_records_mirror(rec$records_dir, dir, producer = identical(rec$mode, "producer"), v = v,
 		                       folders = rec$folders)
 	}, error = function(e) {
-		warning(sprintf("[cso_toolkit.dw_run] The record of this run could not be completed: %s\n The run itself is not affected; its folder is %s.",
-		                conditionMessage(e), rec$dir), call. = FALSE)
+		.dw_warn("RUN_RECORD_INCOMPLETE", "dw_run",
+			sprintf("The record of this run could not be completed: %s", conditionMessage(e)),
+			why = sprintf("a file could not be written in the run's folder, %s, or copied to the shared stores. The run itself is not affected.", rec$dir),
+			fix = "check that you can write there; the next run writes its own record.")
 	})
 	invisible(NULL)
 }
@@ -1744,7 +1741,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		}
 	}
 	if (length(empty)) {
-		.dw_run_warn(sprintf("The plan lists no output for %s, so nothing of %s was read.", paste(empty, collapse = ", "),
+		.dw_warn("RUN_OUTPUT_EMPTY", "dw_run", sprintf("The plan lists no output for %s, so nothing of %s was read.", paste(empty, collapse = ", "),
 		                     if (length(empty) > 1) "them" else "it"),
 		             why = "action = \"load\" reads the outputs the plan lists: per-indicator outputs and the outputs of `compare:` blocks.",
 		             fix = "add a `compare:` block with the node's outputs to the plan.")
@@ -1766,7 +1763,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			}
 			x <- x[as.character(x[[r$col]]) %in% r$codes, , drop = FALSE]
 			if (!nrow(x)) {
-				.dw_run_warn(sprintf("%s has no row of %s.", o, paste(r$codes, collapse = ", ")),
+				.dw_warn("RUN_OUTPUT_EMPTY", "dw_run", sprintf("%s has no row of %s.", o, paste(r$codes, collapse = ", ")),
 				             why = "the deposited file holds none of those codes.",
 				             fix = "check the codes, and that the node makes them.")
 			}

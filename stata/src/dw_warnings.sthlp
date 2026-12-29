@@ -34,10 +34,8 @@ a warning: a producer who fetches a new series sees {cmd:FETCH_NEW} as a
 note. A stop is kept too, and the command then ends with error 459.{p_end}
 
 {pstd}
-{helpb dw_api_fetch}, {helpb dw_compare}, {helpb dw_download_raw},
-{helpb dw_download_files}, {helpb dw_merge}, {helpb dw_provenance_diff},
-{helpb dw_save}, {helpb dw_stage} and {helpb dw_use} also return, in the same
-names, what they raised themselves.
+Each command that can raise one also returns, in the same names, what it
+raised itself; {helpb dw_run} returns {cmd:r(warning_codes)} only.
 In a run of {helpb dw_run} that keeps records, the run's folder has
 {bf:warnings.jsonl}, with one line of JSON for each finding.{p_end}
 
@@ -56,6 +54,16 @@ after.{p_end}
 
 {pstd}
 What to do about each is in Appendix C of the handbook, and in the message itself.{p_end}
+
+{phang}
+{cmd:AGGREGATE_NO_COUNTRY_COLUMN} {hline 2} {cmd:dw_aggregate_data_v2} found
+no column of country codes, so its coverage counts rows, not countries. A
+warning.{p_end}
+
+{phang}
+{cmd:AGGREGATE_ROWS_DROPPED} {hline 2} {cmd:dw_apply_time_window} keeps one
+row per group, and a group held more than one series, or more than one row for
+its latest year. A warning.{p_end}
 
 {phang}
 {cmd:COMPARE_CURRENT_EMPTY} {hline 2} {cmd:dw_compare} got no new rows, so
@@ -84,6 +92,10 @@ copied to a shared store. The files themselves are not affected. A warning.{p_en
 {phang}
 {cmd:DOWNLOAD_REPLACED} {hline 2} A download with {cmd:overwrite} replaced a
 file that was different; the file it replaced is kept. A note.{p_end}
+
+{phang}
+{cmd:DRIVE_NOT_MAPPED} {hline 2} {cmd:dw_map_drive} could not connect the
+drive letter to the network share. A warning.{p_end}
 
 {phang}
 {cmd:FETCH_COPY_CHANGED} {hline 2} The frozen copy is not the file its record
@@ -144,12 +156,39 @@ check. A note for a producer, a warning for a reviewer.{p_end}
 apart from the flow, and was not sent. A warning. R and Python only.{p_end}
 
 {phang}
+{cmd:GROUP_COUNTRY_OUTSIDE} {hline 2} {cmd:dw_aggregate_groupings} got
+countries that are in no group, so no group counts them. A warning.{p_end}
+
+{phang}
+{cmd:GROUP_SEVERAL_NAMES} {hline 2} The release of country groups gives a
+country more than one UNICEF name; the first in byte order is used. A warning.{p_end}
+
+{phang}
 {cmd:MERGE_HOW_DIFFERS} {hline 2} In {cmd:dw_merge}, one side has repeated
 keys where {cmd:how} says that they are unique, or the reverse. A warning.{p_end}
 
 {phang}
+{cmd:NESTWEIGHT_MISSING_STRATUM} {hline 2} {cmd:dw_nestweight} got rows
+without a stratum; their weight is 0. A warning.{p_end}
+
+{phang}
+{cmd:PROJECT_RECORD_NOT_UPDATED} {hline 2} {cmd:dw_set_collaboration} changed
+the project's setting, but could not update the provenance record of a file. A
+warning.{p_end}
+
+{phang}
 {cmd:PROVENANCE_OUTPUT_CHANGED} {hline 2} {cmd:dw_provenance_diff} found the
 same inputs as in the previous run, but another output. A warning.{p_end}
+
+{phang}
+{cmd:REGISTER_FINDINGS} {hline 2} The indicator register has findings of a
+kind that warns. The message names the kind and lists the first five. A
+warning. R only.{p_end}
+
+{phang}
+{cmd:REPORT_COLUMN_NOT_FOUND} {hline 2} {cmd:dw_generate_markdown_report} did
+not find the column of values, so the report has no summary statistics. A
+warning.{p_end}
 
 {phang}
 {cmd:REVIEW_CHECK_FAILED} {hline 2} The file was saved, but it could not be
@@ -159,6 +198,15 @@ warning.{p_end}
 {phang}
 {cmd:REVIEW_NO_FOLDER} {hline 2} The folder for records in the project profile
 cannot be used, so no review file was written. A warning.{p_end}
+
+{phang}
+{cmd:RUN_OUTPUT_EMPTY} {hline 2} {cmd:dw_run}, asked to load outputs, found
+none in the plan for a part of the selection, or found no row of a code in a
+deposited file. A warning.{p_end}
+
+{phang}
+{cmd:RUN_RECORD_INCOMPLETE} {hline 2} The run finished, but its record could
+not be completed or copied. The outputs are not affected. A warning.{p_end}
 
 {phang}
 {cmd:SAVE_ARGUMENT_IGNORED} {hline 2} A save was given {cmd:mirror_to_z},
@@ -177,6 +225,36 @@ provenance record was not, or lacks the file's SHA-256. A warning.{p_end}
 {phang}
 {cmd:STAGE_SOURCE_CHANGED} {hline 2} The deposited file changed after it was
 staged; the staged copy is the one read. A warning.{p_end}
+
+{phang}
+{cmd:SYNC_BEHIND_TARGET} {hline 2} The vendored toolkit is older than the
+release the repository says it should have. A warning.{p_end}
+
+{phang}
+{cmd:SYNC_FILES_REMOVED} {hline 2} The new release no longer has some of the
+vendored files; they are kept. A warning.{p_end}
+
+{phang}
+{cmd:SYNC_NAMES_REMOVED} {hline 2} Scripts of the repository call functions,
+or use arguments, that the newer release removes. A warning. R and Python
+only.{p_end}
+
+{phang}
+{cmd:SYNC_NEWER_RELEASE} {hline 2} A newer release of the toolkit than the
+vendored one is available. Shown only when {cmd:cso_toolkit_check} is asked to
+say what it finds. A note.{p_end}
+
+{phang}
+{cmd:SYNC_NO_YAML} {hline 2} The package that reads YAML files is not
+installed, so the vendored copy was not checked. A warning. R and Python only.{p_end}
+
+{phang}
+{cmd:SYNC_PINS_DIFFER} {hline 2} The R, Python and Stata copies in the
+repository come from different releases of the toolkit. A warning.{p_end}
+
+{phang}
+{cmd:SYNC_TAG_MOVED} {hline 2} The release the repository vendored now points
+to another commit. A warning.{p_end}
 
 {phang}
 {cmd:USE_COLS_NOT_MATCHED} {hline 2} With {cmd:cols_lenient}, none of the

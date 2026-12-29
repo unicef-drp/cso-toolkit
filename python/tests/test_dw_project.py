@@ -224,6 +224,27 @@ def test_reviewer_sandbox_writes_skip_guards(tmp_path, monkeypatch):
 
 # --- dw_set_collaboration ----------------------------------------------------
 
+def test_a_record_that_cannot_be_replaced_is_left_as_it_was(tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    monkeypatch.setattr(_state, "dw_collaboration_model", "single-producer")
+    out = tmp_path / "x.csv"
+    save_as(monkeypatch, "karen", pd.DataFrame({"a": [1, 2]}), out)
+    sc = Path(f"{out}.provenance.json")
+    before = sc.read_bytes()
+    real = Path.replace
+
+    def refuse(self, target):
+        if str(target).endswith(".provenance.json"):
+            raise PermissionError("in use")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    with pytest.warns(UserWarning, match="PROJECT_RECORD_NOT_UPDATED: Could not update "):
+        res = m.dw_set_collaboration("multi-producer", root=tmp_path)
+    assert res["sidecars_updated"] == 0
+    assert sc.read_bytes() == before and not sc.with_name(sc.name + ".tmp").exists()
+
+
 def test_set_collaboration_baselines_without_touching_fields(tmp_path, monkeypatch):
     (tmp_path / ".git").mkdir()
     monkeypatch.setattr(_state, "dw_collaboration_model", "single-producer")

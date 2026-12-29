@@ -78,6 +78,10 @@ One row is kept per group, so a warning says when that is likely to drop rows of
 {synopt:{cmd:r(N_in)}}rows before{p_end}
 {synopt:{cmd:r(warnings)}}{cmd:indicators}, {cmd:ties}, both or empty: the signals the warning named{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

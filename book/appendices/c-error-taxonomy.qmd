@@ -44,7 +44,7 @@ To read the codes from a program:
 
 [Warnings a program can read](../chapters/32-external-api.qmd#sec-warning-codes) has an example in each language and the fields that come with a code.
 
-An error or a warning that is not in the table has no code. It still has the `[cso_toolkit.<func>]` prefix and a sentence, and an error has its type: a class in Python, a number in Stata.
+Every warning has a code. An error that is not in the table has none: it still has the `[cso_toolkit.<func>]` prefix, a sentence, and its type: a class in Python, a number in Stata.
 
 ## Stata's error numbers {#sec-stata-numbers}
 
@@ -374,7 +374,7 @@ The staging lifecycle copies a canonical artefact into the reviewer's sandbox an
 - `[cso_toolkit.dw_stage] SANDBOX DRIFT` — the sandbox file's hash no longer matches the hash archived in its `.staged.json` sidecar. Something altered the sandbox copy out of band. Fix: re-stage with `overwrite = TRUE`.
 - `[cso_toolkit.dw_stage] CANONICAL INTEGRITY` — both the Z: and Teams mirrors hold the file but disagree by hash. Neither is used as a source; nothing is written. Fix: this is a genuine deposit inconsistency — escalate to the producer to reconcile the two mirrors before any reviewer run can proceed.
 
-An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a **warning, not a stop** (`UPSTREAM CHANGED`): the sandbox is never auto-refreshed, because re-staging is the reviewer's explicit decision.
+An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a **warning, not a stop** (`STAGE_SOURCE_CHANGED`): the sandbox is never auto-refreshed, because re-staging is the reviewer's explicit decision.
 
 ### Z: mirror integrity (`dw_verify_z`)
 
@@ -422,16 +422,16 @@ The toolkit is **vendored**, not installed over the network: consumers copy the 
 
 `cso_toolkit_check()` reads the local manifest and compares the pinned version with two references (v0.10.0):
 
-- **The latest upstream tag** (producer mode only; it calls the GitHub API). A newer tag is informational: with `quiet = FALSE` a boxed notice names the versions and the exact `cso_toolkit_diff()` / `cso_toolkit_sync()` commands, but nothing is raised.
+- **The latest upstream tag** (producer mode only; it calls the GitHub API). A newer tag is informational: with `quiet = FALSE` a note, `SYNC_NEWER_RELEASE`, names the versions and the exact `cso_toolkit_diff()` / `cso_toolkit_sync()` commands, but nothing is raised.
 - **A target version** (the `target_version` argument, or the manifest's `target_version:` key). The comparison is offline and runs in both modes. Being behind the target raises a **warning** in envelope shape, even with `quiet` on:
 
 ```text
-[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
- Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor.
- Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)
+[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
+  Why: a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor.
+  Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)
 ```
 
-In producer mode the second line reads `Pipelines run on the older helpers until the re-vendor.` instead. When the pin is at or above both references, the log reads `(up to date)`.
+In producer mode the second line reads `Why: pipelines run on the older helpers until the re-vendor.` instead. When the pin is at or above both references, the log reads `(up to date)`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}

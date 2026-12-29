@@ -67,6 +67,10 @@ The column names are case-sensitive. The data in memory are kept.{p_end}
 {synopt:{cmd:r(file)}}the report written, or kept{p_end}
 {synopt:{cmd:r(N)}, {cmd:r(k)}}the CSV's observations and variables; not with a kept report{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 
