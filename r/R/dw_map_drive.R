@@ -89,7 +89,8 @@ dw_map_drive <- function(letter = NULL, unc = NULL, config = NULL, persistent = 
 	}
 	if (remap) .dw_net_use(del_args)
 	out <- .dw_net_use(map_args)
-	if (.dw_drive_available(letter)) {
+	# A share just mapped over a slow connection gets longer to answer
+	if (.dw_drive_available(letter, timeout = 15)) {
 		.dw_msg("dw_map_drive", "Mapped ", letter, " -> ", unc, " (persistent: ", isTRUE(persistent), ").",
 		        v = vd$v)
 		return(result("mapped"))
@@ -117,12 +118,30 @@ dw_map_drive <- function(letter = NULL, unc = NULL, config = NULL, persistent = 
 	paste0(toupper(substr(letter, 1L, 1L)), ":")
 }
 
-#' Whether a drive letter has a drive behind it
-#' @param letter `"X:"`.
-#' @return `TRUE` or `FALSE`.
+#' Whether a drive letter has a drive behind it, answered within `timeout`
+#'
+#' `dir.exists()` on a letter that is mapped to a share that cannot be
+#' reached (Z: off the VPN) can wait for the whole network timeout, so a
+#' drive letter is asked with `vol` in a child process with a time limit
+#' (#617). The profile template (`templates/profile/deposit.R`) holds the same
+#' function, for a session that does not load the toolkit; keep the two the
+#' same, since in a session with both the one defined last is used.
+#' @param root `"X:"` or `"X:/"`; any other path is looked up as a folder.
+#' @param timeout Seconds to wait for a drive letter.
+#' @return `TRUE` or `FALSE`; `FALSE` when there is no answer in time.
 #' @keywords internal
 #' @noRd
-.dw_drive_available <- function(letter) dir.exists(paste0(letter, "/"))
+.dw_drive_available <- function(root, timeout = 3) {
+  is_drive_letter <- .Platform$OS.type == "windows" &&
+    nchar(root) <= 3 && substr(root, 2, 2) == ":"
+  if (!is_drive_letter) return(dir.exists(root))
+  rc <- tryCatch(
+    system2("cmd", c("/c", "vol", substr(root, 1, 2)),
+            stdout = FALSE, stderr = FALSE, timeout = timeout),
+    error = function(e) 1L, warning = function(w) 1L
+  )
+  isTRUE(rc == 0L)
+}
 
 #' Run `net use` with arguments
 #' @param args Arguments after `net use`, already quoted where needed (the share).

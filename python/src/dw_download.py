@@ -138,21 +138,15 @@ def _problem(path: str, kind: str, said: Dict[str, Any]) -> Optional[str]:
     if kind == "gz":
         if starts != b"\x1f\x8b":
             return "what the server sent is not a gzip file"
-        # The same rule as in R, where reading a file that was cut short
-        # does not complain: the bytes read are counted against the size the
-        # file itself gives in its last four bytes (modulo 2^32). A gzip
-        # file of more than one member does not pass.
-        read: Optional[int] = 0
+        # gzip.open reads every member of the file, checks the checksum and
+        # the size each one gives for its content, and raises when the file
+        # ends before a member does. So a file of several members passes
+        # (the UN publishes such files), and a file cut short does not.
         try:
             with gzip.open(path, "rb") as g:
-                for block in iter(lambda: g.read(1 << 24), b""):
-                    read += len(block)
+                while g.read(1 << 24):
+                    pass
         except (OSError, EOFError, zlib.error):
-            read = None
-        with open(path, "rb") as f:
-            f.seek(size - 4)
-            end = int.from_bytes(f.read(4), "little")
-        if read is None or read % 2 ** 32 != end:
             return "the gzip file cannot be read to its end"
         return None
     what = "an Excel file" if kind == "xlsx" else "a zip file"

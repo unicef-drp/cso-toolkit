@@ -59,7 +59,8 @@ program define dw_map_drive, rclass
     if (`"`persistent'"'=="") local persistent "yes"
 
     * ---- current state ----------------------------------------------------
-    mata: st_local("avail", strofreal(direxists("`letter'/")))
+    _dw_drive_available "`letter'"
+    local avail = r(available)
     _dw_mzremote "`letter'"
     local current `"`r(remote)'"'
 
@@ -94,7 +95,9 @@ program define dw_map_drive, rclass
     if ("`avail'"=="1" & "`force'"!="") qui shell `delcmd' > "`out'" 2>&1
     qui shell `mapcmd' > "`out'" 2>&1
 
-    mata: st_local("ok", strofreal(direxists("`letter'/")))
+    * A share just mapped over a slow connection gets longer to answer
+    _dw_drive_available "`letter'" 15
+    local ok = r(available)
     if ("`ok'"=="1") {
         di as result `"Mapped `letter' -> `unc' (persistent: `persistent')."'
         return local status "mapped"
@@ -106,6 +109,33 @@ program define dw_map_drive, rclass
     }
     return local letter "`letter'"
     return local unc `"`unc'"'
+end
+
+* Whether a drive letter has a drive behind it, answered within a time limit
+* (seconds; 3 unless given). direxists() on a letter that is mapped to a share
+* that cannot be reached (Z: off the VPN) can wait for the whole network
+* timeout, so the letter is asked with `vol` in a process that Stata does not
+* wait for (#617). No answer in time counts as no drive.
+capture program drop _dw_drive_available
+program define _dw_drive_available, rclass
+    version 15
+    args letter seconds
+    if ("`seconds'"=="") local seconds 3
+    tempfile answer
+    winexec cmd /c "(vol `letter' >nul 2>&1 && (echo yes)>"`answer'" || (echo no)>"`answer'")"
+    local said ""
+    tempname fh
+    forvalues i = 1/`=10*`seconds'' {
+        capture file open `fh' using "`answer'", read text
+        if (_rc==0) {
+            capture file read `fh' said
+            capture file close `fh'
+        }
+        local said = trim("`said'")
+        if ("`said'"!="") continue, break
+        sleep 100
+    }
+    return scalar available = ("`said'"=="yes")
 end
 
 capture program drop _dw_mzremote

@@ -6,6 +6,52 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.20.2 (2026-12-29)
+
+A patch with two fixes. The download functions keep a gzip file made of
+several parts; before, they refused such a file although it was whole,
+as they did with the World Population Prospects 2024 files. And
+`dw_map_drive()` no longer holds the session while it waits for a drive
+that does not answer. Nothing changes for a file that passed before, and
+no call changes.
+
+### Fixed
+
+- **`dw_download_raw()` and `dw_download_files()` keep a gzip file of
+  several members** (R, Python, Stata; #620). A gzip file may be several
+  compressed parts, one after the other; the United Nations publishes
+  the World Population Prospects 2024 files that way. The check of a
+  downloaded gzip file compared the bytes it read with the size in the
+  file's last four bytes, which is the size of the last part only. So a
+  complete file of several parts was refused with "the gzip file cannot
+  be read to its end". Such a file now passes when it reads to its end,
+  and a file cut short is still refused, whatever its number of parts:
+  - Python and Stata (Java) read every part and check the checksum and
+    the size each one gives, and stop when the file ends before a part
+    does. The comparison with the last four bytes is gone.
+  - Java's reader takes a file cut in the first bytes of a later part for
+    a whole one. So Stata adds a part with a known text to the end of a
+    copy and checks that this text is the last it reads. The copy is in
+    the temporary folder, which needs room for it while the check runs.
+  - R's `gzfile()` reads a file cut short without complaint, so R keeps
+    the comparison for a file of one part and, for a file of several,
+    checks that the file's last eight bytes are the checksum and the
+    size of the last bytes read.
+  - One limit stays, in the three languages: a file cut exactly where
+    one part ends and the next begins is a whole gzip file, and only the
+    size or the checksum the server gives can show that it is short.
+    Both are checked first, when the server gives them.
+  - Parity case `download_raw` has two more steps (a file of two parts,
+    and the same cut short), with two fixtures. Nothing changes for a
+    file that passed before.
+- **`dw_map_drive()` no longer waits for a drive that does not answer** (R,
+  Python, Stata; #617). A letter that is mapped to a share that cannot be
+  reached, for example off the VPN, could hold the session for the whole
+  network timeout. The check now gives up after 3 seconds, or 15 for a
+  share it has just mapped, and counts the drive as not there. In R, the
+  check has the same name and arguments as the one in the profile template,
+  so a session that loads both behaves the same whichever comes last.
+
 ## v0.20.1 (2026-12-28)
 
 A patch for R's `dw_api_fetch()`. A call that named a ref,

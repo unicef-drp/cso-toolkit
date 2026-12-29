@@ -202,14 +202,17 @@ program define _dwdl_body, rclass
         if "`type'" == "gz" {
             if "`starts'" != "31 139" local problem "what the server sent is not a gzip file"
             else {
-                * The same rule as in R and Python: the bytes read are
-                * counted against the size the file gives in its last four
-                * bytes, so a gzip file of more than one member does not pass.
-                local jn ""
-                capture java: java.io.FileInputStream _dwdf = new java.io.FileInputStream(com.stata.sfi.Macro.getLocal("jtmp")); java.util.zip.GZIPInputStream _dwdg = new java.util.zip.GZIPInputStream(_dwdf); byte[] _dwdb = new byte[1048576]; long _dwdn = 0; int _dwdk; while ((_dwdk = _dwdg.read(_dwdb)) > 0) _dwdn += _dwdk; _dwdg.close(); com.stata.sfi.Macro.setLocal("jn", Long.toString(_dwdn % 4294967296L));
+                * Java reads every member and checks the checksum and the size
+                * each one gives, but it takes a file cut in the first bytes of
+                * a later member for a whole one. So a member with a known text
+                * is added to the end of a copy: it comes back as the last
+                * bytes read only when everything before it is whole (#620).
+                local jend ""
+                tempfile jcopy
+                capture java: java.nio.file.Path _dwdp = java.nio.file.Paths.get(com.stata.sfi.Macro.getLocal("jcopy")); java.nio.file.Files.copy(java.nio.file.Paths.get(com.stata.sfi.Macro.getLocal("jtmp")), _dwdp, java.nio.file.StandardCopyOption.REPLACE_EXISTING); java.util.zip.GZIPOutputStream _dwdo = new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(_dwdp.toFile(), true)); _dwdo.write("cso-toolkit:end".getBytes("ISO-8859-1")); _dwdo.close(); java.io.FileInputStream _dwdf = new java.io.FileInputStream(_dwdp.toFile()); java.util.zip.GZIPInputStream _dwdg = new java.util.zip.GZIPInputStream(_dwdf); byte[] _dwdb = new byte[1048576]; String _dwds = ""; int _dwdk; while ((_dwdk = _dwdg.read(_dwdb)) > 0) { int _dwdt = Math.min(_dwdk, 15); _dwds = _dwds + new String(_dwdb, _dwdk - _dwdt, _dwdt, "ISO-8859-1"); if (_dwds.length() > 15) _dwds = _dwds.substring(_dwds.length() - 15); } _dwdg.close(); com.stata.sfi.Macro.setLocal("jend", _dwds.equals("cso-toolkit:end") ? "1" : "0");
                 capture java: _dwdf.close();
-                mata: st_local("end", _dwdl_isize(st_local("jtmp")))
-                if "`jn'" == "" | "`jn'" != "`end'" local problem "the gzip file cannot be read to its end"
+                capture erase `"`jcopy'"'
+                if "`jend'" != "1" local problem "the gzip file cannot be read to its end"
             }
         }
         else {
@@ -340,7 +343,6 @@ capture mata: mata drop _dwdl_unq()
 capture mata: mata drop _dwdl_downloads()
 capture mata: mata drop _dwdl_record_problem()
 capture mata: mata drop _dwdl_starts()
-capture mata: mata drop _dwdl_isize()
 capture mata: mata drop _dwdl_js()
 capture mata: mata drop _dwdl_jn()
 capture mata: mata drop _dwdl_set()
@@ -588,27 +590,6 @@ string scalar _dwdl_starts(string scalar f)
     c = ascii(b)
     if (cols(c) < 2) return("")
     return(strofreal(c[1]) + " " + strofreal(c[2]))
-}
-
-// The size a gzip file gives for its content in its last four bytes
-// (modulo 2^32), as text; "" when it cannot be read.
-string scalar _dwdl_isize(string scalar f)
-{
-    real scalar fh
-    string scalar b
-    real rowvector c
-    fh = _fopen(f, "r")
-    if (fh < 0) return("")
-    if (_fseek(fh, -4, 1) < 0) {
-        fclose(fh)
-        return("")
-    }
-    b = fread(fh, 4)
-    fclose(fh)
-    if (b == J(0, 0, "")) return("")
-    c = ascii(b)
-    if (cols(c) < 4) return("")
-    return(strofreal(c[1] + 256 * c[2] + 65536 * c[3] + 16777216 * c[4], "%15.0f"))
 }
 
 string scalar _dwdl_js(string scalar s)

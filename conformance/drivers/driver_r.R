@@ -2340,7 +2340,8 @@ cases <- list(
 
 	# The files of fixtures/download, read through file:// addresses: a first
 	# download, the same again, a corrected file without and with replace, a
-	# file cut short, and a reviewer's download into a sandbox.
+	# file cut short, a file of two gzip members and the same cut short, and
+	# a reviewer's download into a sandbox.
 	download_raw = function(id) {
 		d <- file.path(work, id)
 		unlink(d, recursive = TRUE)
@@ -2383,6 +2384,10 @@ cases <- list(
 		add("cut_short", attempt(dw_download_raw(paste0(site, "/cut_short.csv.gz"),
 		                                         "census/2024/cut_short.csv.gz")),
 		    "census/2024/cut_short.csv.gz")
+		for (step in c("members", "members_cut_short")) {
+			to <- paste0("census/2024/two_", step, ".csv.gz")
+			add(step, attempt(dw_download_raw(paste0(site, "/two_", step, ".csv.gz"), to)), to)
+		}
 		files <- data.frame(key = c("population", "codes"),
 		                    url = paste0(site, c("/population_corrected.csv.gz", "/codes.zip")),
 		                    rel_path = c(rel, "census/2024/codes.zip"), stringsAsFactors = FALSE)

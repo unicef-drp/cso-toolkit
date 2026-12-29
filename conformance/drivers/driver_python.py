@@ -2296,6 +2296,9 @@ def download_raw(cid: str) -> None:
         add("corrected", attempt(f"{site}/population_corrected.csv.gz", rel), rel)
         add("cut_short", attempt(f"{site}/cut_short.csv.gz", "census/2024/cut_short.csv.gz"),
             "census/2024/cut_short.csv.gz")
+        for step in ("members", "members_cut_short"):
+            to = f"census/2024/two_{step}.csv.gz"
+            add(step, attempt(f"{site}/two_{step}.csv.gz", to), to)
         files = pd.DataFrame({"key": ["population", "codes"],
                               "url": [f"{site}/population_corrected.csv.gz", f"{site}/codes.zip"],
                               "rel_path": [rel, "census/2024/codes.zip"]})

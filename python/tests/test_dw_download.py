@@ -208,12 +208,39 @@ def test_a_gzip_file_that_was_cut_short_is_refused_wherever_the_cut_is(session):
         with pytest.raises(OSError, match="cannot be read to its end"):
             m.dw_download_raw(URL, REL)
     assert files_under(s.top) == []
-    # A gzip file of two members: the same rule as in R, so it is refused too
-    s.fetch(lambda url, path: (Path(path).write_bytes(whole + whole), {"bytes": None})[1])
-    with pytest.raises(OSError, match="cannot be read to its end"):
-        m.dw_download_raw(URL, REL)
     s.fetch(lambda url, path: (Path(path).write_bytes(whole), {"bytes": None})[1])
     assert one(m.dw_download_raw(URL, REL))["status"] == "new"
+
+
+def test_a_gzip_file_of_several_members_is_saved_and_refused_when_it_is_cut_short(session):
+    s = session("producer")
+
+    def member(n):
+        return gzip.compress("".join(f"{i * 0.37}\n" for i in range(n)).encode("ascii"), mtime=0)
+
+    first, second = member(5000), member(2000)
+    whole = first + second + first
+    # Cut in the last member, in the bytes that close it, and one byte into
+    # the member before it
+    for cut in (1, 5, 9, len(first) // 2, len(first) + 1):
+        s.fetch(lambda url, path, cut=cut: (Path(path).write_bytes(whole[:-cut]), {"bytes": None})[1])
+        with pytest.raises(OSError, match="cannot be read to its end"):
+            m.dw_download_raw(URL, REL)
+    # One bit of the last member's checksum changed
+    damaged = bytearray(whole)
+    damaged[-7] ^= 1
+    s.fetch(lambda url, path: (Path(path).write_bytes(bytes(damaged)), {"bytes": None})[1])
+    with pytest.raises(OSError, match="cannot be read to its end"):
+        m.dw_download_raw(URL, REL)
+    assert files_under(s.top) == []
+    # The whole file, and one that ends with an empty member
+    s.fetch(lambda url, path: (Path(path).write_bytes(whole), {"bytes": None})[1])
+    got = one(m.dw_download_raw(URL, REL))
+    assert got["status"] == "new" and got["bytes"] == len(whole)
+    with gzip.open(s.raw / REL, "rt") as f:
+        assert sum(1 for _ in f) == 12000
+    s.fetch(lambda url, path: (Path(path).write_bytes(whole + gzip.compress(b"", mtime=0)), {"bytes": None})[1])
+    assert one(m.dw_download_raw(URL, REL, replace=True))["status"] == "replaced"
 
 
 def test_a_local_address_is_downloaded_as_a_web_address_is_with_its_size_and_date(session, tmp_path):
