@@ -202,14 +202,17 @@ program define _dwdl_body, rclass
         if "`type'" == "gz" {
             if "`starts'" != "31 139" local problem "what the server sent is not a gzip file"
             else {
-                * Java reads every member of the file, checks the checksum
-                * and the size each one gives for its content, and stops
-                * when the file ends before a member does. So a file of
-                * several members passes, and a file cut short does not.
-                local jn ""
-                capture java: java.io.FileInputStream _dwdf = new java.io.FileInputStream(com.stata.sfi.Macro.getLocal("jtmp")); java.util.zip.GZIPInputStream _dwdg = new java.util.zip.GZIPInputStream(_dwdf); byte[] _dwdb = new byte[1048576]; long _dwdn = 0; int _dwdk; while ((_dwdk = _dwdg.read(_dwdb)) > 0) _dwdn += _dwdk; _dwdg.close(); com.stata.sfi.Macro.setLocal("jn", Long.toString(_dwdn % 4294967296L));
+                * Java reads every member and checks the checksum and the size
+                * each one gives, but it takes a file cut in the first bytes of
+                * a later member for a whole one. So a member with a known text
+                * is added to the end of a copy: it comes back as the last
+                * bytes read only when everything before it is whole (#620).
+                local jend ""
+                tempfile jcopy
+                capture java: java.nio.file.Path _dwdp = java.nio.file.Paths.get(com.stata.sfi.Macro.getLocal("jcopy")); java.nio.file.Files.copy(java.nio.file.Paths.get(com.stata.sfi.Macro.getLocal("jtmp")), _dwdp, java.nio.file.StandardCopyOption.REPLACE_EXISTING); java.util.zip.GZIPOutputStream _dwdo = new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(_dwdp.toFile(), true)); _dwdo.write("cso-toolkit:end".getBytes("ISO-8859-1")); _dwdo.close(); java.io.FileInputStream _dwdf = new java.io.FileInputStream(_dwdp.toFile()); java.util.zip.GZIPInputStream _dwdg = new java.util.zip.GZIPInputStream(_dwdf); byte[] _dwdb = new byte[1048576]; String _dwds = ""; int _dwdk; while ((_dwdk = _dwdg.read(_dwdb)) > 0) { int _dwdt = Math.min(_dwdk, 15); _dwds = _dwds + new String(_dwdb, _dwdk - _dwdt, _dwdt, "ISO-8859-1"); if (_dwds.length() > 15) _dwds = _dwds.substring(_dwds.length() - 15); } _dwdg.close(); com.stata.sfi.Macro.setLocal("jend", _dwds.equals("cso-toolkit:end") ? "1" : "0");
                 capture java: _dwdf.close();
-                if "`jn'" == "" local problem "the gzip file cannot be read to its end"
+                capture erase `"`jcopy'"'
+                if "`jend'" != "1" local problem "the gzip file cannot be read to its end"
             }
         }
         else {

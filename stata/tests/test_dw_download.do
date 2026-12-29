@@ -65,6 +65,21 @@ foreach f in population.csv.gz population_corrected.csv.gz cut_short.csv.gz two_
     _fixture "download/`f'"
     copy "`r(path)'" "`S'/`f'"
 }
+* Two parts, cut in the first bytes of the second (which starts at byte 105): Java's reader alone takes these for whole files.
+capture mata: mata drop _tdl_head()
+mata:
+void _tdl_head(string scalar a, real scalar n, string scalar out)
+{
+    // out = the first n bytes of a.
+    real scalar fh
+    string scalar x
+    fh = fopen(a, "r"); x = fread(fh, n); fclose(fh)
+    if (fileexists(out)) unlink(out)
+    fh = fopen(out, "w"); fwrite(fh, x); fclose(fh)
+}
+end
+mata: _tdl_head("`S'/two_members.csv.gz", 109, "`S'/cut_header.csv.gz")
+mata: _tdl_head("`S'/two_members.csv.gz", 118, "`S'/cut_start.csv.gz")
 _put "`S'/page.csv.gz" "<html><body>Sign in to continue</body></html>"
 _put "`S'/text.zip" "not a zip file"
 clear
@@ -573,6 +588,18 @@ assert "`r(status)'" == "new" & r(bytes) == 209 & "`r(sha256)'" == "`sha_m'"
 quietly _dw_sha256 using "`SB'/raw/src/2024/two_members.csv.gz"
 assert lower("`r(sha256)'") == "`sha_m'"
 confirm file "`SB'/raw/src/2024/two_members.csv.gz.provenance.json"
+
+*------------------------------------------------------------------
+* ERR-14. a gzip file cut in the first bytes of its second member is refused (459), as in R and Python
+* REG-620
+*------------------------------------------------------------------
+foreach f in cut_header cut_start {
+    _run "`lf'" dw_download_raw "`site'/`f'.csv.gz", to("src/2024/`f'.csv.gz")
+    assert r(rc) == 459
+    _log_has "`lf'" "`f'.csv.gz: the gzip file cannot be read to its end"
+    assert r(found) == "1"
+    _absent "`SB'/raw/src/2024/`f'.csv.gz"
+}
 
 foreach g of local GL {
     global `g' ""
