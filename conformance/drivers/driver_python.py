@@ -547,10 +547,19 @@ def stage_lifecycle(cid: str) -> None:
         time.sleep(1.1)
         put(teams, ["id,value", "AFG,9"])
         put(z, ["id,value", "AFG,9"])
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            m.dw_stage(str(sbp))
-        w = next((str(x.message) for x in caught), None)
+
+        def warned():
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                m.dw_stage(str(sbp))
+            return next((str(x.message) for x in caught), None)
+
+        w = warned()
+        # A sidecar from before v0.21.0, with the altered source's own time.
+        old = json.loads(scp.read_text(encoding="utf-8"))
+        old["mtime"] = time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime((z / rel).stat().st_mtime // 1))
+        scp.write_text(json.dumps(old, indent=2), encoding="utf-8")
+        w_old = warned()
         rel2 = Path("nt") / "other.csv"
         put(teams, ["id", "A"], rel2)
         put(z, ["id", "B"], rel2)
@@ -565,11 +574,12 @@ def stage_lifecycle(cid: str) -> None:
             "sidecar_keys": sorted(sc), "sidecar_type": sc.get("type"),
             "source_root": sc.get("source_root"),
             "sidecar_sha_matches": sc_sha_ok,
-            "mtime_format_ok": bool(re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$",
+            "mtime_format_ok": bool(re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$",
                                              sc.get("mtime") or "")),
             "second_call_copied": second_copied,
             "drift_stops": e_drift is not None and "SANDBOX DRIFT" in str(e_drift),
             "overwrite_restores": restored,
+            "old_mtime_accepted": w_old is None,
             "upstream_warns": w is not None and "UPSTREAM CHANGED" in w,
             "upstream_recopied": sha(sbp) == sha(teams / rel),
             "mirrors_disagree_stops": e_mirror is not None
@@ -768,6 +778,30 @@ def use_whitespace_cell(cid: str) -> None:
               "n_missing": [bool(v) for v in x["n"].isna()], "rows": len(x)}, cid)
 
 
+def use_na_spellings(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("na_spellings.csv")).sort_values("id")
+    out_json({"s_missing": [bool(v) for v in x["s"].isna()], "s_kept": " ".join(x["s"].dropna()),
+              "numeric": [bool(pd.api.types.is_numeric_dtype(x[c])) for c in ("none", "null", "slash")],
+              "rows": len(x)}, cid)
+
+
+def use_excel_missing(cid: str) -> None:
+    plain()
+    out = {}
+    for ext in ("xlsx", "xlsm"):
+        x = m.dw_use(fx(f"excel_missing.{ext}")).sort_values("id")
+        out[ext] = {"s_missing": [bool(v) for v in x["s"].isna()],
+                    "n_numeric": bool(pd.api.types.is_numeric_dtype(x["n"])),
+                    "n_missing": [bool(v) for v in x["n"].isna()],
+                    "none_numeric": bool(pd.api.types.is_numeric_dtype(x["none"])),
+                    "none_missing": int(x["none"].isna().sum()),
+                    "null_kept": " ".join(x["null"].dropna()),
+                    "d_missing": [bool(v) for v in x["d"].isna()],
+                    "d_first": x["d"].iloc[0].strftime("%Y-%m-%d")}
+    out_json(out, cid)
+
+
 def compare_fold_spaces(cid: str) -> None:
     plain()
     ref = pd.DataFrame({"k": list("ABCDEFG"), "v": ["x", "x", "", "", "", "", "x"]})
@@ -845,6 +879,61 @@ def merge_cardinality(cid: str) -> None:
               and col(from_path, "v") == col(r, "v"),
               "bad_how_refused": _refused(lambda: m.dw_merge(x, y, by=["REF_AREA"],
                                                              how="2:2"))["refused"]}, cid)
+
+
+def merge_shared_column(cid: str) -> None:
+    plain()
+    x = pd.DataFrame({"REF_AREA": ["AAA", "BBB"], "v": [1, 2]})
+    y = pd.DataFrame({"REF_AREA": ["AAA", "CCC"], "v": [10, 30], "name": ["a", "c"]})
+    r = m.dw_merge(x, y, by=["REF_AREA"], how="1:1")
+    out_json({"columns": list(r.columns), "v_x": r["v_x"].tolist(),
+              "v_y": [None if pd.isna(v) else v for v in r["v_y"]]}, cid)
+
+
+def compare_default_tolerance(cid: str) -> None:
+    plain()
+    ref = pd.DataFrame({"k": ["a", "b", "c"], "v": [1.0, 1.0, 1.0]})
+    cur = pd.DataFrame({"k": ["a", "b", "c"], "v": [1.0, 1.000005, 1.00002]})
+    r = m.dw_compare(cur, ref, by=["k"], numeric_value_cols=["v"])
+    out_json({"changed": int(r["summary"].iloc[0]["changed"]), "changed_keys": sorted(r["changed"]["k"])}, cid)
+
+
+def save_replace_producer(cid: str) -> None:
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    state.configure(dw_mode="producer", teamsFolder=str(d), teamsFolderCanonical=str(d))
+    p = d / "x.csv"
+
+    def put(a: int, **kw):
+        try:
+            m.dw_save(pd.DataFrame({"a": [a]}), path=str(p), **kw)
+        except Exception as e:  # noqa: BLE001
+            return e
+        return None
+
+    def at() -> int:
+        return int(pd.read_csv(p)["a"][0])
+
+    try:
+        put(1)
+        e = put(2, overwrite=True)
+        kept = at() == 1
+        force_only = put(3, overwrite=False, force=True)
+        put(4, overwrite=True, force=True)
+        replaced = at() == 4
+        plain()
+        put(5, overwrite=True)
+        no_mode = at() == 5
+        state.configure(dw_mode="reviewer", teamsFolder=str(d), teamsWrkData=str(d), teamsFolderCanonical=None)
+        put(6)
+        out_json({"overwrite_alone_stops": e is not None, "envelope": e is not None and is_envelope(e),
+                  "names_force": "force" in str(e), "file_kept": kept, "force_replaces": replaced,
+                  "force_without_overwrite_stops": force_only is not None,
+                  "no_mode_overwrite_replaces": no_mode, "reviewer_replaces": at() == 6}, cid)
+    finally:
+        state.configure(teamsFolder=None, teamsWrkData=None)
+        plain()
 
 
 def aggregate_v1(cid: str) -> None:
@@ -976,7 +1065,7 @@ def publish_dry_run(cid: str) -> None:
               "idempotent": r["idempotent"], "payload_names": list(b),
               "path_echoed": b["path"] == str(p), "indicator": b["indicator"], "vintage": b["vintage"],
               "sector": b["sector"], "endpoint": b["endpoint"], "sha256": b["sha256"], "bytes": b["bytes"],
-              "built_at_utc": bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+0000", b["built_at"])),
+              "built_at_utc": bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", b["built_at"])),
               "toolkit_is_version": b["toolkit"] == m.dw_toolkit_version(),
               "refusals": checks}, cid)
 
@@ -1226,7 +1315,7 @@ def collab_project_file(cid: str) -> None:
             "project_file_cr_bytes": raw.count(b"\r"),
             "sidecar_keys": sorted(prov), "sidecar_sha256": prov.get("sha256"),
             "baseline_collaboration": bl.get("collaboration"), "baseline_by": bl.get("by"),
-            "baseline_at_ok": bool(re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$",
+            "baseline_at_ok": bool(re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$",
                                             bl.get("at") or "")),
             "bad_model_refused": bad_model["refused"], "bad_model_envelope": bad_model["envelope"],
             "no_root_refused": no_root["refused"], "no_root_envelope": no_root["envelope"],
@@ -2440,6 +2529,9 @@ CASES = {
     "api_cached_read": api_cached_read,
     "isid_keys": isid_keys,
     "merge_cardinality": merge_cardinality,
+    "merge_shared_column": merge_shared_column,
+    "compare_default_tolerance": compare_default_tolerance,
+    "save_replace_producer": save_replace_producer,
     "aggregate_v1": aggregate_v1,
     "time_window_latest": time_window_latest,
     "time_window_by": time_window_by,
@@ -2491,6 +2583,8 @@ CASES = {
     "save_line_endings": save_line_endings,
     "use_blank_text_cell": use_blank_text_cell,
     "use_whitespace_cell": use_whitespace_cell,
+    "use_na_spellings": use_na_spellings,
+    "use_excel_missing": use_excel_missing,
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,

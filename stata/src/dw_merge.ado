@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_merge -- a left join that checks the keys' cardinality.
@@ -16,8 +16,9 @@
 *     warns and still joins; -merge- stops;
 *   - no _merge variable is left behind.
 * The using file is read with dw_use (any format it reads) unless it is a
-* .dta. A variable in both files that is not a key keeps the value in
-* memory (-joinby-'s rule; R adds .x/.y suffixes and Python _x/_y).
+* .dta. A variable in both files that is not a key comes back twice, as
+* <name>_x (the data in memory) and <name>_y (the using file), as in R and
+* Python; until v0.21.0 only the value in memory was kept (#614).
 *
 * Returns r(warnings) ("left", "right", both or empty), r(how), r(N).
 
@@ -66,6 +67,25 @@ program define   dw_merge, rclass
         noi di as error "{phang}  Fix: check the keys, or rename them in one of the files to match.{p_end}"
         error 111
     }
+    * The variables in both files that are not keys: _x and _y.
+    quietly describe, varlist
+    local rightvars "`r(varlist)'"
+    local both : list leftvars & rightvars
+    local both : list both - by
+    local taken : list leftvars | rightvars
+    foreach v of local both {
+        foreach s in x y {
+            local new "`v'_`s'"
+            local clash : list new in taken
+            if ustrlen("`new'") > 32 | `clash' {
+                noi di as error "{phang}[cso_toolkit.dw_merge] The variable `v' is in both files, and it cannot become `new'.{p_end}"
+                noi di as error "{phang}  Why: `=cond(`clash', "a variable `new' is already there", "a name holds at most 32 characters")'.{p_end}"
+                noi di as error "{phang}  Fix: rename or drop `v' in one of the files first.{p_end}"
+                error 110
+            }
+        }
+        rename `v' `v'_y
+    }
     quietly gen long `rorder' = _n
     quietly bysort `by': gen long `g' = _N
     quietly count if `g' > 1
@@ -73,6 +93,10 @@ program define   dw_merge, rclass
     drop `g'
     quietly save `"`right'"'
     restore
+    foreach v of local both {
+        rename `v' `v'_x
+        local leftvars : subinstr local leftvars "`v'" "`v'_x", word
+    }
 
     local warnings ""
     local x_exp = inlist("`how'", "m:1", "m:m")

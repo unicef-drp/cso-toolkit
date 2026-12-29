@@ -40,7 +40,7 @@ program define   _dw_warn
     quietly dw_toolkit_version
     local toolkit_version "`r(version)'"
     capture quietly _dw_utc
-    local at = subinstr("`r(now)'", "+0000", "Z", 1)
+    local at "`r(now)'"
     foreach k in sha256 fetched_at fetched_by fetched_with {
         local `k' ""
     }

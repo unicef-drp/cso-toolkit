@@ -53,7 +53,7 @@ dw_save(df, name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
   written (primary, Teams mirror, Z: mirror); the helper refuses if any
   of them already exists. In producer mode, replacing an existing
   deposit with `overwrite = TRUE` also asks for confirmation: a `[y/N]`
-  prompt, or `force = TRUE` when the session is not interactive (R only).
+  prompt, or `force = TRUE` when the session is not interactive (the same in Python and Stata).
 
 **Mirror behaviour.** v0.4.0 replaces the v0.3.0 `mirror_to_z` argument
 with automatic, paired mirroring. Each successful primary write:
@@ -183,7 +183,7 @@ When `cols_lenient = TRUE`, `dw_use` introspects the file schema cheaply
 - **parquet** → `arrow::open_dataset(path)$schema$names`
 - **csv / tsv / txt** → `data.table::fread(path, nrows = 0)` header read
 - **dta** → `haven::read_dta(path, n_max = 0)` header read
-- **xlsx** → `readxl::read_xlsx(path, n_max = 0)` header read
+- **xlsx / xlsm** → `readxl::read_xlsx(path, n_max = 0)` header read
 
 If schema introspection fails (corrupt header etc.) it emits a warning and
 passes `cols` through unchanged.

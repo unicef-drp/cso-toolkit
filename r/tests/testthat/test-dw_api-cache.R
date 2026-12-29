@@ -81,7 +81,7 @@ test_that("dw_api_fetch's provenance holds metadata=, refresh_flag, and the ext=
   expect_identical(meta$api, "csv")
   expect_identical(meta$fetch_key, "k")
   expect_false(isTRUE(meta$refresh_flag))
-  expect_match(meta$fetched_at, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+0000$")
+  expect_match(meta$fetched_at, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")
 })
 
 test_that("dw_api_fetch forwards takeover to dw_save", {

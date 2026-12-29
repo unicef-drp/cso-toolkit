@@ -421,7 +421,7 @@ dw_api_fetch <- function(api,
 		list(
 			api           = api,
 			fetch_key     = fetch_key,
-			fetched_at    = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z", tz = "UTC"),
+			fetched_at    = .dw_now_iso(),
 			elapsed_secs  = elapsed,
 			refresh_flag  = isTRUE(overwrite),
 			# Credentials passed to the fetcher (token, headers, api_key, ...)
@@ -1036,8 +1036,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 # # Inventory all cached fetches:
 # dw_api_inventory()
 # # api  fetch_key                                       ext  size   mtime               fetched_at
-# # wb   wb_learning_poverty_primary                     csv  142136 2026-05-23 16:42    2026-05-23T16:42:31+0000
-# # sdmx_codelist  sdmx_codelist_UNICEF_CL_RESIDENCE_1_0 csv  528    2026-05-23 16:43    2026-05-23T16:43:02+0000
+# # wb   wb_learning_poverty_primary                     csv  142136 2026-05-23 16:42    2026-05-23T16:42:31Z
+# # sdmx_codelist  sdmx_codelist_UNICEF_CL_RESIDENCE_1_0 csv  528    2026-05-23 16:43    2026-05-23T16:43:02Z
 # # ...
 #
 # # A producer replaces a cache (Database Manager):

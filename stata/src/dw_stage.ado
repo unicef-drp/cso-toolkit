@@ -176,8 +176,6 @@ program define   dw_stage, rclass
         local mtime "`r(mtime)'"
         quietly _dw_utc
         local now "`r(now)'"
-        * R and Python write staged_at with a Z.
-        if substr("`now'", -5, .) == "+0000" local now = substr("`now'", 1, length("`now'") - 5) + "Z"
         quietly dw_toolkit_version
         local ver "`r(version)'"
         local jsrc = subinstr(subinstr(`"`src'"', "\", "\\", .), `"""', `"\""', .)
@@ -242,7 +240,12 @@ program define   dw_stage, rclass
         local ssize = r(size)
         quietly _dw_files mtime `"`src'"'
         local smt "`r(mtime)'"
-        if "`ssize'" != "`sc_size'" | "`smt'" != "`sc_mtime'" {
+        * Compared as times: a sidecar written before v0.21.0 has the mtime in
+        * local time with its offset.
+        _dw_iso_ms "`smt'"
+        local smt_ms = r(ms)
+        _dw_iso_ms "`sc_mtime'"
+        if "`ssize'" != "`sc_size'" | ("`smt'" != "`sc_mtime'" & (`smt_ms' != r(ms) | missing(`smt_ms'))) {
             quietly _dw_sha256 using `"`src'"'
             if "`r(sha256)'" != "`sc_sha'" {
                 local upstream 1

@@ -310,7 +310,7 @@ global DW_UTC_BIAS ""
 global DW_UTC_HOUR ""
 _dw_utc
 local now "`r(now)'"
-assert ustrregexm("`now'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+assert ustrregexm("`now'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 assert inlist("`r(method)'", "reg", "date", "powershell")
 local u = clock(substr("`now'", 1, 10) + " " + substr("`now'", 12, 8), "YMDhms")
 local l = clock("`c(current_date)' `c(current_time)'", "DMYhms")
@@ -350,7 +350,7 @@ if c(os) == "Windows" {
     global DW_TEST_TZ "UTC"
     _dw_utc
     assert "`r(method)'" == "powershell"
-    assert ustrregexm("`r(now)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+    assert ustrregexm("`r(now)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
     assert abs(clock(substr("`r(now)'", 1, 10) + " " + substr("`r(now)'", 12, 8), "YMDhms") - `u') < 600000
     global DW_TEST_TZ ""
 }

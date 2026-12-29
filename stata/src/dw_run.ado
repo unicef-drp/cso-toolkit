@@ -2676,7 +2676,7 @@ void _dwrun_folder()
     if (user == "") user = "unknown"
     started = st_local("started")
     if (started == "") {
-        // No UTC clock: the local time, without +0000, so run.json does not
+        // No UTC clock: the local time, without a Z, so run.json does not
         // say it is UTC (#581). The folder's name keeps its form.
         started = strofreal(clock(st_global("c(current_date)") + " " + st_global("c(current_time)"), "DMYhms"), "%tcCCYY-NN-DD!THH:MM:SS")
         st_local("started", started)
@@ -3179,12 +3179,12 @@ void _dwrun_records(real scalar finished)
     _dwrun_mirror(rec, dir, st_local("mode") == "producer", folders, v)
 }
 
-// A time for run.json: UTC (from _dw_utc, ending +0000) ends in Z; the
+// A time for run.json: UTC (from _dw_utc) ends in Z; the
 // local time of the fallback has no zone, as ISO 8601 writes a local time
 // (#581).
 string scalar _dwrun_iso(string scalar t)
 {
-    return(substr(t, 1, 19) + (substr(t, 20, 5) == "+0000" ? "Z" : ""))
+    return(substr(t, 1, 19) + (substr(t, 20, 1) == "Z" ? "Z" : ""))
 }
 
 // A finished run: its run.json parses, with the time it finished. One cut

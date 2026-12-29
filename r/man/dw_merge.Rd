@@ -39,8 +39,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 }
 \value{
 The joined data frame. A column in both sides that is not a key
-gets dplyr's \code{.x} / \code{.y} suffixes; Python's \code{dw_merge()} gives \code{_x} /
-\code{_y} (a recorded divergence, docs/qa-audit-2026-12-05/decisions.md).
+comes back twice, with the suffixes \verb{_x} (from \code{x}) and \verb{_y} (from
+\code{using}), as in Python and Stata; before v0.21.0 they were dplyr's \code{.x}
+and \code{.y}. Pass \code{suffix} to choose others.
 }
 \description{
 Thin wrapper around `dplyr::left_join` that warns when the actual

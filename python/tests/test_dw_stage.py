@@ -8,9 +8,11 @@ or Z: mount is touched.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import os
+import re
 import time
 import warnings
 from pathlib import Path
@@ -184,14 +186,27 @@ def test_sidecar_of_another_type_is_refused(fx):
     _assert_envelope(err.value)
 
 
-def test_mtime_matches_rs_format(fx):
-    # R writes format(file.mtime(p), "%Y-%m-%dT%H:%M:%S%z"): local time,
-    # whole seconds, +HHMM offset with no colon.
+def test_times_are_utc_and_end_in_z(fx):
     m.dw_stage(str(fx["sandbox"]))
     sc = json.loads(fx["sidecar"].read_text(encoding="utf-8"))
-    assert len(sc["mtime"]) == 24
-    assert sc["mtime"][19] in "+-" and ":" not in sc["mtime"][19:]
-    assert sc["staged_at"].endswith("Z")
+    for k in ("mtime", "staged_at"):
+        assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", sc[k]), k
+
+
+@pytest.mark.parametrize("hours", [0, 2, -5])
+def test_a_sidecar_with_a_local_mtime_is_not_rehashed(fx, monkeypatch, hours):
+    # Before v0.21.0 the mtime was local time with its offset (#614).
+    m.dw_stage(str(fx["sandbox"]))
+    from cso_toolkit import dw_io
+    sc = json.loads(fx["sidecar"].read_text(encoding="utf-8"))
+    at = dt.datetime.strptime(sc["mtime"], "%Y-%m-%dT%H:%M:%S%z")
+    sc["mtime"] = at.astimezone(dt.timezone(dt.timedelta(hours=hours))).strftime("%Y-%m-%dT%H:%M:%S%z")
+    fx["sidecar"].write_text(json.dumps(sc), encoding="utf-8")
+    calls = []
+    real = dw_io._sha256_file
+    monkeypatch.setattr(dw_io, "_sha256_file", lambda p: (calls.append(_normalize(p)), real(p))[1])
+    m.dw_stage(str(fx["sandbox"]))
+    assert calls == [_normalize(fx["sandbox"])]
 
 
 def test_unchanged_source_is_not_rehashed(fx, monkeypatch):

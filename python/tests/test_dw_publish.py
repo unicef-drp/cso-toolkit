@@ -37,7 +37,7 @@ def test_a_dry_run_returns_the_payload_and_submits_nothing(artifact, capsys):
     assert (b["indicator"], b["vintage"], b["sector"], b["endpoint"]) == ("IND_X", "2026-01", "ws", "helix")
     assert b["sha256"] == hashlib.sha256(b"a,b\n1,2\n").hexdigest()
     assert b["bytes"] == 8
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+0000", b["built_at"])
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", b["built_at"])
     assert b["toolkit"] == dw_toolkit_version()
     assert "DRY RUN" in capsys.readouterr().out
 

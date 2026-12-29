@@ -40,7 +40,7 @@ The following fields appear in every sidecar. The table gives the JSON key, its 
 |---|---|---|---|
 | `path` | string | Absolute path of the primary file the sidecar describes. | R / Py / Stata |
 | `format` | string | In R/Python, the dispatch format of the primary file (`"csv"`, `"parquet"`, `"dta"`, …). In Stata, a literal schema-version tag `"dw_save.provenance/1"`. | R / Py / Stata (different meaning — see below) |
-| `written_at` | string | Write timestamp: ISO-8601 UTC, `YYYY-MM-DDTHH:MM:SS+0000`. Stata reads the UTC offset from the operating system through `shell` (#334); when `shell` cannot run, it writes its local `c(current_date) c(current_time)`, e.g. `28 Jun 2026 14:03:51`, which the concurrent-write guard cannot compare. | R / Py / Stata |
+| `written_at` | string | Write timestamp: ISO-8601 UTC, `YYYY-MM-DDTHH:MM:SSZ`, as every time in a record since v0.21.0; older records end in `+0000`, and both are read. Stata reads the UTC offset from the operating system through `shell` (#334); when `shell` cannot run, it writes its local `c(current_date) c(current_time)`, e.g. `28 Jun 2026 14:03:51`, which the concurrent-write guard cannot compare. | R / Py / Stata |
 | `user` | string | Who wrote the file: `CSO_USER_ID`, which the profile sets from `dw_user_id`; without one, the login (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating system's user). | R / Py / Stata |
 | `dw_mode` | string | The session mode at write time (`"producer"`, `"reviewer"`, or unset). A session property, never a per-call argument — see the roles and mode-contract chapter. | R / Py / Stata |
 | `written_with` | object | What wrote the file: `language` (`"R"`, `"Python"` or `"Stata"`), its `version`, and `toolkit`, the toolkit's version. A sidecar written before v0.21.0 has none. | R / Py / Stata |
@@ -117,7 +117,7 @@ produces a sidecar of this shape:
 {
   "path": "C:/Users/.../teamsWrkData/ed/dw_ed_edu.csv",
   "format": "csv",
-  "written_at": "2026-06-28T14:03:51+0000",
+  "written_at": "2026-06-28T14:03:51Z",
   "user": "jdoe",
   "dw_mode": "producer",
   "written_with": {"language": "R", "version": "4.6.1", "toolkit": "0.21.0"},
@@ -167,7 +167,7 @@ An API-cache write made with `overwrite = TRUE` over a cache fetched by another 
 ```json
 "baseline": {
   "collaboration": "multi-producer",
-  "at": "2026-11-20T10:02:17+0000",
+  "at": "2026-11-20T10:02:17Z",
   "by": "jdoe"
 }
 ```
@@ -188,7 +188,7 @@ Stata emits a sidecar built to interoperate with the R and Python siblings — t
 {
   "format": "dw_save.provenance/1",
   "path": "C:\\Users\\...\\teamsWrkData\\ed\\dw_ed_edu.dta",
-  "written_at": "2026-06-28T14:03:51+0000",
+  "written_at": "2026-06-28T14:03:51Z",
   "user": "jdoe",
   "dw_mode": "producer",
   "written_with": {"language": "Stata", "version": "17", "toolkit": "0.21.0"},
@@ -215,7 +215,7 @@ A Stata sidecar records the file's `sha256` — a hash of the file's *bytes* —
 
 The other differences are smaller but worth cataloguing:
 
-- **`written_at` format.** R/Python emit ISO-8601 UTC (`2026-06-28T14:03:51+0000`). Stata emits the same when `shell` can run (#334); when it cannot, its local human-readable clock (`28 Jun 2026 14:03:51`). A parser that wants a single timestamp type must normalise.
+- **`written_at` format.** R/Python emit ISO-8601 UTC (`2026-06-28T14:03:51Z`). Stata emits the same when `shell` can run (#334); when it cannot, its local human-readable clock (`28 Jun 2026 14:03:51`). A parser that wants a single timestamp type must normalise.
 - **The uniqueness columns.** All three write `isid`, an array of column names. Stata also writes `idvars`, the `idvars()` string as passed (it wrote only `idvars` before step 4, decision 8).
 - **`format` field meaning.** In R/Python `format` is the file's dispatch format (`"csv"`, `"parquet"`, …). In Stata `format` is a literal schema-version tag, `"dw_save.provenance/1"`. The same key carries different semantics — do not assume `format` tells you the file type across all three languages.
 - **`schema.columns`.** Present in R/Python, absent in Stata (which records only `rows` and `cols`).

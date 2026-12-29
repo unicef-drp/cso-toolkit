@@ -32,8 +32,10 @@ Python's {bf:dw_merge()} do. It differs from Stata's {help merge}:{p_end}
 
 {pstd}
 {it:file} is read with {help dw_use} (any format it reads) unless it is a
-.dta. A variable in both that is not a key keeps the value in memory; R adds
-.x/.y suffixes and Python _x/_y.{p_end}
+.dta. A variable in both that is not a key comes back twice, as in R and
+Python: {it:name}{cmd:_x} has the value in memory and {it:name}{cmd:_y} the
+value of {it:file}. Before v0.21.0 only the value in memory was kept; to keep
+only that one, drop the variable from {it:file} first.{p_end}
 
 {marker options}{...}
 {title:Options}

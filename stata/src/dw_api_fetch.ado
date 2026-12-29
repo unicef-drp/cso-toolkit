@@ -201,7 +201,7 @@ program define   dw_api_fetch, rclass
     if `"`metadata'"' != "" local meta `"`meta'; `metadata'"'
     local dir = substr(`"`cache_path'"', 1, strrpos(`"`cache_path'"', "/") - 1)
     quietly _dw_files mkdir `"`dir'"'
-    local ow = cond(`replacing', "overwrite", "")
+    local ow = cond(`replacing', "overwrite force", "")
     quietly dw_save, filename("`fetchkey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
         metadata(`"`meta'"') `ow' `takeover'
     local n_before = 0$DW_WARN_N

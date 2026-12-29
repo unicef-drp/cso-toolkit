@@ -103,7 +103,7 @@
       "stata": "Yes; writes `.dta`, `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)"
     },
     "dw_use": {
-      "stata": "Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
+      "stata": "Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.xlsx` and `.xlsm`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
     },
     "dw_profile_diff": {
       "label": "`dw_profile_diff` / `dw_compare(diagnose = TRUE)`",

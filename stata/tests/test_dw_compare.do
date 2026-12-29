@@ -55,7 +55,7 @@ replace s = "a6" in 5
 replace w = 7 in 5
 quietly save "`d'/cur.dta"
 
-* DET-01. counts and returns, with the default tolerance (1e-8)
+* DET-01. counts and returns, with the default tolerance (1e-5)
 _run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
 assert r(rc) == 0
 dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)

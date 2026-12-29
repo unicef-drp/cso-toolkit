@@ -13,12 +13,11 @@ before any file is read.
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Union
 
 from . import _state
 from .dw_io import _TOOLKIT_VERSION
-from .dw_project import _current_user, _sha256_file
+from .dw_project import _current_user, _now_iso, _sha256_file
 
 __all__ = ["dw_publish"]
 
@@ -145,7 +144,7 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
         "endpoint": endpoint,
         "sha256": _sha256_file(path),
         "bytes": os.path.getsize(path),
-        "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000"),
+        "built_at": _now_iso(),
         "built_by": user or None,
         "toolkit": _TOOLKIT_VERSION,
     }

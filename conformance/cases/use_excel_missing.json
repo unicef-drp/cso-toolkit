@@ -1,0 +1,84 @@
+{
+  "id": "use_excel_missing",
+  "title": "dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else",
+  "surface": [
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "excel_missing.xlsx",
+    "excel_missing.xlsm"
+  ],
+  "expect": {
+    "xlsx": {
+      "s_missing": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "n_numeric": true,
+      "n_missing": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "none_numeric": false,
+      "none_missing": 0,
+      "null_kept": "a b NULL nan N/A c",
+      "d_missing": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "d_first": "2020-01-02"
+    },
+    "xlsm": {
+      "s_missing": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "n_numeric": true,
+      "n_missing": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "none_numeric": false,
+      "none_missing": 0,
+      "null_kept": "a b NULL nan N/A c",
+      "d_missing": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "d_first": "2020-01-02"
+    }
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The two workbooks hold the same sheet; the .xlsm says it may hold macros (it has none). Rows 2 to 5 of the text column s, the number column n and the date column d hold nothing, NA, three spaces and a no-break space: all missing, and n and d keep their type. The column none has numbers and a cell None, and null has text with NULL, nan and N/A: all text. Until v0.21.0 R and Stata read NA as text, Python read the spaces as text and None, NULL, nan and N/A as missing, and none of them read .xlsm (#605, #358).",
+  "gaps": {},
+  "divergences": {}
+}

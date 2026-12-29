@@ -69,9 +69,59 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   sandbox. To download a file again there, delete the sandbox copy first.
 - In Stata, `dw_pop` without a cache stops with error 459 in a reviewer
   session and 198 in a producer session; before, with 601.
+- **`dw_use()` has one rule for a missing cell** (R, Python and Stata;
+  #605), in text files and now in Excel files: a blank cell, an empty
+  quoted field, a cell of whitespace only and a cell that is exactly `NA`
+  are missing. Nothing else is. What changes:
+
+  | Language | File | Before | Now |
+  |---|---|---|---|
+  | Python | text and Excel | `None`, `NULL`, `nan`, `N/A` and a dozen more read as missing | text; a column of numbers with such a cell is a column of text |
+  | Python | Excel | a cell of spaces read as text | missing |
+  | R and Stata | Excel | a cell `NA` read as text | missing |
+  | R and Stata | Excel | a no-break space read as text (Stata: any whitespace) | missing |
+
+  - **Migration, Python.** For the old list, pass `keep_default_na=True`;
+    for spellings of your own, `na_values=[...]`.
+  - **Migration, R.** To keep `NA` in an Excel file as text, for example as
+    Namibia's two-letter country code, pass `na = ""`. In a text file it was
+    already missing.
+  - In Excel files, a column of numbers or dates with an `NA` cell is now a
+    column of numbers or dates in R and Stata; it was text.
+  - R's `fread()` still reads `NaN` and Excel's error values, such as
+    `#N/A`, as a missing number when the rest of the column is numbers;
+    Python and Stata read that column as text.
+- **Four rules that differed between the languages are now one** (#614):
+  - **Replacing a producer's deposit needs `force`** (Python and Stata; R
+    already asked). In producer mode `overwrite` alone asks at the prompt,
+    and in a script it stops: Python raises `FileExistsError`, Stata error
+    602. A reviewer's sandbox files are not affected.
+    **Migration:** in producer scripts that re-deposit, write
+    `overwrite=True, force=True` (Stata: `overwrite force`).
+  - **`dw_merge()` names a shared column `_x` and `_y`** (R and Stata;
+    Python already did). A column in both inputs that is not a key came
+    back as `.x` and `.y` in R, and in Stata only the value in memory was
+    kept. **Migration:** use the new names; in R, `suffix = c(".x", ".y")`
+    keeps the old ones; in Stata, drop the variable from the using file to
+    keep only the value in memory. Stata stops with error 110 when `_x` or
+    `_y` gives a name that is taken or longer than 32 characters.
+  - **Stata's `dw_compare` and `dw_profile_diff` have the tolerance `1e-5`
+    by default**, as R and Python; it was `1e-8`, so a run may now report
+    fewer changed cells. Pass `tol(1e-8)` for the old one.
+  - **Every time in a record ends in `Z`** (R, Python and Stata), for
+    example `2026-12-29T05:00:00Z`: `written_at`, `fetched_at`, `built_at`,
+    a takeover's `at` and the `mtime` of a staged file, which was in local
+    time. Most ended in `+0000`. Older records are read as before; a script
+    of your own that looks for `+0000` needs changing.
+- **In R's `dw_log_compare()`, name every argument after `by`** (#614), as
+  in the functions above. An argument with no name, or with a name the
+  function does not have, now stops.
 
 ### Added
 
+- **`dw_use()` reads `.xlsm`**, an Excel workbook with macros (R, Python and
+  Stata; #358), as it reads `.xlsx`. The macros are ignored. `dw_save()`
+  refuses the extension in R and Python, because the writer would drop them.
 - **Warnings a program can read** (R, Python and Stata; the first phase of
   #602). A finding with a code is shown when it happens, whatever `verbose`
   is, kept for the session, and returned by the new **`dw_warnings()`** as a

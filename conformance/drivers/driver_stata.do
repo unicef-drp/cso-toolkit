@@ -132,6 +132,60 @@ program define case_use_whitespace_cell
     _cert_json, id(`id') body(`"{"s_missing": [`sm'], "n_numeric": `num', "n_missing": [`nm'], "rows": `=_N'}"')
 end
 
+* missing() of a variable by row, as a JSON array's body; and its text cells.
+program define _cert_missing, rclass
+    args v
+    local out
+    local kept
+    forvalues i = 1/`=_N' {
+        local out "`out'`=cond(`i' > 1, ", ", "")'`=cond(missing(`v'[`i']), "true", "false")'"
+        capture confirm string variable `v'
+        if _rc == 0 {
+            if `v'[`i'] != "" local kept "`kept' `=`v'[`i']'"
+        }
+    }
+    return local kept = strtrim("`kept'")
+    return local missing "`out'"
+end
+
+* Only NA is missing: None, NULL, N/A, nan and the like are text (#605).
+program define case_use_na_spellings
+    local id use_na_spellings
+    dw_use, filename(na_spellings.csv) path("$CERT_FIX")
+    sort id
+    _cert_missing s
+    local sm "`r(missing)'"
+    local kept "`r(kept)'"
+    local num
+    foreach v in none null slash {
+        capture confirm numeric variable `v'
+        local num "`num'`=cond("`num'" == "", "", ", ")'`=cond(_rc == 0, "true", "false")'"
+    }
+    _cert_json, id(`id') body(`"{"s_missing": [`sm'], "s_kept": "`kept'", "numeric": [`num'], "rows": `=_N'}"')
+end
+
+* The same rule in an Excel file, .xlsx and .xlsm (#605, #358).
+program define case_use_excel_missing
+    local id use_excel_missing
+    foreach ext in xlsx xlsm {
+        dw_use, filename(excel_missing.`ext') path("$CERT_FIX")
+        sort id
+        foreach v in s n d {
+            _cert_missing `v'
+            local m_`v' "`r(missing)'"
+        }
+        foreach v in n none {
+            capture confirm numeric variable `v'
+            local num_`v' = cond(_rc == 0, "true", "false")
+        }
+        quietly count if missing(none)
+        local none_missing = r(N)
+        _cert_missing null
+        local b_`ext' `""s_missing": [`m_s'], "n_numeric": `num_n', "n_missing": [`m_n'], "none_numeric": `num_none', "none_missing": `none_missing', "null_kept": "`r(kept)'", "d_missing": [`m_d'], "d_first": "`=string(d[1], "%tdCCYY-NN-DD")'""'
+    }
+    _cert_json, id(`id') body(`"{"xlsx": {`b_xlsx'}, "xlsm": {`b_xlsm'}}"')
+end
+
 * The fold, one key at a time: dw_compare returns counts, not the changed
 * keys, so each key is compared on its own (#320).
 program define case_compare_fold_spaces
@@ -992,6 +1046,114 @@ program define case_isid_keys
     _cert_json, id(`id') body(`"{`r(s)'}"')
 end
 
+program define case_merge_shared_column
+    local id merge_shared_column
+    clear
+    quietly set obs 2
+    gen str3 REF_AREA = cond(_n == 1, "AAA", "CCC")
+    gen v = cond(_n == 1, 10, 30)
+    gen str1 name = cond(_n == 1, "a", "c")
+    quietly save "$CERT_WORK/`id'_right.dta", replace
+    drop name
+    quietly replace REF_AREA = "BBB" in 2
+    quietly replace v = _n
+    dw_merge 1:1 REF_AREA using "$CERT_WORK/`id'_right.dta"
+    quietly describe, varlist
+    local cols ""
+    foreach c in `r(varlist)' {
+        local cols = cond(`"`cols'"' == "", `""`c'""', `"`cols', "`c'""')
+    }
+    foreach c in v_x v_y {
+        local `c' ""
+        forvalues i = 1/`=_N' {
+            local one = cond(missing(`c'[`i']), "null", string(`c'[`i']))
+            local `c' = cond(`i' == 1, "`one'", "``c'', `one'")
+        }
+    }
+    _cert_json, id(`id') body(`"{"columns": [`cols'], "v_x": [`v_x'], "v_y": [`v_y']}"')
+end
+
+program define case_compare_default_tolerance
+    local id compare_default_tolerance
+    clear
+    quietly set obs 3
+    gen str1 k = char(96 + _n)
+    gen double v = 1
+    quietly save "$CERT_WORK/`id'_ref.dta", replace
+    quietly replace v = 1.000005 in 2
+    quietly replace v = 1.00002 in 3
+    quietly save "$CERT_WORK/`id'_cur.dta", replace
+    tempname ch
+    dw_compare, current("$CERT_WORK/`id'_cur.dta") reference("$CERT_WORK/`id'_ref.dta") idvars(k) valuevars(v)
+    local n = r(n_changed_rows)
+    * The changed key: the comparison again, one row at a time.
+    local keys ""
+    foreach k in a b c {
+        foreach f in cur ref {
+            use "$CERT_WORK/`id'_`f'.dta", clear
+            quietly keep if k == "`k'"
+            quietly save "$CERT_WORK/`id'_`f'1.dta", replace
+        }
+        quietly dw_compare, current("$CERT_WORK/`id'_cur1.dta") reference("$CERT_WORK/`id'_ref1.dta") idvars(k) valuevars(v)
+        if r(n_changed_rows) local keys = cond(`"`keys'"' == "", `""`k'""', `"`keys', "`k'""')
+    }
+    _cert_json, id(`id') body(`"{"changed": `n', "changed_keys": [`keys']}"')
+end
+
+program define case_save_replace_producer
+    local id save_replace_producer
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    capture mkdir "`d'"
+    global dw_mode "producer"
+    global teamsFolder "`d'"
+    global teamsFolderCanonical "`d'"
+    local save dw_save, filename(x.csv) path("`d'") idvars(a)
+    clear
+    quietly set obs 1
+    gen a = 1
+    quietly `save'
+    quietly replace a = 2
+    _cert_try, id(`id') cmd(`save' overwrite) find(force)
+    local stops = r(rc) != 0
+    local env = r(rc) != 0 & r(envelope)
+    local names = r(found)
+    _cert_a `d'
+    local kept = r(a) == 1
+    quietly replace a = 3
+    capture `save' nooverwrite force
+    local fonly = _rc != 0
+    quietly replace a = 4
+    quietly `save' overwrite force
+    _cert_a `d'
+    local forced = r(a) == 4
+    global dw_mode ""
+    quietly replace a = 5
+    quietly `save' overwrite
+    _cert_a `d'
+    local nomode = r(a) == 5
+    global dw_mode "reviewer"
+    global teamsWrkData "`d'"
+    global teamsFolderCanonical ""
+    quietly replace a = 6
+    quietly `save'
+    _cert_a `d'
+    local rev = r(a) == 6
+    _cert_unset dw_mode teamsFolder teamsWrkData teamsFolderCanonical
+    _cert_flags overwrite_alone_stops `stops' envelope `env' names_force `names' file_kept `kept' force_replaces `forced' force_without_overwrite_stops `fonly' no_mode_overwrite_replaces `nomode' reviewer_replaces `rev'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+* The one value of x.csv in a folder, the data in memory untouched.
+program define _cert_a, rclass
+    args d
+    preserve
+    quietly import delimited using "`d'/x.csv", clear
+    return scalar a = a[1]
+    restore
+end
+
 program define case_merge_cardinality
     local id merge_cardinality
     local right "$CERT_WORK/`id'_right.dta"
@@ -1736,7 +1898,7 @@ program define case_stage_lifecycle
     local sc_mt "`r(v4)'"
     quietly _dw_sha256 using "`d'/z/nt/regions.csv"
     local sha_ok = "`sc_sha'" == "`r(sha256)'"
-    local mt_ok = ustrregexm("`sc_mt'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][+-][0-9][0-9][0-9][0-9]$")
+    local mt_ok = ustrregexm("`sc_mt'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$")
     * A second call verifies and does not copy.
     _dw_files mtime "`sbp'"
     local mt1 "`r(mtime)'"
@@ -1763,6 +1925,14 @@ program define case_stage_lifecycle
     local s_sb "`r(sha256)'"
     quietly _dw_sha256 using "`d'/teams/nt/regions.csv"
     local recop = "`s_sb'" == "`r(sha256)'"
+    * A sidecar from before v0.21.0, with the altered source's own time.
+    quietly _dw_json using "`scp'", keys(mtime)
+    local was "`r(v1)'"
+    _dw_files mtime "`d'/z/nt/regions.csv"
+    local now = subinstr("`r(mtime)'", "Z", "+0000", 1)
+    mata: _cert_put("`scp'", subinstr(_cert_bytes("`scp'"), "`was'", "`now'"))
+    _cert_try, id(`id'_old) cmd(dw_stage "`sbp'") find(UPSTREAM CHANGED)
+    local oldok = r(rc) == 0 & !r(found)
     * Teams and Z: disagree: stop.
     mata: _cert_put("`d'/teams/nt/other.csv", "id`nl'A`nl'"); _cert_put("`d'/z/nt/other.csv", "id`nl'B`nl'")
     _cert_try, id(`id'_mirror) cmd(dw_stage "`d'/sandbox/nt/other.csv") find(CANONICAL INTEGRITY)
@@ -1770,7 +1940,7 @@ program define case_stage_lifecycle
     _cert_unset dw_mode teamsRawData teamsWrkData teamsFolder teamsRawDataCanonical teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available
     _cert_flags returns_sandbox `ret'
     local f1 `"`r(s)'"'
-    _cert_flags sidecar_sha_matches `sha_ok' mtime_format_ok `mt_ok' second_call_copied `copied2' drift_stops `drift' overwrite_restores `restored' upstream_warns `upw' upstream_recopied `recop' mirrors_disagree_stops `mirr' envelope `env'
+    _cert_flags sidecar_sha_matches `sha_ok' mtime_format_ok `mt_ok' second_call_copied `copied2' drift_stops `drift' overwrite_restores `restored' old_mtime_accepted `oldok' upstream_warns `upw' upstream_recopied `recop' mirrors_disagree_stops `mirr' envelope `env'
     _cert_json, id(`id') body(`"{`f1', "sidecar_keys": [`keys'], "sidecar_type": "`sc_type'", "source_root": "`sc_root'", `r(s)'}"')
 end
 
@@ -1929,7 +2099,7 @@ program define case_collab_project_file
     local sha "`r(v1)'"
     local blc "`r(v2)'"
     local blb "`r(v3)'"
-    local at_ok = ustrregexm("`r(v4)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][+-][0-9][0-9][0-9][0-9]$")
+    local at_ok = ustrregexm("`r(v4)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$")
     _cert_try, id(`id'_model) cmd(dw_set_collaboration solo, root("`repo'"))
     local bm_r = r(rc) != 0
     local bm_e = r(rc) != 0 & r(envelope)
@@ -2197,7 +2367,7 @@ program define case_publish_dry_run
     local ep "`r(v5)'"
     local sha "`r(v6)'"
     local by "`r(v7)'"
-    local utc = ustrregexm("`r(v8)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+    local utc = ustrregexm("`r(v8)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
     local tkb "`r(v9)'"
     dw_toolkit_version
     local tkv = "`tkb'" == "`r(version)'" & "`tkb'" != ""
