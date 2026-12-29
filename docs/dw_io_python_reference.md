@@ -30,7 +30,7 @@ counterpart.
 | `dw_collaboration`    | Returns `"single-producer"` or `"multi-producer"` from `cso_project.yml` (no file: single-producer); cached for the session | Same                                                 |
 | `dw_set_collaboration`| Writes `cso_project.yml` and, with `baseline=True`, adds a `baseline` object to existing sidecars | Raises `PermissionError`: the call writes                                                   |
 | `dw_current_user`     | Returns the name recorded in the files the toolkit writes: `CSO_USER_ID`, else the login    | Same                                                                                              |
-| `dw_toolkit_version`  | Returns the toolkit version, `"0.20.2"` in this release                                    | Same                                                                                              |
+| `dw_toolkit_version`  | Returns the toolkit version, `"0.21.0"` in this release                                    | Same                                                                                              |
 
 The package exports more than this file covers (`__all__` in
 [`python/src/__init__.py`](../python/src/__init__.py)); the API functions

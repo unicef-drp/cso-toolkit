@@ -6,6 +6,36 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.21.0 (2026-12-29)
+
+The release of the frozen fetch. What `dw_api_fetch()` gets from a source
+is kept in an open format that R, Python and Stata share, with a record of
+the request, the time and the person. The copy is checked before it is
+read, an overwrite keeps the copy it replaces, and any earlier copy can be
+read again. A reviewer's session never calls a source and never replaces
+fetched data. Warnings now have codes that a program can read, reports say who
+produced the data and who reviewed it, and a repository can keep one copy
+of the toolkit per language.
+
+**Before you update**, search your scripts for these. Each has its entry
+below, with what to write instead:
+
+1. `cache_key`, `refresh` and `refresh_metadata`, and `replace` in the
+   download functions: `fetch_key` and `overwrite`.
+2. `dw_api_cached()`: `dw_api_fetch()`.
+3. A producer's script that replaces a file in the deposit, in Python or
+   Stata: add `force`.
+4. In R, an argument with no name after the first ones: name it in full.
+5. `.x` and `.y` columns after `dw_merge()` in R: `_x` and `_y`.
+6. In Python, text such as `N/A` or `NULL` that `dw_use()` read as missing:
+   see the entry on missing cells.
+7. A script audit (`dw_test_scripts()`): it can now fail where it passed.
+
+Search for them; do not wait for a script to stop. An old name stops with a
+message, but code that catches errors and goes on, for example with a direct
+download when `dw_api_fetch()` fails, hides that message and reads data that
+nobody froze.
+
 ### Breaking
 
 - **In R's `dw_save()`, `dw_use()`, `dw_merge()` and `dw_publish()`,
