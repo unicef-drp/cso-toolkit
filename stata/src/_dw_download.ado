@@ -202,14 +202,14 @@ program define _dwdl_body, rclass
         if "`type'" == "gz" {
             if "`starts'" != "31 139" local problem "what the server sent is not a gzip file"
             else {
-                * The same rule as in R and Python: the bytes read are
-                * counted against the size the file gives in its last four
-                * bytes, so a gzip file of more than one member does not pass.
+                * Java reads every member of the file, checks the checksum
+                * and the size each one gives for its content, and stops
+                * when the file ends before a member does. So a file of
+                * several members passes, and a file cut short does not.
                 local jn ""
                 capture java: java.io.FileInputStream _dwdf = new java.io.FileInputStream(com.stata.sfi.Macro.getLocal("jtmp")); java.util.zip.GZIPInputStream _dwdg = new java.util.zip.GZIPInputStream(_dwdf); byte[] _dwdb = new byte[1048576]; long _dwdn = 0; int _dwdk; while ((_dwdk = _dwdg.read(_dwdb)) > 0) _dwdn += _dwdk; _dwdg.close(); com.stata.sfi.Macro.setLocal("jn", Long.toString(_dwdn % 4294967296L));
                 capture java: _dwdf.close();
-                mata: st_local("end", _dwdl_isize(st_local("jtmp")))
-                if "`jn'" == "" | "`jn'" != "`end'" local problem "the gzip file cannot be read to its end"
+                if "`jn'" == "" local problem "the gzip file cannot be read to its end"
             }
         }
         else {
@@ -340,7 +340,6 @@ capture mata: mata drop _dwdl_unq()
 capture mata: mata drop _dwdl_downloads()
 capture mata: mata drop _dwdl_record_problem()
 capture mata: mata drop _dwdl_starts()
-capture mata: mata drop _dwdl_isize()
 capture mata: mata drop _dwdl_js()
 capture mata: mata drop _dwdl_jn()
 capture mata: mata drop _dwdl_set()
@@ -588,27 +587,6 @@ string scalar _dwdl_starts(string scalar f)
     c = ascii(b)
     if (cols(c) < 2) return("")
     return(strofreal(c[1]) + " " + strofreal(c[2]))
-}
-
-// The size a gzip file gives for its content in its last four bytes
-// (modulo 2^32), as text; "" when it cannot be read.
-string scalar _dwdl_isize(string scalar f)
-{
-    real scalar fh
-    string scalar b
-    real rowvector c
-    fh = _fopen(f, "r")
-    if (fh < 0) return("")
-    if (_fseek(fh, -4, 1) < 0) {
-        fclose(fh)
-        return("")
-    }
-    b = fread(fh, 4)
-    fclose(fh)
-    if (b == J(0, 0, "")) return("")
-    c = ascii(b)
-    if (cols(c) < 4) return("")
-    return(strofreal(c[1] + 256 * c[2] + 65536 * c[3] + 16777216 * c[4], "%15.0f"))
 }
 
 string scalar _dwdl_js(string scalar s)

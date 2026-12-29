@@ -90,6 +90,58 @@
 	list(bytes = bytes, md5 = md5, last_modified = said("last-modified"))
 }
 
+#' Whether a gzip file reads to its end
+#'
+#' `gzfile()` reads a file that was cut short without complaint, so the
+#' end of the file is checked against what was read. A gzip file ends with
+#' the checksum (CRC-32) and the size (modulo 2^32) of the content of its
+#' last member. A file of one member passes when the bytes read are that
+#' size, as before. A file of several members (the UN publishes such
+#' files) passes when its last bytes are the size and the checksum of the
+#' last bytes read; R has no CRC-32 of its own, so those bytes are written
+#' through `gzfile()` and the checksum is read from what it wrote.
+#' @param path The file.
+#' @param size Its size in bytes.
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
+.dw_download_gz_ends <- function(path, size) {
+	if (size < 18) return(FALSE)
+	con <- gzfile(path, "rb")
+	read <- tryCatch({
+		n <- 0
+		while (length(piece <- readBin(con, "raw", 2^24))) n <- n + length(piece)
+		n
+	}, error = function(e) NA_real_, warning = function(w) NA_real_)
+	close(con)
+	if (is.na(read)) return(FALSE)
+	raw_con <- file(path, "rb")
+	seek(raw_con, size - 8)
+	last <- readBin(raw_con, "raw", 8L)
+	close(raw_con)
+	end <- sum(as.numeric(last[5:8]) * 256^(0:3))
+	if (read %% 2^32 == end) return(TRUE)
+	if (end > read) return(FALSE)
+	# Several members: the last `end` bytes read are the content of the last
+	# member when the file is whole, and then their checksum is the file's.
+	copy <- tempfile(fileext = ".gz")
+	on.exit(unlink(copy), add = TRUE)
+	same <- tryCatch({
+		con <- gzfile(path, "rb")
+		out <- gzfile(copy, "wb", compression = 1L)
+		skip <- read - end
+		while (skip > 0) skip <- skip - length(readBin(con, "raw", min(skip, 2^24)))
+		while (length(piece <- readBin(con, "raw", 2^24))) writeBin(piece, out)
+		close(out); close(con)
+		copy_con <- file(copy, "rb")
+		seek(copy_con, file.size(copy) - 8)
+		copy_last <- readBin(copy_con, "raw", 8L)
+		close(copy_con)
+		identical(copy_last, last)
+	}, error = function(e) FALSE, warning = function(w) FALSE)
+	isTRUE(same)
+}
+
 #' Why a downloaded file cannot be kept, or `NULL` when it can
 #'
 #' The size and checksum the server gave, then the content: a gzip file must
@@ -115,22 +167,7 @@
 	starts <- readBin(path, "raw", 2L)
 	if (type == "gz") {
 		if (!identical(starts, as.raw(c(0x1f, 0x8b)))) return("what the server sent is not a gzip file")
-		# gzfile() reads a file that was cut short without complaint, so the
-		# bytes read are counted against the size the file itself gives in its
-		# last four bytes (modulo 2^32). A gzip file of more than one member
-		# does not pass: its last four bytes give the size of the last member.
-		con <- gzfile(path, "rb")
-		read <- tryCatch({
-			n <- 0
-			while (length(piece <- readBin(con, "raw", 2^24))) n <- n + length(piece)
-			n
-		}, error = function(e) NA_real_, warning = function(w) NA_real_)
-		close(con)
-		raw_con <- file(path, "rb")
-		seek(raw_con, size - 4)
-		end <- sum(as.numeric(readBin(raw_con, "raw", 4L)) * 256^(0:3))
-		close(raw_con)
-		if (is.na(read) || read %% 2^32 != end) return("the gzip file cannot be read to its end")
+		if (!.dw_download_gz_ends(path, size)) return("the gzip file cannot be read to its end")
 	} else {
 		what <- if (type == "xlsx") "an Excel file" else "a zip file"
 		if (!identical(starts, as.raw(c(0x50, 0x4b)))) return(paste("what the server sent is not", what))

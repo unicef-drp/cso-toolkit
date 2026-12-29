@@ -116,6 +116,16 @@
       "sha256": "afc59a192a3507a7f53a029661bf359be950de0ab853bf3375901a696e1d252b",
       "about": "The same file after the source corrected one figure: a second download finds a different file, which stops unless a replacement is asked for."
     },
+    "download/two_members.csv.gz": {
+      "bytes": 209,
+      "sha256": "4db4e0716921ae53cc7d4cb2abadab9883d2ebfe6eadd7c248a4cf72941d2640",
+      "about": "A gzip file of two members (population.csv.gz followed by population_corrected.csv.gz), as some sources publish: the check reads it to its end and it is saved."
+    },
+    "download/two_members_cut_short.csv.gz": {
+      "bytes": 189,
+      "sha256": "b29e385401be5794d8ce6eb711a35ad98f8de582a9d328919971c54266c749f0",
+      "about": "two_members.csv.gz without its last 20 bytes, standing for a download of such a file that stopped part way: the check refuses it and nothing is saved."
+    },
     "duplicate_keys.csv": {
       "bytes": 64,
       "sha256": "19bbf8b30efa2fc3ce486c61304e6fe9efabbd92331c4f2e4406a3bd70c3b68b",
@@ -162,8 +172,8 @@
       "about": "Golden output of the parity case deposit_fetch_inputs: the input manifest (file, SHA-256, origin, Teams and Z: status)."
     },
     "expected/download_raw.csv": {
-      "bytes": 595,
-      "sha256": "b2f781030f693409a641f054a875c37a6de0e739bf0ee28cc0f2c098f018e7bc",
+      "bytes": 724,
+      "sha256": "c5d4071562e2910f21b4bc78037adfa087e1af4a44bb1fb33cd7f63bbd39aad7",
       "about": "Golden output of the parity case download_raw: for each of six downloads, the status, size and SHA-256 returned, whether the file equals the deposit's, the downloads in its record and whether Z: holds the same file."
     },
     "expected/nestweight_redistribute.csv": {

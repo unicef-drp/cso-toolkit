@@ -3654,6 +3654,12 @@ program define case_download_raw
     capture quietly dw_download_raw "`site'/cut_short.csv.gz", to("`cut'")
     if _rc _cert_dl_post cut_short "`cut'" "refused" "" "" "" "`d'/z"
     else _cert_dl_post cut_short "`cut'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    foreach s in members members_cut_short {
+        local to "census/2024/two_`s'.csv.gz"
+        capture quietly dw_download_raw "`site'/two_`s'.csv.gz", to("`to'")
+        if _rc _cert_dl_post `s' "`to'" "refused" "" "" "" "`d'/z"
+        else _cert_dl_post `s' "`to'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    }
     local nl = char(10)
     mata: _cert_put("`d'/list.csv", "key,url,rel_path`nl'population,`site'/population_corrected.csv.gz,`rel'`nl'codes,`site'/codes.zip,census/2024/codes.zip`nl'")
     capture frame drop _certgot

@@ -3,6 +3,8 @@ first,new,104,c50c39264f654bf7c4bee9ab39efeffa364a63d84a602b4e342b992b919ce72d,t
 again,same,104,c50c39264f654bf7c4bee9ab39efeffa364a63d84a602b4e342b992b919ce72d,true,2,true
 corrected,refused,,,,2,true
 cut_short,refused,,,,,false
+members,new,209,4db4e0716921ae53cc7d4cb2abadab9883d2ebfe6eadd7c248a4cf72941d2640,true,1,true
+members_cut_short,refused,,,,,false
 list_population,replaced,105,afc59a192a3507a7f53a029661bf359be950de0ab853bf3375901a696e1d252b,true,3,true
 list_codes,new,292,0a57c425765ca9e7b0a4ec3b035c8828cba2189b96ef062c9d4e7c194608dd59,true,1,true
 reviewer,new,104,c50c39264f654bf7c4bee9ab39efeffa364a63d84a602b4e342b992b919ce72d,false,1,false
