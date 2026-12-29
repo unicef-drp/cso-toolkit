@@ -958,7 +958,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <section id="the-project-profile-template" class="level3" data-number="10.5.1">
 <h3 data-number="10.5.1" class="anchored" data-anchor-id="the-project-profile-template"><span class="header-section-number">10.5.1</span> The project profile template</h3>
-<p><code>create_research_project()</code> and <code>create_official_stats_project()</code> do not call <code>dw_profile_create()</code>. They write <code>profile_&lt;project&gt;.R</code> from <code>templates/profile/profile.R</code>, and the official-statistics kind splices in <code>templates/profile/deposit.R</code>, the deposit block described above. <a href="../chapters/40-new-repository.html">Starting a repository</a> covers what each kind writes. Compared with <code>dw_profile_create()</code> output, this template finds the repository root (the folder holding <code>cso_project.yml</code>) and sets <code>rootFolder</code> and <code>projectFolder</code> from it. It sources the vendored helpers from <code>00_functions/</code> (<code>zzz.R</code> first) and reports the vendored version from <code>.toolkit_manifest.yml</code>. And it checks packages through a <code>require_packages()</code> function that scripts can also call. Its sentinel replaces each run of characters outside <code>A-Za-z0-9_</code> with <code>_</code>. Both templates follow the same conventions: no default for <code>dw_mode</code>, no package installs, sentinel last.</p>
+<p><code>create_research_project()</code> and <code>create_official_stats_project()</code> do not call <code>dw_profile_create()</code>. They write <code>profile_&lt;project&gt;.R</code> from <code>templates/profile/profile.R</code>, and the official-statistics kind splices in <code>templates/profile/deposit.R</code>, the deposit block described above. <a href="../chapters/40-new-repository.html">Starting a repository</a> covers what each kind writes. Compared with <code>dw_profile_create()</code> output, this template finds the repository root (the folder holding <code>cso_project.yml</code>) and sets <code>rootFolder</code> and <code>projectFolder</code> from it. It sources the vendored helpers from <code>00_functions/R/</code> (<code>zzz.R</code> first) and reports the vendored version from <code>.toolkit_manifest.yml</code>. And it checks packages through a <code>require_packages()</code> function that scripts can also call. Its sentinel replaces each run of characters outside <code>A-Za-z0-9_</code> with <code>_</code>. Both templates follow the same conventions: no default for <code>dw_mode</code>, no package installs, sentinel last.</p>
 </section>
 </section>
 <section id="scaffolding-sector-conductors-dw_create_sector_script" class="level2" data-number="10.6">
@@ -1507,7 +1507,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>dwFunct</code></td>
-<td>the profile: <code>&lt;rootFolder&gt;/00_functions</code></td>
+<td>the profile: <code>&lt;rootFolder&gt;/00_functions/R</code> in R, <code>…/python</code> or <code>…/stata</code> in the others; <code>&lt;rootFolder&gt;/00_functions</code> in a flat layout (<a href="../chapters/vendoring-and-updates.html#one-folder-per-language">One folder per language</a>)</td>
 <td><code>cso_toolkit_check</code>, <code>_diff</code>, <code>_pull</code>, <code>_sync</code> (where the vendored copy and its manifest live); R reads it from the global environment only, never from the caller</td>
 <td><code>$dwFunct</code></td>
 </tr>

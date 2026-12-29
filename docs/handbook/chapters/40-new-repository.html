@@ -614,8 +614,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong><code>collaboration</code>.</strong> <code>"single-producer"</code> (one person produces, the others review) or <code>"multi-producer"</code> (several co-authors produce). It is written to <code>cso_project.yml</code>; see <a href="#the-collaboration-setting">The collaboration setting</a> below.</li>
 <li><strong><code>members</code>.</strong> Optional user names or GitHub handles, listed under <code>members:</code> in <code>cso_project.yml</code>. They are informational. Each must be letters, digits, <code>.</code>, <code>_</code> or <code>-</code>, so it stays plain YAML.</li>
 <li><strong><code>title</code>.</strong> The README’s title. By default, the folder name.</li>
-<li><strong><code>vendor</code>, <code>toolkit_source</code>, <code>toolkit_version</code>.</strong> <code>vendor</code> is <code>FALSE</code> by default. <code>TRUE</code> copies the default helper set into <code>00_functions/</code> from a release tag of a git clone of cso-toolkit and writes <code>00_functions/.toolkit_manifest.yml</code>, with that tag as <code>pulled_version</code> and the commit it points to as <code>pulled_commit</code>. The clone is <code>toolkit_source</code>, else the <code>CSO_TOOLKIT_ROOT</code> environment variable, else the source checkout the package was loaded from. The tag is <code>toolkit_version</code> (<code>"0.9.1"</code> is read as <code>"v0.9.1"</code>); by default it is the clone’s latest release tag, never a pre-release such as <code>v1.0.0-rc1</code>. The files are read from the tag’s commit in the clone’s history, never from its working tree, so a clone on another branch or with local edits still vendors exactly the released bytes. A tag the clone does not have stops the call before anything is written (<code>git fetch --tags</code> first).</li>
+<li><strong><code>vendor</code>, <code>toolkit_source</code>, <code>toolkit_version</code>.</strong> <code>vendor</code> is <code>FALSE</code> by default. <code>TRUE</code> copies the default helper set into <code>00_functions/R/</code> from a release tag of a git clone of cso-toolkit and writes <code>00_functions/R/.toolkit_manifest.yml</code>, with that tag as <code>pulled_version</code> and the commit it points to as <code>pulled_commit</code>. The clone is <code>toolkit_source</code>, else the <code>CSO_TOOLKIT_ROOT</code> environment variable, else the source checkout the package was loaded from. The tag is <code>toolkit_version</code> (<code>"0.9.1"</code> is read as <code>"v0.9.1"</code>); by default it is the clone’s latest release tag, never a pre-release such as <code>v1.0.0-rc1</code>. The files are read from the tag’s commit in the clone’s history, never from its working tree, so a clone on another branch or with local edits still vendors exactly the released bytes. A tag the clone does not have stops the call before anything is written (<code>git fetch --tags</code> first).</li>
 <li><strong>What <code>vendor = TRUE</code> copies.</strong> The R helpers from <code>r/R/</code>, whichever language runs the scaffolder: <code>dw_io.R</code>, <code>dw_api.R</code>, <code>cso_toolkit_sync.R</code>, <code>dw_provenance.R</code>, <code>dw_deposit.R</code>, <code>dw_project.R</code>, <code>test_scripts.R</code> and <code>zzz.R</code>, plus <code>profile_helpers.R</code> and <code>create_sector_script.R</code> for official statistics. A helper of that set which the tag does not have yet is skipped and named in a message. A character vector instead of <code>TRUE</code> picks the files, all of which must exist at the tag; <code>dw_io.R</code>, <code>cso_toolkit_sync.R</code> and <code>test_scripts.R</code> are always added, because <code>tools/check.R</code> needs them. Without vendoring, <code>tools/check.R</code> leaves out the <code>contract-audit</code> and <code>vintage</code> checks, with a comment saying to add them back once <code>00_functions/</code> is filled. What the manifest’s fields mean, and how to update later, is in <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>.</li>
+<li><strong><code>vendor_layout</code></strong> (Stata: <code>vendorlayout()</code>). <code>"language"</code> by default: the R helpers go to <code>00_functions/R/</code>, with room for <code>python/</code> and <code>stata/</code> beside it (<a href="../chapters/vendoring-and-updates.html#one-folder-per-language">One folder per language</a>). <code>"flat"</code> puts them in <code>00_functions/</code> itself, the only layout before v0.21.0. The profile, <code>tools/check.R</code> and <code>tests/testthat.R</code> name the folder you choose.</li>
 <li><strong><code>workflows</code>.</strong> <code>FALSE</code> by default: checks run locally. <code>check-record.yml</code>, which only verifies the local check record on pull requests (no R, about 10 seconds), is always written. <code>TRUE</code> adds the opt-in GitHub Actions workflows: <code>ci-hygiene.yml</code>, <code>ci-contract-audit.yml</code> and <code>ci-r-tests.yml</code>, plus <code>ci-manuscript.yml</code> for a research project (<a href="../chapters/checks-and-ci.html">Checks and CI</a>).</li>
 <li><strong><code>git</code>.</strong> <code>FALSE</code> by default. <code>TRUE</code> runs <code>git init</code> (when the folder is not a repository yet) with <code>develop</code> as the first branch, because <code>main</code> is created at the first release. It sets <code>core.hooksPath</code> to <code>.githooks</code> and stages <code>.githooks/pre-push</code> and <code>tools/check</code> with their executable bit, so they also run on macOS and Linux clones. It never commits, creates a remote or pushes.</li>
 <li><strong><code>overwrite</code>.</strong> <code>FALSE</code> by default; see below.</li>
@@ -644,8 +645,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 ├── cso_project.yml              collaboration: multi-producer (committed)
 ├── README.md                    quick start for a new co-author, layout
 ├── CONTRIBUTING.md              ground rules, first clone, workflow, checks
-├── 00_functions/                README.md; with vendor = TRUE the helpers
-│                                and .toolkit_manifest.yml
+├── 00_functions/                README.md; with vendor = TRUE, R/ with the
+│                                helpers and .toolkit_manifest.yml
 ├── R/README.md                  numbered scripts; R/functions/ for tested code
 ├── data/
 │   ├── README.md                the provenance policy and the inputs table
@@ -685,7 +686,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 ├── README.md, CONTRIBUTING.md       embargo, release record, first clone
 ├── _config_template/user_config.yml placeholder per-person configuration
 ├── 00_documentation/README.md       SOPs, data flows, release checklist
-├── 00_functions/                    README.md (+ helpers and manifest)
+├── 00_functions/                    README.md (+ R/: helpers, manifest)
 ├── 01_dw_prep/
 │   ├── README.md                    the stages: what each holds, what reaches git
 │   ├── 010_metadata/README.md       reference metadata (codelists, maps), committed
@@ -722,7 +723,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Every repository gets <code>profile_&lt;project&gt;.R</code>, named after its folder: the script every analysis script and interactive session sources first, as <code>profile_DW-Production.R</code> is in DW-Production. Both kinds are written from one template, <code>templates/profile/profile.R</code>; the official-statistics one adds a deposit block from <code>templates/profile/deposit.R</code>. The generated profile:</p>
 <ul>
 <li>reads <code>~/.config/user_config.yml</code>, the user’s block first and top-level keys as a fallback, and resolves <code>dw_mode</code> with no default; when it is not set, it stops and shows the lines to add, with the user name filled in;</li>
-<li>sources the vendored helpers from <code>00_functions/</code>, <code>zzz.R</code> first, and reads the vintage from <code>.toolkit_manifest.yml</code>;</li>
+<li>sources the vendored helpers from <code>00_functions/R/</code>, <code>zzz.R</code> first, and reads the vintage from <code>.toolkit_manifest.yml</code>;</li>
 <li>never installs a package: a missing one stops the session with the list to install;</li>
 <li>resolves the collaboration model from <code>cso_project.yml</code> and ends with a sentinel, <code>profile_&lt;project&gt; &lt;- TRUE</code>, where each run of characters other than letters, digits and <code>_</code> in the folder name becomes <code>_</code> (<code>profile_DW_Nutrition</code>). Sector scripts test the sentinel before they run.</li>
 </ul>
@@ -771,7 +772,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="vendor-and-pin" class="level3" data-number="9.7.2">
 <h3 data-number="9.7.2" class="anchored" data-anchor-id="vendor-and-pin"><span class="header-section-number">9.7.2</span> 2. Vendor and pin</h3>
-<p>Copy the helpers into <code>00_functions/</code>, commit them, and pin the vintage in <code>00_functions/.toolkit_manifest.yml</code>, next to the helpers it tracks. The committed copies freeze the vintage in your git history, so a reviewer with no network access can still re-run the pipeline. Keep <code>vendored:</code> honest: list a file only if it is in <code>00_functions/</code>.</p>
+<p>Copy the helpers into <code>00_functions/</code>, one folder per language (<code>R/</code>, <code>python/</code>, <code>stata/</code>), commit them, and pin the vintage in each folder’s <code>.toolkit_manifest.yml</code>, next to the helpers it tracks. The committed copies freeze the vintage in your git history, so a reviewer with no network access can still re-run the pipeline. Keep <code>vendored:</code> honest: list a file only if it is in that folder.</p>
 <p>For a deposit, <code>pulled_version</code> must be a real release tag, never <code>inrepo</code> or an <code>unreleased</code> suffix: the Database Manager’s pre-deposit checklist (<code>templates/dbm_submission_template.md</code>) blocks sign-off otherwise.</p>
 <p>The routes for R, Python and Stata, every manifest field and the update functions are in <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>.</p>
 </section>
@@ -977,12 +978,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>1</td>
-<td>Helpers vendored into <code>00_functions/</code></td>
+<td>Helpers vendored into <code>00_functions/</code>, one folder per language</td>
 <td>files present and committed</td>
 </tr>
 <tr class="even">
 <td>2</td>
-<td>Manifest pins a real tag</td>
+<td>Each manifest pins a real tag, the same one</td>
 <td><code>pulled_version</code> in <code>.toolkit_manifest.yml</code> is <code>vX.Y.Z</code>, not <code>inrepo</code></td>
 </tr>
 <tr class="odd">
