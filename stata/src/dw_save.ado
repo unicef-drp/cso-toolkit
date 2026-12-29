@@ -461,7 +461,7 @@ program define   dw_save, rclass
             * Antivirus or a sync client can hold a file just written: try
             * the hash again, four times in all, half a second apart.
             forvalues try = 1/4 {
-                capture quietly _dw_sha256 using `"`target'"'
+                capture quietly _dw_sha256 using `"`target'"', as(`"`fullpath'"')
                 local hrc = _rc
                 local sha ""
                 if `hrc' == 0 local sha "`r(sha256)'"
