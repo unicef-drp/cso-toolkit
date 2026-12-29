@@ -9,11 +9,11 @@ dw_publish(
   indicator,
   vintage,
   sector,
+  ...,
   endpoint = "helix",
   dry_run = TRUE,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
@@ -25,6 +25,11 @@ Typically the output of a `dw_save()` call.}
 \item{vintage}{Character.  Vintage tag (e.g. `"2025"`).}
 
 \item{sector}{Character.  Sector code (e.g. `"hva"`, `"ed"`).}
+
+\item{...}{Forwarded to the underlying HTTP client (currently
+unused; reserved for the v0.5.0 live-submission branch).  Only
+`path`, `indicator`, `vintage` and `sector` are read by position;
+an argument with no name after them stops.}
 
 \item{endpoint}{Character.  Submission endpoint.  Currently only
 `"helix"` is recognised.  Default `"helix"`.}
@@ -45,9 +50,6 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Forwarded to the underlying HTTP client (currently
-unused; reserved for the v0.5.0 live-submission branch).}
 }
 \value{
 A list with elements:

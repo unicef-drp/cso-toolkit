@@ -39,7 +39,7 @@
 # not through dw_use(): in reviewer mode dw_use() reads a sandbox path from
 # the canonical deposit, and the comparison would report no change (#111).
 #
-# R only for now; Python and Stata follow the DW-Production pilot (#462).
+# R only for now; Python follows (#462).
 
 # ============================================================================
 # The run state

@@ -82,7 +82,9 @@
 #'   neither branch performs an actual reachability or credential
 #'   check in v0.4.0 -- that ships with the live branch in v0.5.0.
 #' @param ... Forwarded to the underlying HTTP client (currently
-#'   unused; reserved for the v0.5.0 live-submission branch).
+#'   unused; reserved for the v0.5.0 live-submission branch).  Only
+#'   `path`, `indicator`, `vintage` and `sector` are read by position;
+#'   an argument with no name after them stops.
 #'
 #' @return A list with elements:
 #'   \describe{
@@ -125,11 +127,11 @@ dw_publish <- function(path,
                        indicator,
                        vintage,
                        sector,
+                       ...,
                        endpoint = "helix",
                        dry_run  = TRUE,
                        verbose  = NULL,
-                       debug    = NULL,
-                       ...) {
+                       debug    = NULL) {
 
 	# --- 1. Mode contract: producer-only (raises BEFORE any I/O) -----------
 	# Same logic as dw_api_fetch.  Reviewer sessions cannot submit to
@@ -150,6 +152,8 @@ dw_publish <- function(path,
 	}
 
 	# --- 2. Argument validation --------------------------------------------
+	.dw_dots_named("dw_publish", substitute(list(...)), "dry_run = TRUE")
+
 	# Positional + named are all required; default values that would
 	# silently slip an empty submission past validation are NOT
 	# acceptable for an API-submission helper.

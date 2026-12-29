@@ -349,10 +349,10 @@
       "x",
       "using",
       "by",
+      "...",
       "how = c(\"m:1\", \"1:1\", \"1:m\", \"m:m\")",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_mkdir": [
       "parent",
@@ -431,11 +431,11 @@
       "indicator",
       "vintage",
       "sector",
+      "...",
       "endpoint = \"helix\"",
       "dry_run = TRUE",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_read_provenance": [
       "..."
@@ -485,6 +485,7 @@
     "dw_save": [
       "x",
       "path = NULL",
+      "...",
       "name = NULL",
       "sector = NULL",
       "kind = c(\"wrk\", \"raw\", \"meta\")",
@@ -500,8 +501,7 @@
       "takeover = FALSE",
       "review = TRUE",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_set_collaboration": [
       "model = c(\"single-producer\", \"multi-producer\")",
@@ -533,6 +533,7 @@
     ],
     "dw_use": [
       "path = NULL",
+      "...",
       "name = NULL",
       "sector = NULL",
       "kind = c(\"wrk\", \"raw\", \"meta\")",
@@ -544,8 +545,7 @@
       "stage = NULL",
       "overwrite = FALSE",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_verbosity": [
       "verbose = NULL",

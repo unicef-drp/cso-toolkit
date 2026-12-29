@@ -69,7 +69,7 @@
 # text written: unhandled, yaml reads 1.10 as 1.1, 2.2 as a number, 012 as 10
 # and Yes as TRUE. Each value then takes the type the schema gives it.
 #
-# R only for now; Python and Stata follow the DW-Production pilot (#462).
+# R only for now; Python follows (#462).
 
 # ============================================================================
 # Constants

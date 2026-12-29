@@ -42,8 +42,8 @@
 # beside it runs on the plan alone.
 #
 # Not here yet (#462): action = "check" and the findings only it, or the end
-# of an export, can make (deposit, after_export, script_scan; PR 5). R only
-# for now; Python and Stata follow the DW-Production pilot.
+# of an export, can make (deposit, after_export, script_scan; PR 5).
+# R and Stata (`dw_run.ado`) for now; Python follows.
 
 # ============================================================================
 # The run's context

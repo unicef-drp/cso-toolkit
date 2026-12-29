@@ -8,10 +8,10 @@ dw_merge(
   x,
   using,
   by,
+  ...,
   how = c("m:1", "1:1", "1:m", "m:m"),
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
@@ -21,6 +21,10 @@ dw_merge(
 [dw_use()].}
 
 \item{by}{Character vector of join keys.}
+
+\item{...}{Passed to `dplyr::left_join`. Name them in full: only `x`,
+`using` and `by` are read by position, and an argument with no name after
+them stops.}
 
 \item{how}{Character. One of `"m:1"`, `"1:1"`, `"1:m"`, `"m:m"`.
 Default `"m:1"`.}
@@ -32,8 +36,6 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Passed to `dplyr::left_join`.}
 }
 \value{
 The joined data frame. A column in both sides that is not a key
