@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib
 import logging
 import re
+import sys
 
 import pytest
 
@@ -48,17 +49,17 @@ def test_t2_reviewer_target_ahead_warns(manifest):
     msg = str(rec[0].message)
     assert 'cso_toolkit_sync(target_version="v0.9.1")' in msg
     assert "cso_toolkit_pull(" not in msg and "re-pins the manifest" in msg   # #213
-    assert "Fix:" in msg and "Reviewer mode: no network call" in msg
+    assert rec[0].message.code == "SYNC_BEHIND_TARGET"
+    assert "Fix:" in msg and "a reviewer's session makes no network call" in msg
     assert res["behind_target"] is True and res["target_source"] == "manifest"
     assert res["upstream_version"] is None
 
 
-def test_t3_quiet_false_logs_box(manifest, caplog):
+def test_t3_quiet_false_prints_box(manifest, capsys):
     manifest("v0.9.0", "v0.9.1")
-    with caplog.at_level(logging.WARNING, logger=sync._log.name):
-        with pytest.warns(UserWarning):
-            m.cso_toolkit_check(quiet=False)
-    text = caplog.text
+    with pytest.warns(UserWarning):
+        m.cso_toolkit_check(quiet=False)
+    text = capsys.readouterr().err
     assert "BEHIND its target version" in text
     assert 'cso_toolkit_sync(target_version="v0.9.1")' in text
     assert "cso_toolkit_pull(" not in text   # #213
@@ -79,18 +80,26 @@ def test_t5_ahead_or_inrepo_no_warning(manifest, recwarn):
     assert not [w for w in recwarn if "cso_toolkit_check" in str(w.message)]
 
 
+def test_without_pyyaml_the_check_says_so(manifest, monkeypatch):
+    manifest("v0.9.0", "v0.9.1")
+    monkeypatch.setitem(sys.modules, "yaml", None)
+    with pytest.warns(UserWarning, match="SYNC_NO_YAML: "):
+        assert m.cso_toolkit_check(quiet=True) is None
+
+
 def test_t6_reviewer_without_target_returns_none(manifest):
     manifest("v0.9.0")
     assert m.cso_toolkit_check(quiet=True) is None
 
 
-def test_t7_producer_newer_upstream_logs_box_no_warning(manifest, monkeypatch, caplog, recwarn):
+def test_t7_producer_newer_upstream_shows_a_note_no_warning(manifest, monkeypatch, capsys, recwarn):
     manifest("v0.9.0", apis=True)
     monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda *_: "v0.9.1")
-    with caplog.at_level(logging.WARNING, logger=sync._log.name):
-        res = m.cso_toolkit_check(quiet=False)
+    m.dw_warnings(clear=True)
+    res = m.cso_toolkit_check(quiet=False)
     assert res["updates_available"] is True and res["upstream_version"] == "v0.9.1"
-    assert "newer cso-toolkit release" in caplog.text
+    assert "SYNC_NEWER_RELEASE (note): A newer cso-toolkit release is available" in capsys.readouterr().err
+    assert m.dw_warnings(clear=True)["level"].tolist() == ["note"]
     assert not [w for w in recwarn if "cso_toolkit_check" in str(w.message)]
 
 
@@ -113,12 +122,11 @@ def test_t9_producer_behind_target_and_upstream_cites_target(manifest, monkeypat
 # 31, 67, 68) ----
 
 
-def test_t3b_quiet_false_box_has_an_ascii_border(manifest, caplog):
+def test_t3b_quiet_false_box_has_an_ascii_border(manifest, capsys):
     manifest("v0.9.0", "v0.9.1")
-    with caplog.at_level(logging.WARNING, logger=sync._log.name):
-        with pytest.warns(UserWarning):
-            m.cso_toolkit_check(quiet=False)
-    assert re.search(r"(?m)^\+-+\+$", caplog.text)
+    with pytest.warns(UserWarning):
+        m.cso_toolkit_check(quiet=False)
+    assert re.search(r"(?m)^\+-+\+$", capsys.readouterr().err)
 
 
 def test_t6b_reviewer_without_target_is_silent(manifest, caplog, capsys, recwarn):
@@ -194,7 +202,7 @@ def scan_project(tmp_path, monkeypatch):
     return _make
 
 
-def test_check_lists_calls_to_removed_names_quiet_false_only(scan_project, monkeypatch, caplog):
+def test_check_lists_calls_to_removed_names_quiet_false_only(scan_project, monkeypatch, capsys):
     scan_project("v0.1.0")
     asked = []
     monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda *_: "v0.2.0")
@@ -203,14 +211,14 @@ def test_check_lists_calls_to_removed_names_quiet_false_only(scan_project, monke
     res = m.cso_toolkit_check(quiet=True)
     assert "removed_calls" in res and res["removed_calls"] is None
     assert asked == []                        # quiet: no network read for the scan
-    with caplog.at_level(logging.INFO, logger=sync._log.name):
+    with pytest.warns(UserWarning, match="does not rename them") as rec:
         res = m.cso_toolkit_check(quiet=False)
+    assert [w.message.code for w in rec] == ["SYNC_NAMES_REMOVED"]
     assert asked == ["v0.2.0"]
     assert [(c["file"], c["line"]) for c in res["removed_calls"]["calls"]] == [("use.R", 1)]
-    box = caplog.text
+    box = capsys.readouterr().err
     assert "1 call(s) to names v0.2.0 removes" in box
     assert "use.R:1  old_a() -> dw_a()" in box
-    assert "does not rename them" in box
 
 
 def test_check_scan_target_reviewer_and_unreadable(scan_project, monkeypatch, caplog):

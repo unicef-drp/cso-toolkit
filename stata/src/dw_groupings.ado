@@ -48,6 +48,7 @@
 
 cap program drop dw_groupings
 program define   dw_groupings, rclass
+    local n_before = 0$DW_WARN_N
     syntax [, groupings(string asis) ref(string) noderive]
     local fn "dw_groupings"
     local repo "unicef-drp/Country-and-Region-Metadata-API-DB"
@@ -194,9 +195,10 @@ program define   dw_groupings, rclass
         forvalues i = 1/`=min(10, `n_several')' {
             local first10 = cond("`first10'" == "", "`: word `i' of `several''", "`first10', `: word `i' of `several''")
         }
-        noi di as txt "{phang}[cso_toolkit.`fn'] Warning: `n_several' country code(s) have more than one UNICEF name in this release: `first10'{p_end}"
-        noi di as txt "{phang}  Used: the first name in byte order.{p_end}"
-        noi di as txt "{phang}  Fix: read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.{p_end}"
+        _dw_warn GROUP_SEVERAL_NAMES, fn(`fn') ///
+            message("`n_several' country code(s) have more than one UNICEF name in this release: `first10'") ///
+            why("one name is needed for each country, so the first in byte order is used.") ///
+            fix("read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.")
     }
 
     * --- the map ----------------------------------------------------------
@@ -306,6 +308,8 @@ program define   dw_groupings, rclass
     }
     restore, not
     if `v' noi di as txt "{pstd}`fn': returned `n_groups' groups in `n_groupings' groupings (`=_N' memberships`=cond(`n_derived' > 0, "; `n_derived' derived by rule", "")'){p_end}"
+    quietly dw_warnings, from(`n_before')
+    return add
     return scalar N = _N
     return scalar n_groups = `n_groups'
     return scalar n_groupings = `n_groupings'

@@ -103,6 +103,7 @@ test_that("the fixture gives the findings expected of each kind, and one warning
 
 	expect_length(r$warnings, 6L)
 	expect_true(all(startsWith(r$warnings, "[cso_toolkit.dw_indicator_register] ")))
+	expect_match(r$warnings, "] REGISTER_FINDINGS: ", fixed = TRUE)
 	expect_match(r$warnings, "\n  Why: ", fixed = TRUE)
 	expect_match(r$warnings, "\n  Fix: ", fixed = TRUE)
 	expect_match(r$warnings, "This kind warns. To make it stop, set `[a-z_]+: error` under `enforcement:`")

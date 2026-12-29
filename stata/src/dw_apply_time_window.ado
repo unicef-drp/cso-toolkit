@@ -28,6 +28,7 @@
 
 cap program drop dw_apply_time_window
 program define   dw_apply_time_window, rclass
+    local n_before = 0$DW_WARN_N
     syntax , startyear(real) endyear(real) ///
         [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]
     if `"`countrycol'"' == "" local countrycol "REF_AREA"
@@ -138,13 +139,17 @@ program define   dw_apply_time_window, rclass
     }
     if "`warnings'" != "" {
         local per = cond("`by'" == "", "`countrycol'", "combination of " + subinstr("`keys'", " ", ", ", .))
-        noi di as txt `"{phang}[cso_toolkit.dw_apply_time_window] Only one row is kept per `per', so rows of other series may have been dropped: `parts'.{p_end}"'
-        noi di as txt "{phang}  Fix: name the variables that tell the series apart in by(), for example by(INDICATOR) or by(INDICATOR SEX).{p_end}"
+        _dw_warn AGGREGATE_ROWS_DROPPED, fn(dw_apply_time_window) ///
+            message(`"Only one row is kept per `per', so rows of other series may have been dropped: `parts'."') ///
+            why("the window keeps the latest row of each group, and by() says what a group is.") ///
+            fix("name the variables that tell the series apart in by(), for example by(INDICATOR) or by(INDICATOR SEX).")
     }
 
     quietly keep if `first' & `hit'
     sort `order'
     if `v' noi di as txt "{pstd}dw_apply_time_window: kept `=_N' row(s) (`n_in' in){p_end}"
+    quietly dw_warnings, from(`n_before')
+    return add
     return scalar N = _N
     return scalar N_in = `n_in'
     return local warnings "`warnings'"

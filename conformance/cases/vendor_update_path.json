@@ -122,7 +122,7 @@
       "p.py": "updated"
     },
     "pull_warning_kept": [
-      "[cso_toolkit.cso_toolkit_pull] Not in cso-toolkit v0.2.0, kept as vendored: gone.R"
+      "[cso_toolkit.cso_toolkit_pull] SYNC_FILES_REMOVED: Not in cso-toolkit v0.2.0, kept as vendored: gone.R"
     ],
     "pull_hashes": {
       "a.R": "332cbfaea1a3affd370c6de2ecd36db31f4c11b25d0e35a2ae9d6ab1e6b6dfa2",

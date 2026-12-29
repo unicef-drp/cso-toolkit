@@ -126,6 +126,21 @@ assert !strpos(`"`f'"', "baseline")
 global rootFolder ""
 
 *------------------------------------------------------------------
+* ERR-03. A record that cannot be replaced is left as it was, with a warning (#602)
+*------------------------------------------------------------------
+if "`c(os)'" == "Windows" {
+    local ro = subinstr("`d'/out/f.csv.provenance.json", "/", "\", .)
+    quietly shell attrib +R "`ro'"
+    dw_set_collaboration multi-producer, root("`d'")
+    local wc "`r(warning_codes)'"
+    local nu = r(sidecars_updated)
+    quietly shell attrib -R "`ro'"
+    assert "`wc'" == "PROJECT_RECORD_NOT_UPDATED" & `nu' == 0
+    mata: st_local("f2", _t_bytes("`d'/out/f.csv.provenance.json"))
+    assert `"`f2'"' == `"`f'"'
+}
+
+*------------------------------------------------------------------
 * ERR-01. Refusals
 *------------------------------------------------------------------
 _run "`lf'" dw_set_collaboration solo, root("`d'")

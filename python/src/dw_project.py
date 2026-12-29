@@ -788,14 +788,14 @@ def dw_set_collaboration(
                 tmp.replace(sc)
             except OSError as exc:
                 tmp.unlink(missing_ok=True)
-                import warnings
-                warnings.warn(
-                    f"[cso_toolkit.dw_set_collaboration] Could not update {sc} "
-                    f"({exc}).\n"
-                    "  Fix: close any program holding the file and run "
-                    "dw_set_collaboration() again (it skips sidecars already "
-                    "baselined).",
-                    stacklevel=2,
+                from .dw_warnings import _warn
+                _warn(
+                    "PROJECT_RECORD_NOT_UPDATED", "dw_set_collaboration",
+                    f"Could not update {sc} ({exc}).",
+                    why="another program holds the file, or this session may not write there.",
+                    fix="close any program holding the file and run dw_set_collaboration() again (it skips "
+                        "sidecars already baselined).",
+                    path=str(sc),
                 )
                 continue
             updated.append(str(sc).replace("\\", "/"))

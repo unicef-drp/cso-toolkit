@@ -2,6 +2,8 @@
 
 | Code | Level | Meaning | What to do |
 |---|---|---|---|
+| `AGGREGATE_NO_COUNTRY_COLUMN` | warning | `dw_aggregate_data_v2` found no column of country codes, so its coverage counts rows, not countries. | Name the column in `country_id`. |
+| `AGGREGATE_ROWS_DROPPED` | warning | `dw_apply_time_window` keeps one row per group, and a group held more than one series, or more than one row for its latest year. | Name in `by` every column that tells the series apart, such as the indicator and the sex. |
 | `COMPARE_CURRENT_EMPTY` | warning | `dw_compare` got no new rows, so every row of the reference reports as removed. | Pass the rows you recomputed, and check that the step before it produced data. |
 | `COMPARE_LOG_DIFFERS` | warning | `dw_log_compare` found rows added, removed or changed against the deposited file. Not raised in Python or Stata. | Read the differences it lists before you use the output, and take them to the sector lead. |
 | `COMPARE_REFERENCE_EMPTY` | warning | `dw_compare` has no reference to compare with, so every row reports as added. | Nothing, for a first deposit. Otherwise check that the reference file is there and can be read. |
@@ -9,6 +11,7 @@
 | `DOWNLOAD_NO_MANIFEST` | warning | The files were downloaded, but the manifest that lists them could not be written. | Check that you can write to the records folder, then call again: files that are already there are kept. |
 | `DOWNLOAD_RECORD_NOT_COPIED` | warning | The record of a download was not copied to a shared store. The files themselves are not affected. | Copy the folder the message names by hand. |
 | `DOWNLOAD_REPLACED` | note | A download with `overwrite` replaced a file that was different; the file it replaced is kept. | Nothing, if you meant to bring the new file. The message names the earlier one, in the folder `_superseded` beside it. |
+| `DRIVE_NOT_MAPPED` | warning | `dw_map_drive` could not connect the drive letter to the network share. | Check the share's name and that you are on the network (VPN), then run it again. |
 | `FETCH_COPY_CHANGED` | stop | The frozen copy is not the file its record describes: it was edited, damaged, or written only in part. | Put the original file back, or ask the producer to fetch it again with `overwrite`. |
 | `FETCH_COPY_NOT_CHECKED` | warning | The SHA-256 of the frozen copy could not be worked out on this computer, so the copy is read without checking that it is the file its record describes. R and Python work it out themselves. Not raised in R or Python. | Call again when no other program holds the file, or check it with `dw_api_fetch` in R or Python. |
 | `FETCH_METADATA_RESERVED` | warning | `metadata` uses a name that the toolkit sets itself; the record keeps the toolkit's value. | Rename your entry. |
@@ -22,14 +25,29 @@
 | `FETCH_REQUEST_DIFFERS` | stop | The call asks the source for something other than what is frozen under this key. | Correct the call; or use another key for the new request; or, as a producer, pass `overwrite` to replace what is frozen. |
 | `FETCH_REQUEST_NOT_COMPARED` | note; warning for a reviewer | Some or all of the request in the record could not be compared with the call, so the copy is read without that check. | Compare the arguments the message names with the record yourself. A new fetch with `overwrite` records the request in full. |
 | `FETCH_VERSION_IGNORED` | warning | The version of an SDMX flow was given apart from the flow, and was not sent. Not raised in Stata. | Put it in the flow: agency, flow and version, separated by commas. |
+| `GROUP_COUNTRY_OUTSIDE` | warning | `dw_aggregate_groupings` got countries that are in no group, so no group counts them. | Nothing, if they belong to none. Otherwise check their codes (ISO3) or the map that `dw_groupings` returns. |
+| `GROUP_SEVERAL_NAMES` | warning | The release of country groups gives a country more than one UNICEF name; the first in byte order is used. | Read a commit of the release that gives each country one name, or report the rows to the release's maintainers. |
 | `MERGE_HOW_DIFFERS` | warning | In `dw_merge`, one side has repeated keys where `how` says that they are unique, or the reverse. | Check that `by` names every key column, or pass the `how` that describes the data. |
+| `NESTWEIGHT_MISSING_STRATUM` | warning | `dw_nestweight` got rows without a stratum; their weight is 0. | Fill the stratum or drop the rows, unless they should not count. |
+| `PROJECT_RECORD_NOT_UPDATED` | warning | `dw_set_collaboration` changed the project's setting, but could not update the provenance record of a file. | Close any program that holds the record and run it again: records already updated are skipped. |
 | `PROVENANCE_OUTPUT_CHANGED` | warning | `dw_provenance_diff` found the same inputs as in the previous run, but another output. | If the change is intended, record it. Otherwise compare the two outputs with `dw_compare`. |
+| `REGISTER_FINDINGS` | warning | The indicator register has findings of a kind that warns. The message names the kind and lists the first five. Not raised in Python or Stata. | Correct the register. To make a kind stop the run instead, set it to `error` in the register's schema. |
+| `REPORT_COLUMN_NOT_FOUND` | warning | `dw_generate_markdown_report` did not find the column of values, so the report has no summary statistics. | Give the name of a column that the data have. |
 | `REVIEW_CHECK_FAILED` | warning | The file was saved, but it could not be checked against the deposit, or the review file could not be written. | Compare the file with the deposit yourself, with `dw_compare`, or save it again. |
 | `REVIEW_NO_FOLDER` | warning | The folder for records in the project profile cannot be used, so no review file was written. | Set `dw_records_dir` to one folder, and load the profile that says where the project is. |
+| `RUN_OUTPUT_EMPTY` | warning | `dw_run`, asked to load outputs, found none in the plan for a part of the selection, or found no row of a code in a deposited file. Not raised in Python. | Add the outputs to the plan, or check the codes. |
+| `RUN_RECORD_INCOMPLETE` | warning | The run finished, but its record could not be completed or copied. The outputs are not affected. Not raised in Python. | Check that you can write to the run's folder. The next run writes its own record. |
 | `SAVE_ARGUMENT_IGNORED` | warning | A save was given `mirror_to_z`, which has had no effect since v0.4.0: a producer's copies are made by themselves. Not raised in Stata. | Drop it from the call. |
 | `SAVE_MIRROR_FAILED` | warning | The file was saved, but its copy to the deposit or to Z:, or the copy of its record, failed. Not raised in Stata. | Save again with `overwrite` when the place can be reached. |
 | `SAVE_RECORD_INCOMPLETE` | warning | The file was written, but its provenance record was not, or lacks the file's SHA-256. | Correct what the message names, then save again with `overwrite`. |
 | `STAGE_SOURCE_CHANGED` | warning | The deposited file changed after it was staged; the staged copy is the one read. | Stage it again with `overwrite` to read the new version. |
+| `SYNC_BEHIND_TARGET` | warning | The vendored toolkit is older than the release the repository says it should have. | In a producer's session, run `cso_toolkit_sync` with that release. |
+| `SYNC_FILES_REMOVED` | warning | The new release no longer has some of the vendored files; they are kept. | Read `NEWS.md` for the release, then delete the files and their entries in the manifest if nothing uses them. |
+| `SYNC_NAMES_REMOVED` | warning | Scripts of the repository call functions, or use arguments, that the newer release removes. Not raised in Stata. | Rename each call before updating; `cso_toolkit_update` lists them too. |
+| `SYNC_NEWER_RELEASE` | note | A newer release of the toolkit than the vendored one is available. Shown only when `cso_toolkit_check` is asked to say what it finds. | Nothing, to stay. To update, run `cso_toolkit_diff`, then `cso_toolkit_sync`. |
+| `SYNC_NO_YAML` | warning | The package that reads YAML files is not installed, so the vendored copy was not checked. Not raised in Stata. | Install `yaml` in R, or PyYAML in Python. |
+| `SYNC_PINS_DIFFER` | warning | The R, Python and Stata copies in the repository come from different releases of the toolkit. | In a producer's session, update the older ones to the same release. |
+| `SYNC_TAG_MOVED` | warning | The release the repository vendored now points to another commit. | Compare with `cso_toolkit_diff` and ask the toolkit's maintainers which commit is the release. |
 | `USE_COLS_NOT_MATCHED` | warning | With `cols_lenient`, none of the columns asked for is in the file, or the file's columns could not be listed first. Not raised in Python or Stata. | Compare the names in `cols` with those of the file. |
 | `USE_COPIES_DIFFER` | warning | The deposited file and its copy on Z: are not the same, or the copy is missing. The deposited file is the one read. | Find out which one is right, then ask the producer to save the file again. |
 | `USE_FILE_CHANGED` | warning | The data are not those the file's record describes: Stata's data signature differs. Not raised in R or Python. | Find out who changed the file; the producer can save it again. |

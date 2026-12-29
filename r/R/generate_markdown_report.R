@@ -243,12 +243,10 @@ dw_generate_markdown_report <- function(csv_file_path, country_column, year_colu
         dplyr::mutate(dplyr::across("N", as.character),
                       dplyr::across(c("Mean", "SD", "Min", "Max"), .dw_report_fmt))
     } else {
-      warning(sprintf(
-        paste0("[cso_toolkit.dw_generate_markdown_report] Column '%s' not found in data. Skipping summary statistics for '%s'.\n",
-               "  Data columns: %s\n",
-               "  Fix: pass value_column as one of the data columns; the preamble and the variable table are still written."),
-        value_var, group_var, paste(names(data), collapse = ", ")
-      ), call. = FALSE)
+      .dw_warn("REPORT_COLUMN_NOT_FOUND", "dw_generate_markdown_report",
+        sprintf("Column '%s' not found in data. Skipping summary statistics for '%s'.", value_var, group_var),
+        why = sprintf("the data have these columns: %s.", paste(names(data), collapse = ", ")),
+        fix = "pass value_column as one of the data columns; the preamble and the variable table are still written.")
       return(NULL)
     }
   }

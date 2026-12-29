@@ -537,6 +537,15 @@ assert "$TRAIL" == ""
 quietly count if INDICATOR == "B"
 assert r(N) == 2
 
+* DET-07c. Is a node with no output in the plan said with a code, not silently empty (#602)?
+_put "$P/p_empty.yml" "code_root: code" "sectors:" "  cpd:" "    steps: [cpd/setup.do]" "  gn:" "    steps: [gn/01.do]" ///
+    "    compare:" "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA]}"
+quietly dw_warnings, clear
+dw_run, plan(p_empty.yml) sector(cpd gn) action(load)
+assert _N == 4 & "`r(warning_codes)'" == "RUN_OUTPUT_EMPTY"
+assert "$DW_WARN1_message" == "The plan lists no output for cpd, so nothing of it was read."
+assert "$DW_WARN1_fix" == "add a compare block with the outputs of the node to the plan."
+
 * DET-07b. Does action(load) of a code read its rows only, from its own output or from the node's assembled output?
 dw_run, sector(gn) indicator(GN_B) action(load)
 assert _N == 2
@@ -1007,6 +1016,22 @@ forvalues s = 0/8 {
 capture erase "`r(run_dir)'/run.json"
 capture erase "`r(run_dir)'/log.txt"
 capture rmdir "`r(run_dir)'"
+
+* EDGE-06b. Is a record that cannot be written a warning, and does the run stand (#602)?
+_settings
+global dw_records_dir "work/records"
+* The step puts a folder where run.json goes, so that file cannot be written.
+capture program drop _block
+program define _block
+    local rs : dir "$P/work/records/gn/runs" dirs "*", respectcase
+    foreach r of local rs {
+        capture mkdir "$P/work/records/gn/runs/`r'/run.json"
+    }
+end
+_put "$P/code/gn/block.do" "_block"
+_put "$P/p_norecord.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/block.do]"
+dw_run, plan(p_norecord.yml) sector(gn)
+assert "`r(warning_codes)'" == "RUN_RECORD_INCOMPLETE" & r(n_steps) == 1
 
 * EDGE-07. Are outputs that are not .dta files compared, and a comparison of some codes kept to their rows?
 _settings

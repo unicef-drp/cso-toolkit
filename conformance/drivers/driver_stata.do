@@ -1832,7 +1832,7 @@ program define case_regions_append
     file open `fh' using "$CERT_WORK/regions_append_warn_try.log", read text
     file read `fh' line
     while r(eof) == 0 {
-        if strpos(`"`macval(line)'"', "[cso_toolkit.dw_aggregate_groupings] Warning:") local warn_env 1
+        if strpos(`"`macval(line)'"', "[cso_toolkit.dw_aggregate_groupings] GROUP_COUNTRY_OUTSIDE:") local warn_env 1
         if strpos(`"`macval(line)'"', "excluded from the group aggregates") & strpos(`"`macval(line)'"', "DDD") local warn_ddd 1
         file read `fh' line
     }
@@ -2472,6 +2472,73 @@ program define _cert_kv
 end
 
 * The codes of the input and output commands (#602): see the case's notes.
+* The calls of analysis_warning_codes on the data in memory, each on its own copy.
+program define _cert_awc
+    args d country value target
+    tempfile x
+    quietly save "`x'"
+    quietly dw_aggregate_data_v2, value(value) weight(w) by(INDICATOR) countryid(`country')
+    use "`x'", clear
+    quietly dw_apply_time_window, startyear(2015) endyear(2023)
+    use "`x'", clear
+    quietly dw_nestweight value, by(s) weight(w)
+    quietly dw_generate_markdown_report "`d'/x.csv", country(REF_AREA) year(TIME_PERIOD) ///
+        indicator(INDICATOR) value(`value') outputpath("`d'")
+    use "`x'", clear
+    quietly dw_aggregate_groupings, value(value) weight(w) by(INDICATOR TIME_PERIOD)
+    quietly cso_toolkit_check `target'
+    use "`x'", clear
+end
+
+program define case_analysis_warning_codes
+    local id analysis_warning_codes
+    _cert_fresh `id'
+    local d "`r(d)'"
+    local c = 40 * "c"
+    _cert_release, dir(`d') ref(`c') lines(`"is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name"' `"True,G,R1,AAA,,,"' ///
+        `"True,G,R1,BBB,,,"')
+    _cert_vfolders "`d'/f" R=v0.9.1 python=v0.9.1 stata=v0.9.0
+    global dw_grouping_ref "`c'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
+    global teamsRawDataCanonical "`d'"
+    global teamsRawData "`d'"
+    global dw_frozen_root "`d'/_frozen"
+    global dw_verbose "0"
+    clear
+    quietly set obs 3
+    quietly gen REF_AREA = word("AAA AAA CCC", _n)
+    quietly gen TIME_PERIOD = 2020
+    quietly gen INDICATOR = "X"
+    quietly gen double value = _n
+    quietly gen double w = 1
+    quietly gen s = cond(_n == 2, "", cond(_n == 1, "a", "b"))
+    quietly export delimited using "`d'/x.csv", replace
+    quietly dw_warnings, clear
+    _cert_awc "`d'" ISO nope v0.10.0
+    local n = 0$DW_WARN_N
+    foreach k in code function level file {
+        local j_`k' ""
+    }
+    forvalues i = 1/`n' {
+        local c = cond(`i' > 1, ", ", "")
+        foreach k in code function level {
+            local j_`k' `"`j_`k''`c'"${DW_WARN`i'_`k'}""'
+        }
+        local j_file "`j_file'`c'`=cond(`"${DW_WARN`i'_path}"' == "", "false", "true")'"
+    }
+    quietly dw_warnings, clear
+    mata: _cert_rmtree("`d'/f/python")
+    mata: _cert_rmtree("`d'/f/R")
+    quietly keep in 1
+    _cert_awc "`d'" REF_AREA value v0.9.0
+    local silent = 0$DW_WARN_N == 0
+    quietly dw_warnings, clear
+    _cert_unset dw_mode dw_apis_allowed dwFunct dw_verbose dw_grouping_ref teamsRawDataCanonical teamsRawData dw_frozen_root
+    _cert_flags clean_calls_silent `silent'
+    _cert_json, id(`id') body(`"{"codes": [`j_code'], "functions": [`j_function'], "levels": [`j_level'], "about_a_file": [`j_file'], `r(s)'}"')
+end
+
 program define case_io_warning_codes
     local id io_warning_codes
     _cert_fresh `id'

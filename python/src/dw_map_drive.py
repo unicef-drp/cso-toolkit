@@ -9,11 +9,11 @@ import getpass
 import os
 import subprocess
 import sys
-import warnings
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
 from . import _state
+from .dw_warnings import _warn
 
 __all__ = ["dw_map_drive"]
 
@@ -226,9 +226,9 @@ def dw_map_drive(letter: Optional[str] = None, unc: Optional[str] = None,
     if _drive_available(letter, timeout=15):
         say(f"Mapped {letter} -> {unc} (persistent: {bool(persistent)}).")
         return result("mapped")
-    warnings.warn(
-        f"[cso_toolkit.dw_map_drive] Failed to map {letter} -> {unc}. net use said:\n  "
-        + "\n  ".join(out) + "\n"
-        "  Fix: check the share name and that you are on the network (VPN), then run again.",
-        stacklevel=2)
+    _warn(
+        "DRIVE_NOT_MAPPED", "dw_map_drive",
+        f"Failed to map {letter} -> {unc}. net use said:\n  " + "\n  ".join(out),
+        why="Windows could not reach the share, or was refused.",
+        fix="check the share name and that you are on the network (VPN), then run again.")
     return result("failed")

@@ -62,7 +62,7 @@ def test_an_absent_value_column_warns_with_the_envelope_and_skips_the_summaries(
     assert len(msgs) == 3
     assert all(m.startswith("[cso_toolkit.dw_generate_markdown_report] ") and "Fix:" in m for m in msgs)
     assert "Column 'nope' not found in data. Skipping summary statistics for 'REF_AREA'." in msgs[0]
-    assert "Data columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE" in msgs[0]
+    assert "the data have these columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE" in msgs[0]
     assert "- **Number of Observations**: 3" in md
     assert not any(ln.startswith("## Summary") for ln in md)
 

@@ -102,7 +102,7 @@ test_that("a code with two UNICEF names takes the first in byte order, with a wa
   local_region_release(rm_map(REF_AREA = c("KEN", "KEN", "AGO"), GROUP = c("R_A", "R_B", "R_A"),
                               UNICEF_NAME = c("Kenya", "KENYA", "Angola")))
   w <- expect_warning(out <- dw_groupings(verbose = FALSE), "more than one UNICEF name", fixed = TRUE)
-  expect_match(conditionMessage(w), "^\\[cso_toolkit\\.dw_groupings\\] 1 country code")
+  expect_match(conditionMessage(w), "^\\[cso_toolkit\\.dw_groupings\\] GROUP_SEVERAL_NAMES: 1 country code")
   expect_match(conditionMessage(w), "release: KEN\n", fixed = TRUE)
   expect_identical(unique(out$REF_AREA_NAME[out$REF_AREA == "KEN"]), "KENYA")
   expect_identical(out$REF_AREA_NAME[out$REF_AREA == "AGO"], "Angola")

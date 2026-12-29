@@ -2734,6 +2734,42 @@ cases <- list(
 	},
 
 	# The codes of the input and output functions (#602): see the case's notes.
+	analysis_warning_codes = function(id) {
+		d <- .cert_fresh(id)
+		.cert_region_release(d, .cert_ref("c"), data.frame(
+			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = "R1", country_iso3 = c("AAA", "BBB"),
+			native_aggregate_name = "", native_country_name = "", unicef_country_name = "", stringsAsFactors = FALSE))
+		for (p in list(c("R", "v0.9.1"), c("python", "v0.9.1"), c("stata", "v0.9.0"))) {
+			dir.create(file.path(d, "f", p[1]), recursive = TRUE)
+			writeLines(c('source: "unicef-drp/cso-toolkit"', sprintf('pulled_version: "%s"', p[2]), "vendored:", "  - a.R"),
+			           file.path(d, "f", p[1], ".toolkit_manifest.yml"))
+		}
+		x <- data.frame(REF_AREA = c("AAA", "AAA", "CCC"), TIME_PERIOD = 2020L, INDICATOR = "X", value = 1:3, w = 1,
+		                s = c("a", NA, "b"), stringsAsFactors = FALSE)
+		csv <- file.path(d, "x.csv")
+		utils::write.csv(x, csv, row.names = FALSE)
+		plain()
+		old <- options(dw.grouping_ref = .cert_ref("c"))
+		on.exit({options(old); set_state(dwFunct = NULL, teamsRawData = NULL, teamsRawDataCanonical = NULL, dw_frozen_root = NULL); plain()})
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_frozen_root = file.path(d, "_frozen"),
+		          dw_mode = "reviewer", dw_apis_allowed = FALSE, dwFunct = file.path(d, "f"))
+		run <- function(x, country_id, value, target) suppressWarnings(suppressMessages({
+			dw_aggregate_data_v2(x, value = "value", weight = "w", by = "INDICATOR", country_id = country_id, verbose = FALSE)
+			dw_apply_time_window(x, start_year = 2015, end_year = 2023, verbose = FALSE)
+			dw_nestweight(x, value = "value", by = "s", weight = "w", verbose = FALSE)
+			dw_generate_markdown_report(csv, "REF_AREA", "TIME_PERIOD", "INDICATOR", value, output_path = d)
+			dw_aggregate_groupings(x, value = "value", weight = "w", by = c("INDICATOR", "TIME_PERIOD"), verbose = FALSE)
+			cso_toolkit_check(target_version = target)
+		}))
+		dw_warnings(clear = TRUE)
+		run(x, "ISO", "nope", "v0.10.0")
+		w <- dw_warnings(clear = TRUE)
+		unlink(file.path(d, "f", "stata"), recursive = TRUE)
+		run(x[1, ], "REF_AREA", "value", "v0.9.1")
+		out_json(list(codes = I(w$code), functions = I(w[["function"]]), levels = I(w$level),
+		              about_a_file = I(!is.na(w$path)), clean_calls_silent = nrow(dw_warnings(clear = TRUE)) == 0), id)
+	},
+
 	io_warning_codes = function(id) {
 		d <- file.path(work, id)
 		unlink(d, recursive = TRUE)

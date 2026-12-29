@@ -406,7 +406,7 @@ def test_same_tag_and_moved_tag(env, capsys):
     up, consumer = env
     fd = consumer(date='pulled_date: "2026-01-02"\npulled_commit: "' + "1" * 40 + '"')
     old = mf(fd)
-    with pytest.warns(UserWarning, match="now points to"):
+    with pytest.warns(UserWarning, match="SYNC_TAG_MOVED: .* now points to"):
         res = m.cso_toolkit_pull("v0.1.0", confirm=False, toolkit_source=up)
     assert "already at v0.1.0" in capsys.readouterr().out
     assert set(res["action"]) <= {"none", "skipped_local_edit", "kept"}

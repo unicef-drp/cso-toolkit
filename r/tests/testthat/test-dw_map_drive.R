@@ -110,6 +110,7 @@ test_that("a real run maps, or warns with what net use said", {
   w <- expect_warning(res <- dw_map_drive(letter = "y", unc = "\\\\h\\s", verbose = FALSE))
   expect_identical(res$status, "failed")
   expect_envelope(w, "dw_map_drive")
+  expect_match(conditionMessage(w), "DRIVE_NOT_MAPPED: ", fixed = TRUE)
   expect_match(conditionMessage(w), "System error 53", fixed = TRUE)
 })
 

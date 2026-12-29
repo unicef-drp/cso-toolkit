@@ -6,6 +6,7 @@
 | `aggregate_total` | values | dw_aggregate_data_v2 method = "total": additive counts by region and for the world, missing values dropped | checked | checked | checked |
 | `aggregate_v1` | values | dw_aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage | checked | checked | checked |
 | `aggregate_weighted_mean` | values | dw_aggregate_data_v2 weighted means by region and for the world | checked | checked | checked |
+| `analysis_warning_codes` | json | The warnings of aggregation, country groups, reports and the vendored copy carry the same codes | checked | checked | checked |
 | `api_cached_read` | json | dw_api_fetch reads <teamsRawDataCanonical>/_apis/<api>/<fetch_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | checked |
 | `api_inventory` | json | dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, fetch_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_fetch | checked | checked | checked |
 | `canonical_paths` | json | dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not | checked | checked | checked |
@@ -94,7 +95,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-91 cases: 261 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+92 cases: 264 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

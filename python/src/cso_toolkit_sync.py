@@ -40,12 +40,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from . import _state
 from .dw_project import _current_user
+from .dw_warnings import _warn
 
 _log = logging.getLogger(__name__)
 
@@ -97,13 +97,13 @@ def _cso_warn_pins(mdir: Path, pinned: str) -> bool:
             if x in pins and _cso_version_norm(pins[x]) is not None]   # "inrepo"
     if len({t for _, t in tags}) < 2:
         return False
-    warnings.warn(
-        "[cso_toolkit.cso_toolkit_check] The languages' vendored copies are pinned to "
-        f"different cso-toolkit releases: {', '.join(f'{x}/ {t}' for x, t in tags)}.\n"
-        " Why: the toolkit behaves the same in R, Python and Stata only within one release.\n"
-        " Fix: in producer mode, update the older copies to the same release (the handbook, "
-        '"Vendoring and updates", One folder per language).',
-        stacklevel=3,
+    _warn(
+        "SYNC_PINS_DIFFER", "cso_toolkit_check",
+        "The languages' vendored copies are pinned to different cso-toolkit releases: "
+        f"{', '.join(f'{x}/ {t}' for x, t in tags)}.",
+        why="the toolkit behaves the same in R, Python and Stata only within one release.",
+        fix="in producer mode, update the older copies to the same release (the handbook, "
+            '"Vendoring and updates", One folder per language).',
     )
     return True
 
@@ -114,7 +114,10 @@ def _cso_load_manifest() -> Optional[dict]:
     try:
         import yaml
     except ImportError:
-        _log.warning("cso_toolkit_sync: PyYAML not installed; skipping checks")
+        _warn("SYNC_NO_YAML", "cso_toolkit_check",
+              "The package PyYAML is not installed, so the vendored copy was not checked.",
+              why="the manifest that says which release is vendored is a YAML file.",
+              fix="pip install pyyaml, then run it again.")
         return None
     mpath = _cso_manifest_path()
     if not mpath.exists():
@@ -353,6 +356,11 @@ def _cso_box(lines: list) -> str:
     w = max(len(ln) for ln in lines) + 2
     bar = "+" + "-" * w + "+"
     return "\n".join([bar] + [f"| {ln.ljust(w - 2)} |" for ln in lines] + [bar])
+
+
+def _cso_say_box(lines: list) -> None:
+    """Show a box, on stderr as R's message() does."""
+    print("\n" + _cso_box(lines), file=sys.stderr)
 
 
 _CSO_ALT_GITHUB = ("or leave toolkit_source unset (and CSO_TOOLKIT_ROOT empty) "
@@ -897,11 +905,11 @@ def cso_toolkit_check(quiet: bool = True,
       vendored copy is behind the target the check is loud: it emits a
       ``[cso_toolkit.cso_toolkit_check]`` warning carrying the exact
       ``cso_toolkit_sync(target_version=...)`` command and, with
-      ``quiet=False``, logs a boxed alert at WARNING level.  Reviewer mode
+      ``quiet=False``, prints a boxed alert to stderr.  Reviewer mode
       only warns: it never polls GitHub or changes any file.
     * **The latest upstream tag** — producer mode only (gh CLI, the GitHub
       API, then ``git ls-remote --tags`` over HTTPS).  A newer tag is
-      informational: with ``quiet=False`` it logs a boxed notice, but does
+      informational: with ``quiet=False`` it shows a note, but does
       not warn.
 
     Versions compare numerically (``0.10.0`` is newer than ``0.9.1``); a
@@ -1003,7 +1011,7 @@ def cso_toolkit_check(quiet: bool = True,
         where = ("target_version argument" if target_source == "argument"
                  else "manifest target_version")
         if not quiet:
-            _log.warning("\n" + _cso_box([
+            _cso_say_box([
                 "cso-toolkit is BEHIND its target version",
                 f"  vendored : {_cso_tag(pinned)}",
                 f"  target   : {tag}  ({where})",
@@ -1014,31 +1022,27 @@ def cso_toolkit_check(quiet: bool = True,
                  if reviewer else "To update:"),
                 f'  cso_toolkit_diff(target_version="{tag}")',
                 f'  cso_toolkit_sync(target_version="{tag}")',
-            ]))
-        warnings.warn(
-            f"[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit "
-            f"({_cso_tag(pinned)}) is behind its target version {tag} (from the "
-            f"{'target_version argument' if target_source == 'argument' else 'manifest target_version key'}).\n "
-            + ("Reviewer mode: no network call was made and nothing was changed; "
-               "ask the producer to re-vendor." if reviewer else
-               "Pipelines run on the older helpers until the re-vendor.")
-            + f'\n Fix: in producer mode, run cso_toolkit_sync(target_version="{tag}"): '
-            "it prints the release notes, then updates the vendored copy and "
-            f"re-pins the manifest. (Re-vendoring {tag} by hand also means "
-            "updating pulled_version in .toolkit_manifest.yml.)",
-            stacklevel=2,
+            ])
+        _warn(
+            "SYNC_BEHIND_TARGET", "cso_toolkit_check",
+            f"The vendored cso-toolkit ({_cso_tag(pinned)}) is behind its target version {tag} (from the "
+            f"{'target_version argument' if target_source == 'argument' else 'manifest target_version key'}).",
+            why=("a reviewer's session makes no network call and changes nothing; ask the producer to "
+                 "re-vendor." if reviewer else "pipelines run on the older helpers until the re-vendor."),
+            fix=f'in producer mode, run cso_toolkit_sync(target_version="{tag}"): it prints the release '
+                "notes, then updates the vendored copy and re-pins the manifest. "
+                f"(Re-vendoring {tag} by hand also means updating pulled_version in .toolkit_manifest.yml.)",
         )
     elif res["updates_available"] and not quiet:
         tag = _cso_tag(res["upstream_version"])
-        _log.warning("\n" + _cso_box([
-            "A newer cso-toolkit release is available",
-            f"  vendored : {_cso_tag(pinned)}",
-            f"  latest   : {tag}  ({source})",
-            "",
-            "To see the changes and update:",
-            f'  cso_toolkit_diff(target_version="{tag}")',
-            f'  cso_toolkit_sync(target_version="{tag}")',
-        ]))
+        _warn(
+            "SYNC_NEWER_RELEASE", "cso_toolkit_check",
+            f"A newer cso-toolkit release is available: {source} has {tag}, and {_cso_tag(pinned)} is vendored here.",
+            why="the vendored copy has no target version, or has reached it, so nothing here asks for "
+                "the newer release.",
+            fix=f'nothing, to stay. To see the changes and update: cso_toolkit_diff(target_version="{tag}"), '
+                f'then cso_toolkit_sync(target_version="{tag}").',
+        )
     elif not quiet and res["upstream_version"]:
         _log.info("[cso-toolkit] %s: vendored %s, latest upstream %s (up to date)",
                   source, _cso_tag(pinned), _cso_tag(res["upstream_version"]))
@@ -1060,13 +1064,15 @@ def cso_toolkit_check(quiet: bool = True,
                 rc = _cso_removed_calls(sr["root"], rows, pinned, scan_tag, sr["exclude"])
                 res["removed_calls"] = rc
                 n = len(rc["calls"])
-                _log.warning("\n" + _cso_box(
-                    [f"{n} call(s) to names {scan_tag} removes" if n else
-                     f"No calls to names {scan_tag} removes"]
-                    + _cso_removed_lines(rc, "  ")
-                    + (["", "Rename each call to its new name before updating;",
-                        "cso_toolkit_update() lists them too, and does not rename them."]
-                       if n else [])))
+                _cso_say_box([f"{n} call(s) to names {scan_tag} removes" if n else
+                              f"No calls to names {scan_tag} removes"]
+                             + _cso_removed_lines(rc, "  "))
+                if n:
+                    _warn("SYNC_NAMES_REMOVED", "cso_toolkit_check",
+                          f"{n} call(s) here use names that {scan_tag} removes.",
+                          why="these calls stop once that release is vendored.",
+                          fix="rename each call to its new name before updating; cso_toolkit_update() lists "
+                              "them too, and does not rename them.")
 
     # Reviewer mode with no target, or producer mode with neither upstream nor
     # target: nothing could be checked (as before).
@@ -1313,14 +1319,12 @@ def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
         if same:
             pc = m.get("pulled_commit")
             if pc and pc != tree.sha:
-                warnings.warn(
-                    f"[cso_toolkit.{fn}] Tag {tag} now points to {tree.sha[:7]}, but the "
-                    f"manifest records pulled_commit {str(pc)[:7]}.\n"
-                    "  Why: the tag was moved or re-created upstream after this repository "
-                    "vendored it.\n"
-                    f"  Fix: compare with cso_toolkit_diff(target_version=\"{tag}\") and ask "
-                    "the toolkit maintainers which commit is the release.",
-                    stacklevel=3,
+                _warn(
+                    "SYNC_TAG_MOVED", fn,
+                    f"Tag {tag} now points to {tree.sha[:7]}, but the manifest records pulled_commit {str(pc)[:7]}.",
+                    why="the tag was moved or re-created upstream after this repository vendored it.",
+                    fix=f'compare with cso_toolkit_diff(target_version="{tag}") and ask the toolkit maintainers '
+                        "which commit is the release.",
                 )
             if verbose:
                 print(f"[cso_toolkit.{fn}] already at {tag}: nothing written")
@@ -1351,14 +1355,11 @@ def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
 
         kept = [r["file"] for r in rows if r["status"] == "missing_upstream"]
         if kept:
-            warnings.warn(
-                f"[cso_toolkit.{fn}] Not in cso-toolkit {tag}, kept as vendored: "
-                f"{', '.join(kept)}\n"
-                "  Why: the release no longer has these files (removed or renamed "
-                "upstream).\n"
-                f"  Fix: read NEWS.md for {tag}; delete them and their `vendored:` "
-                "entries if nothing uses them.",
-                stacklevel=3,
+            _warn(
+                "SYNC_FILES_REMOVED", fn,
+                f"Not in cso-toolkit {tag}, kept as vendored: {', '.join(kept)}",
+                why="the release no longer has these files (removed or renamed upstream).",
+                fix=f"read NEWS.md for {tag}; delete them and their `vendored:` entries if nothing uses them.",
             )
         declined = [r["file"] for r in rows if r["action"] == "skipped"]
 

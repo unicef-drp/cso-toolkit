@@ -1678,6 +1678,46 @@ def warning_codes(cid: str) -> None:
         plain()
 
 
+def analysis_warning_codes(cid: str) -> None:
+    """The codes of the analysis functions and the vendored copy (#602): see the case's notes."""
+    d = _fresh(cid).resolve()
+    _cert_region_release(d, _cert_ref("c"), pd.DataFrame({
+        "is_latest": "True", "unicef_root_code": "G", "unicef_aggregate_code": "R1", "country_iso3": ["AAA", "BBB"],
+        "native_aggregate_name": "", "native_country_name": "", "unicef_country_name": ""}))
+    for folder, pin in (("R", "v0.9.1"), ("python", "v0.9.1"), ("stata", "v0.9.0")):
+        (d / "f" / folder).mkdir(parents=True)
+        _put(d / "f" / folder, ".toolkit_manifest.yml",
+             f'source: "unicef-drp/cso-toolkit"\npulled_version: "{pin}"\nvendored:\n  - a.R\n')
+    x = pd.DataFrame({"REF_AREA": ["AAA", "AAA", "CCC"], "TIME_PERIOD": 2020, "INDICATOR": "X",
+                      "value": [1.0, 2.0, 3.0], "w": 1.0, "s": ["a", None, "b"]})
+    x.to_csv(d / "x.csv", index=False)
+
+    def run(x: pd.DataFrame, country_id: str, value: str, target: str) -> None:
+        m.dw_aggregate_data_v2(x, value="value", weight="w", by=["INDICATOR"], country_id=country_id)
+        m.dw_apply_time_window(x, start_year=2015, end_year=2023)
+        m.dw_nestweight(x, value="value", by="s", weight="w", verbose=False)
+        m.dw_generate_markdown_report(str(d / "x.csv"), "REF_AREA", "TIME_PERIOD", "INDICATOR", value,
+                                      output_path=str(d))
+        m.dw_aggregate_groupings(x, value="value", weight="w", by=["INDICATOR", "TIME_PERIOD"], verbose=False)
+        m.cso_toolkit_check(target_version=target)
+
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_frozen_root=str(d / "_frozen"),
+                        dw_grouping_ref=_cert_ref("c"), dw_mode="reviewer", dw_apis_allowed=False, dwFunct=str(d / "f"))
+        m.dw_warnings(clear=True)
+        run(x, "ISO", "nope", "v0.10.0")
+        w = m.dw_warnings(clear=True)
+        shutil.rmtree(d / "f" / "stata")
+        run(x.iloc[[0]], "REF_AREA", "value", "v0.9.1")
+        out_json({"codes": list(w["code"]), "functions": list(w["function"]), "levels": list(w["level"]),
+                  "about_a_file": [p is not None for p in w["path"]],
+                  "clean_calls_silent": len(m.dw_warnings(clear=True)) == 0}, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None, dw_frozen_root=None, dw_grouping_ref=None, dwFunct=None)
+        plain()
+
+
 def io_warning_codes(cid: str) -> None:
     """The codes of the input and output functions (#602): see the case's notes."""
     d = _fresh(cid)
@@ -2998,6 +3038,7 @@ CASES = {
     "collab_out_of_band": collab_out_of_band,
     "recorded_identity": recorded_identity,
     "warning_codes": warning_codes,
+    "analysis_warning_codes": analysis_warning_codes,
     "io_warning_codes": io_warning_codes,
     "fetch_frozen": fetch_frozen,
     "fetch_kept": fetch_kept,

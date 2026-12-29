@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import datetime as _dt
 import os
-import warnings
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -18,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .dw_project import _current_user, _report_header
+from .dw_warnings import _warn
 
 
 def _fmt(x: float) -> str:
@@ -69,13 +69,12 @@ def _summarize(data: pd.DataFrame, group_var: str,
                value_var: str) -> Optional[pd.DataFrame]:
     """Summarise ``value_var`` grouped by ``group_var``."""
     if value_var not in data.columns:
-        warnings.warn(
-            f"[cso_toolkit.dw_generate_markdown_report] Column '{value_var}' not found in data. "
-            f"Skipping summary statistics for '{group_var}'.\n"
-            f"  Data columns: {', '.join(map(str, data.columns))}\n"
-            "  Fix: pass value_column as one of the data columns; the preamble "
-            "and the variable table are still written.",
-            stacklevel=2,
+        _warn(
+            "REPORT_COLUMN_NOT_FOUND", "dw_generate_markdown_report",
+            f"Column '{value_var}' not found in data. Skipping summary statistics for '{group_var}'.",
+            why=f"the data have these columns: {', '.join(map(str, data.columns))}.",
+            fix="pass value_column as one of the data columns; the preamble and the variable table "
+                "are still written.",
         )
         return None
     val = pd.to_numeric(data[value_var], errors="coerce")

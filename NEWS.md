@@ -32,6 +32,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   Python, the warning about `mirror_to_z` is a `DwDeprecationWarning`, which
   is still a `DeprecationWarning`. A warning that the toolkit silences in a
   call of its own is not listed.
+- **Every other warning has a code too, and a test keeps it so (R, Python,
+  Stata; part of issue 602).** 18 more codes, for country groups and
+  aggregation, `dw_run()`, the indicator register, the vendored copy, mapped
+  drives, project records and Markdown reports: for example
+  `GROUP_COUNTRY_OUTSIDE`, `AGGREGATE_ROWS_DROPPED` and `SYNC_BEHIND_TARGET`.
+  A test now fails when a warning without a code is added in any of the
+  three languages. As above, the texts change: look for the code. With
+  `quiet = FALSE`, `cso_toolkit_check()` tells of a newer release in a note,
+  `SYNC_NEWER_RELEASE`, not in a box; in Python the box about a target that
+  is ahead goes to stderr, as in R, not to the log. In Stata each command
+  that can raise a warning returns its codes; `r(warning)` and `r(nwarnings)`
+  of the `cso_toolkit_*` commands stay.
 
 ### Fixed
 
