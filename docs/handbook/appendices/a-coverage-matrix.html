@@ -578,7 +578,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_use</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes; reads <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code> and <code>.xlsx</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)</td>
+<td>Yes; reads <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code>, <code>.xlsx</code> and <code>.xlsm</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_compare</code></td>
@@ -707,34 +707,46 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes: <code>dw_set_collaboration multi-producer, root() members()</code>; results in <code>r()</code></td>
 </tr>
 <tr class="even">
+<td><code>dw_current_user</code></td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes: <code>dw_current_user</code>; the name is in <code>r(user)</code></td>
+</tr>
+<tr class="odd">
 <td><code>dw_save</code> multi-producer guards + lineage fields (<code>takeover</code>)</td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes (#168), without Python since #334: the OS hasher, clock and git through <code>shell</code>; where <code>shell</code> cannot run a multi-producer write stops unless <code>takeover</code>. No git timeout (<code>CSO_GIT_TIMEOUT</code> is R and Python only)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_root</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_resolve_path</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_is_canonical</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_mkdir</code></td>
 <td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (<code>dw_mkdir.ado</code>: Stata’s built-in cannot nest)</td>
+</tr>
+<tr class="even">
+<td><code>dw_warnings</code></td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes: <code>dw_warnings</code>; each warning and note is in <code>r()</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_verbosity</code></td>
@@ -764,7 +776,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>A few caveats sit behind the “Yes” cells:</p>
 <ul>
-<li><strong><code>dw_merge</code> treats a shared column differently in each language.</strong> A column in both inputs that is not a key keeps the value in memory in Stata (<code>joinby</code>’s rule); R adds <code>.x</code>/<code>.y</code> suffixes and Python <code>_x</code>/<code>_y</code>.</li>
 <li><strong><code>dw_mkdir</code> creates only the folders under an existing parent</strong>, in each language. Stata’s built-in <code>mkdir</code> cannot nest; R’s <code>dir.create(recursive = TRUE)</code> and Python’s <code>os.makedirs</code> would also create a mistyped parent without a word.</li>
 <li><strong>Stata’s <code>dw_use</code> has no <code>stage</code> option.</strong> A Stata reviewer calls <code>dw_stage</code> and reads the path it returns; R and Python can also stage through <code>dw_use(stage = TRUE)</code> or the <code>dw_autostage</code> session key. The <code>.staged.json</code> sidecar is the same in each language; the parity cases <code>stage_lifecycle</code> and <code>stage_canonical_target</code> check that the three agree.</li>
 <li><strong>Sidecars compare across languages.</strong> Stata sidecars carry <code>sha256</code> when <code>shell</code> can run (#334), and Stata’s <code>dw_save</code> records the input files with <code>inputs()</code>, so <code>dw_provenance_diff</code> in one language can compare outputs written in another. The parity case <code>provenance_diff_status</code> checks the three agree on all five statuses.</li>
@@ -821,24 +832,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes: reads any api’s CSV cache; fetches <code>csv</code> and <code>github_raw</code> itself (the other sources route via R or Python)</td>
 </tr>
 <tr class="even">
-<td><code>dw_api_cached</code></td>
-<td>Yes</td>
-<td>Yes</td>
-<td>Yes: <code>dw_api_cached api key [, ext()]</code> reads the cache file into memory (no fetch)</td>
-</tr>
-<tr class="odd">
 <td><code>dw_api_inventory</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: replaces the data in memory with one row per cache file</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_require_no_api</code> (reviewer gate)</td>
 <td>Yes (also defined by the generated profile)</td>
 <td>Yes (also defined by the generated profile)</td>
 <td>Yes (<code>dw_require_no_api.ado</code>)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_publish</code> (Helix submission)</td>
 <td>Yes: a dry-run stub (<code>dry_run = TRUE</code>, the default, returns a validated payload); <code>dry_run = FALSE</code> stops until live submission lands (#15)</td>
 <td>Yes: the same dry-run stub (<code>dry_run=True</code> returns the validated payload); <code>dry_run=False</code> raises until live submission lands (#15)</td>
@@ -846,7 +851,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>For a source that Stata does not fetch, an R or Python producer writes the deposit cache (<code>teamsRawData/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code>, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with <code>dw_api_fetch</code> or <code>dw_api_cached</code>.</p>
+<p>For a source that Stata does not fetch, an R or Python producer writes the deposit cache (<code>teamsRawData/_apis/&lt;api&gt;/&lt;fetch_key&gt;.&lt;ext&gt;</code>, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with <code>dw_api_fetch</code>.</p>
 <p>In a reviewer session, Stata’s <code>dw_api_fetch</code> refuses a live call with error 459, as R and Python do. <code>dw_require_no_api</code> is the preflight gate for a <code>.do</code> script that would reach a live API by other means: in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its <code>context()</code> option.</p>
 <div class="callout callout-style-simple callout-warning">
 <div class="callout-body d-flex">
@@ -863,16 +868,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-2-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-2-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">dw_api_fetch</span>(<span class="at">api =</span> <span class="st">"wb"</span>, <span class="at">cache_key =</span> <span class="st">"wb_SI.POV.DDAY"</span>,</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">dw_api_fetch</span>(<span class="at">api =</span> <span class="st">"wb"</span>, <span class="at">fetch_key =</span> <span class="st">"wb_SI.POV.DDAY"</span>,</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>                   <span class="at">indicator =</span> <span class="st">"SI.POV.DDAY"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> dw_api_fetch(api<span class="op">=</span><span class="st">"wb"</span>, cache_key<span class="op">=</span><span class="st">"wb_SI.POV.DDAY"</span>,</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> dw_api_fetch(api<span class="op">=</span><span class="st">"wb"</span>, fetch_key<span class="op">=</span><span class="st">"wb_SI.POV.DDAY"</span>,</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>                  indicator<span class="op">=</span><span class="st">"SI.POV.DDAY"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>* Stata does <span class="kw">not</span> fetch from the World Bank. Pull <span class="kw">in</span> R/Python, then:</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, cachekey(wb_SI.POV.DDAY)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, fetchkey(wb_SI.POV.DDAY)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1161,48 +1166,55 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Read only (<code>dw_use</code>)</td>
 </tr>
 <tr class="odd">
+<td>Excel with macros</td>
+<td><code>.xlsm</code></td>
+<td>Read only</td>
+<td>Read only (needs <code>openpyxl</code>)</td>
+<td>Read only (<code>dw_use</code>)</td>
+</tr>
+<tr class="even">
 <td>Stata</td>
 <td><code>.dta</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes (native)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Parquet</td>
 <td><code>.parquet</code></td>
 <td>Yes</td>
 <td>Yes (needs <code>pyarrow</code>)</td>
 <td>Route via R/Python</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>JSON</td>
 <td><code>.json</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>n/a</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>YAML</td>
 <td><code>.yaml</code>, <code>.yml</code></td>
 <td>Yes</td>
 <td>Yes (needs <code>PyYAML</code>)</td>
 <td>Read-only config via <code>dw_load_config</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>R serialized</td>
 <td><code>.rds</code></td>
 <td>Yes</td>
 <td>n/a</td>
 <td>n/a</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>R image</td>
 <td><code>.RData</code>, <code>.rda</code></td>
 <td>Yes (sidecar skipped)</td>
 <td>n/a</td>
 <td>n/a</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Python pickle</td>
 <td><code>.pkl</code>, <code>.pickle</code></td>
 <td>n/a</td>

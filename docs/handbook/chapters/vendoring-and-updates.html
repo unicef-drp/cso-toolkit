@@ -708,7 +708,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>pulled_by</code></td>
-<td>Who ran the pull. A breadcrumb; an update writes the current user (<code>USERNAME</code>, then <code>LOGNAME</code>, <code>USER</code>, <code>LNAME</code>, then the operating system’s user).</td>
+<td>Who ran the pull. A breadcrumb; an update writes the name <code>dw_current_user()</code> gives: <code>dw_user_id</code> when it is set, else the login.</td>
 </tr>
 <tr class="even">
 <td><code>vendored</code></td>

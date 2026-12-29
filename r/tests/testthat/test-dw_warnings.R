@@ -63,7 +63,9 @@ test_that("a warning is shown when it happens, and a session's own choice about 
 
 test_that("an unknown code stops, and a file sourced again keeps the session's list", {
   expect_error(.dw_warn("NOT_A_CODE", "f", "m", why = "w", fix = "f"), "Unknown warning code NOT_A_CODE")
-  src <- readLines(testthat::test_path("..", "..", "R", "dw_io.R"), warn = FALSE)
+  src <- testthat::test_path("..", "..", "R", "dw_io.R")
+  skip_if_not(file.exists(src), "the R source files are not here (R CMD check)")
+  src <- readLines(src, warn = FALSE)
   expect_true(any(grepl("if (!exists(\".dw_warn_state\", inherits = FALSE))", src, fixed = TRUE)))
 })
 
