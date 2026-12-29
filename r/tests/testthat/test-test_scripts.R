@@ -89,6 +89,8 @@ TS_COLUMNS <- c("file", "line", "rule", "family", "message", "suggest", "snippet
 TS_RULE_LINES <- c(
   "io-read-csv"      = "x <- readr::read_csv(p)",
   "io-write-csv"     = "write.csv(x, p)",
+  "io-table"         = "x <- utils::read.delim(p)",
+  "io-lines"         = "x <- readLines(p)",
   "io-fread"         = "x <- data.table::fread(p)",
   "io-rds"           = "saveRDS(x, p)",
   "io-load-save"     = "load(p)",
@@ -102,7 +104,8 @@ TS_RULE_LINES <- c(
   "api-sdmx"         = "x <- rsdmx::readSDMX(u)",
   "api-wbstats"      = "x <- wbstats::wb_data(i)",
   "api-ilostat"      = "x <- Rilostat::get_ilostat(i)",
-  "api-download"     = "download.file(u, p)"
+  "api-download"     = "download.file(u, p)",
+  "api-mode"         = "dw_mode <- 'producer'"
 )
 
 test_that("a clean folder gives an empty frame with the seven columns", {
@@ -165,7 +168,7 @@ test_that("recursive = FALSE reads only the top folder; a file path reads that f
 test_that("error_on_violation names the files; a style rule alone does not fail", {
   d <- ts_dir(list("bad.R" = "read_csv(p)"))
   err <- expect_error(dw_test_scripts(d, error_on_violation = TRUE, verbose = FALSE),
-                      "Contract audit failed: 1 violation(s) across 1 file(s)", fixed = TRUE)
+                      "Contract audit failed: 1 io/api violation(s) across 1 file(s)", fixed = TRUE)
   expect_envelope(err, "dw_test_scripts")
   expect_match(conditionMessage(err), "bad.R", fixed = TRUE)
   style <- list(list(id = "style-print", family = "style", pattern = "\\bprint\\s*\\(",
@@ -196,4 +199,62 @@ test_that("a custom rule with raw = TRUE sees string literals; without it, it do
   expect_identical(nrow(dw_test_scripts(d, custom_rules = list(rule), verbose = FALSE)), 0L)
   rule$raw <- TRUE
   expect_identical(dw_test_scripts(d, custom_rules = list(rule), verbose = FALSE)$rule, "url-literal")
+})
+
+# ---- More raw calls, and the three languages alike (#570) ----
+
+ts_rules <- function(lines) {
+  out <- dw_test_scripts(ts_dir(list("s.R" = lines)), verbose = FALSE)
+  vapply(seq_along(lines), function(i) paste(out$rule[out$line == i], collapse = " "), "")
+}
+
+test_that("read.table, readLines, writeLines to a file and the bare curl calls are flagged", {
+  bad <- c("x <- read.table(p)" = "io-table", "x <- read.delim2(p)" = "io-table", "write.table(x, p)" = "io-table",
+           "writeLines(x, p)" = "io-lines", "writeLines(paste(a, f(b, c)), con = p)" = "io-lines",
+           "writeLines('a, b', p)" = "io-lines",
+           "curl_download(u, p)" = "api-download", "curl::curl_download(u, p)" = "api-download",
+           "r <- curl_fetch_memory(u)" = "api-download", "curl_fetch_disk(u, p)" = "api-download",
+           "utils::download.file(u, p)" = "api-download")
+  expect_identical(ts_rules(names(bad)), unname(bad))
+  # Printed to the console, or another function's name.
+  expect_identical(ts_rules(c("writeLines(x)", "writeLines(paste(a, b))", "writeLines(x, sep = '')",
+                              "writeLines('a, b')", "my_readLines(p)", "as.read.table(p)", "my_curl_download(u)")),
+                   rep("", 7))
+})
+
+test_that("a script that sets the mode, or switches live calls on, is flagged", {
+  bad <- c("dw_mode <- x", "dw_mode <<- m", "dw_mode = 'producer'", "if (x) { dw_mode = 'producer' }",
+           "assign('dw_mode', 'producer', envir = globalenv())", "dw_apis_allowed <- TRUE",
+           "dw_apis_allowed <- flag", "assign(\"dw_apis_allowed\", TRUE, globalenv())",
+           "x <- 'a'; dw_mode <- 'producer'")
+  expect_identical(ts_rules(bad), rep("api-mode", length(bad)))
+  fine <- c("dw_mode <- 'reviewer'", "dw_mode = \"reviewer\"", "assign('dw_mode', 'reviewer', envir = globalenv())",
+            "dw_apis_allowed <- FALSE", "dw_apis_allowed = FALSE", "assign('dw_apis_allowed', FALSE, globalenv())",
+            "if (dw_mode == 'producer') f()", "x <- dw_mode", "f(dw_mode = 'x')", "  dw_mode = 'x',",
+            "msg <- 'set dw_mode <- producer'", "my_dw_mode <- 1", "x$dw_mode <- 1",
+            "dw_mode <- 'producer'  # cso-allow: api-mode")
+  expect_identical(ts_rules(fine), rep("", length(fine)))
+  d <- ts_dir(list("profile_repo.R" = "dw_mode <- 'producer'"))    # a profile sets them
+  expect_identical(nrow(dw_test_scripts(d, verbose = FALSE)), 0L)
+})
+
+test_that("cso-allow counts in a comment, not in a string", {
+  expect_identical(ts_rules(c("s <- '# cso-allow: io-rds'; readRDS(f)",
+                              "readRDS('a#b')  # cso-allow: io-rds",
+                              "s <- '# cso-allow: io-rds'; readRDS(f)  # cso-allow: io-rds")),
+                   c("io-rds", "", ""))
+})
+
+test_that("hidden files and folders are not read", {
+  d <- ts_dir(list(".b.R" = "read_csv(p)", ".h/a.R" = "read_csv(p)", "sub/.h/a.R" = "read_csv(p)", "a.R" = "x <- 1"))
+  expect_identical(nrow(dw_test_scripts(d, verbose = FALSE)), 0L)
+})
+
+test_that("the failure counts io and api violations only, and names their files only", {
+  style <- list(list(id = "style-print", family = "style", pattern = "\\bprint\\s*\\(",
+                     message = "print() left in.", suggest = "Remove it."))
+  d <- ts_dir(list("bad.R" = c("read_csv(p)", "print(x)"), "loud.R" = "print(x)"))
+  err <- expect_error(dw_test_scripts(d, custom_rules = style, error_on_violation = TRUE, verbose = FALSE),
+                      "Contract audit failed: 1 io/api violation(s) across 1 file(s)", fixed = TRUE)
+  expect_no_match(conditionMessage(err), "loud.R", fixed = TRUE)
 })

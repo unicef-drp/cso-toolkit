@@ -141,7 +141,7 @@ content_hash <- function(rev = "HEAD") {
   tf <- tempfile()
   on.exit(unlink(tf))
   con <- file(tf, "wb")                     # binary: LF line endings on Windows too
-  writeLines(lt, con, sep = "\n")
+  writeLines(lt, con, sep = "\n")  # cso-allow: io-lines
   close(con)
   h <- git_run("mktree", stdin = tf, stdout = TRUE)
   if (length(h) == 1 && grepl("^[0-9a-f]{40,64}$", h)) h else NA_character_

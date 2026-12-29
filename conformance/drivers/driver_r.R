@@ -667,6 +667,9 @@ cases <- list(
 		style <- dw_test_scripts(file.path(d, "style"), custom_rules = custom, error_on_violation = TRUE,
 		                      verbose = FALSE)
 		fail <- refused(dw_test_scripts(d, error_on_violation = TRUE, verbose = FALSE))
+		msg <- tryCatch({dw_test_scripts(d, custom_rules = custom, error_on_violation = TRUE, verbose = FALSE); ""},
+		                error = conditionMessage)
+		counts <- regmatches(msg, regexec("([0-9]+) io/api violation\\(s\\) across ([0-9]+) file\\(s\\)", msg))[[1]][-1]
 		miss <- refused(dw_test_scripts(file.path(d, "absent"), verbose = FALSE))
 		clean <- dw_test_scripts(file.path(d, "clean.R"), verbose = FALSE)
 		out_json(list(
@@ -678,6 +681,7 @@ cases <- list(
 			# error_on_violation = TRUE, but a style rule never fails the audit
 			style_only_passes = rows(style),
 			audit_fails = fail$refused, audit_fails_envelope = fail$envelope,
+			audit_counts = I(as.integer(counts)),
 			missing_refused = miss$refused, missing_envelope = miss$envelope,
 			clean_rows = nrow(clean), columns = I(names(clean))), id)
 	},

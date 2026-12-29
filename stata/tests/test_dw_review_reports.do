@@ -188,6 +188,29 @@ dw_test_scripts "`s'/sub", clear
 assert _N == 2 & line[1] == 1 & rule[2] == "io-export-delimited"
 confirm string variable file rule family message suggest snippet
 confirm numeric variable line
+* The commands of #570, one line each; then what is not flagged (~ is written for a double quote).
+local t "`d'/more"
+_dw_files mkdir "`t'/.h"
+mata: _t_put(st_local("t") + "/bad.do", subinstr("merge 1:1 id using ~x~" + char(10) + "qui mer m:1 id using ~x~" + char(10) + ///
+    "joinby id using ~x~" + char(10) + "append using ~x~" + char(10) + "import spss using ~x.sav~" + char(10) + ///
+    "infile a b using ~x.raw~" + char(10) + "infix a 1-2 using ~x.raw~" + char(10) + "file open fh using ~x~, write" + char(10) + ///
+    "global dw_mode producer" + char(10) + "glo dw_mode = ~producer~" + char(10) + "global dw_apis_allowed ~true~" + char(10) + ///
+    "use ~// cso-allow: io-use~, clear" + char(10) + "use ~x~ * cso-allow: io-use" + char(10), "~", char(34)))
+dw_test_scripts "`t'"
+local got ""
+forvalues i = 1/`r(N)' {
+    local got "`got' `r(line`i')':`r(rule`i')'"
+}
+assert "`got'" == " 1:io-merge 2:io-merge 3:io-merge 4:io-append 5:io-import-other 6:io-import-other 7:io-import-other 8:io-file-open 9:api-mode 10:api-mode 11:api-mode 12:io-use 13:io-use"
+mata: _t_put(st_local("t") + "/bad.do", subinstr("file close fh" + char(10) + "global dw_mode reviewer" + char(10) + "global dw_mode ~reviewer~" + char(10) + ///
+    "global dw_apis_allowed ~false~" + char(10) + "global dw_apis_allowed" + char(10) + "display ~global dw_mode producer~" + char(10) + ///
+    "local m merge" + char(10) + "mergeall x" + char(10) + "appendix" + char(10) + ///
+    "use ~x~ /" + "* cso-allow: io-use *" + "/" + char(10) + "global dw_mode producer // cso-allow: api-mode" + char(10), "~", char(34)))
+mata: _t_put(st_local("t") + "/profile_repo.do", "global dw_mode producer" + char(10))
+mata: _t_put(st_local("t") + "/.hidden.do", "use x" + char(10))
+mata: _t_put(st_local("t") + "/.h/a.do", "use x" + char(10))
+dw_test_scripts "`t'"
+assert r(N) == 0 & r(nfiles) == 2
 * ERR-02. dw_test_scripts: erroronviolation stops with 459 and names the files; a malformed custom rule stops with 198
 _run "`lf'" dw_test_scripts "`s'", erroronviolation
 assert r(rc) == 459

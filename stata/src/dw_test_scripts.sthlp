@@ -37,9 +37,11 @@ replacement and the line itself.{p_end}
 Each line is matched after its string literals ({bf:"..."} and compound
 quotes) are blanked to {bf:""} and its comments ({bf:*} at the start of a
 line, {bf://} and block comments) are removed, so a string or a comment
-never matches; a rule marked {bf:raw} sees the strings. Add
+never matches; a rule marked {bf:raw} sees the strings. Add the comment
 {bf:// cso-allow:} {it:rule-id}[{bf:,} {it:rule-id}] to a line to silence
-those rules on it, for the rare call that is meant to be raw.{p_end}
+those rules on it, for the rare call that is meant to be raw, such as a
+merge with a tempfile. Files and folders whose name starts with a dot are not
+read.{p_end}
 
 {pstd}
 Only {bf:io} and {bf:api} violations fail the audit; a custom rule in
@@ -91,15 +93,20 @@ A command is the first word of a line, after {cmd:quietly},
 {synoptset 22 tabbed}{...}
 {synopt:{bf:io-use}}{cmd:use}{p_end}
 {synopt:{bf:io-save}}{cmd:save}, {cmd:saveold}{p_end}
+{synopt:{bf:io-merge}}{cmd:merge}, {cmd:joinby}, {cmd:cross}{p_end}
+{synopt:{bf:io-append}}{cmd:append}{p_end}
 {synopt:{bf:io-import-delimited}}{cmd:import delimited}, {cmd:insheet}{p_end}
 {synopt:{bf:io-export-delimited}}{cmd:export delimited}, {cmd:outsheet}{p_end}
 {synopt:{bf:io-xlsx}}{cmd:import excel}, {cmd:export excel}{p_end}
+{synopt:{bf:io-import-other}}{cmd:import} or {cmd:export} of {cmd:sas}, {cmd:sasxport5}, {cmd:sasxport8}, {cmd:spss} or {cmd:dbase}; {cmd:infile}, {cmd:infix}{p_end}
+{synopt:{bf:io-file-open}}{cmd:file open}{p_end}
 {synopt:{bf:io-yaml}}{cmd:yaml read}, {cmd:yaml write}{p_end}
 {synopt:{bf:api-copy-url}}{cmd:copy} from a URL (raw){p_end}
 {synopt:{bf:api-url-read}}{cmd:use}, {cmd:import}, {cmd:insheet}, {cmd:infile} or {cmd:infix} of a URL (raw){p_end}
 {synopt:{bf:api-sdmx}}{cmd:sdmxuse}{p_end}
 {synopt:{bf:api-wbopendata}}{cmd:wbopendata}{p_end}
 {synopt:{bf:api-download}}{cmd:shell}, {cmd:winexec} or {cmd:!} running curl, wget or Invoke-WebRequest{p_end}
+{synopt:{bf:api-mode}}{cmd:global dw_mode}, except {cmd:reviewer}, and {cmd:global dw_apis_allowed}, except {cmd:false} (raw); not in a file named {bf:profile}...{p_end}
 
 {marker examples}{...}
 {title:Examples}

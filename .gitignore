@@ -37,3 +37,6 @@ Thumbs.db
 # Frozen remote files (dw_use() with a URL, dw_groupings()): a developer who
 # runs the toolkit from this checkout must not commit them.
 _frozen/
+
+# testthat leaves the code of a failed test here
+r/tests/testthat/_problems/

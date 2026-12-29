@@ -2152,6 +2152,12 @@ def script_rules(cid: str) -> None:
     style = m.dw_test_scripts(str(d / "style"), custom_rules=custom, error_on_violation=True,
                            verbose=False)
     fail = _refused(lambda: m.dw_test_scripts(str(d), error_on_violation=True, verbose=False))
+    counts = []
+    try:
+        m.dw_test_scripts(str(d), custom_rules=custom, error_on_violation=True, verbose=False)
+    except RuntimeError as e:
+        counts = [int(x) for x in
+                  re.search(r"(\d+) io/api violation\(s\) across (\d+) file\(s\)", str(e)).groups()]
     miss = _refused(lambda: m.dw_test_scripts(str(d / "absent"), verbose=False))
     clean = m.dw_test_scripts(str(d / "clean.py"), verbose=False)
     out_json({
@@ -2164,6 +2170,7 @@ def script_rules(cid: str) -> None:
         # error_on_violation=True, but a style rule never fails the audit
         "style_only_passes": rows(style),
         "audit_fails": fail["refused"], "audit_fails_envelope": fail["envelope"],
+        "audit_counts": counts,
         "missing_refused": miss["refused"], "missing_envelope": miss["envelope"],
         "clean_rows": len(clean), "columns": list(clean.columns),
     }, cid)
