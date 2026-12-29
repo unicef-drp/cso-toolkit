@@ -59,6 +59,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   update:** a reviewer's session with Z: connected now writes there. Set
   `dw_fill_z` to `"none"` in the profile, or pass `fill_z = "none"` (Stata:
   `fillz(none)`), for a run that must not.
+- **A report for the producer and one for the reviewer (R, Python, Stata; part
+  of issue 663).** With `dw_records_dir` set, `dw_save()` keeps
+  `<folder>/report_reviewer.md`, made from `review.yml`, and, in producer
+  mode, `<folder>/report_producer.md`, made from the new file `produced.yml`:
+  one entry per saved file, with who and when, whether it changed since the
+  last deposit, whether it is in the deposit and on Z:, the codes of its
+  warnings, and its inputs. `dw_run()` copies them into the run's folder. A
+  producer's report that cannot be written gives the new code
+  `REPORT_NOT_WRITTEN`, and the save stands. In `review.yml`, the line
+  `deposited` also gives the time of the deposit, `at`.
 - **A mode the toolkit does not know now stops every function that depends on
   the mode (R, Python, Stata).** Before, most took a misspelt mode for no
   mode at all. **Check before you update:** `dw_publish(dry_run = FALSE)` is

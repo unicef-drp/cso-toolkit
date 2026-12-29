@@ -26,7 +26,7 @@
 # the working data, one entry per file. It is beside the folder's other
 # records: dw_run() keeps each run's log and reports in
 # <dw_records_dir>/<folder>/runs/, with a copy of this file as the run left
-# it. The file holds no date and no path, so a
+# it. The only date in the file is the deposit's, and it holds no path, so a
 # rerun with the same result leaves it byte for byte as it was. It names the
 # producer (from the deposit's record) and the reviewer (the user of the
 # session) of each file. It covers the parts of the folder its entries are in

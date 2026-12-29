@@ -1264,7 +1264,10 @@ def dw_save(
         ``dw_records_dir``, writes it into that folder's review file with
         the names of the producer and the reviewer.  The check never
         stops a save.  ``False`` leaves it out.  See
-        :mod:`cso_toolkit.dw_review`.
+        :mod:`cso_toolkit.dw_review`.  In producer mode, with the same
+        setting, each save of the working data also keeps an entry in
+        that folder's ``produced.yml`` and brings ``report_producer.md``
+        up to date.
     fill_z
         Reviewer mode only: which files the check may add to Z: when they
         are not there.  ``"reproduced"`` adds the deposit's copy of a file

@@ -168,9 +168,11 @@ written are listed under `not_rerun`, and the deposit's other parts under
 file is gone (an output renamed or removed) is dropped, and said. The
 file's `verdict` is `differs` when a file differs; else `incomplete` when
 a file is not deposited, not checked or not rerun; else `reproduces`: a
-verdict on the parts covered, with the rest named. It holds no date
-and no path, so a rerun with the same result leaves it as it was (but
+verdict on the parts covered, with the rest named. The only date
+in it is the deposit's, and it holds no path, so a rerun with the same result leaves it as it was (but
 for a \code{.dta}, whose checksum changes with the time it holds). The
+reviewer's report, `report_reviewer.md`, is written beside it from the
+same entries, with the time of the review. The
 check never stops a save: if it fails, a warning says so.
 
 A file that is `same` or `same rows` is also looked for on Z:, at the same
@@ -180,6 +182,14 @@ copy, when and why (code `REVIEW_Z_FILLED`). Nothing on Z: is replaced:
 another file or another record there warns (`REVIEW_Z_DIFFERS`), and so does a
 copy that cannot be made (`REVIEW_Z_NOT_FILLED`). The entry's line `z` says
 what Z: has, and the verdict does not depend on it.
+
+In producer mode, with `dw_records_dir` set, each save of the working data
+puts an entry into `<dw_records_dir>/<folder>/produced.yml`: who saved the
+file and when, its rows, keys and vintage, whether it changed since the last
+deposit, whether it is in the deposit and on Z:, the codes of the warnings of
+that save, and the inputs in its `metadata`. The producer's report,
+`report_producer.md`, is written beside it from these entries. If they
+cannot be written, the save stands and `REPORT_NOT_WRITTEN` warns.
 }
 
 \value{

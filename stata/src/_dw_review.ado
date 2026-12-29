@@ -32,8 +32,8 @@
 *
 * When the profile sets $dw_records_dir, each check is also written into
 * a review file, <dw_records_dir>/<folder>/review.yml, one per folder of
-* the working data, one entry per file. The file holds no date and no
-* path, so a rerun with the same result leaves it byte for byte as it was.
+* the working data, one entry per file. The only date in it is the
+* deposit's, and it holds no path, so a rerun with the same result leaves it byte for byte as it was.
 * It names the producer (from the deposit's record) and the reviewer (the
 * user of the session) of each file. It covers the parts of the folder its
 * entries are in (a vintage's subfolder, or . for the folder's own files):

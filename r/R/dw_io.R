@@ -1398,9 +1398,11 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' file is gone (an output renamed or removed) is dropped, and said. The
 #' file's `verdict` is `differs` when a file differs; else `incomplete` when
 #' a file is not deposited, not checked or not rerun; else `reproduces`: a
-#' verdict on the parts covered, with the rest named. It holds no date
-#' and no path, so a rerun with the same result leaves it as it was (but
+#' verdict on the parts covered, with the rest named. The only date
+#' in it is the deposit's, and it holds no path, so a rerun with the same result leaves it as it was (but
 #' for a `.dta`, whose checksum changes with the time it holds). The
+#' reviewer's report, `report_reviewer.md`, is written beside it from the
+#' same entries, with the time of the review. The
 #' check never stops a save: if it fails, a warning says so.
 #'
 #' A file that is `same` or `same rows` is also looked for on Z:, at the same
@@ -1410,6 +1412,14 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' another file or another record there warns (`REVIEW_Z_DIFFERS`), and so does a
 #' copy that cannot be made (`REVIEW_Z_NOT_FILLED`). The entry's line `z` says
 #' what Z: has, and the verdict does not depend on it.
+#'
+#' In producer mode, with `dw_records_dir` set, each save of the working data
+#' puts an entry into `<dw_records_dir>/<folder>/produced.yml`: who saved the
+#' file and when, its rows, keys and vintage, whether it changed since the last
+#' deposit, whether it is in the deposit and on Z:, the codes of the warnings of
+#' that save, and the inputs in its `metadata`. The producer's report,
+#' `report_producer.md`, is written beside it from these entries. If they
+#' cannot be written, the save stands and `REPORT_NOT_WRITTEN` warns.
 #'
 #' @return Invisibly, the resolved output `path`.
 #'

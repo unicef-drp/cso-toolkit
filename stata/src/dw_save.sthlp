@@ -306,10 +306,21 @@ of those parts that were not rerun ({bf:not_rerun}) and the deposit's other
 parts ({bf:not_covered}), and gives a verdict on the parts covered:
 {bf:reproduces}, {bf:differs} or {bf:incomplete}. An entry stays while its
 file is in the sandbox; one whose file is gone (an output renamed or
-removed) is dropped, and said. It holds no date and no path, and R,
+removed) is dropped, and said. The only date in it is the deposit's, and it holds no path. R,
 Python and Stata write the same bytes, so a rerun with the same result
 leaves it as it was (but for a {bf:.dta}, whose checksum changes with the
-time it holds), and it can be committed.{p_end}
+time it holds), and it can be committed. The reviewer's report,
+report_reviewer.md, is written beside it from the same entries, with the time
+of the review.{p_end}
+
+{pstd}
+In producer mode, with the same setting, each save of the working data puts an
+entry into {it:dw_records_dir}/{it:folder}/produced.yml: who saved the file and
+when, its rows, id variables and vintage, whether it changed since the last
+deposit, whether it is in the deposit and on Z:, the codes of the warnings of
+that save, and the files of {opt inputs()}. The producer's report,
+report_producer.md, is written beside it from these entries. If they cannot be
+written, the save stands and {bf:REPORT_NOT_WRITTEN} warns.{p_end}
 
 {pstd}
 A file that is {bf:same} or {bf:same rows} is also looked for on Z:, at the

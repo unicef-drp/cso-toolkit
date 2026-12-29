@@ -247,7 +247,7 @@ records/
     report_publisher.md        written again from all of these after each check
 ```
 
-The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people.
+The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people. The producer and the reviewer have [a report each](31-io.qmd#sec-role-reports), kept by `dw_save`.
 
 ### What does not work yet
 

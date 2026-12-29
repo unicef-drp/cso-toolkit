@@ -3102,7 +3102,7 @@ real scalar _dwrun_false(string scalar s)
 }
 
 // Close a run's folder: the current records of each folder of the working
-// data (manifest.yml, review.yml), run.json, and the copies in the shared
+// data (manifest.yml, review.yml, produced.yml, the reports), run.json, and the copies in the shared
 // stores. finished 0: the run stopped at a step (verdict STOPPED).
 void _dwrun_records(real scalar finished)
 {
@@ -3115,9 +3115,9 @@ void _dwrun_records(real scalar finished)
     v = strtoreal(st_local("v"))
     n = strtoreal(st_local("FN"))
     folders = _dwrun_locals("F", n, "")
-    two = ("manifest.yml", "review.yml")
+    two = ("manifest.yml", "review.yml", "produced.yml", "report_producer.md", "report_reviewer.md")
     for (i = 1; i <= rows(folders); i++) {
-        for (j = 1; j <= 2; j++) {
+        for (j = 1; j <= cols(two); j++) {
             from = rec + "/" + folders[i] + "/" + two[j]
             if (!fileexists(from)) continue
             (void) _dwrun_mkdirs(dir + "/records/" + folders[i])

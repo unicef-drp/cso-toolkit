@@ -246,7 +246,8 @@ time, and every other file of the folder with its SHA-256. The run's
 folder also gets \verb{records/<folder>/manifest.yml} and
 \verb{records/<folder>/review.yml}, copies of the files
 \verb{<dw_records_dir>/<folder>/} has when the run ends (\code{review.yml} is the
-file a reviewer's \code{\link[=dw_save]{dw_save()}} keeps). \verb{<folder>} is each folder of the
+file a reviewer's \code{\link[=dw_save]{dw_save()}} keeps), and of \code{produced.yml},
+\code{report_producer.md} and \code{report_reviewer.md} when they are there. \verb{<folder>} is each folder of the
 working data the run writes to: the sector's own, and the first folder
 of every output the plan lists for the nodes that ran, since a sector
 may write into a folder of another name. \code{run.json} lists them as
