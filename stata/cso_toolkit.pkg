@@ -28,7 +28,7 @@ d dw_process_all_csv_files) and audit do-files for raw IO and network
 d commands (dw_test_scripts). Run any part of a pipeline from its run plan,
 d with a verdict (dw_run, dw_run_indicators, dw_run_scope).
 d
-d Version: 0.20.2
+d Version: 0.21.0
 d Distribution-Date: 20261229
 d License: MIT
 d

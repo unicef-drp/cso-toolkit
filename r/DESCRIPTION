@@ -1,7 +1,7 @@
 Package: csotoolkit
 Type: Package
 Title: Shared Helpers for UNICEF DW-Production Database Managers
-Version: 0.20.2
+Version: 0.21.0
 Date: 2026-12-29
 Authors@R: c(
     person("Joao Pedro", "Azevedo", email = "jpazevedo@unicef.org",
