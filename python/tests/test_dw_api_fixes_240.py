@@ -25,15 +25,9 @@ def _set(monkeypatch, **values):
 def test_fetchers_take_a_timeout(monkeypatch):
     seen = []
 
-    class Resp:
-        text = "a\n1\n"
-
-        def json(self):
-            return {"ok": True}
-
     def fake_call(method, url, **kw):
         seen.append(kw.get("timeout"))
-        return Resp()
+        return types.SimpleNamespace(content=b"{}" if url.endswith("json") else b"a\n1\n", headers={}, url=url)
 
     monkeypatch.setattr(dw_api, "_http_call", fake_call)
     dw_api._fetch_json_get("https://example.org/a.json")
@@ -47,12 +41,9 @@ def test_fetchers_take_a_timeout(monkeypatch):
 def test_timeout_passes_through_dw_api_fetch(tmp_path, monkeypatch):
     seen = []
 
-    class Resp:
-        def json(self):
-            return {"ok": True}
-
+    resp = types.SimpleNamespace(content=b"{}", headers={}, url="u")
     monkeypatch.setattr(dw_api, "_http_call",
-                        lambda method, url, **kw: (seen.append(kw.get("timeout")), Resp())[1])
+                        lambda method, url, **kw: (seen.append(kw.get("timeout")), resp)[1])
     _set(monkeypatch, teamsRawData=str(tmp_path), teamsRawDataCanonical=str(tmp_path),
          teamsWrkDataCanonical=str(tmp_path), teamsFolderCanonical=None,
          dw_mode="producer", dw_apis_allowed=True, dw_z_available=False, dwZDrive=None)
@@ -72,7 +63,7 @@ def test_overwrite_with_a_cache_and_apis_off_says_overwrite(tmp_path, monkeypatc
          dw_mode="producer", dw_apis_allowed=False)
     with pytest.raises(PermissionError, match="overwrite requested"):
         m.dw_api_fetch("csv", fetch_key="k", url="x.csv", overwrite=True)
-    with pytest.raises(PermissionError, match="cache missing"):
+    with pytest.raises(PermissionError, match="no frozen copy"):
         m.dw_api_fetch("csv", fetch_key="other", url="x.csv")
 
 

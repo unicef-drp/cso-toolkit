@@ -48,7 +48,7 @@ def test_the_list_is_sorted_and_complete():
     assert codes == sorted(set(codes))
     for c in LIST["codes"]:
         assert set(c) == {"code", "meaning", "level", "file", "languages"}
-        assert set(c["level"].values()) <= {"note", "warning"}
+        assert set(c["level"].values()) <= {"note", "warning", "stop"}
         assert set(c["languages"]) <= set(SOURCES) and c["languages"]
 
 

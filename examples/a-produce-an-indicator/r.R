@@ -1,6 +1,6 @@
 # Use case A: produce an indicator file.
 #
-# A producer reads a cached API download and an earlier input, checks the
+# A producer reads a frozen API download and an earlier input, checks the
 # keys, joins them, saves the result to the canonical working-data folder
 # (which writes the provenance sidecar and copies the file to Z:), compares
 # it with the previous vintage and checks the Z: copy.
@@ -37,7 +37,7 @@ if (.Platform$OS.type == "windows") {
 stopifnot(dw_root("wrk") == teamsWrkData)
 out_path <- dw_resolve_path(name = "dw_xx_example.csv", sector = "xx", kind = "wrk")
 
-# 3. The inputs: an API download already in the cache (dw_api_fetch() put
+# 3. The inputs: an API download already frozen (dw_api_fetch() put
 #    it there, with its Z: copy), and a country list
 for (side in c(teamsFolder, dwZDrive)) {
   dw_mkdir(side, "raw/_apis/wb")

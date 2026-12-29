@@ -1,7 +1,7 @@
 *! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
-* _dw_warn -- show and keep a warning, or a note, that carries a code (#602).
+* _dw_warn -- show and keep a warning, a note or a stop that carries a code (#602).
 *
 * Internal. R's .dw_warn() and Python's _warn(). The codes are listed in
 * conformance/warning_codes.json; conformance/tests/test_warning_codes.py
@@ -12,6 +12,8 @@
 * path() is the file the finding is about: its SHA-256, and when, by whom and
 * with which language it was fetched, are read from its record.
 *
+* A code of the level stop is kept too, and then stops with error 459.
+*
 * Shown at once, whatever $dw_verbose is. Kept in the globals $DW_WARN_N and
 * $DW_WARN<#>_<field>, which -dw_warnings- returns. When $CSO_RUN_DIR (or the
 * environment variable of that name) is a folder, as in a run of dw_run that
@@ -21,13 +23,19 @@ cap program drop _dw_warn
 program define   _dw_warn
     version 16
     syntax name(name=code) , FN(string) MESSage(string asis) WHY(string asis) FIX(string asis) [ PATH(string) ]
+    * In Mata, and macval() below: a URL in the text can hold a dollar sign,
+    * which another expansion would take for a global.
     foreach k in message why fix {
-        local `k' ``k''
+        mata: st_local("`k'", _dwwarn_bare(st_local("`k'")))
     }
 
     * code: level in a producer's session, in a reviewer's, about a file
-    local FETCH_NEW       "note    warning 1"
-    local FETCH_NO_RECORD "warning warning 1"
+    local FETCH_COPY_CHANGED         "stop    stop    1"
+    local FETCH_NEW                  "note    warning 1"
+    local FETCH_NO_RECORD            "warning warning 1"
+    local FETCH_OLD_FORMAT           "note    warning 1"
+    local FETCH_REQUEST_DIFFERS      "stop    stop    1"
+    local FETCH_REQUEST_NOT_COMPARED "note    warning 1"
     if `"``code''"' == "" {
         noi di as error "{phang}[cso_toolkit.`fn'] Unknown warning code `code'.{p_end}"
         exit 198
@@ -52,6 +60,10 @@ program define   _dw_warn
             if `"`fetched_at'"' == "" local fetched_at `"`r(written_at)'"'
             local fetched_by `"`r(user)'"'
             local fetched_with "`r(written_with_language)'"
+            * A copy converted to an open format was fetched by whoever wrote
+            * the old one.
+            quietly _dw_json using `"`path'.provenance.json"', keys(metadata.converted_from.user)
+            if `"`r(v1)'"' != "" local fetched_by `"`r(v1)'"'
         }
         capture quietly _dw_sha256 using `"`path'"'
         if !_rc local sha256 "`r(sha256)'"
@@ -62,7 +74,7 @@ program define   _dw_warn
     local fields code level function mode user language toolkit_version at message why fix path sha256 fetched_at fetched_by fetched_with
     local function "`fn'"
     foreach k of local fields {
-        global DW_WARN`n'_`k' `"``k''"'
+        mata: st_global("DW_WARN`n'_`k'", st_local("`k'"))
     }
 
     local dir `"$CSO_RUN_DIR"'
@@ -71,18 +83,29 @@ program define   _dw_warn
 
     local as = cond("`level'" == "note", "text", "error")
     local tag = cond("`level'" == "note", " (note)", "")
-    noi di as `as' `"{phang}[cso_toolkit.`fn'] `code'`tag': `message'{p_end}"'
+    noi di as `as' `"{phang}[cso_toolkit.`fn'] `code'`tag': `macval(message)'{p_end}"'
     if `"`path'"' != "" noi di as `as' `"{phang}  File: `path'{p_end}"'
     local known `"`fetched_at'"'
     if `"`fetched_by'"' != "" local known `"`known' by `fetched_by'"'
     if `"`fetched_with'"' != "" local known `"`known' with `fetched_with'"'
     if `"`known'"' != "" noi di as `as' `"{phang}  Fetched: `=strtrim(`"`known'"')'{p_end}"'
-    noi di as `as' `"{phang}  Why: `why'{p_end}"'
-    noi di as `as' `"{phang}  Fix: `fix'{p_end}"'
+    noi di as `as' `"{phang}  Why: `macval(why)'{p_end}"'
+    noi di as `as' `"{phang}  Fix: `macval(fix)'{p_end}"'
+    if "`level'" == "stop" exit 459
 end
 
 version 16
 mata:
+// An option's text without the quotes around it.
+string scalar _dwwarn_bare(string scalar s)
+{
+    string scalar t
+    t = strtrim(s)
+    if (substr(t, 1, 2) == char(96) + char(34) & substr(t, -2, 2) == char(34) + char(39)) return(substr(t, 3, strlen(t) - 4))
+    if (strlen(t) > 1 & substr(t, 1, 1) == char(34) & substr(t, -1, 1) == char(34)) return(substr(t, 2, strlen(t) - 2))
+    return(t)
+}
+
 // One JSON string; an empty value is null.
 string scalar _dwwarn_js(string scalar s)
 {

@@ -1,7 +1,7 @@
 # stata/src/ — Stata helpers
 
 The Stata helpers cover the IO and mode contract, the collaboration
-model, API caches, aggregation, vendoring, profiles, reports and
+model, frozen API fetches, aggregation, vendoring, profiles, reports and
 scaffolding; they mirror the R API contract from [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/) so a
 sector that runs partly in Stata and partly in R uses the same producer
 / reviewer contract on both sides.
@@ -145,8 +145,8 @@ the same behaviour, checked by the parity certificate:
 
 ### API fetches, the URL freeze and publishing (Unreleased)
 
-- [`dw_api_fetch.ado`](dw_api_fetch.ado) — the cache first (sandbox, then
-  canonical; any source's CSV cache), the reviewer refusal, and a live
+- [`dw_api_fetch.ado`](dw_api_fetch.ado) — the frozen copy first (sandbox, then
+  canonical; any source's frozen table), the reviewer refusal, and a live
   fetch of the `csv` and `github_raw` sources with Stata's `copy`, written
   with `dw_save`. The other sources are fetched with R or Python.
   Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
@@ -159,13 +159,13 @@ the same behaviour, checked by the parity certificate:
 - [`dw_publish.ado`](dw_publish.ado) — the Helix dry run: the checks R and
   Python make and the payload in `r()`; `live` stops until live submission
   lands (#15). Companion help: [`dw_publish.sthlp`](dw_publish.sthlp).
-- [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per cache file
+- [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per frozen copy
   (api, fetch key, extension, size, time, `fetched_at` from the sidecar).
   Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
   [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
   and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).
 - [`dw_pop.ado`](dw_pop.ado) — population by country and year from the
-  cached World Bank fetch; a producer writes the cache with R or Python.
+  frozen World Bank fetch; a producer freezes the fetch with R or Python.
   Companion help: [`dw_pop.sthlp`](dw_pop.sthlp).
 - Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the cache
   file's path) and [`_dw_args.ado`](_dw_args.ado) (an option's old name
@@ -302,7 +302,7 @@ memory, and every command leaves the data as they were on error:
 - [`dw_groupings.ado`](dw_groupings.ado) — the map of groups and member
   countries from the frozen release file, its SHA-256 checked; it never
   fetches. [`dw_aggregate_groupings.ado`](dw_aggregate_groupings.ado) —
-  group rows appended to a country table, weighted by the cached World
+  group rows appended to a country table, weighted by the frozen World
   Bank population (`weight(population)`, the default, through `dw_pop`)
   or by a variable.
 

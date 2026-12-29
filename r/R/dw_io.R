@@ -1495,7 +1495,10 @@ dw_save <- function(x,
 
 	fmt_for_dispatch <- tolower(tools::file_ext(sub("\\.gz$", "", path,
 	 ignore.case = TRUE)))
-	switch(fmt_for_dispatch,
+	if (inherits(x, "dw_frozen_text")) {
+		# The text of a frozen fetch, kept as it was sent (dw_api.R).
+		writeBin(charToRaw(enc2utf8(x$text)), tmp_path)
+	} else switch(fmt_for_dispatch,
 		csv = .write_csv(x, tmp_path, sep = ",",  compress = compress,
 		                 dialect = dialect, ...),
 		tsv = .write_csv(x, tmp_path, sep = "\t", compress = compress,
@@ -1523,35 +1526,11 @@ dw_save <- function(x,
 		), call. = FALSE)
 	)
 
-	# Primary atomic rename (overwrite gate already enforced above across
-	# primary + Teams + Z: destinations). Retry with exponential backoff: on
-	# Windows the same-dir rename can fail transiently while OneDrive sync or an
-	# AV scan briefly holds the destination locked.
-	rename_max_attempts <- 5L
-	rename_base_delay   <- 0.25   # seconds; delay = base * 2^(attempt-1): 0.25, 0.5, 1, 2 s
-	ok_rename <- FALSE
-	for (attempt in seq_len(rename_max_attempts)) {
-		ok_rename <- tryCatch(file.rename(tmp_path, path),
-		 warning = function(w) FALSE,
-		 error = function(e) FALSE)
-		if (isTRUE(ok_rename)) break
-		if (attempt < rename_max_attempts) Sys.sleep(rename_base_delay * 2^(attempt - 1))
-	}
-	if (!isTRUE(ok_rename)) {
-		file.remove(tmp_path)
-		stop(sprintf(
-			"[cso_toolkit.dw_save] Atomic rename %s -> %s failed after %d attempts.\n Fix: make sure the destination is not open in another process (Excel locks .xlsx files), then retry.",
-			tmp_path, path, rename_max_attempts
-		), call. = FALSE)
-	}
-
-	# Provenance sidecar
-	prov_sha <- NULL
-	if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
-		prov_sha <- .write_provenance(path, x, fmt = fmt_for_dispatch,
-		 vintage = vintage, metadata = metadata, isid = isid,
-		 lineage = lineage)
-	}
+	# The record first, then the file's final name.
+	prov_sha <- .dw_commit(tmp_path, path, record = if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
+		function() .write_provenance(path, x, fmt = fmt_for_dispatch, vintage = vintage, metadata = metadata,
+		                             isid = isid, lineage = lineage, file = tmp_path)
+	})
 
 	# === The reviewer's check against the deposit (dw_review.R) ===
 	# A sandbox write only: with allow_canonical_write the file written is
@@ -1605,6 +1584,51 @@ dw_save <- function(x,
 	}
 
 	invisible(path)
+}
+
+#' Write a file's record, then give the file its final name
+#'
+#' The record goes first, so that a write cut short never leaves a file
+#' without one (#607): what is left is a file that does not match its record,
+#' which every check reports. If the file cannot take its name, the record
+#' that was there before is put back.
+#'
+#' The rename is retried: on Windows it can fail for a moment while OneDrive
+#' or a virus scan holds the destination.
+#' @param tmp_path,path The file as written, and its final name.
+#' @param record Function that writes the record and returns the file's
+#'   SHA-256, or `NULL` for no record.
+#' @return What `record()` returned, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_commit <- function(tmp_path, path, record = NULL) {
+	sidecar <- paste0(path, ".provenance.json")
+	had <- file.exists(sidecar)
+	before <- if (!is.null(record) && had) {
+		tryCatch(readBin(sidecar, "raw", n = file.size(sidecar)), error = function(e) NULL)
+	}
+	undo <- function() {
+		if (file.exists(tmp_path)) file.remove(tmp_path)
+		if (!is.null(before)) writeBin(before, sidecar)
+		else if (!is.null(record) && !had && file.exists(sidecar)) file.remove(sidecar)
+	}
+	sha <- if (is.null(record)) NULL else tryCatch(record(), error = function(e) { undo(); stop(e) })
+
+	max_attempts <- 5L
+	ok <- FALSE
+	for (attempt in seq_len(max_attempts)) {
+		ok <- tryCatch(file.rename(tmp_path, path), warning = function(w) FALSE, error = function(e) FALSE)
+		if (isTRUE(ok)) break
+		if (attempt < max_attempts) Sys.sleep(0.25 * 2^(attempt - 1))   # 0.25, 0.5, 1, 2 s
+	}
+	if (!isTRUE(ok)) {
+		undo()
+		stop(sprintf(
+			"[cso_toolkit.dw_save] Atomic rename %s -> %s failed after %d attempts.\n Fix: make sure the destination is not open in another process (Excel locks .xlsx files), then retry.",
+			tmp_path, path, max_attempts
+		), call. = FALSE)
+	}
+	invisible(sha)
 }
 
 # ---- internal writers ------------------------------------------------------
@@ -1769,7 +1793,7 @@ dw_save <- function(x,
 #' schema (rows, cols, columns) for data frames, and any caller-supplied
 #' metadata.
 #'
-#' @param path Character. Path of the file just written.
+#' @param path Character. Final path of the file.
 #' @param x The object that was written.
 #' @param fmt Character. Format key (`"csv"`, `"rds"`, `"parquet"`, ...).
 #' @param vintage Character. Optional vintage tag.
@@ -1777,16 +1801,18 @@ dw_save <- function(x,
 #' @param isid Character vector of key columns used (if any).
 #' @param lineage Named list of multi-producer lineage fields from
 #' `.dw_collab_preflight()`, or `NULL` (single-producer: nothing added).
+#' @param file The file to hash: `path`, or the temporary file that is about
+#' to take that name.
 #'
-#' @return Invisibly, `NULL`.
+#' @return Invisibly, the SHA-256.
 #'
 #' @keywords internal
 #' @noRd
 .write_provenance <- function(path, x, fmt, vintage = NULL,
- metadata = NULL, isid = NULL, lineage = NULL) {
+ metadata = NULL, isid = NULL, lineage = NULL, file = path) {
 	if (!requireNamespace("jsonlite", quietly = TRUE)) return(invisible(NULL))
 	sha <- if (requireNamespace("digest", quietly = TRUE)) {
-		.dw_sha256_file(path)
+		.dw_sha256_file(file)
 	} else NA_character_
 	schema <- if (is.data.frame(x)) {
 		list(rows = nrow(x), cols = ncol(x), columns = names(x))
@@ -4195,8 +4221,12 @@ dw_current_user <- function() .dw_current_user()
 # is conformance/warning_codes.json; Python and Stata have the same table, and
 # conformance/tests/test_warning_codes.py compares the four.
 .dw_warning_codes <- list(
-	FETCH_NEW       = list(producer = "note",    reviewer = "warning", file = TRUE),
-	FETCH_NO_RECORD = list(producer = "warning", reviewer = "warning", file = TRUE)
+	FETCH_COPY_CHANGED         = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	FETCH_NEW                  = list(producer = "note",    reviewer = "warning", file = TRUE),
+	FETCH_NO_RECORD            = list(producer = "warning", reviewer = "warning", file = TRUE),
+	FETCH_OLD_FORMAT           = list(producer = "note",    reviewer = "warning", file = TRUE),
+	FETCH_REQUEST_DIFFERS      = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	FETCH_REQUEST_NOT_COMPARED = list(producer = "note",    reviewer = "warning", file = TRUE)
 )
 
 .dw_warning_fields <- c("code", "level", "function", "mode", "user", "language", "toolkit_version", "at",
@@ -4218,12 +4248,15 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 	if (!is.list(rec)) rec <- list()
 	meta <- if (is.list(rec$metadata)) rec$metadata else list()
 	at <- .dw_str1(meta$fetched_at)
+	# A copy converted to an open format (dw_api.R) was fetched by whoever
+	# wrote the old one.
+	from <- if (is.list(meta$converted_from)) .dw_str1(meta$converted_from$user) else NA_character_
 	lang <- if (is.list(rec$written_with)) .dw_str1(rec$written_with$language) else NA_character_
 	if (is.na(lang)) lang <- switch(tolower(tools::file_ext(path)), rds = "R", pkl = "Python", NA_character_)
 	list(path = path,
 	     sha256 = tryCatch(tolower(.dw_sha256_file(path)), error = function(e) NA_character_),
 	     fetched_at = if (is.na(at)) .dw_str1(rec$written_at) else at,
-	     fetched_by = .dw_str1(rec$user),
+	     fetched_by = if (is.na(from)) .dw_str1(rec$user) else from,
 	     fetched_with = lang)
 }
 
@@ -4232,8 +4265,8 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 #' Shows it at once, whatever `verbose` is, keeps it for [dw_warnings()], and,
 #' inside a run that keeps records, adds it to `warnings.jsonl` in the run's
 #' folder. A warning is an R condition of class `dw_warning` and of the code's
-#' own class; a note is a message of class `dw_note`. The fields are in the
-#' condition's `dw` element.
+#' own class; a note is a message of class `dw_note`; a stop is an error of
+#' class `dw_error`. The fields are in the condition's `dw` element.
 #' @param code One of `names(.dw_warning_codes)`.
 #' @param fn The function that raises it.
 #' @param message One sentence: what was found.
@@ -4269,7 +4302,10 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 	               if (!is.na(rec$path)) paste0("\n  File: ", rec$path),
 	               if (length(known)) paste0("\n  Fetched: ", paste(known, collapse = " ")),
 	               "\n  Why: ", why, "\n  Fix: ", fix)
-	if (rec$level == "note") {
+	if (rec$level == "stop") {
+		stop(structure(class = c(code, "dw_error", "error", "condition"),
+		               list(message = text, call = NULL, dw = rec)))
+	} else if (rec$level == "note") {
 		message(structure(class = c(code, "dw_note", "message", "condition"),
 		                  list(message = paste0(text, "\n"), call = NULL, dw = rec)))
 	} else {
@@ -4305,8 +4341,9 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 #' the same in R, Python and Stata. Each one is shown when it happens, whatever
 #' `verbose` is, and kept; this function returns those kept.
 #'
-#' A finding is a warning or a note. A note is shown and kept but is not a
-#' warning: a producer who fetches a new series sees `FETCH_NEW` as a note.
+#' A finding is a warning, a note or a stop. A note is shown and kept but is
+#' not a warning: a producer who fetches a new series sees `FETCH_NEW` as a
+#' note. A stop is an error, of class `dw_error` and of its code's own class.
 #'
 #' To act on one as it happens, catch it by its code:
 #' `tryCatch(dw_api_fetch(...), FETCH_NO_RECORD = function(w) w$dw$path)`.
@@ -4317,8 +4354,8 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 #' @param clear Logical. `TRUE` also forgets them, so that the next call
 #'   returns only what came after.
 #' @return A data frame, one row per warning or note in the order they came,
-#'   with no row when there are none. Columns: `code`, `level` (`"warning"` or
-#'   `"note"`), `function`, `mode`, `user`, `language`, `toolkit_version`,
+#'   with no row when there are none. Columns: `code`, `level` (`"warning"`,
+#'   `"note"` or `"stop"`), `function`, `mode`, `user`, `language`, `toolkit_version`,
 #'   `at` (UTC), `message`, `why`, `fix`, and, when it is about a file, `path`,
 #'   `sha256`, `fetched_at`, `fetched_by` and `fetched_with` (the language);
 #'   `NA` where a value is not known.

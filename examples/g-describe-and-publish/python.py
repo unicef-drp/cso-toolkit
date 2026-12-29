@@ -1,12 +1,12 @@
 """Use case G: describe and publish outputs.
 
 Before outputs leave the project: a markdown report for each output file
-(its countries, years and values), a list of the API caches the outputs
+(its countries, years and values), a list of the API fetches the outputs
 were built from, a check that a remote input's address is on the
 allowlist, and a dry run of the publication, which checks the file and
 returns the submission it would send without contacting anything.
 
-The outputs and caches are made-up files in a temporary folder, so the
+The outputs and fetches are made-up files in a temporary folder, so the
 script runs offline anywhere. Run it from the repository root, with the
 package installed:
     python examples/g-describe-and-publish/python.py
@@ -28,7 +28,7 @@ from cso_toolkit import (_state, dw_api_inventory, dw_default_unicef_allowlist, 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures"))
 dw_verbosity(verbose=False)
 
-# 1. A producer session with two outputs and two API caches
+# 1. A producer session with two outputs and two frozen API fetches
 root = Path(tempfile.mkdtemp(prefix="use_case_g_"))
 outputs = root / "outputs"
 outputs.mkdir()
@@ -50,7 +50,7 @@ dw_process_all_csv_files(str(outputs), country_column="REF_AREA", year_column="T
                       output_path=str(root / "reports"))
 reports = sorted(p.name for p in (root / "reports").glob("*.md"))
 
-# 3. The API caches the outputs were built from
+# 3. The API fetches the outputs were built from
 caches = dw_api_inventory()
 
 

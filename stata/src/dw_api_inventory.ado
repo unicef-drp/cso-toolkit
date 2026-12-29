@@ -1,11 +1,11 @@
 *! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
-* dw_api_inventory -- list the cached API fetches under the canonical root.
+* dw_api_inventory -- list the frozen API fetches under the canonical root.
 *
 * Stata sibling of R/Python dw_api_inventory(). Walks
 * $teamsRawDataCanonical/_apis/<api>/ and replaces the data in memory with
-* one row per cache file:
+* one row per frozen copy:
 *
 *     api         the folder under _apis/
 *     fetch_key   the file name without its last extension
@@ -16,7 +16,7 @@
 *                 else empty
 *
 * Provenance sidecars (*.provenance.json) and dotfiles (.gitkeep) are not
-* cache files. Sorted by api and fetch_key.
+* frozen copies. Sorted by api and fetch_key.
 *
 *   dw_api_inventory [<api>]
 *
@@ -104,6 +104,6 @@ program define   dw_api_inventory, rclass
         compress
     }
     if `n' sort api fetch_key, stable
-    if `verbose' noi di as txt "{phang}[cso_toolkit.dw_api_inventory] found `n' cache file(s){p_end}"
+    if `verbose' noi di as txt "{phang}[cso_toolkit.dw_api_inventory] found `n' frozen file(s){p_end}"
     return scalar N = `n'
 end

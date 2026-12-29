@@ -81,6 +81,12 @@ and any caller-supplied metadata. It records Stata's native
 {help shell} can run, the file's SHA-256 ({bf:sha256}), the key R and
 Python compare.{p_end}
 
+{pstd}
+The sidecar is written before the file takes its final name: {cmd:dw_save}
+writes the file to Stata's temporary folder first, and copies it into place
+last. A save that is cut short can leave a sidecar that does not match the
+file, which every check reports, but never a new file without one.{p_end}
+
 {marker options}{...}
 {title:Options}
 

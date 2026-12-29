@@ -33,7 +33,7 @@ call_each_fetcher <- function() {
     uis = function() .api_fetch_uis(),
     sdmx_codelist = function() .api_fetch_sdmx_codelist("UNICEF", "CL_X"),
     unsd_sdg = function() .api_fetch_unsd_sdg("SL_DOM_TSPD"),
-    github_raw = function() .api_fetch_github_raw("o/r", "v1", "a.csv"),
+    github_raw = function() .api_fetch_github_raw("o/r", ref = "v1", path = "a.csv"),
     http = function() .api_fetch_http("https://example.org/x"),
     json_get = function() .api_fetch_json_get("https://example.org/x.json"),
     csv = function() .api_fetch_csv("https://example.org/x.csv")
@@ -72,7 +72,7 @@ test_that("a timeout and an unreachable host are refused with the envelope", {
 test_that("uis refuses a nested body, pointing to json_get", {
   skip_if_not_installed("httr")
   mock_http(body = '{"meta": {"n": 2}, "values": [1, 2]}')
-  err <- tryCatch(.api_fetch_uis("hierarchy"), error = identity)
+  err <- tryCatch(.api_fetch_uis(endpoint = "hierarchy"), error = identity)
   expect_envelope(err, "dw_api/_fetch_uis")
   expect_match(conditionMessage(err), "'hierarchy' returned a non-tabular response", fixed = TRUE)
   expect_match(conditionMessage(err), 'api="json_get"', fixed = TRUE)
@@ -85,13 +85,13 @@ test_that("uis makes a table of records, a top-level array or a dict of scalars"
   mock_http(body = '[{"x": 1}, {"x": 2}]')
   expect_identical(.api_fetch_uis(), data.frame(x = 1:2))
   mock_http(body = '{"version": "1.0", "n": 3}')
-  expect_identical(.api_fetch_uis("versions"), data.frame(version = "1.0", n = 3L))
+  expect_identical(.api_fetch_uis(endpoint = "versions"), data.frame(version = "1.0", n = 3L))
 })
 
 test_that("uis refuses a body that is not JSON", {
   skip_if_not_installed("httr")
   mock_http(body = "<html>Not found</html>")
-  err <- tryCatch(.api_fetch_uis("nope"), error = identity)
+  err <- tryCatch(.api_fetch_uis(endpoint = "nope"), error = identity)
   expect_envelope(err, "dw_api/_fetch_uis")
   expect_match(conditionMessage(err), "non-JSON", fixed = TRUE)
   expect_match(conditionMessage(err), "<html>Not found</html>", fixed = TRUE)
@@ -106,12 +106,12 @@ test_that("a body that is not valid UTF-8 is read as Latin-1, with a warning, no
   civ <- c("Côte d'Ivoire", "France")
   expect_warning(out <- .api_fetch_csv("https://example.org/x.csv"), "not valid UTF-8")
   expect_identical(out$name, civ)
-  expect_warning(out <- .api_fetch_github_raw("o/r", "v1", "x.csv"), "not valid UTF-8")
+  expect_warning(out <- .api_fetch_github_raw("o/r", ref = "v1", path = "x.csv"), "not valid UTF-8")
   expect_identical(out$name, civ)
   expect_warning(out <- .api_fetch_unsd_sdg("SL_DOM_TSPD"), "not valid UTF-8")
   expect_identical(out$name, civ)
   expect_warning(txt <- .api_fetch_http("https://example.org/x"), "not valid UTF-8")
-  expect_identical(txt, "iso3,name\nCIV,Côte d'Ivoire\nFRA,France\n")
+  expect_identical(txt$text, "iso3,name\nCIV,Côte d'Ivoire\nFRA,France\n")
 })
 
 test_that("a declared charset decodes the body; valid UTF-8 needs no charset", {
@@ -121,7 +121,7 @@ test_that("a declared charset decodes the body; valid UTF-8 needs no charset", {
   expect_identical(out$name, c("Côte d'Ivoire", "France"))
   mock_http(body = "a\né\n", headers = list(`content-type` = "text/csv"))
   expect_no_warning(txt <- .api_fetch_http("https://example.org/x"))
-  expect_identical(txt, "a\né\n")
+  expect_identical(txt$text, "a\né\n")
 })
 
 test_that("only curl's errors are network failures; an argument error is not", {
@@ -138,7 +138,7 @@ test_that("only curl's errors are network failures; an argument error is not", {
 test_that("config = httr::timeout() passes through dw_api_fetch to httr", {
   skip_if_not_installed("httr")
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   seen <- list()
   local_mocked_bindings(
     GET = function(url, config = list(), ...) { seen[[url]] <<- config; fake_response() },

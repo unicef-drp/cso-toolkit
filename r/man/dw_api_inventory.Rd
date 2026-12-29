@@ -2,7 +2,7 @@
 % Please edit documentation in R/dw_api.R
 \name{dw_api_inventory}
 \alias{dw_api_inventory}
-\title{List all cached API fetches under the canonical root}
+\title{List all frozen API fetches under the canonical root}
 \usage{
 dw_api_inventory(api = NULL, verbose = NULL, debug = NULL)
 }
@@ -19,15 +19,15 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 }
 \value{
 A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
-  `mtime`, `fetched_at`. Empty data frame when no caches exist.
+  `mtime`, `fetched_at`. Empty data frame when there are none.
 }
 \description{
-Walks `teamsRawDataCanonical/_apis/<api>/` and returns a row per cache
+Walks `teamsRawDataCanonical/_apis/<api>/` and returns a row per frozen
 file (excluding `.provenance.json` sidecars). When a sidecar is present,
 its `metadata$fetched_at` is pulled into the result for auditability.
 }
 \examples{
-# Every cache under the canonical raw-data root
+# Every frozen fetch under the canonical raw-data root
 root <- tempfile("apis_")
 dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
 write.csv(data.frame(iso3c = "AAA", value = 1),
@@ -38,7 +38,7 @@ nrow(dw_api_inventory(api = "unsd_sdg", verbose = FALSE))
 rm(teamsRawData, teamsRawDataCanonical)
 }
 \seealso{
-[dw_api_fetch()] (writes a cache and
+[dw_api_fetch()] (freezes a fetch and
   reads one).
 
 Other api: 

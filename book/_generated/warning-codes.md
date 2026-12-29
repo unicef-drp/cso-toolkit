@@ -2,5 +2,9 @@
 
 | Code | Meaning | Producer | Reviewer |
 |---|---|---|---|
+| `FETCH_COPY_CHANGED` | The frozen copy is not the file its record describes: it was edited, damaged, or written only in part. | stop | stop |
 | `FETCH_NEW` | No frozen copy existed: the call reached the API and froze the answer. | note | warning |
 | `FETCH_NO_RECORD` | The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since. | warning | warning |
+| `FETCH_OLD_FORMAT` | The frozen copy is in a format of before v0.21.0 that only one language reads (.rds or .pkl). A producer's read converts it; Stata stops without a code, because it reads neither. | note | warning |
+| `FETCH_REQUEST_DIFFERS` | The call asks the source for something other than what is frozen under this key. | stop | stop |
+| `FETCH_REQUEST_NOT_COMPARED` | Some or all of the request in the record could not be compared with the call, so the copy is read without that check. | note | warning |

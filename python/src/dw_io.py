@@ -60,8 +60,9 @@ import shutil
 import sys
 import warnings
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional, Sequence, Union
+from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Union
 
+import numpy as np
 import pandas as pd
 
 from . import _state
@@ -784,7 +785,10 @@ def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
 
 def _write_xlsx(x: Any, path: str, sheet: str = "Sheet1", **kwargs: Any) -> None:
     """XLSX writer.  Handles single data frame, named-dict-of-frames, or
-    a pre-built ``openpyxl.Workbook`` instance."""
+    a pre-built ``openpyxl.Workbook`` instance.
+
+    pandas gets an open file: it refuses a path that does not end in .xlsx,
+    and dw_save writes to a temporary name first."""
     try:
         from openpyxl import Workbook as _OpenpyxlWorkbook
     except ImportError as exc:  # pragma: no cover
@@ -798,12 +802,12 @@ def _write_xlsx(x: Any, path: str, sheet: str = "Sheet1", **kwargs: Any) -> None
         x.save(path)
         return
     if isinstance(x, dict) and all(isinstance(v, pd.DataFrame) for v in x.values()):
-        with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        with open(path, "wb") as fh, pd.ExcelWriter(fh, engine="openpyxl") as writer:
             for nm, df in x.items():
                 df.to_excel(writer, sheet_name=str(nm)[:31], index=False, **kwargs)
         return
     if isinstance(x, pd.DataFrame):
-        with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        with open(path, "wb") as fh, pd.ExcelWriter(fh, engine="openpyxl") as writer:
             x.to_excel(writer, sheet_name=sheet, index=False, **kwargs)
         return
     raise TypeError(
@@ -869,6 +873,8 @@ def _json_ready(x: Any) -> Any:
         return {k: _json_ready(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
         return [_json_ready(v) for v in x]
+    if isinstance(x, np.ndarray) and x.ndim or isinstance(x, (pd.Index, pd.api.extensions.ExtensionArray)):
+        return [_json_ready(v) for v in x.tolist()]
     if hasattr(x, "item") and callable(getattr(x, "item")) and type(x).__module__ == "numpy":
         return x.item()
     try:
@@ -879,13 +885,70 @@ def _json_ready(x: Any) -> Any:
     return x
 
 
+class _FrozenText:
+    """The text of a frozen fetch, for :func:`dw_save` to keep as it was sent
+    (dw_api.py)."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def write(self, path: str) -> None:
+        Path(path).write_bytes(self.text.encode("utf-8"))
+
+
+def _commit(tmp_path: str, path: str, record: Optional[Callable[[], Optional[str]]] = None) -> Optional[str]:
+    """Write a file's record, then give the file its final name.
+
+    The record goes first, so that a write cut short never leaves a file
+    without one (#607): what is left is a file that does not match its
+    record, which every check reports.  If the file cannot take its name, the
+    record that was there before is put back.  Returns what ``record()``
+    returned.
+    """
+    sidecar = Path(f"{path}.provenance.json")
+    had, before = record is not None and sidecar.exists(), None
+    if had:
+        try:
+            before = sidecar.read_bytes()
+        except OSError:   # something is there that cannot be read: leave it
+            pass
+
+    def undo() -> None:
+        Path(tmp_path).unlink(missing_ok=True)
+        if before is not None:
+            sidecar.write_bytes(before)
+        elif record is not None and not had:
+            sidecar.unlink(missing_ok=True)
+
+    try:
+        sha = record() if record is not None else None
+    except Exception:
+        undo()
+        raise
+    try:
+        Path(tmp_path).replace(path)
+    except OSError as exc:
+        undo()
+        raise OSError(
+            f"[cso_toolkit.dw_save] Atomic rename {tmp_path} -> {path} failed.\n"
+            f"  Underlying error: {exc.strerror or exc}\n"
+            "  Fix: make sure the destination is not open in another "
+            "process (Excel locks .xlsx files), then retry."
+        ) from exc
+    return sha
+
+
 def _write_provenance(
     path: str, x: Any, fmt: str,
     vintage: Optional[str], metadata: Optional[Mapping[str, Any]],
     isid: Optional[Sequence[str]],
     lineage: Optional[Mapping[str, Any]] = None,
+    file: Optional[str] = None,
 ) -> Optional[str]:
-    """Emit a ``.provenance.json`` sidecar alongside a saved file.
+    """Emit a ``.provenance.json`` sidecar for a saved file.
+
+    ``path`` is the file's final path; ``file`` the one to hash, when the
+    file is still a temporary one about to take that name.
 
     ``lineage`` carries the multi-producer fields from
     :func:`cso_toolkit.dw_project._collab_preflight`; ``None`` (single-producer)
@@ -895,7 +958,7 @@ def _write_provenance(
     if isinstance(x, pd.DataFrame):
         schema = {"rows": int(len(x)), "cols": int(len(x.columns)),
                   "columns": list(x.columns)}
-    sha = _sha256_file(path)
+    sha = _sha256_file(file or path)
     prov = {
         "path": path,
         "format": fmt,
@@ -1241,7 +1304,9 @@ def dw_save(
     # Strip .gz for dispatch
     fmt_dispatch = Path(path.removesuffix(".gz")).suffix.lower().lstrip(".")
 
-    if fmt_dispatch == "csv":
+    if isinstance(x, _FrozenText):
+        x.write(tmp_path)
+    elif fmt_dispatch == "csv":
         _write_csv(x, tmp_path, sep=",", compress=compress, **kwargs)
     elif fmt_dispatch == "tsv":
         _write_csv(x, tmp_path, sep="\t", compress=compress, **kwargs)
@@ -1303,22 +1368,10 @@ def dw_save(
                 "  Fix: pass overwrite=True to replace the deposit, or "
                 "write to a different path / vintage."
             )
-    try:
-        Path(tmp_path).replace(path)
-    except OSError as exc:
-        Path(tmp_path).unlink(missing_ok=True)
-        raise OSError(
-            f"[cso_toolkit.dw_save] Atomic rename {tmp_path} -> {path} failed.\n"
-            f"  Underlying error: {exc.strerror or exc}\n"
-            "  Fix: make sure the destination is not open in another "
-            "process (Excel locks .xlsx files), then retry."
-        ) from exc
-
-    psha = None
-    if provenance and fmt_dispatch not in ("",):
-        psha = _write_provenance(path, x, fmt=fmt_dispatch,
-                          vintage=vintage, metadata=metadata, isid=isid,
-                          lineage=lineage)
+    # The record first, then the file's final name.
+    psha = _commit(tmp_path, path, record=(lambda: _write_provenance(
+        path, x, fmt=fmt_dispatch, vintage=vintage, metadata=metadata,
+        isid=isid, lineage=lineage, file=tmp_path)) if provenance else None)
 
     # --- The reviewer's check against the deposit (dw_review.py) ---
     # A sandbox write only: with allow_canonical_write the file written is

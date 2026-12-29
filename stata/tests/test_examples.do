@@ -440,8 +440,8 @@ global rootFolder ""
 global dw_collaboration_model ""
 global dw_project_file ""
 
-* DOC-31. dw_api_fetch, dw_api_inventory and dw_pop: the cache is read, listed and filtered
-* dw_api_fetch, dw_api_inventory, dw_pop: a cache written here, as a
+* DOC-31. dw_api_fetch, dw_api_inventory and dw_pop: the frozen copy is read, listed and filtered
+* dw_api_fetch, dw_api_inventory, dw_pop: a copy written here, as a
 * producer's dw_api_fetch would
 _dw_files mkdir "$teamsRawDataCanonical/_apis/wb"
 _dw_files mkdir "$teamsRawDataCanonical/_apis/un"
@@ -461,7 +461,7 @@ assert r(N) == 8
 dw_api_fetch un, fetchkey(rates) ext(tsv)
 assert r(N) == 1 & rate == 0.5
 dw_api_inventory
-* bootstrap/seed (dw_save, above), un/rates and the wb cache
+* bootstrap/seed (dw_save, above), un/rates and the wb copy
 assert r(N) == 3
 dw_api_inventory wb
 assert r(N) == 1 & fetch_key == "wb_population_sp_pop_totl"
@@ -472,7 +472,7 @@ assert _N == 4
 dw_pop, countries(AFG BGD) year(2020)
 assert _N == 2 & OBS_VALUE[2] == 6000
 
-* DOC-32. dw_api_fetch, dw_publish and dw_default_unicef_allowlist: a cache hit, a fetch, a dry run and an added pattern
+* DOC-32. dw_api_fetch, dw_publish and dw_default_unicef_allowlist: a copy read, a fetch, a dry run and an added pattern
 * dw_api_fetch, dw_publish, dw_default_unicef_allowlist
 dw_api_fetch wb, fetchkey(wb_population_sp_pop_totl)
 assert "`r(status)'" == "cache" & r(N) == 8
@@ -481,8 +481,13 @@ quietly set obs 2
 gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
 gen double target = _n
 quietly export delimited using "$teamsWrkData/targets.csv", replace
+local mode_was "$dw_mode"
+global dw_mode "producer"
+global dw_apis_allowed "true"
 dw_api_fetch csv, fetchkey(targets) url("$teamsWrkData/targets.csv")
 assert "`r(status)'" == "fetched" & r(N) == 2
+global dw_mode "`mode_was'"
+global dw_apis_allowed ""
 _dw_files mkdir "$teamsWrkData/hva"
 quietly export delimited using "$teamsWrkData/hva/dw_hva_u5mr.csv", replace
 dw_publish "$teamsWrkData/hva/dw_hva_u5mr.csv", indicator(U5MR) vintage(2025) sector(hva)

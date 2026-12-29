@@ -29,14 +29,14 @@ same in R, Python and Stata. Each one is shown when it happens, whatever
 them in {cmd:r()}.{p_end}
 
 {pstd}
-A finding is a warning or a note. A note is shown and kept but is not a
-warning: a producer who fetches a new series sees {cmd:FETCH_NEW} as a
-note.{p_end}
+A finding is a warning, a note or a stop. A note is shown and kept but is not
+a warning: a producer who fetches a new series sees {cmd:FETCH_NEW} as a
+note. A stop is kept too, and the command then ends with error 459.{p_end}
 
 {pstd}
 {helpb dw_api_fetch} also returns, in the same names, what it raised itself.
 In a run of {helpb dw_run} that keeps records, the run's folder has
-{bf:warnings.jsonl}, with one line of JSON for each warning or note.{p_end}
+{bf:warnings.jsonl}, with one line of JSON for each finding.{p_end}
 
 {marker options}{...}
 {title:Options}
@@ -52,12 +52,29 @@ after.{p_end}
 {title:Codes}
 
 {phang}
+{cmd:FETCH_COPY_CHANGED} {hline 2} The frozen copy is not the file its record
+describes: it was edited, damaged, or written only in part. A stop.{p_end}
+
+{phang}
 {cmd:FETCH_NEW} {hline 2} No frozen copy existed: the call reached the API and
 froze the answer. A note for a producer.{p_end}
 
 {phang}
 {cmd:FETCH_NO_RECORD} {hline 2} The frozen copy has no provenance record, so
 nothing says who fetched it, when, or whether it has changed since.{p_end}
+
+{phang}
+{cmd:FETCH_OLD_FORMAT} {hline 2} R and Python only: the copy is in a format of
+before v0.21.0 that one language alone reads. In Stata such a copy stops the
+command, without a code.{p_end}
+
+{phang}
+{cmd:FETCH_REQUEST_DIFFERS} {hline 2} The call asks the source for something
+other than what is frozen under this key. A stop.{p_end}
+
+{phang}
+{cmd:FETCH_REQUEST_NOT_COMPARED} {hline 2} Some or all of the request in the
+record could not be compared with the call. A note for a producer.{p_end}
 
 {marker examples}{...}
 {title:Examples}
@@ -73,12 +90,15 @@ nothing says who fetched it, when, or whether it has changed since.{p_end}
 {p2col 5 22 26 2: Scalars}{p_end}
 {synopt:{cmd:r(n_warnings)}}the number of warnings{p_end}
 {synopt:{cmd:r(n_notes)}}the number of notes{p_end}
+{synopt:{cmd:r(n_stops)}}the number of stops{p_end}
 
 {p2col 5 22 26 2: Macros}{p_end}
 {synopt:{cmd:r(warning_codes)}}the code of each warning, in the order they came{p_end}
 {synopt:{cmd:r(note_codes)}}the code of each note{p_end}
+{synopt:{cmd:r(stop_codes)}}the code of each stop{p_end}
 {synopt:{cmd:r(warning}{it:#}{cmd:_}{it:field}{cmd:)}}a field of warning {it:#}{p_end}
 {synopt:{cmd:r(note}{it:#}{cmd:_}{it:field}{cmd:)}}a field of note {it:#}{p_end}
+{synopt:{cmd:r(stop}{it:#}{cmd:_}{it:field}{cmd:)}}a field of stop {it:#}{p_end}
 
 {pstd}
 The fields are {cmd:code}, {cmd:level}, {cmd:function}, {cmd:mode},

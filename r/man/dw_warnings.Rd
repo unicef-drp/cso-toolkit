@@ -12,8 +12,8 @@ returns only what came after.}
 }
 \value{
 A data frame, one row per warning or note in the order they came,
-  with no row when there are none. Columns: `code`, `level` (`"warning"` or
-  `"note"`), `function`, `mode`, `user`, `language`, `toolkit_version`,
+  with no row when there are none. Columns: `code`, `level` (`"warning"`,
+  `"note"` or `"stop"`), `function`, `mode`, `user`, `language`, `toolkit_version`,
   `at` (UTC), `message`, `why`, `fix`, and, when it is about a file, `path`,
   `sha256`, `fetched_at`, `fetched_by` and `fetched_with` (the language);
   `NA` where a value is not known.
@@ -25,8 +25,9 @@ the same in R, Python and Stata. Each one is shown when it happens, whatever
 `verbose` is, and kept; this function returns those kept.
 }
 \details{
-A finding is a warning or a note. A note is shown and kept but is not a
-warning: a producer who fetches a new series sees `FETCH_NEW` as a note.
+A finding is a warning, a note or a stop. A note is shown and kept but is
+not a warning: a producer who fetches a new series sees `FETCH_NEW` as a
+note. A stop is an error, of class `dw_error` and of its code's own class.
 
 To act on one as it happens, catch it by its code:
 `tryCatch(dw_api_fetch(...), FETCH_NO_RECORD = function(w) w$dw$path)`.

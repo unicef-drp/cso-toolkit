@@ -9,7 +9,7 @@
 {title:Title}
 
 {phang}
-{bf:dw_api_fetch} {hline 2} Read an API fetch from the cache, or fetch it once in a producer session.
+{bf:dw_api_fetch} {hline 2} Fetch from an API once, as a producer, and read the frozen copy from then on.
 
 {marker syntax}{...}
 {title:Syntax}
@@ -19,6 +19,7 @@
 [{cmd:ext(}{it:string}{cmd:)} {cmd:overwrite}
 {cmd:url(}{it:string}{cmd:)} {cmdab:owner:repo(}{it:owner/repo}{cmd:)}
 {cmd:ref(}{it:string}{cmd:)} {cmd:path(}{it:string}{cmd:)}
+{cmdab:ignore:args(}{it:names}{cmd:)}
 {cmdab:id:vars(}{it:varlist}{cmd:)} {cmdab:meta:data(}{it:string}{cmd:)}
 {cmdab:take:over}]
 
@@ -26,42 +27,53 @@
 {title:Description}
 
 {pstd}
-{cmd:dw_api_fetch} keeps the cache and the mode contract of the R and
-Python wrappers:{p_end}
+{cmd:dw_api_fetch} has the same frozen copies and the same rules in Stata, R
+and Python:{p_end}
 
-{phang2}1. Without {cmd:overwrite}, a cache is read with {helpb dw_use}: the
-sandbox cache {bf:$teamsRawData/_apis/}{it:api}{bf:/}{it:fetchkey}{bf:.}{it:ext}
-first, then the canonical one under {bf:$teamsRawDataCanonical}. Any
-api's CSV cache reads here, whichever language wrote it.{p_end}
-{phang2}2. On a miss, or with {cmd:overwrite}, a live fetch needs a
-producer session: {bf:$dw_apis_allowed} TRUE or, when it is not set,
-{bf:$dw_mode} producer. Otherwise it stops with the
+{phang2}1. Without {cmd:overwrite}, a frozen copy is read with {helpb dw_use}:
+the sandbox's {bf:$teamsRawData/_apis/}{it:api}{bf:/}{it:fetchkey}{bf:.}{it:ext}
+first, then the deposit's under {bf:$teamsRawDataCanonical} (a reviewer reads
+the deposit's first). A table reads here whichever language fetched it.{p_end}
+{phang2}2. Before it is read, the copy is checked against its provenance
+record. It stops when the file is not the one the record describes
+({bf:FETCH_COPY_CHANGED}), and when the call asks for something other than
+what was frozen under this key ({bf:FETCH_REQUEST_DIFFERS}). See
+{helpb dw_warnings} for the codes.{p_end}
+{phang2}3. With no copy, or with {cmd:overwrite}, a live fetch needs a
+producer's session: {bf:$dw_mode} is {bf:producer} and {bf:$dw_apis_allowed}
+is {bf:true}, as the profile sets them. Otherwise it stops with the
 {bf:[cso_toolkit.dw_api]} envelope (459). {cmd:overwrite} always stops in a
-reviewer session: only a producer replaces a cache.{p_end}
-{phang2}3. Stata fetches two sources itself, with Stata's {cmd:copy}:
-{bf:csv} ({cmd:url()}: a CSV at a URL, or a local path) and
+reviewer's session: only a producer replaces a frozen fetch.{p_end}
+{phang2}4. Stata fetches two sources itself, with Stata's {cmd:copy}:
+{bf:csv} ({cmd:url()}: a CSV at a URL, or a local path; write a dollar sign in
+it as {cmd:\$}, or Stata takes the word for a global) and
 {bf:github_raw} ({cmd:ownerrepo()}, {cmd:ref()} (default {bf:main}) and
 {cmd:path()}: a .csv or .tsv file). The other sources (uis, sdmx,
-sdmx_codelist, wb, wb_indicators, ilo, unsd_sdg, http, json_get) stop
-with error 198: fetch them with R or Python, then read the cache
-here.{p_end}
-{phang2}4. The result is written with {helpb dw_save} to the sandbox
-cache, with the metadata R and Python record ({bf:api}, {bf:fetch_key},
-{bf:fetched_at}, {bf:elapsed_secs}, {bf:refresh_flag}, {bf:fetch_args});
-Stata writes them as text. {cmd:overwrite} replaces an existing
-cache.{p_end}
+sdmx_codelist, wb, ilo, unsd_sdg, http, json_get) stop with error 198: fetch
+them with R or Python, then read the copy here.{p_end}
+{phang2}5. The answer is written with {helpb dw_save} to the sandbox, with the
+record R and Python write, and the frozen copy is read back, so that the
+first run and every later one compute from the same data. Passwords and keys
+in a URL are not written to the record.{p_end}
+
+{pstd}
+Stata reads tables only. A copy that is text ({bf:http}, {bf:json_get}, and a
+{bf:github_raw} file that is neither .csv nor .tsv) stops with error 198, and
+so does a .rds or .pkl copy of before v0.21.0: read it once in R or Python,
+in a producer's session, which writes it in an open format.{p_end}
 
 {pstd}
 {cmd:ext()} defaults to {bf:csv} ({bf:github_raw}: the extension of
-{cmd:path()}); a fetched cache is csv or tsv. {cmd:idvars()} names the
-cache's key for {helpb dw_save}'s check; by default every variable, so
+{cmd:path()}). {cmd:ignoreargs()} names arguments that are meant to change
+from run to run, such as {cmd:url}, and leaves them out of the comparison with
+the record. {cmd:idvars()} names the
+copy's key for {helpb dw_save}'s check; by default every variable, so
 only an exact duplicate row stops the save. {cmd:metadata()} adds
 {it:key value} pairs, separated by semicolons, and {cmd:takeover} is
 passed to {helpb dw_save}.{p_end}
 
 {pstd}
-In a reviewer session {cmd:dw_api_fetch} never calls the API. Use
-{helpb dw_api_inventory} to list the caches.{p_end}
+Use {helpb dw_api_inventory} to list the frozen copies.{p_end}
 
 {pstd}
 {cmd:cachekey()} and {cmd:refresh}, the names of {cmd:fetchkey()} and
@@ -77,10 +89,15 @@ In a reviewer session {cmd:dw_api_fetch} never calls the API. Use
 {title:Stored results}
 
 {synoptset 22 tabbed}{...}
-{synopt:{cmd:r(status)}}{bf:cache} or {bf:fetched}{p_end}
+{synopt:{cmd:r(status)}}{bf:cache} (a frozen copy was read) or {bf:fetched}{p_end}
 {synopt:{cmd:r(path)}}the file read or written{p_end}
 {synopt:{cmd:r(api)}, {cmd:r(fetch_key)}}the arguments{p_end}
 {synopt:{cmd:r(N)}}the number of rows{p_end}
+
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)}, {cmd:r(warning1_message)} and so on. After a stop,
+{cmd:dw_warnings} has them.{p_end}
 
 {marker author}{...}
 {title:Author}

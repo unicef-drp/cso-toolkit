@@ -8,13 +8,13 @@
 test_that("`...` follows fetch_key, ahead of every optional argument", {
   expect_identical(
     names(formals(dw_api_fetch)),
-    c("api", "fetch_key", "...", "overwrite", "ext", "metadata", "takeover",
+    c("api", "fetch_key", "...", "overwrite", "ext", "ignore_args", "metadata", "takeover",
       "verbose", "debug"))
 })
 
 test_that("ref reaches the github_raw fetcher and the record, and is not read as overwrite", {
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   seen <- NULL
   local_mocked_bindings(.api_fetch_github_raw = function(owner_repo, ref = "main",
                                                          path = NULL, ...) {
@@ -36,7 +36,7 @@ test_that("ref reaches the github_raw fetcher and the record, and is not read as
 
 test_that("an argument that abbreviates an optional one goes to the fetcher", {
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   got <- NULL
   local_mocked_bindings(.api_fetch_csv = function(...) {
     got <<- list(...)
@@ -56,7 +56,7 @@ test_that("an argument that abbreviates an optional one goes to the fetcher", {
 
 test_that("the optional arguments still work when named in full", {
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   calls <- 0L
   local_mocked_bindings(.api_fetch_csv = function(...) {
     calls <<- calls + 1L
@@ -75,7 +75,7 @@ test_that("the optional arguments still work when named in full", {
 
 test_that("an unnamed argument after fetch_key stops, before any fetch", {
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   local_mocked_bindings(.api_fetch_csv = function(...) stop("the fetcher was called"))
   err <- tryCatch(dw_api_fetch("csv", "k", TRUE, url = "https://example.org/x.csv"),
                   error = identity)

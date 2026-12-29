@@ -1,7 +1,7 @@
 """cso-toolkit Python helpers.
 
 Python port of the R helpers shipped at ``r/R/`` in the same repo.  Same
-behaviour contract; mode-aware path routing, cached external-API access,
+behaviour contract; mode-aware path routing, frozen external-API fetches,
 provenance sidecars, and version-drift detection.
 
 The two main entry points mirror their R counterparts:
@@ -43,7 +43,7 @@ from .dw_download import dw_download_files, dw_download_raw
 from .dw_mkdir import dw_mkdir
 from .dw_map_drive import dw_map_drive
 from .dw_provenance import dw_provenance_diff, dw_provenance_read
-from .dw_warnings import DwWarning as DwWarning, dw_warnings  # the class, to catch by; not a function
+from .dw_warnings import DwError as DwError, DwWarning as DwWarning, dw_warnings  # the classes, to catch by
 
 # Collaboration model (dw_project.py)
 from .dw_project import (

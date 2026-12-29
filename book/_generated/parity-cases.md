@@ -25,6 +25,8 @@
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
 | `download_raw` | values | dw_download_raw and dw_download_files: the same status, checksum, record and Z: copy for each of eight downloads | checked | checked | checked |
+| `fetch_frozen` | json | dw_api_fetch checks a frozen copy against its record and the call before it reads it, and a fetch writes the same record in every language | checked | checked | checked |
+| `fetch_text_copy` | json | dw_api_fetch keeps a text answer as it was sent (.json, .txt), and reads the copy to the same values in R and Python | checked | checked | gap |
 | `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
 | `indicator_register` | json | dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time | checked | gap | gap |
 | `indicator_register_seed` | json | dw_indicator_register_seed writes a sector's deep dives from a reference: the deep-dive fields compared with it, copied as they are, a cut text left as a comment, a deep dive that exists kept, the same bytes every time, and no downstream difference after on a value copied | checked | gap | gap |
@@ -88,11 +90,12 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-85 cases: 244 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
+87 cases: 249 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
+- `fetch_text_copy`, Stata: Stata keeps one table in memory and has no form for a JSON document or free text: dw_api_fetch stops on such a copy and says to read it in R or Python. (#307)
 - `indicator_register`, Python: The indicator register is built in R first, for DW-Production's pilot; Python follows after the pilot, with dw_run(). (#462)
 - `indicator_register`, Stata: The indicator register is built in R first; Stata follows after Python, and reads generated/indicator_register.csv with import delimited meanwhile. (#462)
 - `indicator_register_seed`, Python: The seed (#500) is built in R first, with the indicator register; Python follows with the register's Python port. (#462)

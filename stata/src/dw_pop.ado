@@ -1,9 +1,9 @@
 *! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
-* dw_pop -- country population from the cached World Bank fetch.
+* dw_pop -- country population from the frozen World Bank fetch.
 *
-* Stata sibling of R/Python dw_pop(). Reads the cached World Bank
+* Stata sibling of R/Python dw_pop(). Reads the frozen World Bank
 * total-population fetch (dw_api_fetch wb, fetchkey()), keeps the rows with
 * a country code, a year and a number, and replaces the data in memory
 * with REF_AREA, TIME_PERIOD and OBS_VALUE, sorted by country and year:
@@ -16,8 +16,8 @@
 * (else TIME_PERIOD), value (else OBS_VALUE, else the indicator code). A
 * year or value that is not a number is dropped with its row.
 *
-* Stata reads the cache only. In R and Python a producer session with
-* APIs allowed fetches a missing cache; in Stata a missing cache stops
+* Stata reads the frozen copy only. In R and Python a producer session with
+* APIs allowed fetches a missing copy; in Stata a missing copy stops
 * (from dw_api_fetch: 459 in a reviewer session, 198 in a producer one):
 * fetch it in R or Python first. cachekey(), the name of fetchkey() before
 * v0.21.0, stops with a message. Returns r(N).
@@ -53,7 +53,7 @@ program define   dw_pop, rclass
         quietly ds
         noi di as error "{phang}[cso_toolkit.dw_pop] Unexpected wbstats response shape: missing one of (iso, date, value) columns.{p_end}"
         noi di as error `"{phang}  Got columns: `r(varlist)'{p_end}"'
-        noi di as error "{phang}  Fix: replace the cache from R or Python (dw_pop(overwrite = TRUE)), or inspect the cache file directly.{p_end}"
+        noi di as error "{phang}  Fix: fetch it again from R or Python (dw_pop(overwrite = TRUE)), or open the frozen file.{p_end}"
         error 459
     }
 

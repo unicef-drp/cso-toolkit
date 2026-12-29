@@ -17,7 +17,7 @@ program define   _dw_api_cache_path, rclass
     local root = subinstr(`"$teamsRawDataCanonical"', "\", "/", .)
     if `"`root'"' == "" {
         noi di as error "{phang}[cso_toolkit.dw_api] teamsRawDataCanonical global is not set.{p_end}"
-        noi di as error "{phang}  Reviewer-mode reads fall back to this canonical root when the sandbox cache is missing.{p_end}"
+        noi di as error "{phang}  Reviewer-mode reads fall back to this canonical root when the sandbox has no frozen copy.{p_end}"
         noi di as error "{phang}  Fix: set \$teamsRawDataCanonical to the read-only Teams root that holds the deposit's _apis/ folder.{p_end}"
         error 198
     }

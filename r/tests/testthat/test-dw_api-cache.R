@@ -56,9 +56,9 @@ test_that("a reviewer reads the canonical cache without naming a source", {
 
 test_that("dw_api_fetch with the wrong ext refuses and names the path it looked at", {
   r <- api_roots()
-  err <- expect_error(dw_api_fetch("csv", "k", ext = "rds"), "cache missing at", fixed = TRUE)
+  err <- expect_error(dw_api_fetch("csv", "k", ext = "tsv"), "no frozen copy at", fixed = TRUE)
   expect_envelope(err, "dw_api")
-  expect_match(conditionMessage(err), "k.rds", fixed = TRUE)
+  expect_match(conditionMessage(err), "k.tsv", fixed = TRUE)
 })
 
 test_that("dw_api_fetch's provenance holds metadata=, refresh_flag, and the ext= it was given", {
@@ -93,7 +93,7 @@ test_that("dw_api_fetch forwards takeover to dw_save", {
   local_mocked_bindings(dw_save = function(x, path, ..., takeover = FALSE) {
     seen[[length(seen) + 1]] <<- takeover
     invisible(path)
-  })
+  }, .dw_fetch_read = function(...) NULL)
   dw_api_fetch("csv", fetch_key = "k1", url = "x.csv", takeover = TRUE, verbose = FALSE)
   dw_api_fetch("csv", fetch_key = "k2", url = "x.csv", verbose = FALSE)
   expect_identical(seen, list(TRUE, FALSE))

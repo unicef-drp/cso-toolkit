@@ -57,7 +57,7 @@ test_that("sdmx_codelist builds the URL and reads code, name and each descriptio
     list(id = "D", names = list(en = "Delta"), description = list(fr = "Seul"))
   )
   mock_httr_get(list(data = list(codelists = list(list(codes = codes)))), seen)
-  out <- .api_fetch_sdmx_codelist("UNICEF", "CL_X", "1.2")
+  out <- .api_fetch_sdmx_codelist("UNICEF", "CL_X", version = "1.2")
   expect_identical(seen$url, paste0("https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/codelist/",
                                     "UNICEF/CL_X/1.2?format=sdmx-json&detail=full&references=none"))
   expect_identical(names(out), c("code", "name", "description"))
@@ -101,31 +101,31 @@ test_that("github_raw builds the raw URL and dispatches on the extension; path r
   local_mocked_bindings(GET = function(url, ...) {
     seen <<- url
     ok_response()
-  }, content = function(x, as = NULL, ...) mock_content_value("BODY", as), .package = "httr")
+  }, content = function(x, as = NULL, ...) mock_content_value('"BODY"', as), .package = "httr")
   local_mocked_bindings(read_csv = function(file, ...) c("csv", file),
                         read_tsv = function(file, ...) c("tsv", file),
-                        read_lines = function(file, ...) c("text", file),
                         .package = "readr")
-  local_mocked_bindings(fromJSON = function(txt, ...) c("json", txt), .package = "jsonlite")
   raw <- "https://raw.githubusercontent.com/o/r/"
   # The body is parsed as literal data, not read from the URL again.
-  expect_identical(unclass(.api_fetch_github_raw("o/r", "v1", "d/x.csv")), c("csv", "BODY"))
+  gh <- function(ref, path) .api_fetch_github_raw("o/r", ref = ref, path = path)
+  expect_identical(unclass(gh("v1", "d/x.csv")), c("csv", '"BODY"'))
   expect_identical(seen, paste0(raw, "v1/d/x.csv"))
-  expect_identical(.api_fetch_github_raw("o/r", "v1", "X.TSV")[1], "tsv")
-  expect_identical(.api_fetch_github_raw("o/r", "v1", "a.json"), c("json", "BODY"))
-  expect_identical(.api_fetch_github_raw("o/r", "v1", "README.md")[1], "text")
+  expect_identical(gh("v1", "X.TSV")[1], "tsv")
+  # Anything else is the text as it was sent, for the frozen copy.
+  expect_identical(gh("v1", "a.json"), .dw_frozen_text('"BODY"'))
+  expect_identical(gh("v1", "README.md"), .dw_frozen_text('"BODY"'))
   .api_fetch_github_raw("o/r", path = "a.csv")
   expect_identical(seen, paste0(raw, "main/a.csv"))
-  err <- tryCatch(.api_fetch_github_raw("o/r", "v1"), error = identity)
+  err <- tryCatch(.api_fetch_github_raw("o/r", ref = "v1"), error = identity)
   expect_envelope(err, "dw_api/_fetch_github_raw")
 })
 
-test_that("json_get parses JSON, and refuses a body that is not JSON with the envelope", {
+test_that("json_get gives the text as it was sent, and refuses a body that is not JSON with the envelope", {
   skip_if_not_installed("httr")
   body <- '{"k": 1}'
   local_mocked_bindings(GET = function(url, ...) ok_response(),
                         content = function(x, as = NULL, ...) mock_content_value(body, as), .package = "httr")
-  expect_identical(.api_fetch_json_get("https://example.org/good.json"), list(k = 1L))
+  expect_identical(.api_fetch_json_get("https://example.org/good.json"), .dw_frozen_text('{"k": 1}'))
   body <- "{bad"
   err <- tryCatch(.api_fetch_json_get("https://example.org/bad.json"), error = identity)
   expect_envelope(err, "dw_api/_fetch_json_get")
@@ -141,32 +141,42 @@ test_that("csv parses the body as CSV", {
   expect_identical(out$b, c("x", "y"))
 })
 
-test_that("ilo fixes the provider to ILO and the version to 1.0", {
-  skip_if_not_installed("rsdmx")
+sdmx_request <- function(code) {
   seen <- NULL
-  local_mocked_bindings(readSDMX = function(...) {
+  local_mocked_bindings(.dw_read_sdmx = function(...) {
     seen <<- list(...)
     data.frame(x = 1)
-  }, .package = "rsdmx")
-  .api_fetch_ilo("DF_X", "A..B", start = "2010")
-  expect_identical(seen[c("providerId", "flowRef", "key", "version", "start")],
-                   list(providerId = "ILO", flowRef = "DF_X", key = "A..B", version = "1.0", start = "2010"))
+  })
+  force(code)
+  seen
+}
+
+test_that("ilo asks ILO for version 1.0 inside flowRef, the only place rsdmx sends one", {
+  seen <- sdmx_request(.api_fetch_ilo("DF_X", "A..B", start = "2010"))
+  expect_identical(seen[c("providerId", "flowRef", "key", "start")],
+                   list(providerId = "ILO", flowRef = "ILO,DF_X,1.0", key = "A..B", start = "2010"))
+  expect_false("version" %in% names(seen))
 })
 
 test_that("REG-471: ilo sends a version the caller gives", {
-  skip_if_not_installed("rsdmx")
-  seen <- NULL
-  local_mocked_bindings(readSDMX = function(providerId = NULL, resource = NULL, version = NULL,
-                                            flowRef = NULL, key = NULL, start = NULL, end = NULL, ...) {
-    seen <<- list(providerId = providerId, flowRef = flowRef, version = version)
-    data.frame(x = 1)
-  }, .package = "rsdmx")
-  .api_fetch_ilo("DF_X", "A..B", version = "1.2")
-  expect_identical(seen, list(providerId = "ILO", flowRef = "DF_X", version = "1.2"))
+  expect_identical(sdmx_request(.api_fetch_ilo("DF_X", "A..B", version = "1.2"))$flowRef, "ILO,DF_X,1.2")
+  expect_identical(sdmx_request(.api_fetch_ilo("DF_X", "A..B", version = NULL))$flowRef, "DF_X")
+  expect_identical(sdmx_request(.api_fetch_ilo("ILO,DF_X,2.0", "A..B"))$flowRef, "ILO,DF_X,2.0")
 })
 
-test_that("wb_indicators passes its arguments to wbstats::wb_indicators", {
-  skip_if_not_installed("wbstats")
-  local_mocked_bindings(wb_indicators = function(...) list(...), .package = "wbstats")
-  expect_identical(.api_fetch_wb_indicators(lang = "es"), list(lang = "es"))
+test_that("sdmx says that a version outside flowRef is not sent, as Python does", {
+  expect_warning(seen <- sdmx_request(.api_fetch_sdmx("UNICEF", "FLOW", "all", version = "1.0")),
+                 "UNICEF,FLOW,1.0", fixed = TRUE)
+  expect_identical(seen$flowRef, "FLOW")
+  expect_no_warning(sdmx_request(.api_fetch_sdmx("UNICEF", "FLOW", "all")))
+  expect_no_warning(sdmx_request(.api_fetch_sdmx("UNICEF", "UNICEF,FLOW,1.0", "all", version = "1.0")))
+})
+
+test_that("an argument that abbreviates one of the fetcher's goes to the library (#607)", {
+  seen <- sdmx_request(.api_fetch_sdmx("UNICEF", "FLOW", "all", ver = "x"))
+  expect_identical(seen$ver, "x")
+})
+
+test_that("uis refuses an argument it does not know", {
+  expect_error(.api_fetch_uis(indicator = "299905"), "uis takes endpoint and params; got indicator", fixed = TRUE)
 })
