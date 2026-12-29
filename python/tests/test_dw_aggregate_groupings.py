@@ -8,7 +8,9 @@ dw_regions(), removed in v0.20.0, was R's only: test-defunct_names.R.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib
+import json
 import warnings
 
 import pandas as pd
@@ -55,7 +57,10 @@ def seeded(tmp_path):
     def setup(groupings: dict | None = None, raw: pd.DataFrame | None = None):
         wb = tmp_path / "_apis" / "wb"
         wb.mkdir(parents=True, exist_ok=True)
-        pop_fixture().to_csv(wb / "wb_population_sp_pop_totl.csv", index=False)
+        pop = wb / "wb_population_sp_pop_totl.csv"
+        pop_fixture().to_csv(pop, index=False)
+        (wb / f"{pop.name}.provenance.json").write_text(
+            json.dumps({"sha256": hashlib.sha256(pop.read_bytes()).hexdigest()}))
         write_region_release(tmp_path, region_release_frame(**(groupings or taxonomy_fixture())))
         if raw is not None:
             write_region_release(tmp_path, raw=raw)

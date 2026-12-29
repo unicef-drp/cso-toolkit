@@ -1754,3 +1754,26 @@ test_that("in producer mode, a code whose node the register found is refused, as
 	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A"))
 	expect_equal(readLines(dep), before)
 })
+
+test_that("a run keeps its coded warnings in its folder and counts them in the summary", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project(mode = "producer")
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	assign("dw_records_mirror", "off", envir = globalenv())
+	withr::local_envvar(CSO_RUN_DIR = NA)
+	raise <- function(code) sprintf('%s("%s", "dw_api_fetch", "A finding.", why = "w", fix = "f")',
+	                                "get('.dw_warn', envir = asNamespace('csotoolkit'))", code)
+	put_script(root, "gn/01.R", .step("gn/01", extra = c(raise("FETCH_NO_RECORD"), raise("FETCH_NEW"), raise("FETCH_NO_RECORD"))))
+	res <- run(sector = "gn", log_file = NULL)
+	dir <- dirname(res$value$log_file)
+	lines <- lapply(readLines(file.path(dir, "warnings.jsonl")), jsonlite::fromJSON)
+	expect_identical(vapply(lines, `[[`, "", "code"), c("FETCH_NO_RECORD", "FETCH_NEW", "FETCH_NO_RECORD"))
+	expect_match(res$messages, "Warnings with a code: FETCH_NO_RECORD 2", all = FALSE, fixed = TRUE)
+	expect_match(res$messages, "Notes with a code: FETCH_NEW 1", all = FALSE, fixed = TRUE)
+	files <- vapply(jsonlite::read_json(file.path(dir, "run.json"))$files, `[[`, "", "file")
+	expect_true("warnings.jsonl" %in% files)
+	expect_identical(Sys.getenv("CSO_RUN_DIR", unset = NA), NA_character_)
+	# the next run counts its own only
+	put_script(root, "gn/01.R", .step("gn/01"))
+	expect_false(any(grepl("with a code", run(sector = "gn", log_file = NULL)$messages, fixed = TRUE)))
+})

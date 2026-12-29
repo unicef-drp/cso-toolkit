@@ -4079,6 +4079,155 @@ dw_current_user <- function() .dw_current_user()
 	     toolkit = dw_toolkit_version(debug = FALSE))
 }
 
+# ============================================================================
+# Warnings a program can read (#602)
+# ============================================================================
+
+# Every code, with its level in a producer's and in a reviewer's session, and
+# whether the finding is about a file. The list, with the meaning of each code,
+# is conformance/warning_codes.json; Python and Stata have the same table, and
+# conformance/tests/test_warning_codes.py compares the four.
+.dw_warning_codes <- list(
+	FETCH_NEW       = list(producer = "note",    reviewer = "warning", file = TRUE),
+	FETCH_NO_RECORD = list(producer = "warning", reviewer = "warning", file = TRUE)
+)
+
+.dw_warning_fields <- c("code", "level", "function", "mode", "user", "language", "toolkit_version", "at",
+                        "message", "why", "fix", "path", "sha256", "fetched_at", "fetched_by", "fetched_with")
+
+# The session's warnings. The guard keeps them when this file is sourced
+# again, as a step of a run may do (see .dw_run_state in dw_log.R).
+if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(parent = emptyenv())
+
+#' What a warning says about a file: its hash, and who fetched or wrote it
+#'
+#' Read from the file's record. Without one, only the path and the hash; the
+#' language is still known for `.rds` (R) and `.pkl` (Python).
+#' @keywords internal
+#' @noRd
+.dw_warn_file <- function(path) {
+	rec <- tryCatch(jsonlite::read_json(paste0(path, ".provenance.json")),
+	                error = function(e) NULL, warning = function(w) NULL)
+	if (!is.list(rec)) rec <- list()
+	meta <- if (is.list(rec$metadata)) rec$metadata else list()
+	at <- .dw_str1(meta$fetched_at)
+	lang <- if (is.list(rec$written_with)) .dw_str1(rec$written_with$language) else NA_character_
+	if (is.na(lang)) lang <- switch(tolower(tools::file_ext(path)), rds = "R", pkl = "Python", NA_character_)
+	list(path = path,
+	     sha256 = tryCatch(tolower(.dw_sha256_file(path)), error = function(e) NA_character_),
+	     fetched_at = if (is.na(at)) .dw_str1(rec$written_at) else at,
+	     fetched_by = .dw_str1(rec$user),
+	     fetched_with = lang)
+}
+
+#' Raise a warning, or a note, that carries a code
+#'
+#' Shows it at once, whatever `verbose` is, keeps it for [dw_warnings()], and,
+#' inside a run that keeps records, adds it to `warnings.jsonl` in the run's
+#' folder. A warning is an R condition of class `dw_warning` and of the code's
+#' own class; a note is a message of class `dw_note`. The fields are in the
+#' condition's `dw` element.
+#' @param code One of `names(.dw_warning_codes)`.
+#' @param fn The function that raises it.
+#' @param message One sentence: what was found.
+#' @param why,fix The "Why" and "Fix" lines.
+#' @param path The file the finding is about, for a code about a file.
+#' @return The fields, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_warn <- function(code, fn, message, why, fix, path = NULL) {
+	def <- .dw_warning_codes[[code]]
+	if (is.null(def)) stop(sprintf("[cso_toolkit.%s] Unknown warning code %s.", fn, code), call. = FALSE)
+	mode <- .dw_str1(.try_get("dw_mode"))
+	rec <- list(code = code, level = if (identical(mode, "reviewer")) def$reviewer else def$producer,
+	            "function" = fn, mode = mode, user = .dw_current_user(),
+	            language = "R", toolkit_version = dw_toolkit_version(debug = FALSE),
+	            at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+	            message = message, why = why, fix = fix)
+	about <- if (is.null(path)) list() else .dw_warn_file(path)
+	for (k in .dw_warning_fields[12:16]) rec[[k]] <- if (is.null(about[[k]])) NA_character_ else about[[k]]
+	.dw_warn_state$log <- c(.dw_warn_state$log, list(rec))
+
+	run_dir <- Sys.getenv("CSO_RUN_DIR", unset = "")
+	if (nzchar(run_dir) && dir.exists(run_dir)) tryCatch({
+		con <- file(file.path(run_dir, "warnings.jsonl"), open = "ab")
+		on.exit(close(con), add = TRUE)
+		writeLines(enc2utf8(as.character(jsonlite::toJSON(rec, auto_unbox = TRUE, na = "null"))), con, sep = "\n", useBytes = TRUE)
+	}, error = function(e) NULL)
+
+	known <- c(if (!is.na(rec$fetched_at)) rec$fetched_at,
+	           if (!is.na(rec$fetched_by)) paste("by", rec$fetched_by),
+	           if (!is.na(rec$fetched_with)) paste("with", rec$fetched_with))
+	text <- paste0("[cso_toolkit.", fn, "] ", code, if (rec$level == "note") " (note)", ": ", message,
+	               if (!is.na(rec$path)) paste0("\n  File: ", rec$path),
+	               if (length(known)) paste0("\n  Fetched: ", paste(known, collapse = " ")),
+	               "\n  Why: ", why, "\n  Fix: ", fix)
+	if (rec$level == "note") {
+		message(structure(class = c(code, "dw_note", "message", "condition"),
+		                  list(message = paste0(text, "\n"), call = NULL, dw = rec)))
+	} else {
+		# R holds a warning back until the outermost call returns; warn = 1
+		# shows it now. A session that turned warnings off, or into errors,
+		# keeps its choice.
+		if (getOption("warn") == 0) {
+			old <- options(warn = 1)
+			on.exit(options(old), add = TRUE)
+		}
+		warning(structure(class = c(code, "dw_warning", "warning", "condition"),
+		                  list(message = text, call = NULL, dw = rec)))
+	}
+	invisible(rec)
+}
+
+#' Count warnings and notes by code: `"FETCH_NO_RECORD 2"`
+#' @param from Count what came after this many entries of the session.
+#' @keywords internal
+#' @noRd
+.dw_warn_counts <- function(level, from = 0L) {
+	x <- .dw_warn_state$log
+	x <- x[seq_along(x) > from]
+	codes <- vapply(Filter(function(r) identical(r$level, level), x), `[[`, "", "code")
+	n <- table(factor(codes, levels = sort(unique(codes), method = "radix")))
+	stats::setNames(as.integer(n), names(n))
+}
+
+#' The warnings and notes of this session, as a table
+#'
+#' Some of the toolkit's warnings carry a code, so that a script, a check or a
+#' language model can act on them without reading the sentence. The codes are
+#' the same in R, Python and Stata. Each one is shown when it happens, whatever
+#' `verbose` is, and kept; this function returns those kept.
+#'
+#' A finding is a warning or a note. A note is shown and kept but is not a
+#' warning: a producer who fetches a new series sees `FETCH_NEW` as a note.
+#'
+#' To act on one as it happens, catch it by its code:
+#' `tryCatch(dw_api_fetch(...), FETCH_NO_RECORD = function(w) w$dw$path)`.
+#'
+#' In a run of [dw_run()] that keeps records, the run's folder also has
+#' `warnings.jsonl`, with one line of JSON for each warning or note.
+#'
+#' @param clear Logical. `TRUE` also forgets them, so that the next call
+#'   returns only what came after.
+#' @return A data frame, one row per warning or note in the order they came,
+#'   with no row when there are none. Columns: `code`, `level` (`"warning"` or
+#'   `"note"`), `function`, `mode`, `user`, `language`, `toolkit_version`,
+#'   `at` (UTC), `message`, `why`, `fix`, and, when it is about a file, `path`,
+#'   `sha256`, `fetched_at`, `fetched_by` and `fetched_with` (the language);
+#'   `NA` where a value is not known.
+#' @examples
+#' dw_warnings()
+#' @seealso [dw_api_fetch()], [dw_verbosity()]
+#' @family io
+#' @export
+dw_warnings <- function(clear = FALSE) {
+	x <- .dw_warn_state$log
+	out <- lapply(.dw_warning_fields, function(k) vapply(x, function(r) as.character(r[[k]]), "", USE.NAMES = FALSE))
+	names(out) <- .dw_warning_fields
+	if (isTRUE(clear)) .dw_warn_state$log <- NULL
+	as.data.frame(out, stringsAsFactors = FALSE, optional = TRUE)
+}
+
 #' A non-empty character scalar, or NA_character_ (for sidecar fields that
 #' may be missing, `{}` or null)
 #' @keywords internal

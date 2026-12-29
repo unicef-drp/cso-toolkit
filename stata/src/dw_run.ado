@@ -42,6 +42,7 @@ program define dw_run, rclass
     }
 
     local pwd0 `"`c(pwd)'"'
+    local run_dir0 `"$CSO_RUN_DIR"'
     capture noisily _dw_run_main `0'
     local rc = _rc
     if `rc' == 0 return add
@@ -50,6 +51,7 @@ program define dw_run, rclass
     capture log close __dw_run_step
     capture log close __dw_run_cmp
     capture macro drop DW_RUN_*
+    global CSO_RUN_DIR `"`run_dir0'"'
     capture cd `"`pwd0'"'
     if `rc' exit `rc'
 end
@@ -197,6 +199,11 @@ program define _dw_run_main, rclass
     global DW_RUN_ACTIVE 1
     global DW_RUN_LOG `"`logfile'"'
     global DW_RUN_QUIET = !`v'
+    * Warnings with a code are added to warnings.jsonl in the run's folder (#602).
+    if `"`run_dir'"' != "" global CSO_RUN_DIR `"`run_dir'"'
+    local w_from = 0$DW_WARN_N
+    local w_codes ""
+    local n_codes ""
     quietly cd `"`root'"'
 
     mata: _dwrun_say(_dwrun_icon("start") + " Starting " + st_local("calltxt"), 1, 1)
@@ -273,6 +280,13 @@ program define _dw_run_main, rclass
             global DW_RUN_LOG `"`logfile'"'
             global DW_RUN_QUIET = !`v'
             global DW_RUN_NODE `"`node'"'
+            if `"`run_dir'"' != "" global CSO_RUN_DIR `"`run_dir'"'
+            * What the step raised; a step that dropped the globals starts again at 0.
+            if 0$DW_WARN_N < `w_from' local w_from 0
+            quietly dw_warnings, from(`w_from')
+            local w_codes "`w_codes' `r(warning_codes)'"
+            local n_codes "`n_codes' `r(note_codes)'"
+            local w_from = 0$DW_WARN_N
             local t1 = clock("`c(current_date)' `c(current_time)'", "DMYhms")
             capture local t1 = now()
             local dur = strtrim(string(round((`t1' - `t0') / 1000, 0.1), "%12.1f"))
@@ -2917,6 +2931,8 @@ void _dwrun_verdict()
     if (n_quiet) s = s + sprintf(", %g node(s) with no output or no comparison", n_quiet)
     else if (nv == 0) s = s + ", nothing was logged"
     _dwrun_say(s, 1, 1)
+    if (strtrim(st_local("w_codes")) != "") _dwrun_say("Warnings with a code: " + _dwrun_tally(st_local("w_codes")), 1, 1)
+    if (strtrim(st_local("n_codes")) != "") _dwrun_say("Notes with a code: " + _dwrun_tally(st_local("n_codes")), 1, 1)
     for (i = 1; i <= nv; i++) _dwrun_say(sprintf("   %s: %s (%g output(s), %g comparison(s)%s)", v_node[i], v_verdict[i], v_out[i], v_cmp[i], (v_reason[i] != "" ? "; " + v_reason[i] : "")), 1, 1)
     k = strtoreal(st_local("NN"))
     for (i = 1; i <= k; i++) _dwrun_say(_dwrun_icon("info") + " " + st_local("note" + strofreal(i)), 1, 1)
@@ -2939,6 +2955,17 @@ void _dwrun_verdict()
     if (nv == 0) _dwrun_say(sprintf("%s  nothing was logged -- reproducibility UNVERIFIED.", w), 1, 1)
     _dwrun_say(sprintf("%s  See the flagged messages above and escalate to the sector lead.", w), 1, 1)
     _dwrun_say(bar, 1, 1)
+}
+
+// "FETCH_NEW FETCH_NEW FETCH_NO_RECORD" -> "FETCH_NEW 2, FETCH_NO_RECORD 1"
+string scalar _dwrun_tally(string scalar codes)
+{
+    string colvector c, u
+    real scalar i
+    c = tokens(codes)'
+    u = uniqrows(c)
+    for (i = 1; i <= rows(u); i++) u[i] = u[i] + " " + strofreal(sum(c :== u[i]))
+    return(_dwrun_join(u, ", "))
 }
 
 // ---------------------------------------------------------------- the record of a run

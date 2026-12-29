@@ -1,0 +1,80 @@
+# Warnings with a code (#602). The parity case warning_codes checks the
+# fields and the levels across languages; conformance/tests/
+# test_warning_codes.py checks the tables. Mirror:
+# python/tests/test_dw_warnings.py.
+
+# A raw-data folder with one frozen copy that has no record.
+local_raw <- function(mode = "producer", .frame = parent.frame()) {
+  root <- withr::local_tempdir(.local_envir = .frame)
+  dir.create(file.path(root, "_apis", "csv"), recursive = TRUE)
+  writeLines(c("a", "1"), file.path(root, "_apis", "csv", "bare.csv"))
+  local_state(teamsRawData = root, teamsRawDataCanonical = root, dw_mode = mode,
+              dw_apis_allowed = identical(mode, "producer"), dw_z_available = FALSE, .frame = .frame)
+  withr::local_envvar(CSO_RUN_DIR = NA, .local_envir = .frame)
+  dw_warnings(clear = TRUE)
+  withr::defer(dw_warnings(clear = TRUE), envir = .frame)
+  root
+}
+
+test_that("a copy with no record is read, with a warning a program can catch", {
+  root <- local_raw()
+  expect_warning(x <- dw_api_fetch("csv", "bare", verbose = FALSE), class = "FETCH_NO_RECORD")
+  expect_identical(x$a, 1L)
+  w <- tryCatch(dw_api_fetch("csv", "bare", verbose = FALSE), dw_warning = identity)
+  expect_identical(w$dw$code, "FETCH_NO_RECORD")
+  expect_match(conditionMessage(w), "^\\[cso_toolkit.dw_api_fetch\\] FETCH_NO_RECORD: .*\n  File: .*bare[.]csv\n  Why: .*\n  Fix: ")
+  seen <- dw_warnings()
+  expect_identical(seen$code, rep("FETCH_NO_RECORD", 2L))
+  expect_identical(seen$level, rep("warning", 2L))
+  expect_match(seen$at, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+  expect_identical(names(seen), .dw_warning_fields)
+})
+
+test_that("a new fetch is a note, which names who fetched it; an overwrite is not new", {
+  root <- local_raw()
+  withr::local_envvar(CSO_USER_ID = "Data team")
+  local_mocked_bindings(.api_fetch_csv = function(...) data.frame(a = 1:2))
+  got <- character(0)
+  expect_no_warning(withCallingHandlers(
+    dw_api_fetch("csv", "fresh", url = "u", verbose = FALSE),
+    dw_note = function(m) {
+      got <<- conditionMessage(m)
+      invokeRestart("muffleMessage")
+    }))
+  expect_match(got, "FETCH_NEW \\(note\\): csv/fresh had no frozen copy.*Fetched: \\S+ by Data team with R")
+  seen <- dw_warnings(clear = TRUE)
+  expect_identical(c(seen$code, seen$level, seen$fetched_by), c("FETCH_NEW", "note", "Data team"))
+  suppressMessages(dw_api_fetch("csv", "fresh", url = "u", verbose = FALSE))
+  suppressMessages(dw_api_fetch("csv", "fresh", url = "u", overwrite = TRUE, verbose = FALSE))
+  expect_identical(nrow(dw_warnings()), 0L)
+})
+
+test_that("a warning is shown when it happens, and a session's own choice about warnings stands", {
+  local_raw()
+  withr::local_options(warn = 0)
+  at <- NULL
+  suppressWarnings(withCallingHandlers(dw_api_fetch("csv", "bare", verbose = FALSE),
+                                       warning = function(w) at <<- getOption("warn")))
+  expect_equal(at, 1)
+  expect_equal(getOption("warn"), 0)
+  withr::local_options(warn = 2)
+  expect_error(dw_api_fetch("csv", "bare", verbose = FALSE), "FETCH_NO_RECORD")
+})
+
+test_that("an unknown code stops, and a file sourced again keeps the session's list", {
+  expect_error(.dw_warn("NOT_A_CODE", "f", "m", why = "w", fix = "f"), "Unknown warning code NOT_A_CODE")
+  src <- readLines(testthat::test_path("..", "..", "R", "dw_io.R"), warn = FALSE)
+  expect_true(any(grepl("if (!exists(\".dw_warn_state\", inherits = FALSE))", src, fixed = TRUE)))
+})
+
+test_that("a file's record gives who, when and the language; an old one gives what it has", {
+  d <- withr::local_tempdir()
+  f <- file.path(d, "old.rds"); saveRDS(1, f)
+  expect_identical(.dw_warn_file(f)$fetched_with, "R")
+  jsonlite::write_json(list(user = "jdoe", written_at = "2026-01-01T00:00:00+0000"),
+                       paste0(f, ".provenance.json"), auto_unbox = TRUE)
+  x <- .dw_warn_file(f)
+  expect_identical(c(x$fetched_by, x$fetched_at), c("jdoe", "2026-01-01T00:00:00+0000"))
+  writeLines("{not json", paste0(f, ".provenance.json"))
+  expect_true(is.na(.dw_warn_file(f)$fetched_by))
+})

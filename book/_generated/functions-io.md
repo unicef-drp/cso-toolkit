@@ -31,6 +31,7 @@
 | `dw_resolve_path` | Yes | Yes | Yes |
 | `dw_is_canonical` | Yes | Yes | Yes |
 | `dw_mkdir` | Yes (folders under an existing parent, as Stata's) | Yes (folders under an existing parent, as Stata's) | Yes (`dw_mkdir.ado`: Stata's built-in cannot nest) |
+| `dw_warnings` | Yes | Yes | Yes: `dw_warnings`; each warning and note is in `r()` |
 | `dw_verbosity` | Yes (session verbose/debug switch) | Yes (session verbose/debug switch in `_state`; also sets the `cso_toolkit` logger's level) | Yes (session switches `$dw_verbose` and `$dw_debug`; the `dw_*` commands follow them) |
 | `dw_toolkit_version` | Yes | Yes | Yes |
 | `dw_default_unicef_allowlist` | Yes (remote-URL freeze allowlist) | Yes | Yes: `dw_default_unicef_allowlist, set` puts the patterns in `$dw_url_allowlist`, which `dw_use` checks before it reads a URL |

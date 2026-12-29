@@ -94,6 +94,10 @@ the same behaviour, checked by the parity certificate:
 - [`dw_verbosity.ado`](dw_verbosity.ado) — the session's `$dw_verbose` and
   `$dw_debug` switches, and [`dw_toolkit_version.ado`](dw_toolkit_version.ado)
   — the release.
+- [`dw_warnings.ado`](dw_warnings.ado) — the session's warnings and notes
+  that carry a code, in `r()`. Companion help:
+  [`dw_warnings.sthlp`](dw_warnings.sthlp). Internal, **vendor it too**:
+  [`_dw_warn.ado`](_dw_warn.ado), which raises one.
 - Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
   for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).

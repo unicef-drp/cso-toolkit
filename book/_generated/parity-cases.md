@@ -80,8 +80,9 @@
 | `verbosity_options` | json | dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose | checked | checked | checked |
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
+| `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-78 cases: 223 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
+79 cases: 226 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

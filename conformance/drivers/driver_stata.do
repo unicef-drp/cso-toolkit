@@ -1998,6 +1998,72 @@ program define case_api_cached_read
     _cert_json, id(`id') body(`"{"rows": `rows', "columns": [`cols'], "value": [`vals'], `r(s)'}"')
 end
 
+* Warnings with a code (#602): see the case's notes.
+program define case_warning_codes
+    local id warning_codes
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'/_apis/csv"
+    _cert_mkdirs "`d'/run"
+    local nl = char(10)
+    mata: _cert_put("`d'/_apis/csv/bare.csv", "a`nl'1`nl'")
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
+    clear
+    quietly set obs 1
+    gen byte a = 1
+    quietly dw_save, filename(kept.csv) path("`d'/_apis/csv") idvars(a)
+    global CSO_RUN_DIR "`d'/run"
+    quietly dw_warnings, clear
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
+    dw_api_fetch csv, fetchkey(bare)
+    local empty = `"`r(warning1_fetched_at)'`r(warning1_fetched_by)'`r(warning1_fetched_with)'"' == "" & r(n_warnings) == 1
+    dw_api_fetch csv, fetchkey(kept)
+    local silent = r(n_warnings) == 0 & r(n_notes) == 0
+    foreach m in producer reviewer {
+        global dw_mode "`m'"
+        _dw_warn FETCH_NEW, fn(dw_api_fetch) message("New.") why("w") fix("f") path("`d'/_apis/csv/kept.csv")
+    }
+    quietly _dw_sha256 using "`d'/_apis/csv/kept.csv"
+    local sha "`r(sha256)'"
+    * In the order they came: a warning, a note, a warning.
+    foreach k in code level mode language {
+        local s_`k' `""$DW_WARN1_`k'", "$DW_WARN2_`k'", "$DW_WARN3_`k'""'
+    }
+    dw_warnings, clear
+    local by "`r(note1_fetched_by)'"
+    local with = "`r(note1_fetched_with)'" == "Stata"
+    local hash = "`r(note1_sha256)'" == "`sha'" & "`sha'" != ""
+    local own = "`r(warning1_language)'`r(note1_language)'`r(warning2_language)'" == "StataStataStata"
+    dw_warnings
+    local left = r(n_warnings) + r(n_notes)
+    local fields ""
+    mata: st_local("nl", strofreal(rows(cat("`d'/run/warnings.jsonl"))))
+    mata: st_local("fields", _cert_keys(cat("`d'/run/warnings.jsonl")[1]))
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed CSO_RUN_DIR
+    _cert_flags no_record_who_empty `empty' recorded_with_is_own `with' hash_matches `hash' language_is_own `own' with_record_silent `silent'
+    _cert_json, id(`id') body(`"{"codes": [`s_code'], "levels": [`s_level'], "modes": [`s_mode'], "recorded_by": "`by'", `r(s)', "file_lines": `nl', "file_fields": [`fields'], "after_clear": `left'}"')
+end
+
+* The keys of a flat JSON object written on one line, as a JSON array's body.
+mata:
+string scalar _cert_keys(string scalar line)
+{
+    string scalar s, out, q
+    q = char(34)
+    s = line
+    out = ""
+    while (ustrregexm(s, "[{,]" + q + "([a-z0-9_]+)" + q + ":(null|" + q + "([^" + q + "\\\\]|\\\\.)*" + q + ")")) {
+        out = out + (out == "" ? "" : ", ") + q + ustrregexs(1) + q
+        s = usubstr(s, ustrpos(s, ustrregexs(0)) + ustrlen(ustrregexs(0)), .)
+    }
+    return(out)
+}
+end
+
 program define case_api_inventory
     local id api_inventory
     _cert_fresh `id'

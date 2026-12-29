@@ -1285,6 +1285,58 @@ def api_cached_read(cid: str) -> None:
         plain()
 
 
+def warning_codes(cid: str) -> None:
+    """Warnings with a code (#602): see the case's notes."""
+    import warnings
+    from cso_toolkit.dw_warnings import _warn
+    d = _fresh(cid)
+    apis = d / "_apis" / "csv"
+    apis.mkdir(parents=True)
+    (d / "run").mkdir()
+    (apis / "bare.csv").write_bytes(b"a\n1\n")
+    kept = apis / "kept.csv"
+    old = {k: os.environ.get(k) for k in ("USERNAME", "CSO_RUN_DIR")}
+    plain()
+    try:
+        os.environ.update(USERNAME="certify", CSO_RUN_DIR=str(d / "run"))
+        m.dw_save(pd.DataFrame({"a": [1]}), path=str(kept))
+        m.dw_warnings(clear=True)
+
+        def new() -> None:
+            _warn("FETCH_NEW", "dw_api_fetch", "New.", why="w", fix="f", path=str(kept))
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="reviewer",
+                            dw_apis_allowed=False)
+            m.dw_api_fetch("csv", "bare")
+            n1 = len(m.dw_warnings())
+            m.dw_api_fetch("csv", "kept")
+            silent = len(m.dw_warnings()) == n1
+            state.configure(dw_mode="producer")
+            new()
+            state.configure(dw_mode="reviewer")
+            new()
+        w = m.dw_warnings(clear=True)
+        lines = (d / "run" / "warnings.jsonl").read_text(encoding="utf-8").splitlines()
+        out_json({
+            "codes": list(w["code"]), "levels": list(w["level"]), "modes": list(w["mode"]),
+            "no_record_who_empty": all(w[k][0] is None for k in ("fetched_at", "fetched_by", "fetched_with")),
+            "recorded_by": w["fetched_by"][1], "recorded_with_is_own": w["fetched_with"][1] == "Python",
+            "hash_matches": w["sha256"][1] == hashlib.sha256(kept.read_bytes()).hexdigest(),
+            "language_is_own": set(w["language"]) == {"Python"}, "with_record_silent": silent,
+            "file_lines": len(lines), "file_fields": list(json.loads(lines[0])),
+            "after_clear": len(m.dw_warnings())}, cid)
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
 def _git(d: Path, *args: str) -> str:
     import subprocess
     res = subprocess.run(["git", "-C", str(d), "-c", "user.name=certify",
@@ -2432,6 +2484,7 @@ CASES = {
     "provenance_diff_status": provenance_diff_status,
     "collab_out_of_band": collab_out_of_band,
     "recorded_identity": recorded_identity,
+    "warning_codes": warning_codes,
     "stage_lifecycle": stage_lifecycle,
     "stage_canonical_target": stage_canonical_target,
     "file_sha256": file_sha256,

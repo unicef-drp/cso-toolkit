@@ -237,6 +237,65 @@ dw_api_fetch csv, fetchkey(ilo_rates) url("https://rplumber.ilo.org/data/indicat
 dw_api_fetch wb, fetchkey(wb_learning_poverty_primary)   // reads the cache R or Python wrote
 ```
 
+## Warnings a program can read {#sec-warning-codes}
+
+{{< include ../_generated/badges/dw_warnings.md >}}
+
+Some findings carry a **code**, so that a script, a check in CI or a language model can act on them without reading the sentence. The codes are the same in R, Python and Stata:
+
+{{< include ../_generated/warning-codes.md >}}
+
+A finding is a **warning** or a **note**, and the level can depend on the mode. A note is shown and kept, but nothing is wrong: a producer who fetches a new series has asked for `FETCH_NEW`. Seeing that note for a series you fetched last month probably means a mistyped key.
+
+**Shown.** Each one appears when it happens, whatever `verbose` is set to:
+
+```text
+[cso_toolkit.dw_api_fetch] FETCH_NO_RECORD: The frozen copy of wb/wb_population has no provenance record.
+  File: C:/Users/jdoe/.../_apis/wb/wb_population.csv
+  Why: nothing says who fetched it, when, or whether it has changed since.
+  Fix: ask the producer to fetch it again with overwrite = TRUE, which writes the record.
+```
+
+When the file has a record, a `Fetched:` line gives the time, the person and the language.
+
+**Returned.** `dw_warnings()` gives every one of the session, and `clear` forgets them:
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+w <- dw_warnings()
+w[w$level == "warning", c("code", "path", "fix")]
+
+# or act on one as it happens
+tryCatch(dw_api_fetch("wb", "wb_population"),
+         FETCH_NO_RECORD = function(w) stop("no record: ", w$dw$path))
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+w = dw_warnings()
+w.loc[w["level"] == "warning", ["code", "path", "fix"]]
+
+# or act on one as it happens
+with warnings.catch_warnings(record=True) as caught:
+    dw_api_fetch("wb", "wb_population")
+codes = [w.message.code for w in caught if isinstance(w.message, DwWarning)]
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_api_fetch wb, fetchkey(wb_population)
+if r(n_warnings) > 0 display "`r(warning_codes)': `r(warning1_path)'"
+dw_warnings        // the whole session's
+```
+:::
+
+**Kept with the run.** A run that keeps records has `warnings.jsonl` in its folder ([Running the pipeline](running-the-pipeline.qmd)): one line of JSON for each warning or note. The run summary counts them by code. A program that a step starts adds its own lines, because `dw_run()` puts the folder in the environment variable `CSO_RUN_DIR`. Stata cannot set an environment variable, so there it is a global, which a program started from a do-file does not see.
+
+Each has these fields: `code`, `level`, `function`, `mode`, `user` ([the recorded name](profiles-and-modes.qmd#sec-recorded-name)), `language`, `toolkit_version`, `at` (UTC), `message`, `why` and `fix`; and, about a file, `path`, `sha256`, `fetched_at`, `fetched_by` and `fetched_with`.
+
+The toolkit's other warnings have no code yet.
+
 ## Auditing what is cached
 
 `dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per cache file with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime` and `fetched_at`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), so stale caches stand out. It lists the canonical root only, and returns an empty frame when nothing is cached there.

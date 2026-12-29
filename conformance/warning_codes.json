@@ -1,0 +1,8 @@
+{
+  "about": "Every code a warning or a note of cso-toolkit can carry, the same in R, Python and Stata (issue 602). `level` says what the finding is in a producer's and in a reviewer's session: a warning, or a note (shown and recorded, not counted as a warning). A session with no mode takes the producer's level. `file` is true when the finding is about a file, so that it also has path, sha256, fetched_at, fetched_by and fetched_with. The three tables in the code (r/R/dw_io.R, python/src/dw_warnings.py, stata/src/_dw_warn.ado) follow this file; conformance/tests/test_warning_codes.py checks them, and that each code is raised in the languages it lists.",
+  "fields": ["code", "level", "function", "mode", "user", "language", "toolkit_version", "at", "message", "why", "fix", "path", "sha256", "fetched_at", "fetched_by", "fetched_with"],
+  "codes": [
+    {"code": "FETCH_NEW", "meaning": "No frozen copy existed: the call reached the API and froze the answer.", "level": {"producer": "note", "reviewer": "warning"}, "file": true, "languages": ["r", "python", "stata"]},
+    {"code": "FETCH_NO_RECORD", "meaning": "The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since.", "level": {"producer": "warning", "reviewer": "warning"}, "file": true, "languages": ["r", "python", "stata"]}
+  ]
+}

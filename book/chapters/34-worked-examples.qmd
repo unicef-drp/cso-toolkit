@@ -17,7 +17,7 @@ Between them the scripts call every public function of the R and Python packages
 
 ## A. Produce an indicator file {#sec-uc-a}
 
-A producer's everyday step. The script starts a producer session, asks where an output belongs (`dw_root()`, `dw_resolve_path()`, `dw_is_canonical()`), and reads an API download that is already frozen (`dw_api_fetch()`). It checks that the keys identify rows (`dw_isid()`), joins a country list (`dw_merge()`), and saves the result with `dw_save()`, which writes the provenance sidecar and copies the file to Z:. Then it compares the new file with the previous vintage (`dw_compare()`) and checks that the Z: copy is the same file (`dw_verify_z()`).
+A producer's everyday step. The script starts a producer session, asks where an output belongs (`dw_root()`, `dw_resolve_path()`, `dw_is_canonical()`), and reads an API download that is already frozen (`dw_api_fetch()`). It checks that the keys identify rows (`dw_isid()`), joins a country list (`dw_merge()`), and saves the result with `dw_save()`, which writes the provenance sidecar and copies the file to Z:. Then it compares the new file with the previous vintage (`dw_compare()`) and checks that the Z: copy is the same file (`dw_verify_z()`). The frozen download was copied by hand and has no record, so the toolkit warns with a code, which the script reads from `dw_warnings()`.
 
 On a Windows laptop the network share behind Z: is mapped once with `dw_map_drive()`; the scripts show it as a dry run. The Stata version starts as a laptop does, from a user config read by `dw_load_config`, and makes its folders with `dw_mkdir`.
 

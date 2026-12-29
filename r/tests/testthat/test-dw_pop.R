@@ -132,7 +132,10 @@ test_that("dw_pop sorts output by REF_AREA + TIME_PERIOD ascending", {
 pop_cache <- function(text, env = parent.frame()) {
   d <- local_tempdir(.frame = env)
   dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
-  writeBin(charToRaw(text), file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
+  f <- file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv")
+  writeBin(charToRaw(text), f)
+  jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+                       paste0(f, ".provenance.json"), auto_unbox = TRUE)
   local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE,
               .frame = env)
   d

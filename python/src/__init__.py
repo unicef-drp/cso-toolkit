@@ -43,6 +43,7 @@ from .dw_download import dw_download_files, dw_download_raw
 from .dw_mkdir import dw_mkdir
 from .dw_map_drive import dw_map_drive
 from .dw_provenance import dw_provenance_diff, dw_provenance_read
+from .dw_warnings import DwWarning as DwWarning, dw_warnings  # the class, to catch by; not a function
 
 # Collaboration model (dw_project.py)
 from .dw_project import (
@@ -138,7 +139,7 @@ __all__ = [
     "dw_verify_z", "dw_resolve_path", "dw_is_canonical", "dw_stage",
     "dw_root", "dw_default_unicef_allowlist",
     "dw_toolkit_version",
-    "dw_verbosity",
+    "dw_verbosity", "dw_warnings",
     "dw_mkdir",
     "dw_map_drive",
     # Deposit inputs and run provenance

@@ -34,6 +34,7 @@
         "dw_resolve_path",
         "dw_is_canonical",
         "dw_mkdir",
+        "dw_warnings",
         "dw_verbosity",
         "dw_toolkit_version",
         "dw_default_unicef_allowlist",
@@ -190,6 +191,10 @@
       "r": "Yes (folders under an existing parent, as Stata's)",
       "python": "Yes (folders under an existing parent, as Stata's)",
       "stata": "Yes (`dw_mkdir.ado`: Stata's built-in cannot nest)"
+    },
+    "dw_warnings": {
+      "stata": "Yes: `dw_warnings`; each warning and note is in `r()`",
+      "chapter": "32-external-api"
     },
     "dw_verbosity": {
       "r": "Yes (session verbose/debug switch)",
