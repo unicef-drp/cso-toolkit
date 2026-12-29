@@ -76,7 +76,7 @@ def plain() -> None:
     """A plain local session: no dw_mode, so no mirror pre-flight, no reviewer lock."""
     state.configure(dw_mode=None, dw_apis_allowed=None, teamsWrkDataCanonical=None,
                     teamsRawDataCanonical=None, teamsFolderCanonical=None,
-                    dw_z_available=False, dw_collaboration_model="single-producer",
+                    dw_z_available=None, dw_collaboration_model="single-producer",
                     dw_session_start="2000-01-01T00:00:00+0000")
 
 
@@ -907,7 +907,7 @@ def defaults_files(cid: str) -> None:
                         dw_z_available=True)
         out = {"root": m.dw_root(), "resolved": [m.dw_resolve_path(name="x.csv", sector="ed"), m.dw_resolve_path(path="ed/x.csv")],
                "verify_z": m.dw_verify_z(str(d / "teams" / "a.csv"))["status"]}
-        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=False)
+        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=None)
         got = m.dw_fetch_inputs(local, "inputs", teams_root=deposit)
         files = [str(local / f) for f in got["file"]]
         ok = m.dw_check_deposit(files, local, "inputs", teams_root=deposit)
@@ -1555,7 +1555,7 @@ def verify_z_mirror(cid: str) -> None:
         res["z_unavailable"] = st("teams/a.csv", "size")["status"]
         out_json(res, cid)
     finally:
-        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=False)
+        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=None)
 
 
 def collab_project_file(cid: str) -> None:
@@ -1867,6 +1867,129 @@ def publish_report(cid: str) -> None:
               "reviewed_by", "teams", "z", "same", "problems")
     out_json({"steps": steps, "record": {k: kept[k] for k in fields},
               "report": ["> - **Checked by:** (who and when)" if x.startswith("> - **Checked by:**") else x for x in lines]}, cid)
+
+
+_REVIEW_Z_STEPS = ("same", "file_missing", "record_missing", "no_record_anywhere", "file_differs", "record_differs",
+                   "record_without_file", "same_rows", "not_reproduced", "told_none", "session_none", "unknown_word",
+                   "z_away", "no_z", "deposit_changed")
+
+
+def review_z(cid: str) -> None:
+    """A reviewer's run looks at Z:, and adds a reproduced file that is not there (#663)."""
+    import re
+    from cso_toolkit.dw_project import _current_user
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    names = (*_PUBLISH_KEYS, "teamsRawData", "teamsRawDataCanonical", "dw_url_allowlist", "dw_fill_z")
+    was = {k: getattr(state, k) for k in names}
+    teams, z, sand = w / "teams", w / "z", w / "sandbox"
+    f = "wrk/s1/a.csv"
+    side = f + ".provenance.json"
+    review = w / "records" / "s1" / "review.yml"
+    text = "id,v\na,1\nb,2\n"
+
+    def put(p: Path, t: str) -> None:
+        p.write_bytes(t.encode("utf-8"))
+
+    def record(t: str) -> str:
+        return ('{\n  "user": "ana",\n  "sha256": "' + hashlib.sha256(t.encode()).hexdigest()
+                + '",\n  "isid": ["id"],\n  "schema": {"rows": 2},\n  "note": "a/b, \u00e9"\n}\n')
+
+    def project() -> None:
+        shutil.rmtree(w, ignore_errors=True)
+        for p in (teams / "wrk/s1", z / "wrk/s1", sand / "wrk/s1", teams / "raw/src", z / "raw", sand / "raw"):
+            p.mkdir(parents=True)
+        for p in (teams, z):
+            put(p / f, text)
+            put(p / side, record(text))
+        state.configure(dw_mode="reviewer", teamsWrkData=str(sand / "wrk"), teamsWrkDataCanonical=str(teams / "wrk"),
+                        teamsRawData=str(sand / "raw"), teamsRawDataCanonical=str(teams / "raw"),
+                        teamsFolderCanonical=str(teams), dwZDrive=str(z), dw_z_available=True,
+                        dw_records_dir=str(w / "records"), dw_fill_z=None)
+
+    def user(t: str) -> str:
+        return t.replace(f'"{_current_user()}"', '"<user>"')
+
+    def codes(ok: bool) -> str:
+        got = " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+        return got or ("ok" if ok else "refused")
+
+    def on_z() -> str:
+        return " ".join(sorted(p.relative_to(z).as_posix() for p in z.rglob("*") if p.is_file()))
+
+    def save(add: int = 0, **kw) -> list:
+        m.dw_warnings(clear=True)
+        ok = True
+        try:
+            m.dw_save(pd.DataFrame({"id": ["a", "b"], "v": [1 + add, 2]}), str(sand / f), isid=["id"], **kw)
+        except Exception:  # noqa: BLE001
+            ok = False
+        said = codes(ok)
+        lines = review.read_text(encoding="utf-8").splitlines() if review.exists() else []
+        return [said, user("".join(x.strip() for x in lines if x.startswith("    z: "))), on_z()]
+
+    def kept() -> list:
+        out = []
+        for x in (z / side).read_bytes().decode("utf-8").split("\n"):
+            x = re.sub(r'^(    "(copied_at|agent|code_commit|written_with)": ).*?(,?)$', r"\1<value>\3", x)
+            out.append(re.sub(r'"[0-9a-f]{64}"', '"<sha>"', user(x)))
+        return out
+
+    res: dict = {}
+    try:
+        for s in _REVIEW_Z_STEPS:
+            project()
+            kw: dict = {}
+            if s in ("file_missing", "no_record_anywhere", "same_rows", "not_reproduced", "told_none", "session_none",
+                     "unknown_word", "deposit_changed"):
+                (z / f).unlink()
+                (z / side).unlink()
+            if s == "record_missing":
+                (z / side).unlink()
+            if s == "no_record_anywhere":
+                (teams / side).unlink()
+            if s == "file_differs":
+                put(z / f, "id,v\na,9\nb,2\n")
+            if s == "record_differs":
+                put(z / side, record(text).replace("ana", "ben"))
+            if s == "record_without_file":
+                (z / f).unlink()
+            if s == "same_rows":
+                put(teams / f, "id,v\nb,2\na,1\n")
+                put(teams / side, record("id,v\nb,2\na,1\n"))
+            if s == "told_none":
+                kw = {"fill_z": "none"}
+            if s == "session_none":
+                state.configure(dw_fill_z="none")
+            if s == "unknown_word":
+                kw = {"fill_z": "yes"}
+            if s == "z_away":
+                state.configure(dw_z_available=False)
+            if s == "no_z":
+                state.configure(dwZDrive=None, dw_z_available=None)
+            if s == "deposit_changed":
+                put(teams / f, "id,v\na,7\nb,2\n")
+            res[s] = save(1 if s == "not_reproduced" else 0, **kw)
+            if s in ("file_missing", "no_record_anywhere", "same_rows"):
+                res[s + "_record"] = kept()
+            if s == "file_missing":
+                before = (z / side).read_bytes()
+                res["again"] = save()
+                res["again_left_alone"] = (z / side).read_bytes() == before
+        project()
+        name = "src/population.csv.gz"
+        shutil.copyfile(fix_dir / "download" / "population.csv.gz", teams / "raw" / name)
+        state.configure(dw_url_allowlist=["^file://"])
+        url = (fix_dir / "download" / "population.csv.gz").as_uri()
+        m.dw_warnings(clear=True)
+        r = m.dw_download_raw(url, name).iloc[0]
+        res["download"] = [codes(True), r["z"], user(f'"{r["z_filled_by"]}"'), on_z()]
+        r = m.dw_download_files([{"key": "p", "url": url, "rel_path": name}], sector="s1").iloc[0]
+        res["download_list"] = [codes(True), r["z"], user(f'"{r["z_filled_by"]}"'), on_z()]
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
 
 
 def save_places(cid: str) -> None:
@@ -3595,6 +3718,7 @@ CASES = {
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,
+    "review_z": review_z,
     "download_kept": download_kept,
     "download_raw": download_raw,
 }

@@ -2130,6 +2130,102 @@ cases <- list(
 		              unchanged_by_rerun = identical(readBin(file, "raw", n = 1e6), first)), id)
 	},
 
+	# A reviewer's run looks at Z:, and adds a reproduced file that is not there (#663).
+	review_z = function(id) {
+		w <- file.path(.cert_fresh(id), "p")
+		plain()
+		on.exit({
+			.cert_publish_unset()
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL, dw_url_allowlist = NULL, dw_fill_z = NULL)
+			plain()
+		}, add = TRUE)
+		teams <- file.path(w, "teams"); z <- file.path(w, "z"); sand <- file.path(w, "sandbox")
+		f <- "wrk/s1/a.csv"; side <- paste0(f, ".provenance.json")
+		at <- function(root, rel) file.path(root, rel)
+		text <- "id,v\na,1\nb,2\n"
+		put <- function(p, t) writeBin(charToRaw(enc2utf8(t)), p)
+		record <- function(t) paste0("{\n  \"user\": \"ana\",\n  \"sha256\": \"", digest::digest(t, "sha256", serialize = FALSE),
+			"\",\n  \"isid\": [\"id\"],\n  \"schema\": {\"rows\": 2},\n  \"note\": \"a/b, \u00e9\"\n}\n")
+		project <- function() {
+			unlink(w, recursive = TRUE)
+			for (p in c(at(teams, c("wrk/s1", "raw/src")), at(z, c("wrk/s1", "raw")), at(sand, c("wrk/s1", "raw")))) dir.create(p, recursive = TRUE)
+			for (p in c(teams, z)) {
+				put(at(p, f), text)
+				put(at(p, side), record(text))
+			}
+			set_state(dw_mode = "reviewer", teamsWrkData = at(sand, "wrk"), teamsWrkDataCanonical = at(teams, "wrk"),
+			          teamsRawData = at(sand, "raw"), teamsRawDataCanonical = at(teams, "raw"), teamsFolderCanonical = teams,
+			          dwZDrive = z, dw_z_available = TRUE, dw_records_dir = at(w, "records"), dw_fill_z = NULL)
+		}
+		user <- function(t) gsub(paste0("\"", .dw_current_user(), "\""), "\"<user>\"", t, fixed = TRUE)
+		codes <- function(ok) {
+			got <- paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")
+			if (nzchar(got)) got else if (ok) "ok" else "refused"
+		}
+		on_z <- function() paste(sort(list.files(z, recursive = TRUE), method = "radix"), collapse = " ")
+		save <- function(add = 0L, ...) {
+			dw_warnings(clear = TRUE)
+			ok <- tryCatch({
+				suppressWarnings(suppressMessages(dw_save(data.frame(id = c("a", "b"), v = c(1L + add, 2L)), at(sand, f), isid = "id", ...)))
+				TRUE
+			}, error = function(e) FALSE)
+			said <- codes(ok)
+			file <- at(w, "records/s1/review.yml")
+			lines <- if (file.exists(file)) readLines(file, encoding = "UTF-8") else character(0)
+			I(c(said, user(paste(trimws(lines[startsWith(lines, "    z: ")]), collapse = "")), on_z()))
+		}
+		kept <- function() {
+			x <- rawToChar(readBin(at(z, side), "raw", n = 1e5))
+			Encoding(x) <- "UTF-8"
+			x <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
+			if (length(x) && nzchar(x[length(x)])) x <- c(x, "")
+			x <- sub("^(    \"(copied_at|agent|code_commit|written_with)\": ).*?(,?)$", "\\1<value>\\3", x, perl = TRUE)
+			I(gsub("\"[0-9a-f]{64}\"", "\"<sha>\"", user(x)))
+		}
+		res <- list()
+		gone <- function(p) unlink(p)
+		for (s in c("same", "file_missing", "record_missing", "no_record_anywhere", "file_differs", "record_differs",
+		            "record_without_file", "same_rows", "not_reproduced", "told_none", "session_none", "unknown_word",
+		            "z_away", "no_z", "deposit_changed")) {
+			project()
+			if (s %in% c("file_missing", "no_record_anywhere", "same_rows", "not_reproduced", "told_none", "session_none",
+			             "unknown_word", "deposit_changed")) gone(at(z, c(f, side)))
+			if (s == "record_missing") gone(at(z, side))
+			if (s == "no_record_anywhere") gone(at(teams, side))
+			if (s == "file_differs") put(at(z, f), "id,v\na,9\nb,2\n")
+			if (s == "record_differs") put(at(z, side), sub("ana", "ben", record(text)))
+			if (s == "record_without_file") gone(at(z, f))
+			if (s == "same_rows") {
+				put(at(teams, f), "id,v\nb,2\na,1\n")
+				put(at(teams, side), record("id,v\nb,2\na,1\n"))
+			}
+			if (s == "session_none") set_state(dw_fill_z = "none")
+			if (s == "z_away") set_state(dw_z_available = FALSE)
+			if (s == "no_z") set_state(dwZDrive = NULL, dw_z_available = NULL)
+			if (s == "deposit_changed") put(at(teams, f), "id,v\na,7\nb,2\n")
+			res[[s]] <- if (s == "not_reproduced") save(1L) else if (s == "told_none") save(fill_z = "none")
+			            else if (s == "unknown_word") save(fill_z = "yes") else save()
+			if (s %in% c("file_missing", "no_record_anywhere", "same_rows")) res[[paste0(s, "_record")]] <- kept()
+			if (s == "file_missing") {
+				before <- readBin(at(z, side), "raw", n = 1e5)
+				res$again <- save()
+				res$again_left_alone <- identical(readBin(at(z, side), "raw", n = 1e5), before)
+			}
+		}
+		project()
+		name <- "src/population.csv.gz"
+		from <- file.path(fix_dir, "download/population.csv.gz")
+		file.copy(from, at(teams, file.path("raw", name)))
+		set_state(dw_url_allowlist = "^file://")
+		url <- paste0("file://", if (!startsWith(fix_dir, "/")) "/", from)
+		dw_warnings(clear = TRUE)
+		r <- suppressWarnings(dw_download_raw(url, name))
+		res$download <- I(c(codes(TRUE), r$z, user(paste0("\"", r$z_filled_by, "\"")), on_z()))
+		r <- suppressWarnings(dw_download_files(data.frame(key = "p", url = url, rel_path = name), sector = "s1"))
+		res$download_list <- I(c(codes(TRUE), r$z, user(paste0("\"", r$z_filled_by, "\"")), on_z()))
+		out_json(res, id)
+	},
+
 	save_line_endings = function(id) {
 		plain()
 		d <- file.path(work, id)

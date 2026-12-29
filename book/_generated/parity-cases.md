@@ -69,6 +69,7 @@
 | `report_header` | json | A Markdown report names who produced the data and who reviewed it, and refresh says whether it is written again | checked | checked | checked |
 | `review_file` | json | A reviewer's dw_save checks each file against the deposit and keeps one review file, the same bytes in each language | checked | checked | checked |
 | `review_profile_checks` | json | dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | checked |
+| `review_z` | json | A reviewer's run that gives a deposited file again looks at its place on Z:, adds the deposit's file and record when they are not there, and replaces nothing | checked | checked | checked |
 | `reviewer_guard_refuses` | json | dw_require_no_api lets only a producer's session with live calls allowed go on | checked | checked | checked |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | checked |
@@ -107,7 +108,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-104 cases: 299 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+105 cases: 302 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

@@ -1,0 +1,192 @@
+{
+  "id": "review_z",
+  "title": "A reviewer's run that gives a deposited file again looks at its place on Z:, adds the deposit's file and record when they are not there, and replaces nothing",
+  "surface": [
+    "dw_save",
+    "dw_download_raw",
+    "dw_download_files"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "download/population.csv.gz"
+  ],
+  "expect": {
+    "same": [
+      "ok",
+      "z: {status: \"same\", filled_by: null}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "file_missing": [
+      "REVIEW_Z_FILLED",
+      "z: {status: \"filled\", filled_by: \"<user>\"}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "file_missing_record": [
+      "{",
+      "  \"user\": \"ana\",",
+      "  \"sha256\": \"<sha>\",",
+      "  \"isid\": [\"id\"],",
+      "  \"schema\": {\"rows\": 2},",
+      "  \"note\": \"a/b, é\",",
+      "  \"z_copy\": {",
+      "    \"what\": \"copied to Z: by a reviewer\",",
+      "    \"reason\": \"not found on Z:\",",
+      "    \"copied_by\": \"<user>\",",
+      "    \"copied_at\": <value>,",
+      "    \"dw_mode\": \"reviewer\",",
+      "    \"agent\": <value>,",
+      "    \"copied_from\": \"Teams folder\",",
+      "    \"file\": \"wrk/s1/a.csv\",",
+      "    \"sha256\": \"<sha>\",",
+      "    \"review\": \"same\",",
+      "    \"reviewed_sha256\": \"<sha>\",",
+      "    \"code_commit\": <value>,",
+      "    \"run\": null,",
+      "    \"method\": \"dw_save\",",
+      "    \"written_with\": <value>",
+      "  }",
+      "}",
+      ""
+    ],
+    "again": [
+      "ok",
+      "z: {status: \"filled\", filled_by: \"<user>\"}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "again_left_alone": true,
+    "record_missing": [
+      "REVIEW_Z_FILLED",
+      "z: {status: \"filled\", filled_by: \"<user>\"}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "no_record_anywhere": [
+      "REVIEW_Z_FILLED",
+      "z: {status: \"filled\", filled_by: \"<user>\"}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "no_record_anywhere_record": [
+      "{",
+      "  \"z_copy\": {",
+      "    \"what\": \"copied to Z: by a reviewer\",",
+      "    \"reason\": \"not found on Z:\",",
+      "    \"copied_by\": \"<user>\",",
+      "    \"copied_at\": <value>,",
+      "    \"dw_mode\": \"reviewer\",",
+      "    \"agent\": <value>,",
+      "    \"copied_from\": \"Teams folder\",",
+      "    \"file\": \"wrk/s1/a.csv\",",
+      "    \"sha256\": \"<sha>\",",
+      "    \"review\": \"same\",",
+      "    \"reviewed_sha256\": \"<sha>\",",
+      "    \"code_commit\": <value>,",
+      "    \"run\": null,",
+      "    \"method\": \"dw_save\",",
+      "    \"written_with\": <value>",
+      "  }",
+      "}",
+      ""
+    ],
+    "file_differs": [
+      "REVIEW_Z_DIFFERS",
+      "z: {status: \"differs\", filled_by: null}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "record_differs": [
+      "REVIEW_Z_DIFFERS",
+      "z: {status: \"differs\", filled_by: null}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "record_without_file": [
+      "REVIEW_Z_DIFFERS",
+      "z: {status: \"differs\", filled_by: null}",
+      "wrk/s1/a.csv.provenance.json"
+    ],
+    "same_rows": [
+      "REVIEW_Z_FILLED",
+      "z: {status: \"filled\", filled_by: \"<user>\"}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "same_rows_record": [
+      "{",
+      "  \"user\": \"ana\",",
+      "  \"sha256\": \"<sha>\",",
+      "  \"isid\": [\"id\"],",
+      "  \"schema\": {\"rows\": 2},",
+      "  \"note\": \"a/b, é\",",
+      "  \"z_copy\": {",
+      "    \"what\": \"copied to Z: by a reviewer\",",
+      "    \"reason\": \"not found on Z:\",",
+      "    \"copied_by\": \"<user>\",",
+      "    \"copied_at\": <value>,",
+      "    \"dw_mode\": \"reviewer\",",
+      "    \"agent\": <value>,",
+      "    \"copied_from\": \"Teams folder\",",
+      "    \"file\": \"wrk/s1/a.csv\",",
+      "    \"sha256\": \"<sha>\",",
+      "    \"review\": \"same rows\",",
+      "    \"reviewed_sha256\": \"<sha>\",",
+      "    \"code_commit\": <value>,",
+      "    \"run\": null,",
+      "    \"method\": \"dw_save\",",
+      "    \"written_with\": <value>",
+      "  }",
+      "}",
+      ""
+    ],
+    "not_reproduced": [
+      "ok",
+      "z: {status: \"not checked\", filled_by: null}",
+      ""
+    ],
+    "told_none": [
+      "ok",
+      "z: {status: \"missing\", filled_by: null}",
+      ""
+    ],
+    "session_none": [
+      "ok",
+      "z: {status: \"missing\", filled_by: null}",
+      ""
+    ],
+    "unknown_word": [
+      "refused",
+      "",
+      ""
+    ],
+    "z_away": [
+      "ok",
+      "z: {status: \"not checked\", filled_by: null}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "no_z": [
+      "ok",
+      "z: {status: \"no Z:\", filled_by: null}",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "deposit_changed": [
+      "REVIEW_Z_NOT_FILLED",
+      "z: {status: \"missing\", filled_by: null}",
+      ""
+    ],
+    "download": [
+      "REVIEW_Z_FILLED",
+      "filled",
+      "\"<user>\"",
+      "raw/src/population.csv.gz raw/src/population.csv.gz.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "download_list": [
+      "ok",
+      "filled",
+      "\"<user>\"",
+      "raw/src/population.csv.gz raw/src/population.csv.gz.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Every call uses the defaults, except told_none and unknown_word, which give fill_z (fillz() in Stata). Each step starts from a deposit and a Z: with the same file and record, written as bytes, changes one thing, and saves the file in a reviewer's session. A step gives the codes (sorted, each once; ok is no code, refused a stop without one), the z line of the review file, and the files on Z: after it. The _record steps give the record on Z: line by line: the producer's lines as they were, then z_copy, with the checksums, the user, the times and what depends on the machine or the language replaced. again is a second save after file_missing. In no_record_anywhere neither place has a record; in same_rows the deposit has the rows in another order; in deposit_changed the deposited file is no longer the one its record describes. download and download_list are a reviewer's downloads of a file that is in the deposit and not on Z:, and give the result's z and z_filled_by in place of the line.",
+  "gaps": {},
+  "divergences": {}
+}
