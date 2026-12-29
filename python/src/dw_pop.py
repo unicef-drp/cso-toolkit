@@ -17,11 +17,12 @@ fetch).
 
 from __future__ import annotations
 
-from typing import Optional, Sequence, Union
+from typing import Any, Optional, Sequence, Union
 
 import pandas as pd
 
 from . import _state
+from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .dw_api import dw_api_fetch
 
 
@@ -29,9 +30,12 @@ def dw_pop(
     year: Optional[Union[int, Sequence[int]]] = None,
     indicator: str = "SP.POP.TOTL",
     countries: Optional[Union[str, Sequence[str]]] = None,
-    refresh: bool = False,
-    cache_key: str = "wb_population_sp_pop_totl",
+    overwrite: bool = False,
+    fetch_key: str = "wb_population_sp_pop_totl",
     verbose: Optional[bool] = None,
+    *,
+    refresh: Any = RENAMED_ARG,
+    cache_key: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
     """Latest country-level population numbers.
 
@@ -56,10 +60,10 @@ def dw_pop(
     countries
         ISO3 / M49 country code (or codes) to keep.  ``None`` (default)
         returns every country in the World Bank response.
-    refresh
+    overwrite
         When ``True`` and the session is in producer mode, force a live
         fetch and overwrite the cache.  Default ``False`` (cache-first).
-    cache_key
+    fetch_key
         Cache filename basename forwarded to :func:`dw_api_fetch`.
         Default ``"wb_population_sp_pop_totl"``.
     verbose
@@ -67,6 +71,9 @@ def dw_pop(
         ``None`` (default) follows the session's setting, which
         :func:`dw_verbosity` sets (on when unset); ``True`` / ``False``
         overrides it for this call.
+    refresh, cache_key
+        Renamed ``overwrite`` and ``fetch_key`` in v0.21.0; using them
+        raises an error.
 
     Returns
     -------
@@ -111,6 +118,9 @@ def dw_pop(
     --------
     dw_api_fetch : the underlying cache mechanics.
     """
+    args_renamed("dw_pop", {"refresh": "overwrite", "cache_key": "fetch_key"},
+                 {"refresh": refresh, "cache_key": cache_key})
+    reviewer_no_overwrite("dw_pop", "a frozen fetch", overwrite)
     verbose = _state._vd(verbose)[0]
     if verbose:
         span = "(latest/country)" if year is None else (
@@ -119,7 +129,7 @@ def dw_pop(
         print(f"dw_pop(): population indicator={indicator} {span}")
 
     # Resolve via the standard API cache layer.
-    raw = dw_api_fetch(api="wb", cache_key=cache_key, refresh=refresh,
+    raw = dw_api_fetch(api="wb", fetch_key=fetch_key, overwrite=overwrite,
                        indicator=indicator)
 
     if not isinstance(raw, pd.DataFrame):
@@ -137,7 +147,7 @@ def dw_pop(
             "[cso_toolkit.dw_pop] Unexpected World Bank response shape: "
             "missing one of (iso, date, value) columns.\n"
             f"  Got columns: {', '.join(map(str, raw.columns))}\n"
-            "  Fix: re-run with `refresh=True` to repopulate the cache, "
+            "  Fix: re-run with `overwrite=True` to repopulate the cache, "
             "or inspect the cache file directly."
         )
 

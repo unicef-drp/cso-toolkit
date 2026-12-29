@@ -57,7 +57,7 @@ def test_dispatch_reaches_the_fetcher(producer, monkeypatch):
         return pd.DataFrame({"a": [1, 2]})
 
     monkeypatch.setitem(dw_api._DISPATCH, "csv", stub)
-    out = _fetch(cache_key="csv_dispatch_probe", url="https://example.org/probe.csv")
+    out = _fetch(fetch_key="csv_dispatch_probe", url="https://example.org/probe.csv")
     assert seen == {"url": "https://example.org/probe.csv"}
     assert out["a"].tolist() == [1, 2]
     assert (producer / "_apis" / "csv" / "csv_dispatch_probe.csv").exists()
@@ -82,14 +82,14 @@ def test_fetcher_passes_read_csv_options(tmp_path):
 def test_producer_caches_and_refresh_replaces(producer, tmp_path):
     src = tmp_path / "src.csv"
     src.write_text("a,b\n1,x\n", encoding="utf-8")
-    assert _fetch(cache_key="k", url=str(src))["a"].tolist() == [1]
+    assert _fetch(fetch_key="k", url=str(src))["a"].tolist() == [1]
     cache = producer / "_apis" / "csv" / "k.csv"
     assert cache.exists()
     assert cache.with_name("k.csv.provenance.json").exists()
     src.write_text("a,b\n2,y\n", encoding="utf-8")
     # Without refresh the cache is a hit and is not replaced.
-    assert _fetch(cache_key="k", url=str(src))["a"].tolist() == [1]
-    assert _fetch(cache_key="k", url=str(src), refresh=True)["a"].tolist() == [2]
+    assert _fetch(fetch_key="k", url=str(src))["a"].tolist() == [1]
+    assert _fetch(fetch_key="k", url=str(src), overwrite=True)["a"].tolist() == [2]
 
 
 def test_reviewer_without_cache_refuses(tmp_path, monkeypatch):
@@ -105,9 +105,9 @@ def test_reviewer_without_cache_refuses(tmp_path, monkeypatch):
     src = tmp_path / "src.csv"
     src.write_text("a\n1\n", encoding="utf-8")
     with pytest.raises(PermissionError) as err:
-        _fetch(cache_key="k", url=str(src))
+        _fetch(fetch_key="k", url=str(src))
     msg = str(err.value)
     assert msg.startswith("[cso_toolkit.dw_api] Reviewer mode forbids live API calls.")
-    assert "Call:   dw_api_fetch('csv', cache_key='k')" in msg
+    assert "Call:   dw_api_fetch('csv', fetch_key='k')" in msg
     assert "Reason: cache missing at " in msg
     assert "Fix:" in msg

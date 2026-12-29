@@ -160,7 +160,7 @@ def reviewer_refuses_api(cid: str) -> None:
                     teamsRawDataCanonical=str(d))
     err = None
     try:
-        m.dw_api_fetch("csv", cache_key="never_cached", url="https://example.org/x.csv")
+        m.dw_api_fetch("csv", fetch_key="never_cached", url="https://example.org/x.csv")
     except Exception as e:  # noqa: BLE001
         err = e
     plain()
@@ -1216,13 +1216,14 @@ def api_cached_read(cid: str) -> None:
     (d / "_apis" / "wb" / "pop.csv").write_bytes(b"REF_AREA,value\nAAA,1\nBBB,2\n")
     plain()
     try:
-        unset = _refused(lambda: m.dw_api_cached("wb", "pop"))
-        state.configure(teamsRawDataCanonical=str(d))
-        x = m.dw_api_cached("wb", "pop")
-        missing = _refused(lambda: m.dw_api_cached("wb", "absent"))
-        wrong_ext = _refused(lambda: m.dw_api_cached("wb", "pop", ext="parquet"))
+        unset = _refused(lambda: m.dw_api_fetch("wb", "pop"))
+        # An empty sandbox: the copy is found in the deposit.
+        state.configure(teamsRawData=str(d / "sandbox"), teamsRawDataCanonical=str(d))
+        x = m.dw_api_fetch("wb", "pop")
         state.configure(dw_mode="reviewer", dw_apis_allowed=False)
-        rv = m.dw_api_cached("wb", "pop")
+        rv = m.dw_api_fetch("wb", "pop")
+        missing = _refused(lambda: m.dw_api_fetch("wb", "absent"))
+        wrong_ext = _refused(lambda: m.dw_api_fetch("wb", "pop", ext="parquet"))
         out_json({"rows": len(x), "columns": list(x.columns),
                   "value": [int(v) for v in x["value"]], "reviewer_reads": len(rv) == 2,
                   "missing_refused": missing["refused"], "missing_envelope": missing["envelope"],
@@ -1230,7 +1231,7 @@ def api_cached_read(cid: str) -> None:
                   "unset_root_refused": unset["refused"],
                   "unset_root_envelope": unset["envelope"]}, cid)
     finally:
-        state.configure(teamsRawDataCanonical=None)
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
         plain()
 
 
@@ -1952,11 +1953,11 @@ def api_inventory(cid: str) -> None:
     def rows(x: pd.DataFrame) -> list:
         if not len(x):
             return []
-        x = x.sort_values(["api", "cache_key"])
-        return [{"api": r.api, "cache_key": r.cache_key, "ext": r.ext,
+        x = x.sort_values(["api", "fetch_key"])
+        return [{"api": r.api, "fetch_key": r.fetch_key, "ext": r.ext,
                  "size_bytes": int(r.size_bytes),
                  "fetched_at": None if pd.isna(r.fetched_at) else r.fetched_at,
-                 "reads_back": len(m.dw_api_cached(r.api, r.cache_key, ext=r.ext)) == 1}
+                 "reads_back": len(m.dw_api_fetch(r.api, r.fetch_key, ext=r.ext)) == 1}
                 for r in x.itertuples(index=False)]
 
     plain()
@@ -1965,7 +1966,7 @@ def api_inventory(cid: str) -> None:
         state.configure(teamsRawDataCanonical=str(d), teamsRawData=str(d))
         inv = m.dw_api_inventory()
         out_json({"all": rows(inv), "columns": list(inv.columns),
-                  "wb_only": sorted(m.dw_api_inventory("wb")["cache_key"]),
+                  "wb_only": sorted(m.dw_api_inventory("wb")["fetch_key"]),
                   "unknown_api_rows": len(m.dw_api_inventory("absent")),
                   "unset_root_rows": len(unset)}, cid)
     finally:
@@ -2302,7 +2303,7 @@ def download_raw(cid: str) -> None:
         files = pd.DataFrame({"key": ["population", "codes"],
                               "url": [f"{site}/population_corrected.csv.gz", f"{site}/codes.zip"],
                               "rel_path": [rel, "census/2024/codes.zip"]})
-        got = m.dw_download_files(files, sector="census", vintage="2024", replace=["population"])
+        got = m.dw_download_files(files, sector="census", vintage="2024", overwrite=["population"])
         for _, r in got.iterrows():
             add("list_" + r["key"], r, r["file"])
         state.configure(dw_mode="reviewer", teamsRawData=str(sb / "raw"))

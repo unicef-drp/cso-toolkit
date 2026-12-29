@@ -471,7 +471,7 @@ Some inputs are files a source publishes at a web address, such as a statistical
 The download goes to a temporary file first and is checked there, so a download that fails never reaches the folder:
 
 - its size and checksum, when the server gives them;
-- its content: a gzip file must read to its end, and a zip or Excel file must list its contents. Only `.gz`, `.zip` and `.xlsx` files are downloaded, because only those can be checked. A gzip file of more than one member does not pass.
+- its content: a gzip file must read to its end, and a zip or Excel file must list its contents. Only `.gz`, `.zip` and `.xlsx` files are downloaded, because only those can be checked. A gzip file may have more than one member.
 
 What happens next depends on what is already there:
 
@@ -479,7 +479,7 @@ What happens next depends on what is already there:
 |---|---|---|
 | no file | the file is saved | `new` |
 | the same file | the file is kept, and the download is added to its record | `same` |
-| a different file | the call stops and nothing changes; with `replace = TRUE` the file is replaced | `replaced` |
+| a different file | the call stops and nothing changes; with `overwrite = TRUE`, in a producer session, the file is replaced | `replaced` |
 
 A different file is not an error of the download: the source may have corrected the file, or the address may now point to another edition. Find out which before replacing.
 
@@ -491,7 +491,7 @@ Only an address that matches a pattern in `dw_url_allowlist` is downloaded, the 
 
 {{< include ../_generated/badges/dw_download_files.md >}}
 
-`dw_download_files(files, sector)` downloads a list, such as the files of one edition: one row per file with a `key` (a short name), a `url` and a `rel_path`. A file that fails does not stop the others; the errors come together at the end, and the call then stops. `replace` names, by key, the files that may replace a different file.
+`dw_download_files(files, sector)` downloads a list, such as the files of one edition: one row per file with a `key` (a short name), a `url` and a `rel_path`. A file that fails does not stop the others; the errors come together at the end, and the call then stops. `overwrite` names, by key, the files that may replace a different file.
 
 When the profile sets `dw_records_dir`, the list leaves a manifest, `download.json`, in a folder of its own beside the folders of the runs: `<dw_records_dir>/<sector>/runs/<time>_<mode>_<user>/`. It says who downloaded, when, in which mode and from which commit, and has one entry for every file of the list, also for one that failed. It is written before the errors stop the call. A producer's manifest is copied to the shared stores, where it is added and never replaced; a reviewer's stays on the reviewer's computer.
 

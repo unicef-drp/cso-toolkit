@@ -144,7 +144,7 @@
 	}
 	if (!is.character(recorded) || length(recorded) != 1L || is.na(recorded) || !nzchar(recorded)) {
 		stop(sprintf(
-			"[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n  File: %s\n  The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the `sha256` in its .provenance.json, which is missing or cannot be read.\n  Fix: copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with refresh = TRUE.",
+			"[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n  File: %s\n  The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the `sha256` in its .provenance.json, which is missing or cannot be read.\n  Fix: copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with overwrite = TRUE.",
 			path
 		), call. = FALSE)
 	}
@@ -325,14 +325,14 @@
 #' Path of the frozen release file, fetching it once in producer mode
 #' @keywords internal
 #' @noRd
-.dw_grouping_file <- function(ref, refresh = FALSE, v = TRUE, d = FALSE) {
+.dw_grouping_file <- function(ref, overwrite = FALSE, v = TRUE, d = FALSE) {
 	url <- .dw_grouping_url(ref)
 	resolved <- .dw_frozen_root_resolved()
 	.dw_frozen_root_notify_once(resolved)
 	frozen <- file.path(resolved$path, sub("^https?://", "", url))
 	is_reviewer <- isTRUE(.try_get("dw_mode") == "reviewer")
 	.dw_dbg("dw_groupings", "frozen file: ", frozen, d = d)
-	if (file.exists(frozen) && (is_reviewer || !isTRUE(refresh))) {
+	if (file.exists(frozen) && !isTRUE(overwrite)) {
 		.dw_grouping_verify(frozen, ref)
 		return(frozen)
 	}
@@ -547,9 +547,9 @@
 #'   toolkit's default release.
 #' @param derive Logical.  Fill the three gaps described above.  Default
 #'   `TRUE`.
-#' @param refresh Logical.  In producer mode, fetch the file again even
-#'   when a frozen copy exists.  Default `FALSE`.  Ignored in reviewer
-#'   mode.
+#' @param overwrite Logical.  In producer mode, fetch the file again and
+#'   replace the frozen copy.  Default `FALSE`.  A reviewer session stops.
+#' @param refresh Renamed `overwrite` in v0.21.0; a call that uses it stops.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].
@@ -607,10 +607,12 @@
 dw_groupings <- function(groupings = NULL,
                           ref       = NULL,
                           derive    = TRUE,
-                          refresh   = FALSE,
+                          overwrite = FALSE,
                           verbose   = NULL,
-                          debug     = NULL) {
+                          debug     = NULL,
+                          refresh) {
 
+	.dw_args_renamed("dw_groupings", c(refresh = "overwrite"), !missing(refresh))
 	.cso_require(c("dplyr", "readr"), where = "dw_groupings")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!is.null(groupings) &&
@@ -619,9 +621,10 @@ dw_groupings <- function(groupings = NULL,
 		     call. = FALSE)
 	}
 	derive <- .dw_grouping_flag(derive, "derive")
-	refresh <- .dw_grouping_flag(refresh, "refresh")
+	overwrite <- .dw_grouping_flag(overwrite, "overwrite")
+	.dw_reviewer_no_overwrite("dw_groupings", "the frozen region release", overwrite)
 	ref <- .dw_grouping_ref(ref)
-	path <- .dw_grouping_file(ref, refresh = refresh, v = v, d = d)
+	path <- .dw_grouping_file(ref, overwrite = overwrite, v = v, d = d)
 
 	raw <- readr::read_csv(path, col_types = readr::cols(.default = readr::col_character()),
 	                       na = character(), progress = FALSE)

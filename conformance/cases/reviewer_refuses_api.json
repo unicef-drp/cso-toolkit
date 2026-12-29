@@ -16,7 +16,7 @@
     "python",
     "stata"
   ],
-  "notes": "dw_api_fetch() for a CSV at a URL, with no cache, in reviewer mode with dw_apis_allowed off: it stops with the envelope before any request is made. R and Python call dw_api_fetch(\"csv\", cache_key = \"never_cached\", url = ...); Stata calls dw_api_fetch csv, cachekey(never_cached) url(...). The guard a script calls itself, dw_require_no_api, has its own case, reviewer_guard_refuses.",
+  "notes": "dw_api_fetch() for a CSV at a URL, with no cache, in reviewer mode with dw_apis_allowed off: it stops with the envelope before any request is made. R and Python call dw_api_fetch(\"csv\", fetch_key = \"never_cached\", url = ...); Stata calls dw_api_fetch csv, fetchkey(never_cached) url(...). The guard a script calls itself, dw_require_no_api, has its own case, reviewer_guard_refuses.",
   "gaps": {},
   "divergences": {}
 }

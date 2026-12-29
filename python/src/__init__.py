@@ -53,7 +53,6 @@ from .dw_require_no_api import dw_require_no_api
 
 # API helpers (dw_api.py)
 from .dw_api import (
-    dw_api_cached,
     dw_api_fetch,
     dw_api_inventory,
 )
@@ -110,7 +109,7 @@ from .create_project import (
 # Contract auditor
 from .test_scripts import dw_test_scripts
 
-# Old names of renamed functions, removed in v0.20.0 (#363): asking the
+# Old names of functions, removed in v0.20.0 (#363) and v0.21.0 (#307): asking the
 # package, or the module that defines the new name (where the old name lived
 # up to v0.15.0), for one raises RemovedNameError with a message naming the
 # function to call (_deprecation.py). Neither keeps the old names. Four old
@@ -147,7 +146,7 @@ __all__ = [
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration",
     # API
-    "dw_api_fetch", "dw_api_cached", "dw_api_inventory", "dw_publish",
+    "dw_api_fetch", "dw_api_inventory", "dw_publish",
     # Sync
     "cso_toolkit_check", "cso_toolkit_diff", "cso_toolkit_pull", "cso_toolkit_sync",
     "cso_toolkit_update",

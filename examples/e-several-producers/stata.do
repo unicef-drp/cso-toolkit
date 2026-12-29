@@ -33,7 +33,7 @@ file open `fh' using "`root'/cso_project.yml", write text replace
 file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n
 file write `fh' "members: [alice, bob]" _n
 file close `fh'
-dw_collaboration, root("`root'") refresh
+dw_collaboration, root("`root'") reload
 local model_after "`r(model)'"
 
 * 3. A first write, then a change made outside dw_save

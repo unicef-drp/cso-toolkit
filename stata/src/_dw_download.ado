@@ -1,4 +1,4 @@
-*! version 1.0 28DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_download -- download one source file into the raw data folder.
@@ -8,7 +8,7 @@
 * (python/src/dw_download.py): the same checks in the same order, the same
 * provenance record, the same statuses.
 *
-*   _dw_download "url" , to(rel_path) [vintage(string) replace]
+*   _dw_download "url" , to(rel_path) [vintage(string) overwrite]
 *
 * It never stops with an error of its own: a caller that downloads a list
 * goes on with the other files. It returns r(ok) 1 or 0 and
@@ -80,7 +80,7 @@ end
 cap program drop _dwdl_body
 program define _dwdl_body, rclass
     version 16
-    syntax [anything(name=url everything)] , [ TO(string) VINtage(string) REPLACE ]
+    syntax [anything(name=url everything)] , [ TO(string) VINtage(string) OVERWRITE ]
     local url `url'
     local fn "dw_download_raw"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -259,9 +259,11 @@ program define _dwdl_body, rclass
             if `n_differ' == 1 local replaced_sha "`was`i''"
         }
     }
-    if `n_differ' & "`replace'" == "" {
+    if `n_differ' & "`overwrite'" == "" {
         capture erase `"`jtmp'"'
-        _dwdl_stop 459 `"`name' is different from the file already in `differ'. Nothing was saved. (`=strtrim(`"`differ_paths'"')')"' "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one." "find out what changed; then call again with the option replace."
+        local dofix "find out what changed; then call again with the option overwrite."
+        if "$dw_mode" == "reviewer" local dofix "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
+        _dwdl_stop 459 `"`name' is different from the file already in `differ'. Nothing was saved. (`=strtrim(`"`differ_paths'"')')"' "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one." "`dofix'"
     }
     local status = cond(`n_differ', "replaced", cond("`was1'" == "", "new", "same"))
 

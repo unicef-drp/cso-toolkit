@@ -33,6 +33,49 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     it.
   - **Check your files.** A file saved with `na =` has blank cells where
     the text was asked for. Save it again after updating.
+- **Arguments that replace data are called `overwrite`, and the key of a
+  frozen fetch is `fetch_key`** (R, Python and Stata; #307, #615). The old
+  names stop with a message that gives the new one.
+
+  | Function | Before | Now |
+  |---|---|---|
+  | `dw_api_fetch()`, `dw_pop()` | `cache_key` (Stata `cachekey()`) | `fetch_key` (Stata `fetchkey()`) |
+  | `dw_api_fetch()`, `dw_pop()`, `dw_groupings()` | `refresh` | `overwrite` |
+  | `dw_aggregate_groupings()` | `refresh_metadata` | `overwrite` |
+  | `dw_download_raw()`, `dw_download_files()` | `replace` | `overwrite` |
+  | Stata's `dw_profile_create` | `replace` | `overwrite` |
+  | `dw_collaboration()` | `refresh` | `reload` |
+  | `dw_api_inventory()` | column `cache_key` | column `fetch_key` (Stata's `r(cache_key)` is `r(fetch_key)`) |
+
+  - **Migration.** Search your scripts for `cache_key`, `cachekey(`,
+    `refresh_metadata` and `refresh`, and for `replace` in calls to the
+    download functions; write the new name. Nothing is fetched again: the
+    files keep their names and places.
+  - The record of a new fetch has `fetch_key`. Records written before keep
+    `cache_key`, and their fetches read as before.
+- **`dw_api_cached()` was removed** (R, Python and Stata; #307). Call
+  `dw_api_fetch()` with the same api and key: it reads the frozen copy, and
+  in a reviewer session it never calls the API. A call to the old name
+  stops and says so. Three differences:
+  - in a producer session a missing copy is fetched, not refused;
+  - it looks in your own raw data folder before the deposit, and needs both
+    `teamsRawData` and `teamsRawDataCanonical` to be set;
+  - `ext` defaults to the source's own format instead of `csv`.
+- **A reviewer session no longer replaces data** (R, Python and Stata;
+  #307, #615). `overwrite` in a reviewer session stops in `dw_api_fetch()`,
+  `dw_pop()`, `dw_groupings()`, `dw_aggregate_groupings()`,
+  `dw_download_raw()` and `dw_download_files()`. Before, `dw_groupings()`
+  ignored it and the downloads replaced the file in the reviewer's
+  sandbox. To download a file again there, delete the sandbox copy first.
+- In Stata, `dw_pop` without a cache stops with error 459 in a reviewer
+  session and 198 in a producer session; before, with 601.
+
+### Fixed
+
+- The handbook said that a gzip file of several parts does not pass the
+  download check, and that R writes credentials to a fetch's record as
+  passed. Both were out of date: v0.20.2 accepts such a file, and R
+  redacts credentials as Python does.
 
 ## v0.20.2 (2026-12-29)
 

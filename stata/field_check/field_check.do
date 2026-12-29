@@ -416,7 +416,7 @@ program define _fc_save
     file open `fh' using "`proj'/cso_project.yml", write text replace
     file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n "collaboration_since: 2026-11-20" _n
     file close `fh'
-    dw_collaboration, root("`proj'") refresh
+    dw_collaboration, root("`proj'") reload
     if "`r(model)'" != "multi-producer" {
         _fc_rec "7a dw_collaboration" FAIL "read model '`r(model)'' from the test project"
         exit

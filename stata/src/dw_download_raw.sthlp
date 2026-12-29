@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 28DEC2026}{...}
+{* *! version 1.0 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_download_raw##syntax"}{...}
 {viewerjumpto "Description" "dw_download_raw##description"}{...}
 {viewerjumpto "Options" "dw_download_raw##options"}{...}
@@ -18,7 +18,7 @@
 
 {p 8 17 2}
 {cmd:dw_download_raw} {it:"address"} {cmd:,} {cmd:to(}{it:path}{cmd:)}
-[{cmdab:vin:tage(}{it:string}{cmd:)} {cmd:replace}]
+[{cmdab:vin:tage(}{it:string}{cmd:)} {cmd:overwrite}]
 
 {marker description}{...}
 {title:Description}
@@ -41,7 +41,7 @@ never reaches the folder.{p_end}
 {pstd}
 A file that is already there with the same content is kept, and the
 download is added to its record. One with a different content stops the
-command, unless {cmd:replace} is given.{p_end}
+command, unless {cmd:overwrite} is given.{p_end}
 
 {pstd}
 Only an address that matches a pattern in {cmd:$dw_url_allowlist} is
@@ -71,14 +71,16 @@ ends in {cmd:.gz}, {cmd:.zip} or {cmd:.xlsx}, the types that can be
 checked.{p_end}
 {phang}{cmd:vintage()} is the edition, such as {cmd:vintage(2024)}; it is
 written to the record.{p_end}
-{phang}{cmd:replace} replaces a file whose content is different. Find out
-what changed first.{p_end}
+{phang}{cmd:overwrite} replaces a file whose content is different. Find out
+what changed first. Only a producer may use it. It was {cmd:replace} before
+v0.21.0; that name stops with error 198.{p_end}
 
 {pstd}
 The command stops with the {bf:[cso_toolkit.dw_download_raw]} envelope for
 an address, place or type that cannot be used (error 198), an address that
 is not allowed, a reviewer's download into the deposit, a download that
-fails a check, a different file without {cmd:replace} or a provenance file
+fails a check, a different file without {cmd:overwrite}, {cmd:overwrite} in a
+reviewer session or a provenance file
 that cannot be read (459), a download that fails (631), a file that cannot
 be written (603), and in Stata 16 (693).{p_end}
 

@@ -255,7 +255,7 @@ They are not required checks by default: with the default triggers they do not r
 
 {{< include ../_generated/badges/dw_test_scripts.md >}}
 
-The contract says that file and network access go through a small set of wrappers: file IO through `dw_save()` / `dw_use()` / `dw_compare()` / `dw_merge()` ([The IO contract](31-io.qmd)), external APIs through `dw_api_fetch()` / `dw_api_cached()` ([External APIs](32-external-api.qmd)). A contract that is only documented decays. New scripts reach for `read_csv()` out of habit, a quick `httr::GET()` slips into a one-off fetch, and a reviewer approves the pull request without noticing either.
+The contract says that file and network access go through a small set of wrappers: file IO through `dw_save()` / `dw_use()` / `dw_compare()` / `dw_merge()` ([The IO contract](31-io.qmd)), external APIs through `dw_api_fetch()` ([External APIs](32-external-api.qmd)). A contract that is only documented decays. New scripts reach for `read_csv()` out of habit, a quick `httr::GET()` slips into a one-off fetch, and a reviewer approves the pull request without noticing either.
 
 `dw_test_scripts()` closes that gap. It walks a directory of analysis scripts and flags every line that calls a raw IO or HTTP function the toolkit wraps, together with the wrapper to use instead. Run interactively it is a code-review aid; with `error_on_violation = TRUE` it is a build gate.
 
@@ -348,7 +348,7 @@ my_rules <- list(
        family  = "api",
        pattern = "(?<![a-zA-Z0-9_.])mysource_fetch\\s*\\(",
        message = "Direct mysource_fetch call bypasses the cache.",
-       suggest = "dw_api_fetch(api = 'mysource', cache_key = ...)")
+       suggest = "dw_api_fetch(api = 'mysource', fetch_key = ...)")
 )
 dw_test_scripts("01_dw_prep", custom_rules = my_rules)
 ```
@@ -363,7 +363,7 @@ my_rules = [
         id="api-mysource", family="api",
         pattern=r"\bmysource_fetch\s*\(",
         message="Direct mysource_fetch call bypasses the cache.",
-        suggest="dw_api_fetch(api='mysource', cache_key=...)",
+        suggest="dw_api_fetch(api='mysource', fetch_key=...)",
     )
 ]
 dw_test_scripts("01_dw_prep", custom_rules=my_rules)
@@ -377,7 +377,7 @@ dw_test_scripts("01_dw_prep", custom_rules=my_rules)
 dw_test_scripts "01_dw_prep", customrules(("api-mysource" "api" ///
     "(?<![A-Za-z0-9_.])mysource_fetch\b" ///
     "Direct mysource_fetch call bypasses the cache." ///
-    "dw_api_fetch mysource, cachekey(...)"))
+    "dw_api_fetch mysource, fetchkey(...)"))
 ```
 
 :::

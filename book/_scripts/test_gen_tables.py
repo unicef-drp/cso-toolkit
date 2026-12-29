@@ -160,7 +160,7 @@ def test_an_old_name_is_refused_and_its_new_name_given():
     assert gt.renamed()["dw_regions"] == "dw_aggregate_groupings"
     c = _case(id="c1", surface=["aggregate_data_v2"])
     assert gt.surface_errors([c]) == [
-        "case `c1`: `surface` names `aggregate_data_v2`, which was removed in v0.20.0 (#363); "
+        "case `c1`: `surface` names `aggregate_data_v2`, which was removed (conformance/removed_names.json); "
         "name `dw_aggregate_data_v2`."]
 
 

@@ -1,4 +1,4 @@
-# The old names of renamed functions were removed in v0.20.0 (#363). Each is
+# The old names were removed in v0.20.0 (#363) and v0.21.0 (#307). Each is
 # kept only as an exported stub that stops with a message naming the
 # function to call (an error of class defunctError), instead of R's "could
 # not find function". Documented in ?csotoolkit-defunct; the list consumers'
@@ -13,17 +13,23 @@
   test_scripts = "dw_test_scripts", create_profile = "dw_profile_create",
   dw_create_profile = "dw_profile_create", review_profile = "dw_profile_review",
   dw_review_profile = "dw_profile_review", dw_read_provenance = "dw_provenance_read",
-  dw_diff_profile = "dw_profile_diff", dw_regions = "dw_aggregate_groupings")
+  dw_diff_profile = "dw_profile_diff", dw_regions = "dw_aggregate_groupings",
+  dw_api_cached = "dw_api_fetch")
 
 .fix <- function(old) {
   if (identical(old, "dw_regions"))
     "call dw_aggregate_groupings() and pass `groupings` where you passed `taxonomy`."
+  else if (identical(old, "dw_api_cached"))
+    "call dw_api_fetch() with the same api and key: it reads the frozen copy, and in a reviewer session it never calls the API."
   else sprintf("rename the call to %s().", .removed[[old]])
 }
 
 .message <- function(old) {
-  sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.\n  Fix: %s",
-          old, old, .removed[[old]], .fix(old))
+  # dw_api_fetch() is another function, not dw_api_cached() renamed.
+  other <- identical(old, "dw_api_cached")
+  sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.\n  Fix: %s",
+          old, old, if (other) "v0.21.0" else "v0.20.0", .removed[[old]],
+          if (other) "" else ", the same function under its new name", .fix(old))
 }
 
 test_that("every removed name is exported, documented and has an exported replacement", {
@@ -78,7 +84,8 @@ test_that("the message starts with the toolkit's prefix and names the replacemen
   test_scripts = "test_scripts.R", create_profile = "profile_helpers.R",
   dw_create_profile = "profile_helpers.R", review_profile = "profile_helpers.R",
   dw_review_profile = "profile_helpers.R", dw_read_provenance = "dw_provenance.R",
-  dw_diff_profile = "dw_io.R", dw_regions = "dw_aggregate_groupings.R")
+  dw_diff_profile = "dw_io.R", dw_regions = "dw_aggregate_groupings.R",
+  dw_api_cached = "dw_api.R")
 
 .r_source <- function() {
   src <- testthat::test_path("..", "..", "R")
@@ -124,5 +131,5 @@ test_that("the stubs follow conformance/removed_names.json", {
   table <- vapply(r_rows, function(x) x$replacement, "")
   names(table) <- vapply(r_rows, function(x) x$name, "")
   expect_identical(table[order(names(table))], .removed[order(names(.removed))])
-  for (x in r_rows) expect_identical(x$removed_in, "0.20.0", label = x$name)
+  for (x in r_rows) expect_identical(x$removed_in, if (x$name == "dw_api_cached") "0.21.0" else "0.20.0", label = x$name)
 })

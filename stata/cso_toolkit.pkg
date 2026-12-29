@@ -12,7 +12,7 @@ d (dw_download_raw, dw_download_files), check keys and join (dw_isid,
 d dw_merge), and set up a session
 d (dw_load_config, dw_map_drive, dw_verbosity, dw_collaboration,
 d dw_set_collaboration, dw_require_no_api), read and fetch API data
-d (dw_api_fetch, dw_api_cached, dw_api_inventory, dw_pop,
+d (dw_api_fetch, dw_api_inventory, dw_pop,
 d dw_default_unicef_allowlist), prepare a Helix submission (dw_publish),
 d aggregate to regions and groups (dw_aggregate_data_v2,
 d dw_aggregate_data, dw_apply_time_window, dw_generate_agg_footnote,
@@ -39,6 +39,7 @@ f src/_cso_project.ado
 f src/_cso_vendor.ado
 f src/_cso_version_behind.ado
 f src/_dw_api_cache_path.ado
+f src/_dw_args.ado
 f src/_dw_csv_write.ado
 f src/_dw_deposit_compare.ado
 f src/_dw_deposit_dirs.ado

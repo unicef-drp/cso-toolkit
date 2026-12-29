@@ -98,7 +98,7 @@ The external-API wrapper carries the same lock. When `dw_apis_allowed` is false 
 
 ```text
 [cso_toolkit.dw_api] Reviewer mode forbids live API calls.
-  Call:   dw_api_fetch('sdmx_codelist', cache_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
+  Call:   dw_api_fetch('sdmx_codelist', fetch_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
   Reason: cache missing at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
   Fix:
     1. The expected workflow is that a Database Manager has already populated
@@ -155,9 +155,9 @@ The fix is to choose an extension the target sibling supports, or move the step 
 
 Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them when debugging.
 
-**Blocked (policy):** the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The `Reason` line will say `cache missing`.
+**Blocked (policy):** the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The `Reason` line will say `cache missing`. `overwrite = TRUE` in a reviewer session stops with its own message: `A reviewer session does not replace a frozen fetch.`
 
-**Failed (transport):** a live call was attempted (you are in producer mode, the cache absent or `refresh = TRUE`) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (`uis`, `sdmx_codelist`, `unsd_sdg`, `github_raw`, `http`, `json_get`, `csv`) route through one internal HTTP layer (`_http_call`). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:
+**Failed (transport):** a live call was attempted (you are in producer mode, the cache absent or `overwrite = TRUE`) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (`uis`, `sdmx_codelist`, `unsd_sdg`, `github_raw`, `http`, `json_get`, `csv`) route through one internal HTTP layer (`_http_call`). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:
 
 ```text
 [cso_toolkit.dw_api] HTTP GET <url> returned status 403.
@@ -177,8 +177,8 @@ Which path you are on depends on your role and the cache state:
 
 | Session | Cache state | Action |
 |---|---|---|
-| Producer | cache present, `refresh = FALSE` | reads cache |
-| Producer | cache missing OR `refresh = TRUE` | hits live API, writes cache, returns |
+| Producer | cache present, `overwrite = FALSE` | reads cache |
+| Producer | cache missing OR `overwrite = TRUE` | hits live API, writes cache, returns |
 | Reviewer | cache present | reads cache |
 | Reviewer | cache missing | **STOPS** (blocked — category 1) |
 
@@ -194,7 +194,7 @@ dw_api_inventory("wb")    # what's cached for the World Bank source?
 #### Python {.unnumbered .unlisted}
 
 ```python
-dw_api_inventory("wb")    # DataFrame: api / cache_key / ext / size_bytes / mtime / fetched_at
+dw_api_inventory("wb")    # DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at
 ```
 
 #### Stata {.unnumbered .unlisted}
@@ -348,8 +348,8 @@ For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the
 
 A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked. The stops:
 
-- `[cso_toolkit.dw_download_raw] <file>: the gzip file cannot be read to its end. Nothing was saved.` The download stopped part way, or the file has more than one gzip member. The same line reports `what the server sent is not a gzip file` (often a sign-in or error page saved under the file's name), `the zip file cannot be opened`, `what the server sent is not an Excel file`, `the download is incomplete` and `the download is damaged`. Fix: call again; if it happens again, open the address in a browser to see what the site sends.
-- `[cso_toolkit.dw_download_raw] <file> is different from the file already in the raw data folder.` Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then call again with `replace = TRUE` (Stata: `replace`; in a list, `replace` with the file's key).
+- `[cso_toolkit.dw_download_raw] <file>: the gzip file cannot be read to its end. Nothing was saved.` The download stopped part way. The same line reports `what the server sent is not a gzip file` (often a sign-in or error page saved under the file's name), `the zip file cannot be opened`, `what the server sent is not an Excel file`, `the download is incomplete` and `the download is damaged`. Fix: call again; if it happens again, open the address in a browser to see what the site sends.
+- `[cso_toolkit.dw_download_raw] <file> is different from the file already in the raw data folder.` Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then, in a producer session, call again with `overwrite = TRUE` (Stata: `overwrite`; in a list, `overwrite` with the file's key).
 - `[cso_toolkit.dw_download_raw] This address is not in dw_url_allowlist.` Fix: add the site to the list in the project profile.
 - `[cso_toolkit.dw_download_raw] A reviewer session does not download into the deposit.` A mode-contract stop (category 1): in reviewer mode the raw data folder must be the sandbox.
 - `[cso_toolkit.dw_download_raw] The provenance file cannot be read.` The record beside the file holds the earlier downloads, and a new record would replace it. Fix: repair it or move it away, then call again.

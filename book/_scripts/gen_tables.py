@@ -58,9 +58,9 @@ class NotesError(Exception):
 # --------------------------------------------------------------------------
 
 def renamed() -> dict:
-    """{old name: new name} for the old names removed in v0.20.0, in any language
-    (conformance/removed_names.json: R keeps each as a stub, so its NAMESPACE
-    still exports them)."""
+    """{old name: new name} for the names removed since v0.20.0, in any language
+    (conformance/removed_names.json: R and Stata keep each as a stub, so R's
+    NAMESPACE and stata/src still have them)."""
     path = REPO / "conformance" / "removed_names.json"
     try:
         rows = json.loads(path.read_text(encoding="utf-8"))["removed"]
@@ -97,7 +97,7 @@ def python_exports(aliases: bool = False) -> set:
 def all_exports() -> dict:
     """{language: every exported name, aliases included}."""
     return {"r": r_exports(aliases=True), "python": python_exports(aliases=True),
-            "stata": stata_exports()}
+            "stata": stata_exports(aliases=True)}
 
 
 def canonical(name: str, exported: set) -> str:
@@ -106,8 +106,10 @@ def canonical(name: str, exported: set) -> str:
     return new if new is not None and new in exported else name
 
 
-def stata_exports() -> set:
-    return {p.stem for p in (REPO / "stata" / "src").glob("*.ado") if not p.stem.startswith("_")}
+def stata_exports(aliases: bool = False) -> set:
+    """Stata's public commands; with aliases=True, the stubs of removed ones too."""
+    names = {p.stem for p in (REPO / "stata" / "src").glob("*.ado") if not p.stem.startswith("_")}
+    return names if aliases else _collapse_aliases(names)
 
 
 def api_keys() -> dict:
@@ -369,7 +371,7 @@ def render_api(keys: dict, notes: dict, errors: list) -> str:
         lines.append(f"| `\"{k}\"` | {md_escape(desc.get(k, '?'))} | "
                      f"{'Yes' if v['r'] else 'No'} | {'Yes' if v['python'] else 'No'} | {fmt} |")
     lines.append("")
-    lines.append(f"{len(keys)} keys; Stata reads a cache in a format `dw_use` reads (`.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.dta`, `.xlsx`) with `dw_api_cached`, not an `.rds` or `.pkl` one, and fetches `csv` and `github_raw` itself with `dw_api_fetch`.")
+    lines.append(f"{len(keys)} keys; Stata reads a cache in a format `dw_use` reads (`.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.dta`, `.xlsx`) with `dw_api_fetch`, not an `.rds` or `.pkl` one, and fetches `csv` and `github_raw` itself.")
     return "\n".join(lines) + "\n"
 
 
@@ -472,8 +474,8 @@ def surface_errors(cs: list) -> list:
                 continue
             for n in names:
                 if n in old:
-                    errs.append(f"case `{cid}`: `surface` names `{n}`, which was removed in v0.20.0 "
-                                f"(#363); name `{old[n]}`.")
+                    errs.append(f"case `{cid}`: `surface` names `{n}`, which was removed "
+                                f"(conformance/removed_names.json); name `{old[n]}`.")
                     continue
                 for target in ([lg] if lg else checked):
                     if target in checked and n not in have[target]:

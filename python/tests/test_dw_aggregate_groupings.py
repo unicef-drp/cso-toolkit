@@ -321,14 +321,14 @@ def test_groupings_is_validated_under_its_own_name(seeded, bad):
 
 
 @pytest.mark.parametrize("bad", [1, "yes", None, 0])
-def test_refresh_metadata_is_validated_under_its_own_name(seeded, bad):
+def test_overwrite_is_validated_under_its_own_name(seeded, bad):
     seeded()
     with pytest.raises(ValueError) as e:
-        q(national(), value="OBS_VALUE", refresh_metadata=bad)
-    assert "`refresh_metadata` must be True or False" in assert_envelope(e.value, "dw_aggregate_groupings")
+        q(national(), value="OBS_VALUE", overwrite=bad)
+    assert "`overwrite` must be True or False" in assert_envelope(e.value, "dw_aggregate_groupings")
 
 
-def test_refresh_metadata_fetches_the_release_again_in_producer_mode_and_only_then(seeded, monkeypatch):
+def test_overwrite_fetches_the_release_again_in_producer_mode_and_only_then(seeded, monkeypatch):
     d = seeded()
     _state.configure(dw_mode="producer", dw_frozen_root=str(d / "_frozen"))
     calls: list = []
@@ -337,7 +337,7 @@ def test_refresh_metadata_fetches_the_release_again_in_producer_mode_and_only_th
     assert calls == []                      # the frozen copy is read
     assert "WCA" in set(out["REF_AREA"])
     with pytest.warns(UserWarning, match=r"3 country code\(s\) in no group of any grouping"):
-        out = q(national(), value="OBS_VALUE", refresh_metadata=True)
+        out = q(national(), value="OBS_VALUE", overwrite=True)
     assert len(calls) == 1
     assert new_areas(out) == {"FETCHED"}
 

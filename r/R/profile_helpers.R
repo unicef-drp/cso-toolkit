@@ -274,7 +274,7 @@ dw_profile_create <- function(repo_name,
     "# single-producer). Resolve it once per session and show it.",
     "if (exists(\"dw_collaboration\", mode = \"function\")) {",
     "  dw_collaboration_model <- dw_collaboration(",
-    "    root = if (exists(\"rootFolder\")) rootFolder else getwd(), refresh = TRUE)",
+    "    root = if (exists(\"rootFolder\")) rootFolder else getwd(), reload = TRUE)",
     "  message(\"[OK] Collaboration model: \", dw_collaboration_model)",
     "} else {",
     "  message(\"[!] cso-toolkit not loaded yet: the collaboration model \",",
@@ -540,12 +540,12 @@ dw_profile_review <- function(path,
 # dw_io.R or another such file was loaded first, these lines change
 # nothing. A test checks that the copies match dw_io.R.
 if (!exists(".dw_defunct", mode = "function", inherits = FALSE)) {
-	.dw_defunct <- function(old, new, fix = NULL) {
+	.dw_defunct <- function(old, new, fix = NULL, since = "v0.20.0", same = TRUE) {
 		if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
 		stop(structure(class = c("defunctError", "error", "condition"), list(
-			message = sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.
+			message = sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.
   Fix: %s",
-			                  old, old, new, fix),
+			                  old, old, since, new, if (same) ", the same function under its new name" else "", fix),
 			call = NULL)))
 	}
 }

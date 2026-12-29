@@ -426,7 +426,7 @@ test_that("method is passed on to dw_aggregate_data_v2", {
   expect_equal(reg_value(out, "WCA"), 2.10, tolerance = 1e-9)
 })
 
-test_that("groupings and refresh_metadata are validated under dw_aggregate_groupings' own name", {
+test_that("groupings and overwrite are validated under dw_aggregate_groupings' own name", {
   reg_setup()
   for (bad in list(character(0), 1L, NA_character_)) {
     err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = bad, verbose = FALSE),
@@ -434,13 +434,13 @@ test_that("groupings and refresh_metadata are validated under dw_aggregate_group
     expect_envelope(err, "dw_aggregate_groupings")
   }
   for (bad in list(1, "yes", NA, NULL)) {
-    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", refresh_metadata = bad, verbose = FALSE),
-                        "`refresh_metadata` must be TRUE or FALSE", fixed = TRUE)
+    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", overwrite = bad, verbose = FALSE),
+                        "`overwrite` must be TRUE or FALSE", fixed = TRUE)
     expect_envelope(err, "dw_aggregate_groupings")
   }
 })
 
-test_that("refresh_metadata fetches the release again in producer mode, and only then", {
+test_that("overwrite fetches the release again in producer mode, and only then", {
   d <- reg_setup()
   local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
   calls <- 0L
@@ -459,7 +459,7 @@ test_that("refresh_metadata fetches the release again in producer mode, and only
   expect_identical(calls, 0L)                                      # the frozen copy is read
   expect_true("WCA" %in% out$REF_AREA)
   expect_warning(
-    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", refresh_metadata = TRUE, verbose = FALSE),
+    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", overwrite = TRUE, verbose = FALSE),
     "3 country code(s) in no group of any grouping", fixed = TRUE)
   expect_identical(calls, 1L)
   expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "FETCHED")

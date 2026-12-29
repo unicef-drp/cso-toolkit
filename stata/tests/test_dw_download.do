@@ -196,7 +196,7 @@ assert _rc != 0
 *------------------------------------------------------------------
 * DET-03. replace replaces it in every place: status replaced, and the record keeps the checksum of the file it replaced
 *------------------------------------------------------------------
-dw_download_raw "`site'/population_corrected.csv.gz", to("src/2024/population.csv.gz") vintage(2024) replace
+dw_download_raw "`site'/population_corrected.csv.gz", to("src/2024/population.csv.gz") vintage(2024) overwrite
 assert "`r(status)'" == "replaced" & "`r(sha256)'" == "`sha_b'" & r(bytes) == 105
 foreach root in "`T'" "`Z'" {
     quietly _dw_sha256 using "`root'/raw/src/2024/population.csv.gz"
@@ -382,6 +382,26 @@ capture confirm file "`Z'/raw/src/hand/population.csv.gz"
 assert _rc != 0
 
 *------------------------------------------------------------------
+* ERR-15. overwrite in a reviewer session stops (459); replace stops (198) and names overwrite
+*------------------------------------------------------------------
+_run "`lf'" dw_download_raw "`site'/population.csv.gz", to("src/reviewer/population.csv.gz") overwrite
+assert r(rc) == 459
+_log_has "`lf'" "[cso_toolkit.dw_download_raw] A reviewer session does not replace a downloaded file."
+assert r(found) == "1"
+_run "`lf'" dw_download_files using "`d'/any.csv", sector(census) overwrite(pop)
+assert r(rc) == 459
+_log_has "`lf'" "[cso_toolkit.dw_download_files] A reviewer session does not replace a downloaded file."
+assert r(found) == "1"
+_run "`lf'" dw_download_raw "`site'/population.csv.gz", to("src/reviewer/population.csv.gz") replace
+assert r(rc) == 198
+_log_has "`lf'" "The option replace was renamed overwrite in v0.21.0."
+assert r(found) == "1"
+_run "`lf'" dw_download_files using "`d'/any.csv", sector(census) replace(pop)
+assert r(rc) == 198
+_log_has "`lf'" "The option replace() was renamed overwrite() in v0.21.0."
+assert r(found) == "1"
+
+*------------------------------------------------------------------
 * ERR-11. a reviewer's download into the deposit or into Z: stops (459)
 *------------------------------------------------------------------
 foreach root in "`T'" "`Z'" {
@@ -511,7 +531,7 @@ assert "`r(v6)'" == "new" & "`r(v7)'" == "failed" & strpos(`"`r(v8)'"', "cannot 
 confirm file "`Z'/records/census/runs/`run2'/download.json"
 
 *------------------------------------------------------------------
-* DET-08. replace() names, by key, the files of the list that may replace a different file; the others stop
+* DET-08. overwrite() names, by key, the files of the list that may replace a different file; the others stop
 *------------------------------------------------------------------
 sleep 1100
 _put "`d'/list3.csv" "key,url,rel_path" "pop,`site'/population_corrected.csv.gz,census/2024/population.csv.gz" "codes,`site'/codes.zip,census/2024/codes.zip"
@@ -522,13 +542,13 @@ assert r(found) == "1"
 quietly _dw_sha256 using "`T'/raw/census/2024/population.csv.gz"
 assert lower("`r(sha256)'") == "`sha_a'"
 sleep 1100
-dw_download_files using "`d'/list3.csv", sector(census) replace(pop)
+dw_download_files using "`d'/list3.csv", sector(census) overwrite(pop)
 assert "`r(status)'" == "replaced same" & r(n_failed) == 0
 quietly _dw_sha256 using "`T'/raw/census/2024/population.csv.gz"
 assert lower("`r(sha256)'") == "`sha_b'"
 
 *------------------------------------------------------------------
-* ERR-13. a list without its columns, with a key twice, an unknown key in replace() or a sector that is not one name stops (198) before any download
+* ERR-13. a list without its columns, with a key twice, an unknown key in overwrite() or a sector that is not one name stops (198) before any download
 *------------------------------------------------------------------
 _dw_files dirs "`P'/records/census/runs"
 local nruns = r(n)
@@ -544,9 +564,9 @@ _run "`lf'" dw_download_files using "`d'/bad2.csv", sector(census)
 assert r(rc) == 198
 _log_has "`lf'" "the same key or rel_path twice"
 assert r(found) == "1"
-_run "`lf'" dw_download_files using "`d'/list.csv", sector(census) replace(other)
+_run "`lf'" dw_download_files using "`d'/list.csv", sector(census) overwrite(other)
 assert r(rc) == 198
-_log_has "`lf'" "replace() names a file that is not in the list: other"
+_log_has "`lf'" "overwrite() names a file that is not in the list: other"
 assert r(found) == "1"
 foreach bad in "" "two words" "a/b" "-x" {
     _run "`lf'" dw_download_files using "`d'/list.csv", sector(`bad')

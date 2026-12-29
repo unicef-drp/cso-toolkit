@@ -6,7 +6,7 @@ Detailed per-function reference for the API wrapper shipped in
 enforces is documented in
 [`mode_contract_integration.md`](mode_contract_integration.md).
 
-## `dw_api_fetch(api, cache_key, ...)`
+## `dw_api_fetch(api, fetch_key, ...)`
 
 The companion to `dw_io.R` for **external API calls**. Sector scripts should
 stop calling `fromJSON()` / `readSDMX()` / `wbstats::wb_data()` / `httr::GET` /
@@ -16,18 +16,19 @@ stop calling `fromJSON()` / `readSDMX()` / `wbstats::wb_data()` / `httr::GET` /
 
 | Session | Cache state | Action |
 |---|---|---|
-| Producer | cache present, `refresh = FALSE` | reads cache |
-| Producer | cache missing OR `refresh = TRUE` | hits live API, writes cache (via `dw_save`), returns |
+| Producer | cache present, `overwrite = FALSE` | reads cache |
+| Producer | cache missing OR `overwrite = TRUE` | hits live API, writes cache (via `dw_save`), returns |
 | Reviewer | cache present (canonical) | reads cache |
-| Reviewer | cache missing, or `refresh = TRUE` | **STOPS** with `[cso_toolkit.dw_api] Reviewer mode forbids live API calls` — Database Manager must run producer mode to populate |
+| Reviewer | cache missing | **STOPS** with `[cso_toolkit.dw_api] Reviewer mode forbids live API calls` — Database Manager must run producer mode to populate |
+| Reviewer | `overwrite = TRUE` | **STOPS**: only a producer replaces a cache |
 
 **Cache layout** in the deposit:
 
 ```
 <rawdata>/_apis/
     <api>/
-        <cache_key>.<ext>
-        <cache_key>.<ext>.provenance.json
+        <fetch_key>.<ext>
+        <fetch_key>.<ext>.provenance.json
 ```
 
 The provenance sidecar records the API endpoint, parameters, fetch
@@ -83,7 +84,7 @@ codebook_sheets <- lapply(seq_len(nrow(codelist_manifest)), function(i) {
     agency    = row$agency,
     codelist  = row$codelist,
     version   = row$version,
-    cache_key = sprintf("sdmx_codelist_%s_%s_%s",
+    fetch_key = sprintf("sdmx_codelist_%s_%s_%s",
                         row$agency, row$codelist,
                         gsub("[^A-Za-z0-9]+", "_", row$version))
   )
@@ -91,22 +92,21 @@ codebook_sheets <- lapply(seq_len(nrow(codelist_manifest)), function(i) {
 names(codebook_sheets) <- codelist_manifest$sheet
 ```
 
-## `dw_api_cached(api, cache_key)`
+## `dw_api_cached()`: removed in v0.21.0
 
-Read-only access to a previously-fetched cache. Never hits the network.
-Stops if the cache is missing. Useful in analysis scripts that want to be
-explicit about not refreshing.
+Use `dw_api_fetch()` with the same api and key: it reads the frozen copy, and
+in a reviewer session it never calls the API.
 
 ## `dw_api_inventory(api = NULL)`
 
 Lists every cached API fetch, optionally filtered to one `api`. Reads the
-provenance sidecars and returns a data frame with `api`, `cache_key`, `ext`,
+provenance sidecars and returns a data frame with `api`, `fetch_key`, `ext`,
 `size_bytes`, `mtime`, `fetched_at`. Useful for the Database Manager to
 audit cache freshness:
 
 ```r
 dw_api_inventory("wb")
-#   api  cache_key                     ext  size_bytes  mtime               fetched_at
+#   api  fetch_key                     ext  size_bytes  mtime               fetched_at
 # 1 wb   wb_learning_poverty_primary   csv  142136      2026-05-23 16:42    2026-05-23T16:42:31+0000
 ```
 
@@ -114,9 +114,9 @@ dw_api_inventory("wb")
 
 1. Identify the API call (`fromJSON` / `readSDMX` / `httr::GET` / etc.).
 2. Pick the matching `api =` value from the table above.
-3. Choose a stable, descriptive `cache_key` (snake_case, includes
+3. Choose a stable, descriptive `fetch_key` (snake_case, includes
    distinguishing parameters in the name — e.g., `wb_lp_primary_2000_2025`).
-4. Replace the call with `dw_api_fetch(api = ..., cache_key = ..., ...)`.
+4. Replace the call with `dw_api_fetch(api = ..., fetch_key = ..., ...)`.
 5. Run once in producer mode to populate the cache.
 6. Open a PR; smoke-test passes if reviewer mode can run from the cached
    result without any network access.

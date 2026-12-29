@@ -8,7 +8,7 @@ test_that("dw_api_fetch rejects unsupported api with the envelope", {
     dw_apis_allowed = TRUE
   )
   err <- tryCatch(
-    dw_api_fetch(api = "bogus_api", cache_key = "x"),
+    dw_api_fetch(api = "bogus_api", fetch_key = "x"),
     error = identity
   )
   expect_s3_class(err, "error")
@@ -23,7 +23,7 @@ test_that("dw_api_fetch lockout in reviewer mode raises the envelope", {
     dw_mode = "reviewer"
   )
   err <- tryCatch(
-    dw_api_fetch(api = "uis", cache_key = "never_cached"),
+    dw_api_fetch(api = "uis", fetch_key = "never_cached"),
     error = identity
   )
   expect_s3_class(err, "error")
@@ -36,18 +36,8 @@ test_that("dw_api_fetch lockout in reviewer mode raises the envelope", {
   assign("dw_require_no_api", function(context = NULL) stop("profile version"),
          envir = .GlobalEnv)
   withr::defer(rm("dw_require_no_api", envir = .GlobalEnv))
-  err <- tryCatch(dw_api_fetch(api = "uis", cache_key = "never_cached"), error = identity)
+  err <- tryCatch(dw_api_fetch(api = "uis", fetch_key = "never_cached"), error = identity)
   expect_match(conditionMessage(err), "Reviewer mode forbids live API calls")
-})
-
-test_that("dw_api_cached errors with the envelope on missing cache", {
-  local_state(teamsRawDataCanonical = "/tmp/raw-can-missing")
-  err <- tryCatch(
-    dw_api_cached(api = "uis", cache_key = "never_cached"),
-    error = identity
-  )
-  expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "dw_api_cached")
 })
 
 # B4 (default-extension half): http and github_raw now default to rds
@@ -74,7 +64,7 @@ test_that("dw_api_fetch dispatches api='csv' to .api_fetch_csv", {
   local_mocked_bindings(.api_fetch_csv = function(url, ...) {
     seen <<- url; data.frame(a = 1:2)
   })
-  out <- dw_api_fetch(api = "csv", cache_key = "csv_dispatch_probe",
+  out <- dw_api_fetch(api = "csv", fetch_key = "csv_dispatch_probe",
                       url = "https://example.org/probe.csv", verbose = FALSE)
   expect_identical(seen, "https://example.org/probe.csv")
   expect_identical(as.data.frame(out)$a, 1:2)
@@ -96,35 +86,35 @@ test_that(".api_fetch_csv parses a CSV source into a data frame", {
   expect_equal(out$a, c(1, 2))
 })
 
-test_that("dw_api_fetch(refresh = TRUE) replaces an existing cache in producer mode", {
-  # Before the fix, the refresh reached dw_save() with overwrite = NULL
+test_that("dw_api_fetch(overwrite = TRUE) replaces an existing cache in producer mode", {
+  # Before the fix, the call reached dw_save() with overwrite = NULL
   # (FALSE in producer mode) and stopped at the overwrite gate, so the
-  # documented refresh never replaced an existing cache.
+  # documented replacement never replaced an existing cache.
   raw <- local_tempdir()
   local_state(teamsRawData = raw, teamsRawDataCanonical = raw,
               teamsWrkDataCanonical = raw, dw_mode = "producer",
               dw_apis_allowed = TRUE)
   src <- file.path(local_tempdir(), "src.csv")
   writeLines(c("a,b", "1,x"), src)
-  suppressMessages(dw_api_fetch("csv", cache_key = "k", url = src))
+  suppressMessages(dw_api_fetch("csv", fetch_key = "k", url = src))
   writeLines(c("a,b", "2,y"), src)
-  # Without refresh the existing cache is a hit: never replaced.
-  hit <- suppressMessages(dw_api_fetch("csv", cache_key = "k", url = src))
+  # Without overwrite the existing cache is a hit: never replaced.
+  hit <- suppressMessages(dw_api_fetch("csv", fetch_key = "k", url = src))
   expect_equal(hit$a, 1)
-  out <- suppressMessages(dw_api_fetch("csv", cache_key = "k", url = src, refresh = TRUE))
+  out <- suppressMessages(dw_api_fetch("csv", fetch_key = "k", url = src, overwrite = TRUE))
   expect_equal(out$a, 2)
   prov <- dw_provenance_read(file.path(raw, "_apis", "csv", "k.csv"), verbose = FALSE)
   expect_true(isTRUE(prov$metadata$refresh_flag))
 })
 
-test_that("the reviewer stop says a refresh was asked for when a cache exists (#240)", {
+test_that("the stop says overwrite was asked for when a cache exists (#240)", {
   raw <- local_tempdir()
   dir.create(file.path(raw, "_apis", "csv"), recursive = TRUE)
   writeLines(c("a", "1"), file.path(raw, "_apis", "csv", "k.csv"))
   local_state(teamsRawData = raw, teamsRawDataCanonical = raw,
-              dw_mode = "reviewer", dw_apis_allowed = FALSE)
-  expect_error(dw_api_fetch("csv", cache_key = "k", url = "x.csv", refresh = TRUE),
-               "refresh requested")
-  expect_error(dw_api_fetch("csv", cache_key = "other", url = "x.csv"),
+              dw_mode = "producer", dw_apis_allowed = FALSE)
+  expect_error(dw_api_fetch("csv", fetch_key = "k", url = "x.csv", overwrite = TRUE),
+               "overwrite requested")
+  expect_error(dw_api_fetch("csv", fetch_key = "other", url = "x.csv"),
                "cache missing")
 })

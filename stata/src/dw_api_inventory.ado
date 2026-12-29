@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_api_inventory -- list the cached API fetches under the canonical root.
@@ -8,7 +8,7 @@
 * one row per cache file:
 *
 *     api         the folder under _apis/
-*     cache_key   the file name without its last extension
+*     fetch_key   the file name without its last extension
 *     ext         that extension
 *     size_bytes  the size in bytes
 *     mtime       the modification time, YYYY-MM-DD HH:MM:SS, local time
@@ -16,7 +16,7 @@
 *                 else empty
 *
 * Provenance sidecars (*.provenance.json) and dotfiles (.gitkeep) are not
-* cache files. Sorted by api and cache_key.
+* cache files. Sorted by api and fetch_key.
 *
 *   dw_api_inventory [<api>]
 *
@@ -88,14 +88,14 @@ program define   dw_api_inventory, rclass
     quietly set obs `n'
     quietly {
         gen strL api = ""
-        gen strL cache_key = ""
+        gen strL fetch_key = ""
         gen strL ext = ""
         gen double size_bytes = .
         gen strL mtime = ""
         gen strL fetched_at = ""
         forvalues i = 1/`n' {
             replace api = `"`api`i''"' in `i'
-            replace cache_key = `"`key`i''"' in `i'
+            replace fetch_key = `"`key`i''"' in `i'
             replace ext = `"`ext`i''"' in `i'
             replace size_bytes = `size`i'' in `i'
             replace mtime = `"`mtime`i''"' in `i'
@@ -103,7 +103,7 @@ program define   dw_api_inventory, rclass
         }
         compress
     }
-    if `n' sort api cache_key, stable
+    if `n' sort api fetch_key, stable
     if `verbose' noi di as txt "{phang}[cso_toolkit.dw_api_inventory] found `n' cache file(s){p_end}"
     return scalar N = `n'
 end

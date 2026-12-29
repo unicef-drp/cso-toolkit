@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 13DEC2026}{...}
+{* *! version 1.0 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_api_inventory##syntax"}{...}
 {viewerjumpto "Description" "dw_api_inventory##description"}{...}
 {viewerjumpto "Examples" "dw_api_inventory##examples"}{...}
@@ -27,7 +27,7 @@ file under {cmd:$teamsRawDataCanonical}{bf:/_apis}, or under
 
 {synoptset 16 tabbed}{...}
 {synopt:{cmd:api}}the api folder{p_end}
-{synopt:{cmd:cache_key}}the file name without its last extension{p_end}
+{synopt:{cmd:fetch_key}}the file name without its last extension{p_end}
 {synopt:{cmd:ext}}the last extension{p_end}
 {synopt:{cmd:size_bytes}}the file size{p_end}
 {synopt:{cmd:mtime}}the modification time, {bf:YYYY-MM-DD HH:MM:SS}{p_end}
@@ -36,8 +36,8 @@ file under {cmd:$teamsRawDataCanonical}{bf:/_apis}, or under
 
 {pstd}
 Dotfiles and {bf:.provenance.json} sidecars are skipped, and rows are
-sorted by {cmd:api} and {cmd:cache_key}. Every listed key reads back with
-{cmd:dw_api_cached} {it:api} {it:cache_key}{cmd:, ext(}{it:ext}{cmd:)}.
+sorted by {cmd:api} and {cmd:fetch_key}. Every listed key reads back with
+{cmd:dw_api_fetch} {it:api}{cmd:, fetchkey(}{it:fetch_key}{cmd:) ext(}{it:ext}{cmd:)}.
 An unset {cmd:$teamsRawDataCanonical} or an api with no folder gives no
 rows.{p_end}
 

@@ -28,7 +28,7 @@ before <- dw_collaboration(root = rootFolder)
 
 # 2. Two producers from now on
 dw_set_collaboration("multi-producer", root = rootFolder, members = c("alice", "bob"))
-after <- dw_collaboration(root = rootFolder, refresh = TRUE)
+after <- dw_collaboration(root = rootFolder, reload = TRUE)
 
 # 3. A first write, then a change made by hand outside dw_save()
 out <- file.path(rootFolder, "output", "totals.csv")
@@ -96,7 +96,7 @@ before = dw_collaboration(root=str(root))
 
 # 2. Two producers from now on
 dw_set_collaboration("multi-producer", root=str(root), members=["alice", "bob"])
-after = dw_collaboration(root=str(root), refresh=True)
+after = dw_collaboration(root=str(root), reload=True)
 
 # 3. A first write, then a change made by hand outside dw_save()
 out = str(root / "output" / "totals.csv")
@@ -167,7 +167,7 @@ file open `fh' using "`root'/cso_project.yml", write text replace
 file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n
 file write `fh' "members: [alice, bob]" _n
 file close `fh'
-dw_collaboration, root("`root'") refresh
+dw_collaboration, root("`root'") reload
 local model_after "`r(model)'"
 
 * 3. A first write, then a change made outside dw_save

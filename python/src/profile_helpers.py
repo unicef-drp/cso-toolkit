@@ -303,7 +303,7 @@ except ImportError:
           "(cso_project.yml) is resolved on the first dw_save().")
 else:
     dw_collaboration_model = dw_collaboration(
-        root=globals().get("rootFolder") or os.getcwd(), refresh=True)
+        root=globals().get("rootFolder") or os.getcwd(), reload=True)
     print(f"[OK] Collaboration model: {dw_collaboration_model}")
 
 '''

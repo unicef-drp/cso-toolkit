@@ -8,9 +8,10 @@ dw_download_raw(
   url,
   rel_path,
   vintage = NULL,
-  replace = FALSE,
+  overwrite = FALSE,
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  replace
 )
 }
 \arguments{
@@ -24,7 +25,8 @@ or `.xlsx`, the types that can be checked.}
 
 \item{vintage}{Character or `NULL`. The edition, such as `"2024"`.}
 
-\item{replace}{Logical. Replace a file whose content is different.}
+\item{overwrite}{Logical. Replace a file whose content is different. A
+reviewer session stops.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -33,6 +35,8 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{replace}{Renamed `overwrite` in v0.21.0; a call that uses it stops.}
 }
 \value{
 A data frame with one row: `file` (`rel_path`), `status`
@@ -55,7 +59,7 @@ A download that fails a check never reaches the folder.
 
 A file that is already there with the same content is kept, and the
 download is added to its record. One with a different content stops the
-call, unless `replace = TRUE`.
+call, unless `overwrite = TRUE`. Only a producer may ask for that.
 
 In a producer session the file is saved in the deposit and copied to the
 Z: drive when it is available. Each place gets the file and then, at

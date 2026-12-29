@@ -8,10 +8,12 @@ dw_pop(
   year = NULL,
   indicator = "SP.POP.TOTL",
   countries = NULL,
-  refresh = FALSE,
-  cache_key = "wb_population_sp_pop_totl",
+  overwrite = FALSE,
+  fetch_key = "wb_population_sp_pop_totl",
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  refresh,
+  cache_key
 )
 }
 \arguments{
@@ -25,11 +27,11 @@ dw_pop(
 keep.  Default `NULL` returns every country in the World Bank
 response.}
 
-\item{refresh}{Logical.  When `TRUE` and the session is in producer
+\item{overwrite}{Logical.  When `TRUE` and the session is in producer
 mode, force a live fetch and overwrite the cache.  Default
 `FALSE` (cache-first).}
 
-\item{cache_key}{Character.  Cache filename basename forwarded to
+\item{fetch_key}{Character.  Cache filename basename forwarded to
 [dw_api_fetch()].  Default `"wb_population_sp_pop_totl"`.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
@@ -39,6 +41,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{refresh, cache_key}{Renamed `overwrite` and `fetch_key` in v0.21.0;
+a call that uses them stops.}
 }
 \value{
 A tibble with columns `REF_AREA`, `TIME_PERIOD`,

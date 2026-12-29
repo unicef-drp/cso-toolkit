@@ -30,7 +30,7 @@ record what changed since `{{prior_vintage}}`. Use `dw_api_inventory()` to
 list all caches; then for each, read `<cache_path>.provenance.json` and
 inspect the `fetched_at` timestamp.
 
-| api / cache_key | prior `fetched_at` | this `fetched_at` | upstream-publisher vintage | refresh decision |
+| api / fetch_key | prior `fetched_at` | this `fetched_at` | upstream-publisher vintage | refresh decision |
 |---|---|---|---|---|
 | `wb / wb_lp_primary_2000_{{year}}` | `{{prior}}` | `{{this}}` | WB Open Data {{wb_release}} | refresh / keep / N/A |
 | `wb_indicators / wb_indicator_catalogue` | `{{prior}}` | `{{this}}` | wbstats {{wbstats_ver}} | refresh / keep / N/A |
@@ -124,7 +124,7 @@ Output files written (relative to outputdir):
   - temp/<sector>_compare_*    (compare reports — see §5)
 
 API caches refreshed (from dw_api_inventory()):
-  - <api>/<cache_key>  ({{new_rows}} rows; was {{old_rows}})
+  - <api>/<fetch_key>  ({{new_rows}} rows; was {{old_rows}})
   - ...
 ```
 

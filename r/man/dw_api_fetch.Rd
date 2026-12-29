@@ -6,9 +6,9 @@
 \usage{
 dw_api_fetch(
   api,
-  cache_key,
+  fetch_key,
   ...,
-  refresh = FALSE,
+  overwrite = FALSE,
   ext = NULL,
   metadata = NULL,
   takeover = FALSE,
@@ -21,19 +21,21 @@ dw_api_fetch(
 `"sdmx_codelist"`, `"wb"`, `"wb_indicators"`, `"ilo"`, `"unsd_sdg"`,
 `"github_raw"`, `"http"`, `"json_get"`, `"csv"`. See file header for details.}
 
-\item{cache_key}{Character. Short snake_case identifier used as the
+\item{fetch_key}{Character. Short snake_case identifier used as the
 cache filename basename.}
 
 \item{...}{API-specific arguments — see the per-API helpers
 (`.api_fetch_uis`, `.api_fetch_sdmx`, etc.). Each must be named. Only
-`api` and `cache_key` are read by position: `refresh`, `ext`,
+`api` and `fetch_key` are read by position: `overwrite`, `ext`,
 `metadata`, `takeover`, `verbose` and `debug` come after `...`, so R
 takes them only when they are named in full. Before v0.20.1 they came
 before `...`, and R took an argument that abbreviated one of them for
-it: `ref = "<sha>"` was read as `refresh`, never reached the
-`github_raw` fetcher, and the default branch was fetched (#606).}
+it: `ref = "<sha>"` was read as `refresh` (now `overwrite`), never reached the
+`github_raw` fetcher, and the default branch was fetched (#606).
+`cache_key` and `refresh`, the names of `fetch_key` and `overwrite`
+before v0.21.0, stop with a message.}
 
-\item{refresh}{Logical. If `TRUE`, hit the API even when a cache exists
+\item{overwrite}{Logical. If `TRUE`, hit the API even when a cache exists
 and replace that cache (producer only). Default `FALSE`: an existing
 cache is read and never replaced.}
 
@@ -42,14 +44,14 @@ default via `.dw_api_default_ext`).}
 
 \item{metadata}{Named list merged into the cache's
 `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
-`cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
+`fetch_key`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
 `previous_fetch`) keeps the toolkit's value, with a warning.}
 
 \item{takeover}{Logical. Multi-producer projects only: forwarded to
 [dw_save()] to replace a cache that was changed outside `dw_save()` or
 fetched by another user after this session started. Default `FALSE`.
 In a multi-producer project a cache fetched by another user is only
-ever replaced through `refresh = TRUE`; the new provenance keeps the
+ever replaced through `overwrite = TRUE`; the new provenance keeps the
 previous fetch (`metadata$previous_fetch`: sha256, user, fetched_at).}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
@@ -67,17 +69,18 @@ The fetched (or cached) object, typed per the API's shape
 \description{
 Behaviour by session mode:
 \itemize{
-  \item **Producer**, cache present, `refresh = FALSE` — reads the cache.
-  \item **Producer**, `refresh = TRUE` OR cache missing — hits the live
+  \item **Producer**, cache present, `overwrite = FALSE` — reads the cache.
+  \item **Producer**, `overwrite = TRUE` OR cache missing — hits the live
         API, writes the cache via [dw_save()] (which mirrors to Z: when
         mapped and emits a `.provenance.json` sidecar), and returns the
         result.
   \item **Reviewer** — reads the cache from the canonical deposit; if
-        missing, stops via `dw_require_no_api()`.
+        missing, stops via `.dw_require_no_api()` (the reviewer-mode envelope).
+        `overwrite = TRUE` stops too: only a producer replaces a cache.
 }
 }
 \details{
-Cache layout: `teamsRawData/_apis/<api>/<cache_key>.<ext>` with a
+Cache layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a
 sibling `.provenance.json` recording endpoint, params, `fetched_at`,
 user, mode, and sha256.
 }
@@ -89,7 +92,7 @@ dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
 write.csv(data.frame(iso3c = "BFA", date = 2022, value = 22e6),
           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
 teamsRawData <- root; teamsRawDataCanonical <- root; dw_apis_allowed <- FALSE
-dw_api_fetch(api = "wb", cache_key = "wb_population", verbose = FALSE)
+dw_api_fetch(api = "wb", fetch_key = "wb_population", verbose = FALSE)
 rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
 
 \dontrun{
@@ -98,17 +101,15 @@ entrance_age_primary <- dw_api_fetch(
   api      = "uis",
   endpoint = "indicators",
   params   = list(indicator = "299905"),
-  cache_key = "uis_entrance_age_primary"
+  fetch_key = "uis_entrance_age_primary"
 )
 }
 }
 \seealso{
-[dw_api_cached()] for cache-only reads; [dw_api_inventory()]
-  to list existing caches; [dw_save()] (used to write the cache);
+[dw_api_inventory()] to list existing caches; [dw_save()] (used to write the cache);
   [dw_use()] (used to read it back).
 
 Other api: 
-\code{\link{dw_api_cached}()},
 \code{\link{dw_api_inventory}()},
 \code{\link{dw_publish}()}
 }

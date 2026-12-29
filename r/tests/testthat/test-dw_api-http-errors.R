@@ -151,11 +151,11 @@ test_that("config = httr::timeout() passes through dw_api_fetch to httr", {
     },
     .package = "httr")
   to <- httr::timeout(600)
-  dw_api_fetch(api = "http", cache_key = "t_http", url = "https://example.org/x",
+  dw_api_fetch(api = "http", fetch_key = "t_http", url = "https://example.org/x",
                config = to, verbose = FALSE)
-  dw_api_fetch(api = "unsd_sdg", cache_key = "t_sdg", series_codes = "SL_DOM_TSPD",
+  dw_api_fetch(api = "unsd_sdg", fetch_key = "t_sdg", series_codes = "SL_DOM_TSPD",
                config = to, verbose = FALSE)
-  dw_api_fetch(api = "sdmx_codelist", cache_key = "t_cl", agency = "UNICEF", codelist = "CL_X",
+  dw_api_fetch(api = "sdmx_codelist", fetch_key = "t_cl", agency = "UNICEF", codelist = "CL_X",
                config = to, verbose = FALSE)
   expect_length(seen, 3L)
   for (u in names(seen)) expect_identical(seen[[u]]$options$timeout_ms, 6e5, info = u)

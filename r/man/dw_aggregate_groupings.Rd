@@ -11,10 +11,11 @@ dw_aggregate_groupings(
   method = "weighted_mean",
   groupings = NULL,
   by = c("INDICATOR", "TIME_PERIOD"),
-  refresh_metadata = FALSE,
+  overwrite = FALSE,
   verbose = NULL,
   debug = NULL,
-  ref = NULL
+  ref = NULL,
+  refresh_metadata
 )
 }
 \arguments{
@@ -40,7 +41,7 @@ every grouping of the release.  See [dw_groupings()].}
 aggregate inside each group (typically `INDICATOR` and
 `TIME_PERIOD`).  Default `c("INDICATOR", "TIME_PERIOD")`.}
 
-\item{refresh_metadata}{Logical.  When `TRUE` and the session is
+\item{overwrite}{Logical.  When `TRUE` and the session is
 in producer mode, fetch the release file again and overwrite
 the frozen copy.  Default `FALSE` (read the frozen copy).}
 
@@ -55,6 +56,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{ref}{Character.  Full commit hash of the release to read.
 `NULL` (default) reads the toolkit's default release.  See
 [dw_groupings()].}
+
+\item{refresh_metadata}{Renamed `overwrite` in v0.21.0; a call that uses
+it stops.}
 }
 \value{
 A tibble containing the original country-level rows of

@@ -29,7 +29,7 @@ flowchart TD
     Portal[data.unicef.org]
     SoWC[SoWC / SI tables]
 
-    APIs -->|PRODUCER<br/>dw_api_fetch refresh=TRUE| Cache
+    APIs -->|PRODUCER<br/>dw_api_fetch overwrite=TRUE| Cache
     Cache --> Pipeline
     Pipeline -->|PRODUCER<br/>dw_save isid=...| Canonical
     Canonical -->|carbon copy| Zmirror
@@ -110,7 +110,7 @@ The session-level `dw_mode` setting in `~/.config/user_config.yml` controls the 
 │   │   │   ├── branches/<slug>/final/...        ← PRODUCER: branch-isolated runs (auto via nt-pattern conductor)
 │   │   │   └── temp/<sector>_compare_*          ← compare reports (REVIEWER + PRODUCER read; PRODUCER writes from pipeline run)
 │   │   ├── hosted_in_repo/<sector>/             ← runtime-derived precondition inputs (see ed/README.md)
-│   │   └── _apis/<api>/<cache_key>.<ext>        ← PRODUCER: API caches; REVIEWER reads
+│   │   └── _apis/<api>/<fetch_key>.<ext>        ← PRODUCER: API caches; REVIEWER reads
 │   └── 013_wrkdata/dw_<sector>.csv              ← PRODUCER: promoted from _tocopy; PUBLISHER's input
 
 sandboxRoot/                                     ← REVIEWER writes; per-user; sandboxed
@@ -133,8 +133,7 @@ The `00_functions/` helpers (`dw_io.R`, `dw_api.R`) are shared. Each role uses a
 |---|---|---|---|
 | `dw_save(x, ..., allow_canonical_write)` | writes to 060 (Z: mirror automatic) | sandbox writes only; canonical writes hard-fail | reads only |
 | `dw_use(...)` | reads anywhere | reads from sandbox + canonical fallback; Z: integrity check | reads `013_wrkdata` |
-| `dw_api_fetch(api, ..., refresh)` | fetches live + caches in 060 | reads cache or stops via `dw_require_no_api` | n/a |
-| `dw_api_cached(api, cache_key)` | reads cache | reads cache | n/a |
+| `dw_api_fetch(api, fetch_key, ..., overwrite)` | reads the frozen copy, or fetches live + caches in 060 | reads cache or stops via `dw_require_no_api` | n/a |
 | `dw_api_inventory(api = NULL)` | audits cache freshness | audits what's available | audits provenance pre-publication |
 | `dw_compare(current, reference, ...)` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z(path)` | runs after canonical write to verify mirror landed | runs on canonical reads to verify integrity | runs as a final pre-publication check |
@@ -157,7 +156,7 @@ The Database Manager. Owns the deposit.
    - ILO: per ILOSTAT publication
    - UNSD SDG: per SDG cadence
    - GitHub regional metadata: per pin in `_apis/github_raw/`
-   - Use `dw_api_fetch(refresh = TRUE)` for each cache; verify `.provenance.json` records the new vintage.
+   - Use `dw_api_fetch(overwrite = TRUE)` for each cache; verify `.provenance.json` records the new vintage.
 3. **Run sector conductors** in producer mode (`make run-<sector>` or `source(<sector>/0_execute_conductor.R)`). Each conductor:
    - Reads inputs from `060/011_rawdata/<sector>/input/`
    - Reads cached upstream from `060/.../_apis/`

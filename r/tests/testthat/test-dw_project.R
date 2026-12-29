@@ -48,10 +48,10 @@ test_that("the file is found by walking up and the model is cached", {
               dw_session_start = NULL)
   expect_identical(dw_collaboration(root = sub), "multi-producer")
   expect_identical(get("dw_collaboration_model", envir = .GlobalEnv), "multi-producer")
-  # Cached: a later edit is not seen until refresh.
+  # Cached: a later edit is not seen until reload.
   write_project(d, "single-producer")
   expect_identical(dw_collaboration(), "multi-producer")
-  expect_identical(dw_collaboration(root = sub, refresh = TRUE), "single-producer")
+  expect_identical(dw_collaboration(root = sub, reload = TRUE), "single-producer")
 })
 
 test_that("the walk stops at the repository root", {
@@ -432,7 +432,7 @@ test_that("dw_set_collaboration refuses in reviewer mode and rejects unknown mod
 
 # --- API cache ---------------------------------------------------------------
 
-test_that("multi-producer: refresh over another user's cache keeps the previous fetch", {
+test_that("multi-producer: overwrite over another user's cache keeps the previous fetch", {
   raw <- local_tempdir()
   local_state(teamsRawData = raw, teamsRawDataCanonical = raw,
               teamsWrkDataCanonical = raw, dw_mode = "producer",
@@ -441,17 +441,17 @@ test_that("multi-producer: refresh over another user's cache keeps the previous 
   src <- file.path(local_tempdir(), "src.csv")
   writeLines(c("a,b", "1,x"), src)
   withr::with_envvar(c(USERNAME = "karen"), suppressMessages(
-    dw_api_fetch("csv", cache_key = "k", url = src)))
+    dw_api_fetch("csv", fetch_key = "k", url = src)))
   cache <- file.path(raw, "_apis", "csv", "k.csv")
   karen <- jsonlite::read_json(paste0(cache, ".provenance.json"))
   writeLines(c("a,b", "2,y"), src)
-  # Without refresh, karen's cache is read, never replaced.
+  # Without overwrite, karen's cache is read, never replaced.
   hit <- withr::with_envvar(c(USERNAME = "jp"), suppressMessages(
-    dw_api_fetch("csv", cache_key = "k", url = src)))
+    dw_api_fetch("csv", fetch_key = "k", url = src)))
   expect_equal(hit$a, 1)
   msgs <- withr::with_envvar(c(USERNAME = "jp"), testthat::capture_messages(
-    dw_api_fetch("csv", cache_key = "k", url = src, refresh = TRUE)))
-  expect_true(any(grepl("refresh replaces csv/k fetched by karen", msgs)))
+    dw_api_fetch("csv", fetch_key = "k", url = src, overwrite = TRUE)))
+  expect_true(any(grepl("overwrite replaces csv/k fetched by karen", msgs)))
   prov <- jsonlite::read_json(paste0(cache, ".provenance.json"))
   expect_identical(prov$metadata$previous_fetch$sha256, karen$sha256)
   expect_identical(prov$metadata$previous_fetch$user, "karen")

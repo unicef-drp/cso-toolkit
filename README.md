@@ -319,17 +319,16 @@ project (see [Three roles, one contract](#three-roles-one-contract)).
 
 Other agencies' APIs are a main input to the warehouse. A mode-aware
 wrapper covers 11 external data sources, the same in R and Python.
-Producer hits the live API and caches under `_apis/<api>/<cache_key>.<ext>`;
+Producer hits the live API and caches under `_apis/<api>/<fetch_key>.<ext>`;
 reviewer reads only from the cache. Secrets in caller kwargs are
 redacted before they reach the provenance sidecar. Stata reads any
-source's CSV cache (`dw_api_fetch`, `dw_api_cached`, `dw_api_inventory`,
+source's CSV cache (`dw_api_fetch`, `dw_api_inventory`,
 and `dw_pop` for population) and fetches the `csv` and `github_raw`
 sources itself; the others are fetched with R or Python.
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
 | `dw_api_fetch` | Fetch from one of the sources below: producer calls the API and caches, reviewer reads the cache | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
-| `dw_api_cached` | Read a cached fetch without the network | ✅ | ✅ | ✅ |
 | `dw_api_inventory` | List every cached fetch under the canonical root | ✅ | ✅ | ✅ |
 | `dw_require_no_api` | Stop a reviewer session before a live API call | ✅ | ✅ | ✅ |
 | `dw_publish` | Submit a deposit to the Helix data platform: a dry-run stub until live submission lands ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | ✅ |

@@ -124,7 +124,6 @@ dw_publish(path = f, indicator = "U5MR", vintage = "2025", sector = "hva",
   external calls).
 
 Other api: 
-\code{\link{dw_api_cached}()},
 \code{\link{dw_api_fetch}()},
 \code{\link{dw_api_inventory}()}
 }

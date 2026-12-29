@@ -1,4 +1,4 @@
-# dw_api_fetch(metadata = ): a key the toolkit sets itself (api, cache_key,
+# dw_api_fetch(metadata = ): a key the toolkit sets itself (api, fetch_key,
 # fetched_at, elapsed_secs, refresh_flag, fetch_args, previous_fetch) keeps
 # the toolkit's value, with a warning in the envelope; the caller's other
 # keys are kept (step 4, decision 4, docs/qa-audit-2026-12-05/decisions.md).
@@ -9,7 +9,7 @@ fetch_with_metadata <- function(d, metadata) {
   local_mocked_bindings(.api_fetch_csv = function(...) data.frame(a = 1:2))
   msgs <- character()
   withCallingHandlers(
-    dw_api_fetch("csv", cache_key = "k", url = "https://example.org/x.csv",
+    dw_api_fetch("csv", fetch_key = "k", url = "https://example.org/x.csv",
                  metadata = metadata, verbose = FALSE),
     warning = function(cnd) {
       msgs <<- c(msgs, conditionMessage(cnd))
@@ -23,20 +23,20 @@ fetch_with_metadata <- function(d, metadata) {
 test_that("a metadata key the toolkit sets keeps the toolkit's value, with a warning", {
   d <- local_tempdir()
   local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
-  r <- fetch_with_metadata(d, list(api = "mine", note = "kept", cache_key = "mine",
+  r <- fetch_with_metadata(d, list(api = "mine", note = "kept", fetch_key = "mine",
                                    refresh_flag = "mine"))
   hit <- grep("metadata", r$warnings, value = TRUE, fixed = TRUE)
   expect_length(hit, 1)
   expect_envelope(hit, "dw_api_fetch")
-  expect_match(hit, "api, cache_key, refresh_flag", fixed = TRUE)
+  expect_match(hit, "api, fetch_key, refresh_flag", fixed = TRUE)
   expect_identical(r$meta$api, "csv")
-  expect_identical(r$meta$cache_key, "k")
+  expect_identical(r$meta$fetch_key, "k")
   expect_false(r$meta$refresh_flag)
   expect_identical(r$meta$note, "kept")
   # Each key is written once.
   text <- readLines(r$sidecar, warn = FALSE)
   expect_identical(sum(grepl('"api":', text, fixed = TRUE)), 1L)
-  expect_identical(sum(grepl('"cache_key":', text, fixed = TRUE)), 1L)
+  expect_identical(sum(grepl('"fetch_key":', text, fixed = TRUE)), 1L)
 })
 
 test_that("previous_fetch is reserved too; no clash, no warning", {
@@ -58,7 +58,7 @@ test_that("every one of the seven reserved keys keeps the toolkit's value", {
   # Review of #312: the tests above name four of the seven. The list is
   # spelled out here, not read from .dw_api_reserved_keys, so dropping a key
   # from the package fails.
-  for (key in c("api", "cache_key", "fetched_at", "elapsed_secs",
+  for (key in c("api", "fetch_key", "fetched_at", "elapsed_secs",
                 "refresh_flag", "fetch_args", "previous_fetch")) {
     d <- local_tempdir()
     local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)

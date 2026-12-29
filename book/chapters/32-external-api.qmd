@@ -6,17 +6,17 @@ Two session modes govern the network. A producer session may hit the live API an
 
 ## Why a wrapper at all
 
-A direct API call ties together three concerns that belong apart: *what* you want (an indicator, a codelist, a flow), *how* you reach it (the package, the URL shape, the authentication), and *when* it was last retrieved. The wrapper separates them. You name the source with a short `api =` string and the result with a stable `cache_key`. The wrapper picks the right package, builds the URL, writes the result to disk and records where it came from. A sector script stops being a tangle of bespoke HTTP and becomes a list of named fetches. In DW-Production, fourteen hand-coded SDMX codelist requests became a small manifest table and one loop over `dw_api_fetch(api = "sdmx_codelist", ...)`.
+A direct API call ties together three concerns that belong apart: *what* you want (an indicator, a codelist, a flow), *how* you reach it (the package, the URL shape, the authentication), and *when* it was last retrieved. The wrapper separates them. You name the source with a short `api =` string and the result with a stable `fetch_key`. The wrapper picks the right package, builds the URL, writes the result to disk and records where it came from. A sector script stops being a tangle of bespoke HTTP and becomes a list of named fetches. In DW-Production, fourteen hand-coded SDMX codelist requests became a small manifest table and one loop over `dw_api_fetch(api = "sdmx_codelist", ...)`.
 
-## The three entry points
+## The two entry points
 
-`dw_api_fetch(api, cache_key, ...)` does the work. It checks the cache first; on a miss it either fetches live (producer) or stops (reviewer). Besides `api` and `cache_key` it takes `refresh`, `ext`, `metadata` and `takeover` (the last only matters in multi-producer projects), and passes every other argument to the fetcher for that source.
+`dw_api_fetch(api, fetch_key, ...)` does the work. It checks the cache first; on a miss it either fetches live (producer) or stops (reviewer). A producer and a reviewer make the same call. Besides `api` and `fetch_key` it takes `overwrite`, `ext`, `metadata` and `takeover` (the last only matters in multi-producer projects), and passes every other argument to the fetcher for that source.
 
 {{< include ../_generated/badges/dw_api_fetch.md >}}
 
-`dw_api_cached(api, cache_key, ext = "csv")` reads a cache and never touches the network, whatever the mode. It reads only the canonical root (`teamsRawDataCanonical`), never the reviewer sandbox. Its `ext` defaults to `"csv"`, not to the source's default format, so a cache stored as RDS or pickle needs `ext = "rds"` (R) or `ext="pkl"` (Python). A missing cache stops in R and raises `FileNotFoundError` in Python; the message says that an `ext` mismatch is a common cause. Stata's `dw_api_cached api cache_key [, ext()]` reads the same file into memory with `dw_use` and stops with error 601.
+Its `ext` defaults to the source's own format (`csv` for most), so a cache stored in another format needs `ext`, such as `ext = "rds"` in R or `ext="pkl"` in Python. When the cache is missing, the message gives the path it looked at.
 
-{{< include ../_generated/badges/dw_api_cached.md >}}
+Up to v0.20, `dw_api_cached()` read a cache without ever fetching. It was removed in v0.21.0: a reviewer's `dw_api_fetch()` never fetches either, and a producer's fetches only when the cache is missing. A call to `dw_api_cached()` stops and names `dw_api_fetch()`. In the same release `cache_key` became `fetch_key` and `refresh` became `overwrite`; the old names stop with the new one.
 
 `dw_api_inventory(api = NULL)` lists what has been cached, so the Database Manager can audit freshness (see [Auditing what is cached](#auditing-what-is-cached) below).
 
@@ -30,11 +30,11 @@ entrance_age_primary <- dw_api_fetch(
   api       = "uis",
   endpoint  = "indicators",
   params    = list(indicator = "299905"),
-  cache_key = "uis_entrance_age_primary"
+  fetch_key = "uis_entrance_age_primary"
 )
 
-# Cache-only read; never hits the network, stops if absent.
-lp <- dw_api_cached(api = "wb", cache_key = "wb_learning_poverty_primary")
+# The same call reads the frozen copy; a reviewer session stops if it is absent.
+lp <- dw_api_fetch(api = "wb", fetch_key = "wb_learning_poverty_primary")
 
 # What is already cached?
 dw_api_inventory("wb")
@@ -42,17 +42,18 @@ dw_api_inventory("wb")
 
 #### Python {.unnumbered .unlisted}
 ```python
-from cso_toolkit import dw_api_fetch, dw_api_cached, dw_api_inventory
+from cso_toolkit import dw_api_fetch, dw_api_inventory
 
 entrance_age_primary = dw_api_fetch(
     api="uis",
     endpoint="indicators",
     params={"indicator": "299905"},
-    cache_key="uis_entrance_age_primary",
+    fetch_key="uis_entrance_age_primary",
 )
 
-# Raises FileNotFoundError if no cache exists.
-lp = dw_api_cached(api="wb", cache_key="wb_learning_poverty_primary")
+# The same call reads the frozen copy; a reviewer session raises
+# PermissionError if it is absent.
+lp = dw_api_fetch(api="wb", fetch_key="wb_learning_poverty_primary")
 
 dw_api_inventory("wb")
 ```
@@ -61,10 +62,7 @@ dw_api_inventory("wb")
 ```stata
 * Read the cache (sandbox, then canonical). Stata fetches only csv and
 * github_raw itself; a uis or wb cache is fetched with R or Python.
-dw_api_fetch uis, cachekey(uis_entrance_age_primary)
-
-* Cache-only read; never hits the network, error 601 if absent.
-dw_api_cached wb wb_learning_poverty_primary
+dw_api_fetch uis, fetchkey(uis_entrance_age_primary)
 
 * What is already cached? (replaces the data in memory)
 dw_api_inventory wb
@@ -77,14 +75,15 @@ dw_api_inventory wb
 
 | Session  | Cache state                               | Action |
 |----------|-------------------------------------------|--------|
-| Producer | cache present, `refresh = FALSE`          | reads the cache |
-| Producer | cache missing **or** `refresh = TRUE`     | hits the live API, writes the cache through `dw_save`, returns the result |
-| Reviewer | cache present, `refresh = FALSE`          | reads the cache |
-| Reviewer | cache missing **or** `refresh = TRUE`     | **stops** with the `[cso_toolkit.dw_api] Reviewer mode forbids live API calls.` envelope (`stop()` in R, `PermissionError` in Python) |
+| Producer | cache present, `overwrite = FALSE`          | reads the cache |
+| Producer | cache missing **or** `overwrite = TRUE`     | hits the live API, writes the cache through `dw_save`, returns the result |
+| Reviewer | cache present, `overwrite = FALSE`          | reads the cache |
+| Reviewer | cache missing                             | **stops** with the `[cso_toolkit.dw_api] Reviewer mode forbids live API calls.` envelope (`stop()` in R, `PermissionError` in Python) |
+| Reviewer | `overwrite = TRUE`                        | **stops**: `A reviewer session does not replace a frozen fetch.` |
 
-The cache lookup has two tiers. On a call without `refresh`, the wrapper looks in the producer sandbox (`teamsRawData`) first and then in the canonical deposit (`teamsRawDataCanonical`), so a reviewer reads the frozen deposit even when no sandbox copy exists. [The IO contract](31-io.qmd) introduces both roots.
+The cache lookup has two tiers. On a call without `overwrite`, the wrapper looks in the producer sandbox (`teamsRawData`) first and then in the canonical deposit (`teamsRawDataCanonical`), so a reviewer reads the frozen deposit even when no sandbox copy exists. [The IO contract](31-io.qmd) introduces both roots.
 
-`refresh = TRUE` is the producer's way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing cache; the wrapper passes the overwrite confirmation to `dw_save` for you. In a reviewer session the same call stops; when a cache exists, the envelope's `Reason` line says the refresh was refused (`refresh requested; the cache at <path> is read without refresh`), and otherwise that the cache is missing. In a multi-producer project, a refresh that replaces another user's fetch says so and keeps that fetch's `sha256`, `user` and `fetched_at` as `metadata.previous_fetch` in the new sidecar ([Appendix B](../appendices/b-provenance-schema.qmd)).
+`overwrite = TRUE` is the producer's way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing cache; the wrapper passes the overwrite confirmation to `dw_save` for you. In a reviewer session the same call stops, whether or not a cache exists. In a multi-producer project, a call that replaces another user's fetch says so and keeps that fetch's `sha256`, `user` and `fetched_at` as `metadata.previous_fetch` in the new sidecar ([Appendix B](../appendices/b-provenance-schema.qmd)).
 
 The lockout message names the call, the path it expected and two ways forward: check that the Database Manager has populated the canonical cache, or, if you are the producer, switch the session to producer mode. A script that reaches a remote *outside* the wrapper should call the reviewer gate `dw_require_no_api()` first; it is described in [Profiles and the mode switch](profiles-and-modes.qmd).
 
@@ -122,7 +121,7 @@ Sources whose results do not flatten into a table (nested JSON, plain text, list
 raw_tree <- dw_api_fetch(
   api       = "json_get",
   url       = "https://api.uis.unesco.org/api/public/data/indicators?indicator=299905",
-  cache_key = "uis_entrance_age_primary_raw"
+  fetch_key = "uis_entrance_age_primary_raw"
 )
 ```
 
@@ -131,7 +130,7 @@ raw_tree <- dw_api_fetch(
 raw_tree = dw_api_fetch(
     api="json_get",
     url="https://api.uis.unesco.org/api/public/data/indicators?indicator=299905",
-    cache_key="uis_entrance_age_primary_raw",
+    fetch_key="uis_entrance_age_primary_raw",
 )
 ```
 :::
@@ -147,7 +146,7 @@ codebook_residence <- dw_api_fetch(
   agency    = "UNICEF",
   codelist  = "CL_RESIDENCE",
   version   = "1.0",
-  cache_key = "sdmx_codelist_UNICEF_CL_RESIDENCE_1_0"
+  fetch_key = "sdmx_codelist_UNICEF_CL_RESIDENCE_1_0"
 )
 
 # World Bank Learning Poverty
@@ -156,7 +155,7 @@ lp_data <- dw_api_fetch(
   indicator  = c("SE.LPV.PRIM", "SE.LPV.PRIM.FE", "SE.LPV.PRIM.MA"),
   start_date = 2000,
   end_date   = 2025,
-  cache_key  = "wb_learning_poverty_primary"
+  fetch_key  = "wb_learning_poverty_primary"
 )
 
 # A file from GitHub at a named ref
@@ -165,7 +164,7 @@ regions <- dw_api_fetch(
   owner_repo = "unicef-drp/Country-and-Region-Metadata",
   ref        = "main",
   path       = "output/UNICEF_REP_REG_GLOBAL.csv",
-  cache_key  = "github_unicef_regions_global"
+  fetch_key  = "github_unicef_regions_global"
 )
 ```
 
@@ -186,7 +185,7 @@ codebook_residence = dw_api_fetch(
     agency="UNICEF",
     codelist="CL_RESIDENCE",
     version="1.0",
-    cache_key="sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
+    fetch_key="sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
 )
 
 lp_data = dw_api_fetch(
@@ -194,28 +193,28 @@ lp_data = dw_api_fetch(
     indicator=["SE.LPV.PRIM"],
     start_date=2000,
     end_date=2025,
-    cache_key="wb_learning_poverty_primary",
+    fetch_key="wb_learning_poverty_primary",
 )
 ```
 :::
 
 ## The cache and its provenance
 
-Every fetch writes two files, at a fixed place keyed by `api` and `cache_key`:
+Every fetch writes two files, at a fixed place keyed by `api` and `fetch_key`:
 
 ```text
-<rawdata>/_apis/<api>/<cache_key>.<ext>
-<rawdata>/_apis/<api>/<cache_key>.<ext>.provenance.json
+<rawdata>/_apis/<api>/<fetch_key>.<ext>
+<rawdata>/_apis/<api>/<fetch_key>.<ext>.provenance.json
 ```
 
-The `cache_key` *is* the file name, so make it readable snake_case that carries the distinguishing parameters: `wb_learning_poverty_primary` or `sdmx_codelist_UNICEF_CL_RESIDENCE_1_0`, not a hash. The wrapper writes the cache through `dw_save` and reads it back through `dw_use`, so the cache inherits the mode-aware write path, the Z: mirror when the drive is mapped, and the standard `.provenance.json` sidecar ([The IO contract](31-io.qmd); fields in [Appendix B](../appendices/b-provenance-schema.qmd)).
+The `fetch_key` *is* the file name, so make it readable snake_case that carries the distinguishing parameters: `wb_learning_poverty_primary` or `sdmx_codelist_UNICEF_CL_RESIDENCE_1_0`, not a hash. The wrapper writes the cache through `dw_save` and reads it back through `dw_use`, so the cache inherits the mode-aware write path, the Z: mirror when the drive is mapped, and the standard `.provenance.json` sidecar ([The IO contract](31-io.qmd); fields in [Appendix B](../appendices/b-provenance-schema.qmd)).
 
 To the sidecar's standard fields, `dw_api_fetch` adds a `metadata` block that records how the cache was obtained:
 
 ```json
 "metadata": {
   "api": "sdmx_codelist",
-  "cache_key": "sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
+  "fetch_key": "sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
   "fetched_at": "2026-05-25T14:23:11+0000",
   "elapsed_secs": 0.412,
   "refresh_flag": false,
@@ -223,35 +222,37 @@ To the sidecar's standard fields, `dw_api_fetch` adds a `metadata` block that re
 }
 ```
 
-`fetch_args` lets a reviewer, or a later producer, see exactly which parameters produced the frozen result. `fetched_at` and `elapsed_secs` give its age and its cost, and `refresh_flag` says whether it was a first fetch or a deliberate re-pull. Whatever you pass as `metadata =` is added to it, which is how a load-bearing fetch carries a reason, a ticket or a vintage into the sidecar. A key the toolkit sets itself (`api`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`, `previous_fetch`) keeps the toolkit's value, in R and Python, and `dw_api_fetch` warns that it dropped yours.
+`fetch_args` lets a reviewer, or a later producer, see exactly which parameters produced the frozen result. `fetched_at` and `elapsed_secs` give its age and its cost, and `refresh_flag` says whether it was a first fetch or a deliberate re-pull. Whatever you pass as `metadata =` is added to it, which is how a load-bearing fetch carries a reason, a ticket or a vintage into the sidecar. A key the toolkit sets itself (`api`, `fetch_key`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`, `previous_fetch`) keeps the toolkit's value, in R and Python, and `dw_api_fetch` warns that it dropped yours.
 
-The two languages treat credentials differently. Python replaces the value of any `fetch_args` key whose name looks sensitive (it contains `token`, `auth`, `password`, `secret`, `api_key`, `headers`, `cookie`, `bearer` or a similar substring) with `"<redacted>"` before the sidecar is written. R stores `fetch_args` as passed, so a credential you pass through `...` in R ends up in the sidecar.
+Credentials do not reach the sidecar. R and Python replace the value of any `fetch_args` key whose name looks sensitive (it contains `token`, `auth`, `password`, `secret`, `api_key`, `headers`, `cookie`, `bearer` or a similar substring) with `"<redacted>"` before the sidecar is written.
 
-Caches **never expire on their own**. A refresh is always an explicit `refresh = TRUE`, and the Database Manager owns the cadence for each cache.
+Caches **never expire on their own**. A cache is replaced only by a producer's explicit `overwrite = TRUE`, and the Database Manager owns the cadence for each cache.
 
-A CSV cache is an ordinary CSV file, so Stata reads it whichever language wrote it. R and Python cache `github_raw`, `http`, `json_get` and `wb_indicators` as `.rds` or `.pkl` unless `ext` says otherwise, and Stata cannot read those. Stata's `dw_api_fetch` follows the same lookup and the same reviewer refusal, but its `github_raw` cache takes the extension of `path()`, usually `.csv`, so it is not the file R or Python write for the same `cache_key`. It fetches two sources itself, with Stata's `copy`: `csv` (`url()`) and `github_raw` (`ownerrepo()`, `ref()`, `path()`, a `.csv` or `.tsv` file). Any other source stops with error 198 and says to fetch it in R or Python. It writes the fetch with `dw_save` and the same metadata keys, as text:
+A record written before v0.21.0 has `cache_key` where a newer one has `fetch_key`. The toolkit reads both, because it finds a cache by its file name; a script of yours that reads the field from the records should look for either.
+
+A CSV cache is an ordinary CSV file, so Stata reads it whichever language wrote it. R and Python cache `github_raw`, `http`, `json_get` and `wb_indicators` as `.rds` or `.pkl` unless `ext` says otherwise, and Stata cannot read those. Stata's `dw_api_fetch` follows the same lookup and the same reviewer refusal, but its `github_raw` cache takes the extension of `path()`, usually `.csv`, so it is not the file R or Python write for the same `fetch_key`. It fetches two sources itself, with Stata's `copy`: `csv` (`url()`) and `github_raw` (`ownerrepo()`, `ref()`, `path()`, a `.csv` or `.tsv` file). Any other source stops with error 198 and says to fetch it in R or Python. It writes the fetch with `dw_save` and the same metadata keys, as text:
 
 ```stata
-dw_api_fetch csv, cachekey(ilo_rates) url("https://rplumber.ilo.org/data/indicator/?id=X&format=.csv")
-dw_api_fetch wb, cachekey(wb_learning_poverty_primary)   // reads the cache R or Python wrote
+dw_api_fetch csv, fetchkey(ilo_rates) url("https://rplumber.ilo.org/data/indicator/?id=X&format=.csv")
+dw_api_fetch wb, fetchkey(wb_learning_poverty_primary)   // reads the cache R or Python wrote
 ```
 
 ## Auditing what is cached
 
-`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per cache file with the columns `api`, `cache_key`, `ext`, `size_bytes`, `mtime` and `fetched_at`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), so stale caches stand out. It lists the canonical root only, and returns an empty frame when nothing is cached there.
+`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per cache file with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime` and `fetched_at`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), so stale caches stand out. It lists the canonical root only, and returns an empty frame when nothing is cached there.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
 dw_api_inventory()
-#   api cache_key                   ext size_bytes mtime               fetched_at
+#   api fetch_key                   ext size_bytes mtime               fetched_at
 # 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31+0000
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
 inv = dw_api_inventory()
-# DataFrame columns: api / cache_key / ext / size_bytes / mtime / fetched_at
+# DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at
 ```
 :::
 
@@ -260,8 +261,8 @@ inv = dw_api_inventory()
 A live fetch can fail for reasons that have nothing to do with your code. Every fetcher that reads a URL goes through one HTTP helper, in R and Python. In Python it turns a timeout into `TimeoutError`, a connection failure into `ConnectionError` and an HTTP error status into `RuntimeError`; in R each stops with an error. Each message has the `[cso_toolkit.dw_api]` prefix, the method, the URL and a fix; the status error adds the code and the first 300 characters of the response body. (`csv` reads a local path directly, without the helper.) [Appendix C](../appendices/c-error-taxonomy.qmd) shows the messages and how to tell a blocked call from a failed one.
 
 ::: {.callout-warning}
-## API failures are about the network, not your cache_key
-A timeout or a 403 can only happen on a live fetch: in producer mode, on a cache miss or with `refresh = TRUE`. A reviewer never sees one, because a reviewer never reaches the network. A recurring burst of 403s from the UNICEF SDMX endpoint is an upstream rate limit, not a wrapper bug. Retry later or from a different network, then commit the frozen cache.
+## API failures are about the network, not your fetch_key
+A timeout or a 403 can only happen on a live fetch: in producer mode, on a cache miss or with `overwrite = TRUE`. A reviewer never sees one, because a reviewer never reaches the network. A recurring burst of 403s from the UNICEF SDMX endpoint is an upstream rate limit, not a wrapper bug. Retry later or from a different network, then commit the frozen cache.
 :::
 
 ## Migrating a sector script
@@ -270,8 +271,8 @@ Adopt the contract one call at a time:
 
 1. Find each raw API call: `fromJSON`, `readSDMX`, `wbstats::wb_data` and `httr::GET`/`POST` in R; `requests.get`, `httpx.get`, `sdmx.Client` and `wbgapi` calls in Python.
 2. Pick the matching `api =` value from the tables above.
-3. Choose a stable, descriptive snake_case `cache_key` that carries the distinguishing parameters. It becomes the file name.
-4. Replace the call with `dw_api_fetch(api = ..., cache_key = ..., ...)`. Give load-bearing fetches a `metadata =` argument (a reason, a ticket, a vintage) so that context reaches the sidecar.
+3. Choose a stable, descriptive snake_case `fetch_key` that carries the distinguishing parameters. It becomes the file name.
+4. Replace the call with `dw_api_fetch(api = ..., fetch_key = ..., ...)`. Give load-bearing fetches a `metadata =` argument (a reason, a ticket, a vintage) so that context reaches the sidecar.
 5. Run once in producer mode to populate the cache.
 6. Open a pull request. The script passes when a reviewer session can run it end to end from the cache with **no** network access.
 

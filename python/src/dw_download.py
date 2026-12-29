@@ -54,6 +54,7 @@ from typing import Any, Dict, Iterable, List, Optional, Union
 import pandas as pd
 
 from . import _state
+from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
                     _sha256_file, _utc_now_iso, dw_is_canonical, dw_toolkit_version)
 from .dw_project import _current_user, _git_info
@@ -216,8 +217,9 @@ def _text(x: Any) -> Optional[str]:
     return None if x is None or x == "" else str(x)
 
 
-def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, replace: bool = False,
-                    verbose: Optional[bool] = None, debug: Optional[bool] = None) -> pd.DataFrame:
+def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, overwrite: bool = False,
+                    verbose: Optional[bool] = None, debug: Optional[bool] = None, *,
+                    replace: Any = RENAMED_ARG) -> pd.DataFrame:
     """Download an original source file into the raw data folder.
 
     Saves a file that a source publishes at a web address, unchanged, under
@@ -233,7 +235,7 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, repl
 
     A file that is already there with the same content is kept, and the
     download is added to its record. One with a different content stops the
-    call, unless ``replace=True``.
+    call, unless ``overwrite=True``. Only a producer may ask for that.
 
     In a producer session the file is saved in the deposit and copied to the
     Z: drive when it is available. Each place gets the file and then, at
@@ -266,10 +268,12 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, repl
         ``.xlsx``, the types that can be checked.
     vintage
         The edition, such as ``"2024"``.
-    replace
-        Replace a file whose content is different.
+    overwrite
+        Replace a file whose content is different. A reviewer session stops.
     verbose, debug
         ``None`` follows the session (:func:`dw_verbosity`).
+    replace
+        Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
     Returns
     -------
@@ -289,10 +293,11 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, repl
         that cannot be read.
     PermissionError
         An address that is not in ``dw_url_allowlist``, or a reviewer
-        session whose raw data folder is the deposit.
+        session that passes ``overwrite=True`` or whose raw data folder is
+        the deposit.
     FileExistsError
         The file is different from the one already there, without
-        ``replace=True``.
+        ``overwrite=True``.
     OSError
         The download failed, did not pass a check, or could not be written.
 
@@ -317,8 +322,9 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, repl
     >>> dw_download_raw(address, "census/2024/population.csv.gz", vintage="2024", verbose=False)["status"].tolist()
     ['same']
     """
+    args_renamed("dw_download_raw", {"replace": "overwrite"}, {"replace": replace})
     v, d = _state._vd(verbose, debug)
-    return _frame([_download(url, rel_path, vintage, replace, v, d)])
+    return _frame([_download(url, rel_path, vintage, overwrite, v, d)])
 
 
 def _frame(rows: List[Dict[str, Any]], key: bool = False) -> pd.DataFrame:
@@ -328,7 +334,7 @@ def _frame(rows: List[Dict[str, Any]], key: bool = False) -> pd.DataFrame:
     return out.astype({"bytes": "int64"})
 
 
-def _download(url: Any, rel_path: Any, vintage: Any, replace: Any, v: bool, d: bool) -> Dict[str, Any]:
+def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d: bool) -> Dict[str, Any]:
     """One download, as :func:`dw_download_raw` documents it; returns the row."""
     fn = "dw_download_raw"
     if not _one(url) or not re.match(r"^(https?|file)://", url):
@@ -344,10 +350,11 @@ def _download(url: Any, rel_path: Any, vintage: Any, replace: Any, v: bool, d: b
         raise ValueError(_envelope(fn, "`vintage` must be one string, or None.",
                                    "it names the edition in the file's record.",
                                    'pass the edition, such as vintage="2024", or leave it out.'))
-    if not isinstance(replace, bool):
-        raise ValueError(_envelope(fn, "`replace` must be True or False.",
+    if not isinstance(overwrite, bool):
+        raise ValueError(_envelope(fn, "`overwrite` must be True or False.",
                                    "it says whether a file with a different content may be replaced.",
-                                   "pass replace=True only after finding out what changed."))
+                                   "pass overwrite=True only after finding out what changed."))
+    reviewer_no_overwrite(fn, "a downloaded file", overwrite)
     rel = rel_path.replace("\\", "/")
     if re.match(r"^([A-Za-z]:|/|~)", rel) or ".." in rel.split("/"):
         raise ValueError(_envelope(fn, f"The place must be inside the raw data folder: {rel_path}",
@@ -416,13 +423,14 @@ def _download(url: Any, rel_path: Any, vintage: Any, replace: Any, v: bool, d: b
         was = {k: (_sha256_file(p).lower() if os.path.exists(p) else None) for k, p in places.items()}
         same = {k: w == sha for k, w in was.items()}
         different = [k for k, w in was.items() if w is not None and w != sha]
-        if different and not replace:
+        if different and not overwrite:
             raise FileExistsError(_envelope(
                 fn, f"{name} is different from the file already in {' and '.join(different)}. Nothing was saved.\n  "
                 + "\n  ".join(places[k] for k in different),
                 "a file that is there is never replaced unless asked: the source may have corrected it, "
                 "or the file there may be another one.",
-                "find out what changed; then call again with replace=True."))
+                "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
+                if mode == "reviewer" else "find out what changed; then call again with overwrite=True."))
         first = "the raw data folder"
         status = "replaced" if different else ("new" if was[first] is None else "same")
 
@@ -587,8 +595,9 @@ def _mirror(records_dir: str, folder: str, v: bool) -> None:
 
 
 def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sector: str,
-                      vintage: Optional[str] = None, replace: Iterable[str] = (),
-                      verbose: Optional[bool] = None, debug: Optional[bool] = None) -> pd.DataFrame:
+                      vintage: Optional[str] = None, overwrite: Iterable[str] = (),
+                      verbose: Optional[bool] = None, debug: Optional[bool] = None, *,
+                      replace: Any = RENAMED_ARG) -> pd.DataFrame:
     """Download a list of source files, and keep a manifest of the download.
 
     Calls :func:`dw_download_raw` for each file of a list, such as the files
@@ -620,11 +629,13 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
         the records.
     vintage
         The edition, written to each file's record and to the manifest.
-    replace
+    overwrite
         The ``key`` of each file that may replace a file with a different
-        content. None by default.
+        content. None by default; a reviewer session stops.
     verbose, debug
         ``None`` follows the session (:func:`dw_verbosity`).
+    replace
+        Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
     Returns
     -------
@@ -636,7 +647,9 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
     Raises
     ------
     ValueError
-        A list, sector, vintage or ``replace`` that cannot be used.
+        A list, sector, vintage or ``overwrite`` that cannot be used.
+    PermissionError
+        A reviewer session that passes ``overwrite``.
     RuntimeError
         One or more files failed; the message lists each error, and the
         manifest when one was written.
@@ -662,6 +675,7 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
     [['pop', 'new'], ['births', 'new']]
     """
     fn = "dw_download_files"
+    args_renamed(fn, {"replace": "overwrite"}, {"replace": replace})
     v, d = _state._vd(verbose, debug)
     cols = ["key", "url", "rel_path"]
     if not isinstance(files, pd.DataFrame):
@@ -686,11 +700,12 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
     if vintage is not None and not _one(vintage):
         raise ValueError(_envelope(fn, "`vintage` must be one string, or None.", "it names the edition in the records.",
                                    'pass the edition, such as vintage="2024", or leave it out.'))
-    replace = [replace] if isinstance(replace, str) else list(replace)
+    overwrite = [overwrite] if isinstance(overwrite, str) else list(overwrite)
+    reviewer_no_overwrite(fn, "a downloaded file", overwrite)
     keys = [x["key"] for x in rows]
-    unknown = [k for k in replace if k not in keys]
+    unknown = [k for k in overwrite if k not in keys]
     if unknown:
-        raise ValueError(_envelope(fn, f"`replace` names a file that is not in the list: {', '.join(map(str, unknown))}",
+        raise ValueError(_envelope(fn, f"`overwrite` names a file that is not in the list: {', '.join(map(str, unknown))}",
                                    f"it takes the keys of the files that may replace a different file (the keys are: {', '.join(keys)}).",
                                    "name the files by their key."))
 
@@ -713,7 +728,7 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
     for x in rows:
         entry: Dict[str, Any] = {"key": x["key"], "file": x["rel_path"].replace("\\", "/"), "url": x["url"]}
         try:
-            row = _download(x["url"], x["rel_path"], vintage, x["key"] in replace, v, d)
+            row = _download(x["url"], x["rel_path"], vintage, x["key"] in overwrite, v, d)
         except Exception as exc:  # noqa: BLE001 - one file that fails does not stop the others
             failed.append(f"{x['key']}: {exc}")
             listed.append({**entry, "status": "failed", "error": str(exc)})

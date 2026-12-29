@@ -31,7 +31,7 @@ before = dw_collaboration(root=str(root))
 
 # 2. Two producers from now on
 dw_set_collaboration("multi-producer", root=str(root), members=["alice", "bob"])
-after = dw_collaboration(root=str(root), refresh=True)
+after = dw_collaboration(root=str(root), reload=True)
 
 # 3. A first write, then a change made by hand outside dw_save()
 out = str(root / "output" / "totals.csv")

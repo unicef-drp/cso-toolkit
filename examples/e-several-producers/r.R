@@ -21,7 +21,7 @@ before <- dw_collaboration(root = rootFolder)
 
 # 2. Two producers from now on
 dw_set_collaboration("multi-producer", root = rootFolder, members = c("alice", "bob"))
-after <- dw_collaboration(root = rootFolder, refresh = TRUE)
+after <- dw_collaboration(root = rootFolder, reload = TRUE)
 
 # 3. A first write, then a change made by hand outside dw_save()
 out <- file.path(rootFolder, "output", "totals.csv")

@@ -9,8 +9,7 @@ The contract this enforces is:
   :func:`cso_toolkit.dw_use` / :func:`cso_toolkit.dw_compare` /
   :func:`cso_toolkit.dw_merge` — never ``pd.read_csv``, ``df.to_excel``,
   ``pickle.dump``, etc.
-* External APIs must go through :func:`cso_toolkit.dw_api_fetch` /
-  :func:`cso_toolkit.dw_api_cached` — never ``requests.get``,
+* External APIs must go through :func:`cso_toolkit.dw_api_fetch` — never ``requests.get``,
   ``httpx.get``, ``sdmx.Client``, ``wbgapi.data.fetch``, etc.
 
 Per-line escape hatch: append ``# cso-allow: <rule-id>`` to the offending
@@ -144,43 +143,43 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
         id="api-requests", family="api",
         pattern=r"(?<![A-Za-z0-9_.])requests\.(?:get|post|put|patch|delete|request)\s*\(",
         message="Direct HTTP call via requests.",
-        suggest="dw_api_fetch(api='http' | 'json_get' | ..., cache_key=...)",
+        suggest="dw_api_fetch(api='http' | 'json_get' | ..., fetch_key=...)",
     ),
     _Rule(
         id="api-httpx", family="api",
         pattern=r"(?<![A-Za-z0-9_.])httpx\.(?:get|post|put|patch|delete|Client|AsyncClient)\s*\(",
         message="Direct HTTP call via httpx.",
-        suggest="dw_api_fetch(api='http' | 'json_get' | ..., cache_key=...)",
+        suggest="dw_api_fetch(api='http' | 'json_get' | ..., fetch_key=...)",
     ),
     _Rule(
         id="api-urllib", family="api",
         pattern=r"(?<![A-Za-z0-9_.])urllib\.request\.urlopen\s*\(",
         message="Direct HTTP call via urllib.",
-        suggest="dw_api_fetch(api='http', cache_key=...)",
+        suggest="dw_api_fetch(api='http', fetch_key=...)",
     ),
     _Rule(
         id="api-sdmx", family="api",
         pattern=r"(?<![A-Za-z0-9_.])sdmx\.Client\s*\(",
         message="Direct sdmx.Client call.",
-        suggest="dw_api_fetch(api='sdmx', providerId=..., flowRef=..., key=..., cache_key=...)",
+        suggest="dw_api_fetch(api='sdmx', providerId=..., flowRef=..., key=..., fetch_key=...)",
     ),
     _Rule(
         id="api-wbgapi", family="api",
         pattern=r"(?<![A-Za-z0-9_.])wbgapi\.(?:data|series|economy)\.",
         message="Direct wbgapi call.",
-        suggest="dw_api_fetch(api='wb' | 'wb_indicators', indicator=..., cache_key=...)",
+        suggest="dw_api_fetch(api='wb' | 'wb_indicators', indicator=..., fetch_key=...)",
     ),
     _Rule(
         id="api-wbdata", family="api",
         pattern=r"(?<![A-Za-z0-9_.])wbdata\.(?:get_data|get_dataframe|get_series)\s*\(",
         message="Direct wbdata call.",
-        suggest="dw_api_fetch(api='wb', indicator=..., cache_key=...)",
+        suggest="dw_api_fetch(api='wb', indicator=..., fetch_key=...)",
     ),
     _Rule(
         id="api-urlretrieve", family="api",
         pattern=r"(?<![A-Za-z0-9_.])urllib\.request\.urlretrieve\s*\(",
         message="Direct file download bypasses the cache.",
-        suggest="dw_api_fetch(api='http', cache_key=...) and pass the cached bytes to your reader.",
+        suggest="dw_api_fetch(api='http', fetch_key=...) and pass the cached bytes to your reader.",
     ),
 )
 

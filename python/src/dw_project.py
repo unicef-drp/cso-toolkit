@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from . import _state
+from ._deprecation import RENAMED_ARG, args_renamed
 
 _log = logging.getLogger(__name__)
 
@@ -218,7 +219,7 @@ def _read_project(file: Union[str, Path]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def dw_collaboration(root: Optional[Union[str, Path]] = None,
-                     refresh: bool = False) -> str:
+                     reload: bool = False, *, refresh: Any = RENAMED_ARG) -> str:
     """Resolve the collaboration model of the current project.
 
     Returns ``"single-producer"`` or ``"multi-producer"``.  The model is a
@@ -240,10 +241,12 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
     Parameters
     ----------
     root
-        Folder to start the search from.  Passing it (or ``refresh=True``)
+        Folder to start the search from.  Passing it (or ``reload=True``)
         re-resolves and re-caches the model.
-    refresh
+    reload
         Ignore the cached value and read the file again.
+    refresh
+        Renamed ``reload`` in v0.21.0; using it raises an error.
 
     Returns
     -------
@@ -264,8 +267,9 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
     >>> dw_collaboration(root=tempfile.mkdtemp())
     'single-producer'
     """
+    args_renamed("dw_collaboration", {"refresh": "reload"}, {"refresh": refresh})
     cached = _state._get("dw_collaboration_model")
-    if root is None and not refresh and cached in _COLLAB_MODELS:
+    if root is None and not reload and cached in _COLLAB_MODELS:
         return cached
     start = root or _state._get("rootFolder") or os.getcwd()
     file = _find_project_file(start)
@@ -605,7 +609,7 @@ def dw_set_collaboration(
     >>> res = dw_set_collaboration("multi-producer", root=root, members=["alice", "bob"])
     >>> res["collaboration"], res["project_file_changed"]
     ('multi-producer', True)
-    >>> dw_collaboration(root=root, refresh=True)
+    >>> dw_collaboration(root=root, reload=True)
     'multi-producer'
     """
     if model not in _COLLAB_MODELS:

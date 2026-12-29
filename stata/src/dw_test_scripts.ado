@@ -8,7 +8,7 @@
 * (use, save, import/export delimited, import/export excel, yaml read, copy
 * from a URL, a file read from a URL, sdmxuse, wbopendata, a shell download)
 * and reports one row per violation. Scripts should call dw_use / dw_save
-* for file IO and dw_api_fetch / dw_api_cached for external data.
+* for file IO and dw_api_fetch for external data.
 *
 *   dw_test_scripts <path> [, pattern() norecursive ignorefiles() ignoredirs()
 *       customrules() erroronviolation clear]
@@ -49,7 +49,7 @@ program define   dw_test_scripts, rclass
     if `"`pattern'"' == "" local pattern "\.(do|ado)$"
     if `"`ignorefiles'"' == "" {
         local ignorefiles dw_use.ado dw_save.ado dw_stage.ado dw_fetch_inputs.ado ///
-            dw_check_deposit.ado dw_api_fetch.ado dw_api_cached.ado dw_load_config.ado ///
+            dw_check_deposit.ado dw_api_fetch.ado dw_load_config.ado ///
             dw_test_scripts.ado dw_generate_markdown_report.ado dw_profile_create.ado ///
             dw_profile_review.ado _dw_url_freeze.ado _dw_csv_write.ado _cso_vendor.ado
     }
@@ -204,19 +204,19 @@ string matrix _dwts_rules()
         "dw_load_config for user_config.yml (a profile may add // cso-allow: io-yaml).", "")
     R = R \ ("api-copy-url", "api", p + "copy\s+[" + char(96) + char(34) + "']*(?:https?|ftp)://",
         "copy from a URL bypasses the cache.",
-        "dw_api_fetch <api>, cachekey(...) url(...), or dw_use on an allowlisted URL (frozen once).", "1")
+        "dw_api_fetch <api>, fetchkey(...) url(...), or dw_use on an allowlisted URL (frozen once).", "1")
     R = R \ ("api-url-read", "api",
         p + "(?:use|import\s+\w+|insheet|infile|infix)\b.*[" + char(96) + char(34) + "'](?:https?|ftp)://",
         "File read from a URL bypasses the frozen copy.",
         "dw_use on an allowlisted URL (dw_default_unicef_allowlist), or dw_api_fetch.", "1")
     R = R \ ("api-sdmx", "api", "(?<![A-Za-z0-9_.])sdmxuse\b",
-        "Direct sdmxuse call.", "dw_api_fetch in R or Python (api sdmx), then dw_api_cached.", "")
+        "Direct sdmxuse call.", "dw_api_fetch in R or Python (api sdmx); the same call then reads the cache here.", "")
     R = R \ ("api-wbopendata", "api", "(?<![A-Za-z0-9_.])wbopendata\b",
-        "Direct wbopendata call.", "dw_api_fetch in R or Python (api wb), then dw_api_cached.", "")
+        "Direct wbopendata call.", "dw_api_fetch in R or Python (api wb); the same call then reads the cache here.", "")
     R = R \ ("api-download", "api",
         p + "(?:shell|winexec|!)\s*.*\b(?:curl|wget|Invoke-WebRequest|iwr)\b",
         "A shell download bypasses the cache.",
-        "dw_api_fetch csv, cachekey(...) url(...), and read the cached file.", "")
+        "dw_api_fetch csv, fetchkey(...) url(...), and read the cached file.", "")
     return(R)
 }
 

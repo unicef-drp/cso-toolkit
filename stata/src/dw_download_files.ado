@@ -1,4 +1,4 @@
-*! version 1.0 28DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_download_files -- download a list of source files, and keep a manifest.
@@ -10,7 +10,7 @@
 * the end.
 *
 *   dw_download_files [using list.csv] , sector(name) [vintage(string)
-*       replace(keys) frame(name)]
+*       overwrite(keys) frame(name)]
 *
 * The list has one row per file and the columns key (a short name,
 * different for each file), url and rel_path: a CSV file named with using,
@@ -25,13 +25,18 @@
 * copies the folder to the shared stores, where it is added and never
 * replaced; a reviewer's stays on the reviewer's computer.
 *
+* overwrite() names the files that may be replaced; only a producer may use
+* it. It was replace() before v0.21.0; that name stops.
+*
 * Needs Stata 17 or later, as dw_download_raw does.
 
 cap program drop dw_download_files
 program define   dw_download_files, rclass
     version 16
-    syntax [using/] , [ SECtor(string) VINtage(string) REPLACE(string) FRAME(name) ]
+    syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) REPLACE(string) ]
     local fn "dw_download_files"
+    if `"`replace'"' != "" _dw_args renamed `fn' replace() overwrite()
+    if `"`overwrite'"' != "" _dw_args producer `fn' "a downloaded file"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
     * The list, read without touching the data in memory.
@@ -96,9 +101,9 @@ program define   dw_download_files, rclass
     forvalues i = 1/`n' {
         local keys `"`keys' `key`i''"'
     }
-    local unknown : list replace - keys
+    local unknown : list overwrite - keys
     if `"`unknown'"' != "" {
-        noi di as error `"{phang}[cso_toolkit.`fn'] replace() names a file that is not in the list: `unknown'{p_end}"'
+        noi di as error `"{phang}[cso_toolkit.`fn'] overwrite() names a file that is not in the list: `unknown'{p_end}"'
         noi di as error `"{phang}  Why: it takes the keys of the files that may replace a different file (the keys are:`keys').{p_end}"'
         noi di as error "{phang}  Fix: name the files by their key.{p_end}"
         exit 198
@@ -121,8 +126,8 @@ program define   dw_download_files, rclass
 
     local n_failed 0
     forvalues i = 1/`n' {
-        local rep : list posof `"`key`i''"' in replace
-        local opt = cond(`rep', "replace", "")
+        local rep : list posof `"`key`i''"' in overwrite
+        local opt = cond(`rep', "overwrite", "")
         _dw_download `"`url`i''"' , to(`"`rel`i''"') vintage(`"`vintage'"') `opt'
         local file`i' = subinstr(`"`rel`i''"', "\", "/", .)
         if r(ok) {

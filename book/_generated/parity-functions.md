@@ -33,8 +33,7 @@
 | `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | `toolkit_version_stamp` |
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` |
 | `dw_map_drive` | `map_drive_dryrun` | `map_drive_dryrun` | `map_drive_dryrun` |
-| `dw_api_fetch` | `reviewer_refuses_api` | `reviewer_refuses_api` | `reviewer_refuses_api` |
-| `dw_api_cached` | `api_cached_read` | `api_cached_read` | `api_cached_read` |
+| `dw_api_fetch` | `api_cached_read`, `reviewer_refuses_api` | `api_cached_read`, `reviewer_refuses_api` | `api_cached_read`, `reviewer_refuses_api` |
 | `dw_api_inventory` | `api_inventory` | `api_inventory` | `api_inventory` |
 | `dw_require_no_api` | `reviewer_guard_refuses` | `reviewer_guard_refuses` | `reviewer_guard_refuses` |
 | `dw_publish` | `publish_dry_run` | `publish_dry_run` | `publish_dry_run` |
@@ -62,7 +61,7 @@
 | `dw_test_scripts` | `script_rules` | `script_rules` | `script_rules` |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 58 of 58; Python 51 of 51; Stata 55 of 55. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
+Functions with at least one case: R 57 of 57; Python 50 of 50; Stata 54 of 54. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 

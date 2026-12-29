@@ -45,7 +45,6 @@
       "title": "External-API contract",
       "rows": [
         "dw_api_fetch",
-        "dw_api_cached",
         "dw_api_inventory",
         "dw_require_no_api",
         "dw_publish"
@@ -208,9 +207,6 @@
     },
     "dw_api_fetch": {
       "stata": "Yes: reads any api's CSV cache; fetches `csv` and `github_raw` itself (the other sources route via R or Python)"
-    },
-    "dw_api_cached": {
-      "stata": "Yes: `dw_api_cached api key [, ext()]` reads the cache file into memory (no fetch)"
     },
     "dw_api_inventory": {
       "stata": "Yes: replaces the data in memory with one row per cache file"

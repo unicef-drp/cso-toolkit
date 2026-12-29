@@ -6,8 +6,8 @@
 | `aggregate_total` | values | dw_aggregate_data_v2 method = "total": additive counts by region and for the world, missing values dropped | checked | checked | checked |
 | `aggregate_v1` | values | dw_aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage | checked | checked | checked |
 | `aggregate_weighted_mean` | values | dw_aggregate_data_v2 weighted means by region and for the world | checked | checked | checked |
-| `api_cached_read` | json | dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | checked |
-| `api_inventory` | json | dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, cache_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_cached | checked | checked | checked |
+| `api_cached_read` | json | dw_api_fetch reads <teamsRawDataCanonical>/_apis/<api>/<fetch_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | checked |
+| `api_inventory` | json | dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, fetch_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_fetch | checked | checked | checked |
 | `canonical_paths` | json | dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not | checked | checked | checked |
 | `collab_out_of_band` | json | Multi-producer: dw_save stops on an out-of-band change; takeover overrides | checked | checked | checked |
 | `collab_project_file` | json | dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode | checked | checked | checked |
@@ -93,5 +93,5 @@ Gaps:
 - `log_records`, Stata: The run-record helpers are ported from DW-Production's R project profile first; Stata follows after Python. (#462)
 - `region_fetch_commit_check`, Stata: Stata does not fetch the release file: it reads only a frozen file, which R or Python fetch, check against its commit and deposit with its provenance record. (#528)
 - `regions_not_a_frame`, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)
-- `removed_names_scan`, Stata: The scan reads R and Python code: the removed names were R and Python functions, and Stata never had them. (#363)
+- `removed_names_scan`, Stata: The scan reads R and Python code. The one command removed from Stata, dw_api_cached, stays as a stub that stops and names dw_api_fetch. (#363)
 - `run_plan_levels`, Python: dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot. (#462)
