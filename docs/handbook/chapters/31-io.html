@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -548,36 +548,42 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>read only</td>
 </tr>
 <tr class="even">
+<td><code>.xlsm</code></td>
+<td>read only (<code>readxl</code>)</td>
+<td>read only (<code>openpyxl</code>)</td>
+<td>read only</td>
+</tr>
+<tr class="odd">
 <td><code>.dta</code></td>
 <td><code>haven::write_dta</code> / <code>read_dta</code></td>
 <td><code>to_stata</code> / <code>read_stata</code></td>
 <td>read and write</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>.rds</code> (R) / <code>.pkl</code>, <code>.pickle</code> (Python)</td>
 <td><code>saveRDS</code> / <code>readRDS</code></td>
 <td><code>pickle.dump</code> / <code>load</code></td>
 <td>—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>.RData</code> / <code>.rda</code></td>
 <td><code>save()</code> / <code>load()</code></td>
 <td>—</td>
 <td>—</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>.parquet</code></td>
 <td><code>arrow::write_parquet</code> / <code>read_parquet</code></td>
 <td><code>to_parquet</code> / <code>read_parquet</code></td>
 <td>—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>.json</code></td>
 <td><code>jsonlite</code></td>
 <td><code>json</code> / <code>to_json</code></td>
 <td>—</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>.yml</code> / <code>.yaml</code></td>
 <td><code>yaml</code></td>
 <td><code>PyYAML</code></td>
@@ -585,14 +591,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>R’s <code>.rds</code> and Python’s <code>.pkl</code> play the same role, a fast native object dump. An <code>.xlsx</code> write takes a data frame, a named list or dict of data frames (one sheet each) or a pre-built workbook; in R, <code>dw_use(..., sheet = NULL)</code> reads every sheet into a named list.</p>
+<p>R’s <code>.rds</code> and Python’s <code>.pkl</code> play the same role, a fast native object dump. An <code>.xlsx</code> write takes a data frame, a named list or dict of data frames (one sheet each) or a pre-built workbook; in R, <code>dw_use(..., sheet = NULL)</code> reads every sheet into a named list. An <code>.xlsm</code>, a workbook with macros, is read like an <code>.xlsx</code> and its macros are ignored. It is not written, because the writer would drop the macros: save as <code>.xlsx</code>.</p>
 <div class="callout callout-style-simple callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Stata reads and writes <code>.dta</code>, <code>.csv</code> and <code>.tsv</code>, and reads <code>.xlsx</code>
+<span class="screen-reader-only">Warning</span>Stata reads and writes <code>.dta</code>, <code>.csv</code> and <code>.tsv</code>, and reads <code>.xlsx</code> and <code>.xlsm</code>
 </div>
 </div>
 <div class="callout-body-container callout-body">
@@ -760,7 +766,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Stata.</strong> The same default, with the options <code>overwrite</code> and <code>nooverwrite</code> (since v0.16.0; before, Stata always replaced the file). A refusal is error 602. Stata writes no mirrors, so it checks only the primary.</li>
 </ul>
 <p>When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises <code>FileExistsError</code>). Pass <code>overwrite = TRUE</code> to replace.</p>
-<p>R adds one more stage. Overwriting an <em>existing producer deposit</em> counts as destructive even with <code>overwrite = TRUE</code>: interactively <code>dw_save</code> asks <code>[y/N]</code>; non-interactively it stops unless you also pass <code>force = TRUE</code> for a deliberate automated re-deposit.</p>
+<p>In producer mode there is one more step, the same in the three languages. Replacing an <em>existing deposit</em> needs a yes even with <code>overwrite = TRUE</code>: in an interactive session <code>dw_save</code> asks <code>Overwrite? [y/N]</code>, and in a script it stops unless you also pass <code>force = TRUE</code> (Stata: the option <code>force</code>), which says that the script re-deposits on purpose. <code>force</code> without <code>overwrite</code> replaces nothing, and a reviewer’s sandbox file is replaced without either. Before v0.21.0 only R asked; Python and Stata replaced a deposit on <code>overwrite</code> alone. Parity case <code>save_replace_producer</code> checks the rule.</p>
 </section>
 <section id="other-writing-behaviours" class="level3" data-number="5.3.6">
 <h3 data-number="5.3.6" class="anchored" data-anchor-id="other-writing-behaviours"><span class="header-section-number">5.3.6</span> Other writing behaviours</h3>
@@ -795,8 +801,48 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>In Stata a file name without an extension is read as <code>.dta</code>, and <code>path()</code> may be left out when <code>filename()</code> is a full path. Stata reads a <code>.csv</code> with every column as text and then converts each column that is wholly numeric, one column at a time, so one stray value leaves only its own column as a string.</p>
-<p>A blank cell in a text column of a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file reads as missing in all three languages: <code>NA</code> in R, <code>NaN</code> in Python, and <code>""</code>, the missing string, in Stata. So do an empty quoted field (<code>""</code>) and a cell that is exactly <code>NA</code>. In R, passing <code>na.strings</code> hands the choice back to <code>fread</code>; <code>na.strings = NULL</code> keeps blanks as <code>""</code>. Parity case <code>use_blank_text_cell</code> checks that the three agree on all three: the blank, the empty quoted field and the <code>NA</code> cell. In Python the <code>NA</code> cell is pandas’ default, and pandas also reads about a dozen other spellings as missing by default, such as <code>nan</code>, <code>None</code>, <code>NULL</code> and <code>N/A</code>; R and Stata read those as text.</p>
-<p>A cell of whitespace only reads as missing too, in every column, quoted or not: spaces, a tab, a no-break space or any other Unicode space (<a href="https://github.com/unicef-drp/cso-toolkit/issues/320">#320</a>). Whitespace means the characters of Unicode’s White_Space property, written out in each language’s code so that the three agree: tab to carriage return, space, next line, no-break space, ogham space mark, en quad to hair space, the line and paragraph separators, narrow no-break space, medium mathematical space and ideographic space. A zero-width space is not one. A number column with such a cell stays a number column: R and Python read the column again without those cells, by the reader’s own typing rules, and Stata clears them before it converts the column. Before v0.20.0, R kept every whitespace cell but unquoted spaces, Python kept them all and read a number column holding one as text, and Stata kept them in text columns. In Python, passing <code>na_values</code>, <code>keep_default_na</code>, <code>na_filter</code>, <code>dtype</code> or <code>converters</code> keeps the whitespace cells as pandas reads them, as <code>na.strings</code> does in R. Stata reads a CSV or TSV as UTF-8, as R and Python do; before v0.20.0 <code>import delimited</code> guessed the encoding, and in some sessions read a no-break space as two Latin-1 characters. Parity case <code>use_whitespace_cell</code> checks the rule.</p>
+<p><strong>Which cells are missing.</strong> The rule is the same in R, Python and Stata, in text files (<code>.csv</code>, <code>.tsv</code>, <code>.txt</code>) and in Excel files (<code>.xlsx</code>, <code>.xlsm</code>). Four kinds of cell are missing, and nothing else is:</p>
+<ul>
+<li>a blank cell;</li>
+<li>an empty quoted field (<code>""</code>) in a text file;</li>
+<li>a cell of whitespace only;</li>
+<li>a cell that is exactly <code>NA</code>.</li>
+</ul>
+<p>They read as <code>NA</code> in R, <code>NaN</code> in Python and, in a text column, <code>""</code> in Stata. Any other spelling, such as <code>None</code>, <code>NULL</code>, <code>nan</code> or <code>N/A</code>, is text, so a column of numbers with such a cell is a column of text (<a href="https://github.com/unicef-drp/cso-toolkit/issues/605">#605</a>). Before v0.21.0 Python read about a dozen such spellings as missing, and R and Stata read <code>NA</code> in an Excel file as text. A column of numbers or dates with a missing cell stays one of numbers or dates.</p>
+<p>A real value <code>NA</code>, such as Namibia’s two-letter country code, is therefore missing too. To choose the missing cells yourself, pass the reader’s own argument:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Language</th>
+<th>Text file</th>
+<th>Excel file</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>R</td>
+<td><code>na.strings</code>; <code>na.strings = NULL</code> keeps blanks as <code>""</code> and <code>NA</code> as text</td>
+<td><code>na</code>; <code>na = ""</code> keeps <code>NA</code> as text</td>
+</tr>
+<tr class="even">
+<td>Python</td>
+<td><code>na_values</code>, <code>keep_default_na</code> or <code>na_filter</code>; <code>keep_default_na=True</code> is pandas’ own list</td>
+<td>the same</td>
+</tr>
+<tr class="odd">
+<td>Stata</td>
+<td>no option</td>
+<td>no option</td>
+</tr>
+</tbody>
+</table>
+<p>In R two spellings differ, because <code>fread</code> settles them itself. In a column of numbers, <code>NaN</code> and Excel’s error values such as <code>#N/A</code> read as a missing number, where Python and Stata read the column as text. And a quoted <code>"NA"</code> in a text file stays text in R. Parity cases <code>use_blank_text_cell</code>, <code>use_na_spellings</code> and <code>use_excel_missing</code> check the rule.</p>
+<p>A cell of whitespace only means, quoted or not and in every column: spaces, a tab, a no-break space or any other Unicode space (<a href="https://github.com/unicef-drp/cso-toolkit/issues/320">#320</a>). Whitespace means the characters of Unicode’s White_Space property, written out in each language’s code so that the three agree: tab to carriage return, space, next line, no-break space, ogham space mark, en quad to hair space, the line and paragraph separators, narrow no-break space, medium mathematical space and ideographic space. A zero-width space is not one. A number column with such a cell stays a number column: R and Python read the column again without those cells, by the reader’s own typing rules, and Stata clears them before it converts the column. Before v0.20.0, R kept every whitespace cell but unquoted spaces, Python kept them all and read a number column holding one as text, and Stata kept them in text columns. In Python, passing <code>dtype</code> or <code>converters</code> also keeps the whitespace cells as pandas reads them. Stata reads a CSV or TSV as UTF-8, as R and Python do; before v0.20.0 <code>import delimited</code> guessed the encoding, and in some sessions read a no-break space as two Latin-1 characters. Parity case <code>use_whitespace_cell</code> checks the rule.</p>
 <section id="mode-aware-read-routing" class="level3" data-number="5.4.1">
 <h3 data-number="5.4.1" class="anchored" data-anchor-id="mode-aware-read-routing"><span class="header-section-number">5.4.1</span> Mode-aware read routing</h3>
 <p>Reads branch on the mode too, in the opposite direction: the goal is provenance, not protection.</p>
@@ -872,14 +918,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>cols()</code> ignored</td>
 </tr>
 <tr class="odd">
-<td><code>.xlsx</code></td>
+<td><code>.xlsx</code>, <code>.xlsm</code></td>
 <td>keeps the columns present</td>
 <td>keeps the columns present</td>
 <td><code>cols()</code> ignored</td>
 </tr>
 </tbody>
 </table>
-<p>R adds <code>cols_lenient = TRUE</code>, which means “select if present”. It reads only the file’s schema (parquet metadata, or a header-only read of <code>.dta</code>, <code>.csv</code> or <code>.xlsx</code>), keeps the requested columns that exist, and reads all columns with a warning if none do. This gives sector scripts the intent of <code>dplyr::any_of()</code> inside <code>dw_use</code>, where calling <code>any_of()</code> directly fails under tidyselect 1.2.0 and later.</p>
+<p>R adds <code>cols_lenient = TRUE</code>, which means “select if present”. It reads only the file’s schema (parquet metadata, or a header-only read of <code>.dta</code>, <code>.csv</code>, <code>.xlsx</code> or <code>.xlsm</code>), keeps the requested columns that exist, and reads all columns with a warning if none do. This gives sector scripts the intent of <code>dplyr::any_of()</code> inside <code>dw_use</code>, where calling <code>any_of()</code> directly fails under tidyselect 1.2.0 and later.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-6-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-1" role="tab" aria-controls="tabset-6-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-6-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-2" role="tab" aria-controls="tabset-6-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-6-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-3" role="tab" aria-controls="tabset-6-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
@@ -1171,7 +1217,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The languages differ in four ways:</p>
 <ul>
 <li><strong>Arguments.</strong> R and Python take <code>value_cols</code> and <code>numeric_value_cols</code>; Stata takes <code>valuevars()</code> and decides numeric or string comparison from each variable’s storage type.</li>
-<li><strong>Tolerance.</strong> The default is <code>1e-5</code> in R and Python and <code>1e-8</code> in Stata, so set <code>tol</code> explicitly when it matters. R and Python apply it only to the columns named in <code>numeric_value_cols</code> (the others are compared as strings), Stata to every numeric variable.</li>
+<li><strong>Tolerance.</strong> The default is <code>1e-5</code> in the three languages (Stata’s was <code>1e-8</code> before v0.21.0; parity case <code>compare_default_tolerance</code>). R and Python apply it only to the columns named in <code>numeric_value_cols</code> (the others are compared as strings), Stata to every numeric variable.</li>
 <li><strong>Key columns.</strong> R and Python trim and fold the <code>by</code> columns as they do the value columns, so <code>" AGO"</code> and <code>"AGO"</code>, or <code>"NA"</code> and <code>""</code>, are one key. Stata merges on the <code>idvars()</code> values as stored, so the same pair is one added and one removed row. The uniqueness check follows the same rule: in R and Python, <code>" AGO"</code> and <code>"AGO"</code> in one file are a repeated key. Stata checks the stored values with <code>dw_isid</code>. All three accept one row with a missing key on each side and match the two; two rows with the same missing key are duplicates.</li>
 <li><strong>Output.</strong> R and Python return the added, removed and changed rows as data frames. Stata returns no rows: it prints a console summary and returns the counts in <code>r()</code>. Its <code>r(n_changed_rows)</code> is R’s and Python’s changed-row count; <code>r(n_changed)</code> counts the changed cells. The detailed report (below) is the same file in the three languages.</li>
 </ul>
@@ -1285,6 +1331,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
 <p><code>dw_merge</code> is a left join that <em>checks its cardinality</em>. You declare <code>how</code> as <code>m:1</code> (the default), <code>1:1</code>, <code>1:m</code> or <code>m:m</code>, and the helper warns when the duplication of the keys on either side differs from what you declared, in either direction. That catches the silent fan-out that turns a clean join into a row explosion. <code>using</code> can be a data frame or a path, which is read with <code>dw_use</code>.</p>
+<p>A column that is in both inputs and is not a key comes back twice, as <code>&lt;name&gt;_x</code> (from the left data) and <code>&lt;name&gt;_y</code> (from <code>using</code>), in the three languages. R and Python take other suffixes (<code>suffix = c("_l", "_r")</code>, <code>suffixes=("_l", "_r")</code>). Stata stops when one of the two names is taken or is longer than 32 characters. Before v0.21.0 R’s suffixes were <code>.x</code> and <code>.y</code>, and Stata kept only the value in memory. Parity case <code>merge_shared_column</code> checks the rule.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-14-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-14-1" role="tab" aria-controls="tabset-14-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-14-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-14-2" role="tab" aria-controls="tabset-14-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">

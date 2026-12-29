@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -545,7 +545,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>written_at</code></td>
 <td>string</td>
-<td>Write timestamp: ISO-8601 UTC, <code>YYYY-MM-DDTHH:MM:SS+0000</code>. Stata reads the UTC offset from the operating system through <code>shell</code> (#334); when <code>shell</code> cannot run, it writes its local <code>c(current_date) c(current_time)</code>, e.g.&nbsp;<code>28 Jun 2026 14:03:51</code>, which the concurrent-write guard cannot compare.</td>
+<td>Write timestamp: ISO-8601 UTC, <code>YYYY-MM-DDTHH:MM:SSZ</code>, as every time in a record since v0.21.0; older records end in <code>+0000</code>, and both are read. Stata reads the UTC offset from the operating system through <code>shell</code> (#334); when <code>shell</code> cannot run, it writes its local <code>c(current_date) c(current_time)</code>, e.g.&nbsp;<code>28 Jun 2026 14:03:51</code>, which the concurrent-write guard cannot compare.</td>
 <td>R / Py / Stata</td>
 </tr>
 <tr class="even">
@@ -745,7 +745,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"path"</span><span class="fu">:</span> <span class="st">"C:/Users/.../teamsWrkData/ed/dw_ed_edu.csv"</span><span class="fu">,</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"format"</span><span class="fu">:</span> <span class="st">"csv"</span><span class="fu">,</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_at"</span><span class="fu">:</span> <span class="st">"2026-06-28T14:03:51+0000"</span><span class="fu">,</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_at"</span><span class="fu">:</span> <span class="st">"2026-06-28T14:03:51Z"</span><span class="fu">,</span></span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"user"</span><span class="fu">:</span> <span class="st">"jdoe"</span><span class="fu">,</span></span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"dw_mode"</span><span class="fu">:</span> <span class="st">"producer"</span><span class="fu">,</span></span>
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_with"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"language"</span><span class="fu">:</span> <span class="st">"R"</span><span class="fu">,</span> <span class="dt">"version"</span><span class="fu">:</span> <span class="st">"4.6.1"</span><span class="fu">,</span> <span class="dt">"toolkit"</span><span class="fu">:</span> <span class="st">"0.21.0"</span><span class="fu">},</span></span>
@@ -838,7 +838,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>dw_set_collaboration()</code> adds one object to every sidecar that existed when the project switched, as its last key:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="st">"baseline"</span><span class="er">:</span> <span class="fu">{</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"collaboration"</span><span class="fu">:</span> <span class="st">"multi-producer"</span><span class="fu">,</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"at"</span><span class="fu">:</span> <span class="st">"2026-11-20T10:02:17+0000"</span><span class="fu">,</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"at"</span><span class="fu">:</span> <span class="st">"2026-11-20T10:02:17Z"</span><span class="fu">,</span></span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"by"</span><span class="fu">:</span> <span class="st">"jdoe"</span></span>
 <span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <table class="caption-top table">
@@ -881,7 +881,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"format"</span><span class="fu">:</span> <span class="st">"dw_save.provenance/1"</span><span class="fu">,</span></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"path"</span><span class="fu">:</span> <span class="st">"C:</span><span class="ch">\\</span><span class="st">Users</span><span class="ch">\\</span><span class="st">...</span><span class="ch">\\</span><span class="st">teamsWrkData</span><span class="ch">\\</span><span class="st">ed</span><span class="ch">\\</span><span class="st">dw_ed_edu.dta"</span><span class="fu">,</span></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_at"</span><span class="fu">:</span> <span class="st">"2026-06-28T14:03:51+0000"</span><span class="fu">,</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_at"</span><span class="fu">:</span> <span class="st">"2026-06-28T14:03:51Z"</span><span class="fu">,</span></span>
 <span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"user"</span><span class="fu">:</span> <span class="st">"jdoe"</span><span class="fu">,</span></span>
 <span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"dw_mode"</span><span class="fu">:</span> <span class="st">"producer"</span><span class="fu">,</span></span>
 <span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_with"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"language"</span><span class="fu">:</span> <span class="st">"Stata"</span><span class="fu">,</span> <span class="dt">"version"</span><span class="fu">:</span> <span class="st">"17"</span><span class="fu">,</span> <span class="dt">"toolkit"</span><span class="fu">:</span> <span class="st">"0.21.0"</span><span class="fu">},</span></span>
@@ -913,7 +913,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <p>The other differences are smaller but worth cataloguing:</p>
 <ul>
-<li><strong><code>written_at</code> format.</strong> R/Python emit ISO-8601 UTC (<code>2026-06-28T14:03:51+0000</code>). Stata emits the same when <code>shell</code> can run (#334); when it cannot, its local human-readable clock (<code>28 Jun 2026 14:03:51</code>). A parser that wants a single timestamp type must normalise.</li>
+<li><strong><code>written_at</code> format.</strong> R/Python emit ISO-8601 UTC (<code>2026-06-28T14:03:51Z</code>). Stata emits the same when <code>shell</code> can run (#334); when it cannot, its local human-readable clock (<code>28 Jun 2026 14:03:51</code>). A parser that wants a single timestamp type must normalise.</li>
 <li><strong>The uniqueness columns.</strong> All three write <code>isid</code>, an array of column names. Stata also writes <code>idvars</code>, the <code>idvars()</code> string as passed (it wrote only <code>idvars</code> before step 4, decision 8).</li>
 <li><strong><code>format</code> field meaning.</strong> In R/Python <code>format</code> is the file’s dispatch format (<code>"csv"</code>, <code>"parquet"</code>, …). In Stata <code>format</code> is a literal schema-version tag, <code>"dw_save.provenance/1"</code>. The same key carries different semantics — do not assume <code>format</code> tells you the file type across all three languages.</li>
 <li><strong><code>schema.columns</code>.</strong> Present in R/Python, absent in Stata (which records only <code>rows</code> and <code>cols</code>).</li>

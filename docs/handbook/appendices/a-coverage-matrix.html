@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -578,7 +578,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_use</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes; reads <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code> and <code>.xlsx</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)</td>
+<td>Yes; reads <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code>, <code>.xlsx</code> and <code>.xlsm</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_compare</code></td>
@@ -776,7 +776,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>A few caveats sit behind the “Yes” cells:</p>
 <ul>
-<li><strong><code>dw_merge</code> treats a shared column differently in each language.</strong> A column in both inputs that is not a key keeps the value in memory in Stata (<code>joinby</code>’s rule); R adds <code>.x</code>/<code>.y</code> suffixes and Python <code>_x</code>/<code>_y</code>.</li>
 <li><strong><code>dw_mkdir</code> creates only the folders under an existing parent</strong>, in each language. Stata’s built-in <code>mkdir</code> cannot nest; R’s <code>dir.create(recursive = TRUE)</code> and Python’s <code>os.makedirs</code> would also create a mistyped parent without a word.</li>
 <li><strong>Stata’s <code>dw_use</code> has no <code>stage</code> option.</strong> A Stata reviewer calls <code>dw_stage</code> and reads the path it returns; R and Python can also stage through <code>dw_use(stage = TRUE)</code> or the <code>dw_autostage</code> session key. The <code>.staged.json</code> sidecar is the same in each language; the parity cases <code>stage_lifecycle</code> and <code>stage_canonical_target</code> check that the three agree.</li>
 <li><strong>Sidecars compare across languages.</strong> Stata sidecars carry <code>sha256</code> when <code>shell</code> can run (#334), and Stata’s <code>dw_save</code> records the input files with <code>inputs()</code>, so <code>dw_provenance_diff</code> in one language can compare outputs written in another. The parity case <code>provenance_diff_status</code> checks the three agree on all five statuses.</li>
@@ -1167,48 +1166,55 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Read only (<code>dw_use</code>)</td>
 </tr>
 <tr class="odd">
+<td>Excel with macros</td>
+<td><code>.xlsm</code></td>
+<td>Read only</td>
+<td>Read only (needs <code>openpyxl</code>)</td>
+<td>Read only (<code>dw_use</code>)</td>
+</tr>
+<tr class="even">
 <td>Stata</td>
 <td><code>.dta</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes (native)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Parquet</td>
 <td><code>.parquet</code></td>
 <td>Yes</td>
 <td>Yes (needs <code>pyarrow</code>)</td>
 <td>Route via R/Python</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>JSON</td>
 <td><code>.json</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>n/a</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>YAML</td>
 <td><code>.yaml</code>, <code>.yml</code></td>
 <td>Yes</td>
 <td>Yes (needs <code>PyYAML</code>)</td>
 <td>Read-only config via <code>dw_load_config</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>R serialized</td>
 <td><code>.rds</code></td>
 <td>Yes</td>
 <td>n/a</td>
 <td>n/a</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>R image</td>
 <td><code>.RData</code>, <code>.rda</code></td>
 <td>Yes (sidecar skipped)</td>
 <td>n/a</td>
 <td>n/a</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Python pickle</td>
 <td><code>.pkl</code>, <code>.pickle</code></td>
 <td>n/a</td>
