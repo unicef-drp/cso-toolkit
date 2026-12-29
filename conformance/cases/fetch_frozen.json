@@ -20,7 +20,7 @@
     "no_arguments": "FETCH_REQUEST_NOT_COMPARED",
     "line_endings": "silent",
     "edited": "FETCH_COPY_CHANGED",
-    "no_flag": "refused",
+    "no_flag": "NETWORK_NOT_ALLOWED",
     "unknown_mode": "refused",
     "record_keys": [
       "api",

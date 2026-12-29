@@ -34,6 +34,21 @@ program define _cert_json
     file close `fh'
 end
 
+* Is the text in the log? The log's line wraps and runs of spaces are read as
+* one space: where a message wraps depends on the length of what is before it.
+mata:
+void _cert_find(string scalar lf, string scalar find)
+{
+    string colvector L
+    string scalar all
+    L = cat(st_local(lf))
+    L = regexr(L, "^> ", " ")
+    all = stritrim(invtokens(strtrim(L)'))
+    if (strpos(all, "[cso_toolkit.")) st_local("env", "1")
+    if (st_local(find) != "" & strpos(all, stritrim(strtrim(st_local(find))))) st_local("found", "1")
+}
+end
+
 * Run a command under capture; return its rc and whether its output
 * carried the [cso_toolkit.<fn>] envelope (Stata cannot catch the text
 * of an error, so the command runs inside a log that is then searched).
@@ -47,15 +62,7 @@ program define _cert_try, rclass
     quietly log close _certtry
     local env 0
     local found 0
-    tempname fh
-    file open `fh' using "`lf'", read text
-    file read `fh' line
-    while r(eof) == 0 {
-        if strpos(`"`macval(line)'"', "[cso_toolkit.") local env 1
-        if `"`find'"' != "" & strpos(`"`macval(line)'"', `"`find'"') local found 1
-        file read `fh' line
-    }
-    file close `fh'
+    mata: _cert_find("lf", "find")
     return scalar rc = `rc'
     return scalar envelope = `env'
     return scalar found = `found'
