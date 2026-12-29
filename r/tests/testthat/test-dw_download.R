@@ -166,12 +166,42 @@ test_that("a gzip file that was cut short is refused, wherever the cut is", {
 		expect_error(dw_download_raw(URL, REL), "cannot be read to its end")
 	}
 	expect_length(list.files(s$top, recursive = TRUE), 0L)
-	# A gzip file of two members: its last bytes give the size of the last
-	# member only, so it is refused too (the same rule in Python and Stata)
-	local_fetch(function(url, path) { writeBin(c(bytes, bytes), path); list(bytes = NA_real_) })
-	expect_error(dw_download_raw(URL, REL), "cannot be read to its end")
 	local_fetch(function(url, path) { writeBin(bytes, path); list(bytes = NA_real_) })
 	expect_identical(dw_download_raw(URL, REL)$status, "new")
+})
+
+test_that("a gzip file of several members is saved, and refused when it is cut short", {
+	s <- local_download_session("producer")
+	member <- function(lines) {
+		f <- tempfile(fileext = ".gz")
+		con <- gzfile(f, "wb"); if (length(lines)) writeLines(lines, con); close(con)
+		readBin(f, "raw", file.size(f))
+	}
+	first <- member(as.character(stats::runif(5000)))
+	second <- member(as.character(stats::runif(2000)))
+	whole <- c(first, second, first)
+	# Cut in the last member, in the bytes that close it, and one byte into
+	# the member before it
+	for (cut in c(1L, 5L, 9L, length(first) %/% 2L, length(first) + 1L)) {
+		local_fetch(function(url, path) { writeBin(whole[seq_len(length(whole) - cut)], path); list(bytes = NA_real_) })
+		expect_error(dw_download_raw(URL, REL), "cannot be read to its end")
+	}
+	# One bit of the last member's checksum changed
+	damaged <- whole
+	damaged[length(damaged) - 6L] <- xor(damaged[length(damaged) - 6L], as.raw(1))
+	local_fetch(function(url, path) { writeBin(damaged, path); list(bytes = NA_real_) })
+	expect_error(dw_download_raw(URL, REL), "cannot be read to its end")
+	expect_length(list.files(s$top, recursive = TRUE), 0L)
+	# The whole file, and one that ends with an empty member
+	local_fetch(function(url, path) { writeBin(whole, path); list(bytes = NA_real_) })
+	got <- dw_download_raw(URL, REL)
+	expect_identical(got$status, "new")
+	expect_equal(got$bytes, length(whole))
+	con <- gzfile(file.path(s$raw, REL), "rb")
+	rows <- length(readLines(con)); close(con)
+	expect_identical(rows, 12000L)
+	local_fetch(function(url, path) { writeBin(c(whole, member(character(0))), path); list(bytes = NA_real_) })
+	expect_identical(dw_download_raw(URL, REL, replace = TRUE)$status, "replaced")
 })
 
 test_that("a local address (file://) is downloaded as a web address is, with its size and date", {

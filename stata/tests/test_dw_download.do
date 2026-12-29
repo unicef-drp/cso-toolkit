@@ -3,8 +3,8 @@
 * The parity case download_raw checks the statuses and the checksums across
 * languages; this suite checks the rest: what is saved and where by mode,
 * the record and its history, each check of a downloaded file (a gzip file
-* cut short or of two members, a page saved as .gz, a zip file, an Excel
-* file), each refusal and what it leaves behind, the copy to Z: that fails,
+* cut short, one of two members and the same cut short, a page saved as
+* .gz, a zip file, an Excel file), each refusal and what it leaves behind, the copy to Z: that fails,
 * and the list command: its manifest, the copies of the manifest, a file
 * that fails among files that do not, and the list it does not accept.
 *
@@ -58,28 +58,13 @@ program define _absent
     }
 end
 
-capture mata: mata drop _tdl_cat()
-mata:
-void _tdl_cat(string scalar a, string scalar b, string scalar out)
-{
-    // out = the bytes of a followed by the bytes of b.
-    real scalar fh
-    string scalar x, y
-    fh = fopen(a, "r"); x = fread(fh, 1000000); fclose(fh)
-    fh = fopen(b, "r"); y = fread(fh, 1000000); fclose(fh)
-    if (fileexists(out)) unlink(out)
-    fh = fopen(out, "w"); fwrite(fh, x); fwrite(fh, y); fclose(fh)
-}
-end
-
 * The site: the files a source publishes, as file:// addresses.
 local S "`d'/site"
 _dw_files mkdir "`S'"
-foreach f in population.csv.gz population_corrected.csv.gz cut_short.csv.gz codes.zip {
+foreach f in population.csv.gz population_corrected.csv.gz cut_short.csv.gz two_members.csv.gz two_members_cut_short.csv.gz codes.zip {
     _fixture "download/`f'"
     copy "`r(path)'" "`S'/`f'"
 }
-mata: _tdl_cat("`S'/population.csv.gz", "`S'/population.csv.gz", "`S'/two_members.csv.gz")
 _put "`S'/page.csv.gz" "<html><body>Sign in to continue</body></html>"
 _put "`S'/text.zip" "not a zip file"
 clear
@@ -219,13 +204,17 @@ _absent "`T'/raw/src/2024/cut_short.csv.gz"
 _absent "`Z'/raw/src/2024/cut_short.csv.gz"
 
 *------------------------------------------------------------------
-* ERR-03. a gzip file of two members is refused (459), as in R and Python
+* ERR-03. a gzip file of two members that was cut short is refused (459): no file, no record, no temporary file
+* REG-620
 *------------------------------------------------------------------
-_run "`lf'" dw_download_raw "`site'/two_members.csv.gz", to("src/2024/two_members.csv.gz")
+_run "`lf'" dw_download_raw "`site'/two_members_cut_short.csv.gz", to("src/2024/two_members_cut_short.csv.gz")
 assert r(rc) == 459
-_log_has "`lf'" "two_members.csv.gz: the gzip file"
+_log_has "`lf'" "two_members_cut_short.csv.gz: the gzip file cannot be read to its end"
 assert r(found) == "1"
-_absent "`T'/raw/src/2024/two_members.csv.gz"
+_log_has "`lf'" "Nothing was saved."
+assert r(found) == "1"
+_absent "`T'/raw/src/2024/two_members_cut_short.csv.gz"
+_absent "`Z'/raw/src/2024/two_members_cut_short.csv.gz"
 
 *------------------------------------------------------------------
 * ERR-04. a page saved under a .gz name is refused (459): it is not a gzip file
@@ -572,6 +561,18 @@ assert "`r(v1)'" == "reviewer" & "`r(t2)'" == "false" & "`r(t3)'" == "true"
 confirm file "`SB'/raw/census/2024/population.csv.gz"
 _dw_files dirs "`T'/records/census/runs"
 assert r(n) == `shared'
+
+*------------------------------------------------------------------
+* DET-10. a gzip file of two members is saved as published: it is read to its end as a file of one member is
+* REG-620
+*------------------------------------------------------------------
+quietly _dw_sha256 using "`S'/two_members.csv.gz"
+local sha_m = lower("`r(sha256)'")
+dw_download_raw "`site'/two_members.csv.gz", to("src/2024/two_members.csv.gz")
+assert "`r(status)'" == "new" & r(bytes) == 209 & "`r(sha256)'" == "`sha_m'"
+quietly _dw_sha256 using "`SB'/raw/src/2024/two_members.csv.gz"
+assert lower("`r(sha256)'") == "`sha_m'"
+confirm file "`SB'/raw/src/2024/two_members.csv.gz.provenance.json"
 
 foreach g of local GL {
     global `g' ""

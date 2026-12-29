@@ -34,8 +34,8 @@ never the network.{p_end}
 {pstd}
 The download goes to a temporary file first and is checked there: its size
 and checksum, when the server gives them, and its content. A gzip file must
-read to its end (a gzip file of more than one member does not pass), and a
-zip or Excel file must list its contents. A download that fails a check
+read to its end, whether it has one member or several, and a zip or Excel
+file must list its contents. A download that fails a check
 never reaches the folder.{p_end}
 
 {pstd}
