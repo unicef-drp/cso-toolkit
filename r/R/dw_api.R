@@ -763,6 +763,212 @@
 	x
 }
 
+# ============================================================================
+# Earlier copies: an overwrite keeps the copy it replaces (#601)
+# ============================================================================
+
+# The folder beside the frozen copies that holds the ones they replaced. The
+# toolkit never deletes from it.
+.DW_KEPT_DIR <- "_superseded"
+.DW_KEPT_RE <- "^(.+)__([0-9]{8}T[0-9]{6}Z)__([0-9a-f]{8})\\.([A-Za-z0-9]+)$"
+# The extensions a frozen copy can have, those of before v0.21.0 last.
+.DW_COPY_EXTS <- c("csv", "tsv", "json", "txt", "pkl", "rds")
+
+#' The record beside a file, or `NULL`
+#' @keywords internal
+#' @noRd
+.dw_read_record <- function(path) {
+	f <- paste0(path, ".provenance.json")
+	rec <- if (file.exists(f)) tryCatch(jsonlite::read_json(f), error = function(e) NULL)
+	if (is.list(rec) && length(rec)) rec else NULL
+}
+
+#' When the copy of a record was fetched
+#' @keywords internal
+#' @noRd
+.dw_record_time <- function(rec) {
+	at <- if (is.list(rec$metadata)) .dw_str1(rec$metadata$fetched_at) else NA_character_
+	if (is.na(at)) .dw_str1(rec$written_at) else at
+}
+
+#' The fetch time as `20261229T053100Z`
+#'
+#' From the record, and without one, from the time of the file.
+#' @keywords internal
+#' @noRd
+.dw_fetch_stamp <- function(rec, path) {
+	at <- .dw_record_time(rec)
+	digits <- if (is.na(at)) "" else gsub("[^0-9]", "", at)
+	if (nchar(digits) < 14L) digits <- format(file.mtime(path), "%Y%m%d%H%M%S", tz = "UTC")
+	paste0(substr(digits, 1L, 8L), "T", substr(digits, 9L, 14L), "Z")
+}
+
+#' Every place an overwrite writes to that has a copy now, the deposit's first
+#' @keywords internal
+#' @noRd
+.dw_fetch_places <- function(path, canonical) {
+	mirrors <- .dw_remote_mirrors(path)
+	places <- c(canonical, path, mirrors$teams, mirrors$z)
+	places <- unique(vapply(places[!is.na(places)], .normalize_for_comparison, "", USE.NAMES = FALSE))
+	places[file.exists(places)]
+}
+
+.dw_keep_failed <- function(path, why) {
+	stop(sprintf(
+		"[cso_toolkit.dw_api_fetch] The copy that overwrite would replace could not be kept: %s\n  Underlying error: %s\n  Why: an overwrite never drops the data a result was made from, so nothing was replaced.\n  Fix: check that you can write to the %s folder beside it, and run the call again.",
+		path, why, .DW_KEPT_DIR), call. = FALSE)
+}
+
+#' Make the folder of the kept copies, before the API is called
+#' @keywords internal
+#' @noRd
+.dw_keep_folder <- function(path) {
+	dir <- file.path(dirname(path), .DW_KEPT_DIR)
+	if (!dir.exists(dir) && !suppressWarnings(dir.create(dir))) .dw_keep_failed(path, paste("cannot create", dir))
+}
+
+.dw_copy_file <- function(from, to) file.copy(from, to, overwrite = TRUE, copy.date = TRUE)
+
+#' Copy a frozen copy and its record to `_superseded/`
+#'
+#' A copy, not a move: until the new file takes its place, the current one is
+#' where it was. The name carries the fetch time and the start of the SHA-256,
+#' so keeping the same copy twice changes nothing.
+#' @keywords internal
+#' @noRd
+.dw_keep_copy <- function(path, fetch_key) {
+	rec <- .dw_read_record(path)
+	sha <- tolower(.dw_sha256_file(path))
+	name <- sprintf("%s__%s__%s.%s", fetch_key, .dw_fetch_stamp(rec, path), substr(sha, 1L, 8L), tools::file_ext(path))
+	dest <- file.path(dirname(path), .DW_KEPT_DIR, name)
+	made <- !(file.exists(dest) && identical(tolower(.dw_sha256_file(dest)), sha))
+	for (end in c(".provenance.json", "")) {
+		from <- paste0(path, end)
+		to <- paste0(dest, end)
+		if (!file.exists(from) || (file.exists(to) && !made)) next
+		tmp <- paste0(to, ".tmp")
+		ok <- suppressWarnings(.dw_copy_file(from, tmp) && file.rename(tmp, to))
+		if (!isTRUE(ok)) .dw_keep_failed(path, paste("cannot write", to))
+	}
+	if (!identical(tolower(.dw_sha256_file(dest)), sha)) .dw_keep_failed(path, paste(dest, "is not the same as the original"))
+	list(path = path, kept = dest, made = made, sha256 = sha,
+	     user = .dw_str1(rec$user), fetched_at = .dw_record_time(rec))
+}
+
+#' Drop the second copy when the new answer has the same bytes
+#'
+#' Its record stays, so every fetch is on file.
+#' @keywords internal
+#' @noRd
+.dw_same_answer <- function(kept) {
+	for (k in kept) {
+		if (k$made && file.exists(k$path) && identical(tolower(.dw_sha256_file(k$path)), k$sha256)) unlink(k$kept)
+	}
+}
+
+#' The copies in one source's folder, current and earlier
+#'
+#' `path` is where the file is or, for a fetch that brought the same bytes as
+#' the next one, where it would be: only its record was kept, and `there` is
+#' `FALSE`.
+#' @return A list with one list per copy.
+#' @keywords internal
+#' @noRd
+.dw_fetch_versions <- function(folder, fetch_key = NULL) {
+	out <- list()
+	for (current in c(TRUE, FALSE)) {
+		sub <- if (current) folder else file.path(folder, .DW_KEPT_DIR)
+		names <- list.files(sub)
+		names <- names[!endsWith(names, ".tmp") & !dir.exists(file.path(sub, names))]
+		for (name in unique(sub("\\.provenance\\.json$", "", names))) {
+			path <- file.path(sub, name)
+			kept <- grepl(.DW_KEPT_RE, name)
+			there <- file.exists(path)
+			if (if (current) !there else !kept) next
+			key <- if (current) tools::file_path_sans_ext(name) else sub(.DW_KEPT_RE, "\\1", name)
+			if (!is.null(fetch_key) && !identical(key, fetch_key)) next
+			rec <- .dw_read_record(path)
+			out[[length(out) + 1L]] <- list(
+				path = path, fetch_key = key, ext = tools::file_ext(name), current = current, there = there,
+				stamp = if (current) .dw_fetch_stamp(rec, path) else sub(.DW_KEPT_RE, "\\2", name),
+				fetched_at = .dw_record_time(rec), user = .dw_str1(rec$user), sha256 = tolower(.dw_str1(rec$sha256)))
+		}
+	}
+	out
+}
+
+#' A fetch time as digits, the start of a stamp: `2026-12-29` gives `20261229`
+#'
+#' Times are UTC.
+#' @keywords internal
+#' @noRd
+.dw_fetched_at_digits <- function(x) {
+	if (inherits(x, "POSIXt")) x <- format(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+	else if (inherits(x, "Date")) x <- format(x)
+	if (!is.character(x) || length(x) != 1L || is.na(x) ||
+	    !grepl("^[0-9]{4}-?[0-9]{2}-?[0-9]{2}([T ][0-9]{2}(:?[0-9]{2}(:?[0-9]{2})?)?)?(Z|[+]00:?00)?$", x)) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api_fetch] fetched_at = %s is not a fetch time.\n  Fix: write it as in the record, such as \"2026-12-29T05:31:00Z\", or its start, such as \"2026-12-29\". Times are UTC.",
+			paste(format(x), collapse = ", ")), call. = FALSE)
+	}
+	gsub("[^0-9]", "", sub("[+]00:?00$", "", x))
+}
+
+#' Read the copy of a given fetch time, the current one or an earlier one
+#'
+#' Never calls the API.
+#' @keywords internal
+#' @noRd
+.dw_fetch_earlier <- function(api, fetch_key, fetched_at, args, ignore = NULL, v = TRUE, d = FALSE) {
+	asked <- .dw_fetched_at_digits(fetched_at)
+	shown <- format(fetched_at)
+	places <- c(.dw_api_cache_path(api, fetch_key), .dw_api_canonical_cache_path(api, fetch_key))
+	# A reviewer reads the deposit's copy first, as in any read.
+	if (identical(.try_get("dw_mode"), "reviewer")) places <- rev(places)
+	folders <- unique(vapply(dirname(places), .normalize_for_comparison, "", USE.NAMES = FALSE))
+	every <- unlist(lapply(folders, .dw_fetch_versions, fetch_key = fetch_key), recursive = FALSE)
+	every <- Filter(function(x) x$ext %in% .DW_COPY_EXTS, every)
+	stamps <- vapply(every, function(x) x$stamp, "")
+	found <- every[startsWith(gsub("[^0-9]", "", stamps), asked)]
+	n <- length(unique(vapply(found, function(x) x$stamp, "")))
+	if (n != 1L) {
+		listed <- vapply(sort(unique(stamps)), function(s) {
+			x <- every[[match(s, stamps)]]
+			paste0("\n    ", sub("^(....)(..)(..)T(..)(..)(..)Z$", "\\1-\\2-\\3T\\4:\\5:\\6Z", s),
+			       if (!is.na(x$user)) paste0(" by ", x$user), if (x$current) " (current)")
+		}, "")
+		stop(paste0(
+			sprintf("[cso_toolkit.dw_api_fetch] %s/%s has %s fetched at %s.\n", api, fetch_key,
+			        if (n) "more than one frozen copy" else "no frozen copy", shown),
+			if (length(every)) paste0("  Copies:", paste(listed, collapse = ""), "\n  Fix: pass one of these times as fetched_at.")
+			else "  There is no copy under this key.\n  Fix: check api and fetch_key."), call. = FALSE)
+	}
+	# The same fetch can be in two places, or in an old format beside the open one.
+	x <- found[[order(!vapply(found, function(x) x$there, NA), vapply(found, function(x) x$ext %in% c("pkl", "rds"), NA))[[1]]]]
+	path <- x$path
+	if (!x$there) {
+		# A fetch that brought the same bytes as another: read that one's file.
+		same <- Filter(function(w) w$there && !is.na(w$sha256) && identical(w$sha256, x$sha256), every)
+		if (!length(same)) {
+			stop(sprintf(
+				"[cso_toolkit.dw_api_fetch] The copy of %s/%s fetched at %s is not on file, only its record: %s.provenance.json\n  Fix: ask who keeps the deposit whether a file was removed from it.",
+				api, fetch_key, shown, path), call. = FALSE)
+		}
+		path <- same[[1]]$path
+	}
+	if (identical(tools::file_ext(path), "pkl")) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api_fetch] That copy of %s/%s is a .pkl, the format Python used before v0.21.0, and R cannot read it.\n  File: %s\n  Fix: read it in Python.",
+			api, fetch_key, path), call. = FALSE)
+	}
+	.dw_msg("dw_api_fetch", api, "/", fetch_key, " the copy fetched at ", if (is.na(x$fetched_at)) x$stamp else x$fetched_at, ": ", path, v = v)
+	exts <- .dw_fetch_exts(api, args)
+	ext <- tools::file_ext(path)
+	text <- .dw_fetch_is_text(api, if (identical(ext, "rds") && length(exts) == 1L) exts else ext)
+	.dw_fetch_check(api, fetch_key, path, args, ignore, text)
+	.dw_fetch_read(path, api, args, d)
+}
+
 #' The request, as the two fields of a record
 #' @keywords internal
 #' @noRd
@@ -826,7 +1032,12 @@
 #'   \item **No copy, reviewer**: stops. A live call needs `dw_mode` to be
 #'         `producer` and `dw_apis_allowed` to be `TRUE`.
 #'   \item **`overwrite = TRUE`**: a producer calls the API and replaces the
-#'         copy; a reviewer's session stops.
+#'         copy; a reviewer's session stops. The copy it replaces is kept, with
+#'         its record, in the folder `_superseded` beside it, in the deposit
+#'         too, and the toolkit never deletes it. When the answer is the same
+#'         as before, only the record is kept.
+#'   \item **`fetched_at =`**: the copy of that fetch time is read, the current
+#'         one or an earlier one, in any mode. The API is never called.
 #' }
 #'
 #' @section What is checked on every read:
@@ -857,7 +1068,10 @@
 #' source sent the value or a list of one.
 #'
 #' Layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a sibling
-#' `.provenance.json`.
+#' `.provenance.json`. An earlier copy is
+#' `_superseded/<fetch_key>__<fetch time>__<start of its SHA-256>.<ext>` in the
+#' same folder, and the record of the copy that replaced it names it
+#' (`metadata$previous_fetch`: sha256, user, fetched_at, kept_as).
 #'
 #' @param api Character. API identifier. One of `"uis"`, `"sdmx"`,
 #'   `"sdmx_codelist"`, `"wb"`, `"ilo"`, `"unsd_sdg"`, `"github_raw"`,
@@ -874,6 +1088,10 @@
 #'   the comparison with the record, for a value that changes from run to run,
 #'   such as `ignore_args = "end_date"`. A default the fetcher works out from
 #'   today's date never needs this.
+#' @param fetched_at Read the copy fetched at this time (UTC): text as in the
+#'   record, such as `"2026-12-29T05:31:00Z"`, or the start of it that names
+#'   one copy, such as `"2026-12-29"`; or a `Date` or `POSIXct`.
+#'   `dw_api_inventory(history = TRUE)` lists the times.
 #' @param metadata Named list merged into the copy's
 #'   `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
 #'   `fetch_key`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
@@ -883,8 +1101,7 @@
 #'   [dw_save()] to replace a copy that was changed outside `dw_save()` or
 #'   fetched by another user after this session started. Default `FALSE`.
 #'   In a multi-producer project a copy fetched by another user is only
-#'   ever replaced through `overwrite = TRUE`; the new provenance keeps the
-#'   previous fetch (`metadata$previous_fetch`: sha256, user, fetched_at).
+#'   ever replaced through `overwrite = TRUE`.
 #' @param ... API-specific arguments - see the per-API helpers
 #'   (`.api_fetch_uis`, `.api_fetch_sdmx`, etc.). Each must be named. Only
 #'   `api` and `fetch_key` are read by position: `overwrite`, `ext`,
@@ -936,6 +1153,7 @@ dw_api_fetch <- function(api,
                          overwrite = FALSE,
                          ext = NULL,
                          ignore_args = NULL,
+                         fetched_at = NULL,
                          metadata = NULL,
                          takeover = FALSE,
                          verbose = NULL,
@@ -957,6 +1175,12 @@ dw_api_fetch <- function(api,
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.dw_dbg("dw_api_fetch", "api=", api, " fetch_key=", fetch_key, " overwrite=", overwrite, " ext=", paste(exts, collapse = "|"), d = d)
 	.dw_check_fetch_options(api, exts, args)
+	if (!is.null(fetched_at)) {
+		if (isTRUE(overwrite)) {
+			stop("[cso_toolkit.dw_api_fetch] fetched_at and overwrite do not go together.\n  Why: fetched_at reads a copy that is on file; overwrite brings today's data.\n  Fix: drop one of them.", call. = FALSE)
+		}
+		return(.dw_fetch_earlier(api, fetch_key, fetched_at, args, ignore_args, v, d))
+	}
 	hit <- .dw_fetch_find(api, fetch_key, exts)
 	if (is.na(hit) && identical(api, "github_raw") && is.null(ext) && length(exts) == 1L) {
 		# The key of a file of another type is taken: the check below then
@@ -1002,6 +1226,13 @@ dw_api_fetch <- function(api,
 		)
 	}
 
+	# What can refuse the overwrite does so before the API is called: the
+	# guards of a multi-producer project, and a folder that cannot be written.
+	if (isTRUE(overwrite)) {
+		if (file.exists(cache_path)) .dw_collab_preflight(cache_path, takeover = takeover, v = v, d = d)
+		for (p in .dw_fetch_places(cache_path, canonical_cache_path)) .dw_keep_folder(p)
+	}
+
 	# Producer mode: dispatch on api
 	.dw_msg("dw_api_fetch", api, "/", fetch_key, " fetching live...", v = v)
 	t0 <- Sys.time()
@@ -1030,29 +1261,22 @@ dw_api_fetch <- function(api,
 	# documented replacement. Without it an existing copy is read (above)
 	# and is never replaced.
 	# The copy can be in the deposit only, and dw_save() asks there too.
-	current <- c(cache_path, canonical_cache_path)
-	current <- current[file.exists(current)]
-	replacing <- isTRUE(overwrite) && length(current) > 0L
-
-	# Multi-producer projects (cso_project.yml): replacing a copy only ever
-	# happens through that explicit `overwrite`. When the copy was fetched by
-	# another user, say so and keep the previous fetch in the new provenance
-	# (`metadata$previous_fetch`; dw_save() adds `previous_sha256` too).
-	# dw_save()'s out-of-band / concurrent guards still apply (`takeover`).
-	previous_fetch <- NULL
-	if (replacing && identical(dw_collaboration(), "multi-producer")) {
-		prev <- tryCatch(jsonlite::read_json(paste0(current[[1]], ".provenance.json")),
-		                 error = function(e) NULL)
-		if (!is.null(prev)) {
-			previous_fetch <- list(
-				sha256 = .dw_str1(prev$sha256),
-				user = .dw_str1(prev$user),
-				fetched_at = .dw_str1(prev$metadata$fetched_at %||% prev$written_at))
-			if (!is.na(previous_fetch$user) && !identical(previous_fetch$user, .dw_current_user())) {
-				.dw_msg("dw_api_fetch", "overwrite replaces ", api, "/", fetch_key, " fetched by ",
-				        previous_fetch$user, " at ", previous_fetch$fetched_at,
-				        "; its sha256 is kept as previous_fetch in the new provenance", v = v)
-			}
+	# Each copy that is about to be replaced is kept first, where it is (#601),
+	# and the new record names the deposit's (`previous_fetch`). dw_save()'s
+	# guards for multi-producer projects still apply (`takeover`).
+	kept <- if (isTRUE(overwrite)) lapply(.dw_fetch_places(cache_path, canonical_cache_path), .dw_keep_copy, fetch_key = fetch_key)
+	replacing <- length(kept) > 0L
+	previous <- NULL
+	if (replacing) {
+		previous <- c(kept[[1]][c("sha256", "user", "fetched_at")],
+		              list(kept_as = paste0(.DW_KEPT_DIR, "/", basename(kept[[1]]$kept))))
+	} else if (isTRUE(overwrite)) {
+		# A copy of before v0.21.0 is not replaced: it stays where it is.
+		old <- if (is.na(hit_old)) .dw_fetch_find(api, fetch_key, "pkl") else hit_old
+		if (!is.na(old)) {
+			rec <- .dw_read_record(old)
+			previous <- list(sha256 = .dw_sha256_file(old), user = .dw_str1(rec$user),
+			                 fetched_at = .dw_record_time(rec), kept_as = basename(old))
 		}
 	}
 
@@ -1070,14 +1294,26 @@ dw_api_fetch <- function(api,
 			fetch_args    = .dw_redact_sensitive(args)
 		),
 		.dw_request_fields(.dw_fetch_request(api, args, .dw_fetch_is_text(api, exts))),
-		if (!is.null(previous_fetch)) list(previous_fetch = previous_fetch)
+		if (!is.null(previous)) list(previous_fetch = previous)
 	)
 	api_metadata <- c(api_metadata, .dw_api_caller_metadata(metadata))
 	dw_save(result, path = cache_path, metadata = api_metadata,
 	        overwrite = if (replacing) TRUE else NULL, force = replacing,
 	        takeover = takeover, verbose = v, debug = d)
 
-	if (!isTRUE(overwrite)) {
+	.dw_same_answer(kept)
+	if (!is.null(previous)) {
+		same <- identical(tolower(.dw_sha256_file(cache_path)), previous$sha256)
+		.dw_warn("FETCH_REPLACED", "dw_api_fetch",
+		         sprintf("%s/%s was fetched again, and replaces the copy fetched%s%s; %s", api, fetch_key,
+		                 if (is.na(previous$fetched_at)) "" else paste0(" at ", previous$fetched_at),
+		                 if (is.na(previous$user)) "" else paste0(" by ", previous$user),
+		                 if (same) "the data are the same, byte for byte." else "the data differ."),
+		         why = "overwrite asks the API again, and what it answers can change from one day to the next.",
+		         fix = if (same) "nothing; the record of the earlier fetch is kept."
+		               else sprintf("nothing, if you meant to bring today's data. The earlier copy is kept as %s; fetched_at reads it.", previous$kept_as),
+		         path = cache_path)
+	} else {
 		.dw_warn("FETCH_NEW", "dw_api_fetch",
 		         sprintf("%s/%s had no frozen copy, so the API was called and the answer frozen.", api, fetch_key),
 		         why = "a new source, a new key and a mistyped key all look the same here.",
@@ -1157,7 +1393,11 @@ dw_api_cached <- function(...) .dw_defunct("dw_api_cached", "dw_api_fetch",
 #' @param api Character. Optional API filter; default `NULL` lists all.
 #'
 #' @return A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
-#'   `mtime`, `fetched_at`. Empty data frame when there are none.
+#'   `mtime`, `fetched_at`. Empty data frame when there are none. With
+#'   `history = TRUE` also `fetched_by`, `sha256` (both from the record) and
+#'   `current`, in the order of the fetch times. A fetch that brought the same
+#'   data as the one after it has a row with size 0: only its record is kept,
+#'   and `fetched_at =` still reads its data.
 #'
 #' @seealso [dw_api_fetch()] (freezes a fetch and
 #'   reads one).
@@ -1168,6 +1408,9 @@ dw_api_cached <- function(...) .dw_defunct("dw_api_cached", "dw_api_fetch",
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @param history Logical. Also list the earlier copies, which an `overwrite`
+#'   replaced and `_superseded/` keeps. Default `FALSE`: the current ones, with
+#'   a message that says how many earlier ones there are and their size.
 #' @examples
 #' # Every frozen fetch under the canonical raw-data root
 #' root <- tempfile("apis_")
@@ -1179,7 +1422,7 @@ dw_api_cached <- function(...) .dw_defunct("dw_api_cached", "dw_api_fetch",
 #' nrow(dw_api_inventory(api = "unsd_sdg", verbose = FALSE))
 #' rm(teamsRawData, teamsRawDataCanonical)
 #' @export
-dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
+dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history = FALSE) {
 	root <- file.path(.try_get("teamsRawDataCanonical"), "_apis")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.dw_msg("dw_api_inventory", "scanning ", if (is.null(api)) "all APIs" else api, v = v)
@@ -1188,31 +1431,32 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	apis <- if (is.null(api)) list.dirs(root, recursive = FALSE, full.names = FALSE)
 	        else api
 	rows <- list()
+	n_kept <- 0L
+	kept_bytes <- 0
 	for (a in apis) {
-		dir <- file.path(root, a)
-		if (!dir.exists(dir)) next
-		# Exclude .provenance.json sidecars from inventory
-		files <- list.files(dir, full.names = TRUE)
-		files <- files[!grepl("\\.provenance\\.json$", files)]
-		for (f in files) {
-			ext <- tools::file_ext(f)
-			fi  <- file.info(f, extra_cols = FALSE)
-			prov_path <- paste0(f, ".provenance.json")
-			fetched_at <- NA_character_
-			if (file.exists(prov_path) && requireNamespace("jsonlite", quietly = TRUE)) {
-				prov <- tryCatch(jsonlite::read_json(prov_path), error = function(e) NULL)
-				fetched_at <- prov$metadata$fetched_at %||% prov$written_at %||% NA_character_
-			}
-			rows[[length(rows) + 1]] <- data.frame(
-				api = a,
-				fetch_key = tools::file_path_sans_ext(basename(f)),
-				ext = ext,
-				size_bytes = fi$size,
-				mtime = format(fi$mtime),
-				fetched_at = fetched_at,
-				stringsAsFactors = FALSE
-			)
+		versions <- .dw_fetch_versions(file.path(root, a))
+		if (isTRUE(history) && length(versions)) {
+			part <- function(k) vapply(versions, function(x) as.character(x[[k]]), "")
+			versions <- versions[order(part("fetch_key"), part("stamp"), part("current"), method = "radix")]
 		}
+		for (x in versions) {
+			fi <- file.info(if (x$there) x$path else paste0(x$path, ".provenance.json"), extra_cols = FALSE)
+			size <- if (x$there) fi$size else 0
+			if (!x$current) {
+				n_kept <- n_kept + 1L
+				kept_bytes <- kept_bytes + size
+				if (!isTRUE(history)) next
+			}
+			row <- data.frame(
+				api = a, fetch_key = x$fetch_key, ext = x$ext, size_bytes = size,
+				mtime = format(fi$mtime), fetched_at = x$fetched_at, stringsAsFactors = FALSE)
+			if (isTRUE(history)) row <- cbind(row, fetched_by = x$user, sha256 = x$sha256, current = x$current)
+			rows[[length(rows) + 1L]] <- row
+		}
+	}
+	if (n_kept) {
+		.dw_msg("dw_api_inventory", n_kept, " earlier cop", if (n_kept == 1L) "y" else "ies", ", ",
+		        sprintf("%.1f MB", kept_bytes / 1e6), if (!isTRUE(history)) "; history = TRUE lists them", v = v)
 	}
 	if (length(rows) == 0) return(data.frame())
 	out <- do.call(rbind, rows)

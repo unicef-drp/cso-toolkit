@@ -34,6 +34,7 @@ program define   _dw_warn
     local FETCH_NEW                  "note    warning 1"
     local FETCH_NO_RECORD            "warning warning 1"
     local FETCH_OLD_FORMAT           "note    warning 1"
+    local FETCH_REPLACED             "note    note    1"
     local FETCH_REQUEST_DIFFERS      "stop    stop    1"
     local FETCH_REQUEST_NOT_COMPARED "note    warning 1"
     if `"``code''"' == "" {

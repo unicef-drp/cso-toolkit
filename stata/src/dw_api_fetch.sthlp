@@ -19,7 +19,7 @@
 [{cmd:ext(}{it:string}{cmd:)} {cmd:overwrite}
 {cmd:url(}{it:string}{cmd:)} {cmdab:owner:repo(}{it:owner/repo}{cmd:)}
 {cmd:ref(}{it:string}{cmd:)} {cmd:path(}{it:string}{cmd:)}
-{cmdab:ignore:args(}{it:names}{cmd:)}
+{cmdab:ignore:args(}{it:names}{cmd:)} {cmdab:fetched:at(}{it:time}{cmd:)}
 {cmdab:id:vars(}{it:varlist}{cmd:)} {cmdab:meta:data(}{it:string}{cmd:)}
 {cmdab:take:over}]
 
@@ -55,6 +55,16 @@ them with R or Python, then read the copy here.{p_end}
 record R and Python write, and the frozen copy is read back, so that the
 first run and every later one compute from the same data. Passwords and keys
 in a URL are not written to the record.{p_end}
+{phang2}6. {cmd:overwrite} keeps the copy it replaces, with its record, in the
+folder {bf:_superseded} beside it, and the toolkit never deletes it. When the
+answer is the same as before, only the record is kept. The new record names
+the kept copy. {cmd:dw_save} writes to the sandbox only in Stata, so a copy in
+the deposit stays as it is.{p_end}
+{phang2}7. {cmd:fetchedat()} reads the copy of that fetch time (UTC), the
+current one or an earlier one, in any mode, and never calls the API. Write the
+time as in the record, {bf:2026-12-29T05:31:00Z}, or the start of it that names
+one copy, {bf:2026-12-29}. {cmd:dw_api_inventory, history} lists the
+times.{p_end}
 
 {pstd}
 Stata reads tables only. A copy that is text ({bf:http}, {bf:json_get}, and a
@@ -84,6 +94,7 @@ Use {helpb dw_api_inventory} to list the frozen copies.{p_end}
 
 {phang}{cmd:. dw_api_fetch wb, fetchkey(wb_population_sp_pop_totl)}{p_end}
 {phang}{cmd:. dw_api_fetch csv, fetchkey(targets) url("$teamsWrkData/targets.csv")}{p_end}
+{phang}{cmd:. dw_api_fetch csv, fetchkey(targets) fetchedat(2026-12-29)}{p_end}
 
 {marker stored_results}{...}
 {title:Stored results}

@@ -144,6 +144,7 @@
       "overwrite = FALSE",
       "ext = NULL",
       "ignore_args = NULL",
+      "fetched_at = NULL",
       "metadata = NULL",
       "takeover = FALSE",
       "verbose = NULL",
@@ -152,7 +153,8 @@
     "dw_api_inventory": [
       "api = NULL",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "history = FALSE"
     ],
     "dw_apply_time_window": [
       "data",
@@ -708,12 +710,14 @@
       "overwrite=False",
       "ext=None",
       "ignore_args=None",
+      "fetched_at=None",
       "metadata=None",
       "takeover=False",
       "**kwargs"
     ],
     "dw_api_inventory": [
-      "api=None"
+      "api=None",
+      "history=False"
     ],
     "dw_apply_time_window": [
       "data",
@@ -1035,8 +1039,8 @@
     "dw_aggregate_data_v2": "syntax , value(string) weight(string) by(string) [method(string) countryid(string) noglobal globallabel(string asis) coveragethreshold(string) nopopcoverage nocountrycoverage totalpopulation numberaffected novalidate]",
     "dw_aggregate_groupings": "syntax , value(string) [weight(string) method(string) groupings(string asis) by(string) ref(string)]",
     "dw_api_cached": "syntax [anything(everything)] [, * ]",
-    "dw_api_fetch": "syntax anything(name=api id=\"api\") , [ FETCHkey(string) EXT(string) OVERWRITE URL(string) OWNERrepo(string) REF(string) PATH(string) IGNOREargs(string) IDvars(string) METAdata(string asis) TAKEover CACHEkey(string) REFRESH ]",
-    "dw_api_inventory": "syntax [anything(name=only id=\"api\")]",
+    "dw_api_fetch": "syntax anything(name=api id=\"api\") , [ FETCHkey(string) EXT(string) OVERWRITE URL(string) OWNERrepo(string) REF(string) PATH(string) IGNOREargs(string) FETCHEDat(string) IDvars(string) METAdata(string asis) TAKEover CACHEkey(string) REFRESH ]",
+    "dw_api_inventory": "syntax [anything(name=only id=\"api\")] [, HISTory]",
     "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]",
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
     "dw_collaboration": "syntax , [ ROOT(string) RELOAD REFRESH ]",

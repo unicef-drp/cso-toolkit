@@ -31,11 +31,17 @@
 *      Python write (api, fetch_key, fetched_at, elapsed_secs, refresh_flag,
 *      fetch_args, request, request_sha256), and the frozen copy is read
 *      back: the first run and every later one compute from the same data.
-*      overwrite replaces an existing copy (dw_save, overwrite).
+*      overwrite replaces an existing copy (dw_save, overwrite), and keeps it
+*      with its record in _superseded/, beside it (#601). When the answer is
+*      the same as before, only the record is kept. The new record names the
+*      kept copy (previous_fetch), and so does the note FETCH_REPLACED.
+*   5. fetchedat() reads the copy of a fetch time, the current one or an
+*      earlier one, in any mode, and never calls the API.
 *
 *   dw_api_fetch api, fetchkey(string) [ext(string) overwrite
 *       url(string) ownerrepo(string) ref(string) path(string)
-*       ignoreargs(string) idvars(varlist) metadata(string) takeover]
+*       ignoreargs(string) fetchedat(string) idvars(varlist)
+*       metadata(string) takeover]
 *
 * ext() defaults to csv (github_raw: the extension of path()). ignoreargs()
 * names arguments to leave out of the comparison with the record. idvars()
@@ -54,7 +60,7 @@ program define   dw_api_fetch, rclass
     version 16
     syntax anything(name=api id="api") , [ FETCHkey(string) EXT(string) OVERWRITE ///
         URL(string) OWNERrepo(string) REF(string) PATH(string) IGNOREargs(string) ///
-        IDvars(string) METAdata(string asis) TAKEover CACHEkey(string) REFRESH ]
+        FETCHEDat(string) IDvars(string) METAdata(string asis) TAKEover CACHEkey(string) REFRESH ]
     if `"`cachekey'"' != "" _dw_args renamed dw_api_fetch cachekey() fetchkey()
     if "`refresh'" != "" _dw_args renamed dw_api_fetch refresh overwrite
     if `"`fetchkey'"' == "" {
@@ -140,10 +146,30 @@ program define   dw_api_fetch, rclass
         local exts "`ext'"
     }
 
-    _dwaf_find `api' `"`fetchkey'"' "`exts'"
-    local hit `"`r(path)'"'
-    local hit_ext "`r(ext)'"
-    if `"`hit'"' == "" & "`api'" == "github_raw" & "`ext'" == "" & `: word count `exts'' == 1 {
+    local hit ""
+    local old ""
+    if `"`fetchedat'"' != "" {
+        if "`overwrite'" != "" {
+            noi di as error "{phang}[cso_toolkit.dw_api_fetch] fetchedat() and overwrite do not go together.{p_end}"
+            noi di as error "{phang}  Why: fetchedat() reads a copy that is on file; overwrite brings today's data.{p_end}"
+            noi di as error "{phang}  Fix: drop one of them.{p_end}"
+            error 198
+        }
+        _dwaf_earlier `api' `"`fetchkey'"' `"`fetchedat'"'
+        local earlier "`r(stamp)'"
+        local hit_ext "`r(ext)'"
+        if inlist("`hit_ext'", "rds", "pkl") {
+            local old `"`r(path)'"'
+            local old_ext "`hit_ext'"
+        }
+        else local hit `"`r(path)'"'
+    }
+    else {
+        _dwaf_find `api' `"`fetchkey'"' "`exts'"
+        local hit `"`r(path)'"'
+        local hit_ext "`r(ext)'"
+    }
+    if `"`hit'`old'"' == "" & "`api'" == "github_raw" & "`ext'" == "" & `: word count `exts'' == 1 {
         * The key of a file of another type is taken: the check then stops, as
         * it does for another path of the same type.
         local others "csv tsv json txt"
@@ -158,8 +184,7 @@ program define   dw_api_fetch, rclass
             error 198
         }
     }
-    local old ""
-    if `"`hit'"' == "" {
+    if `"`hit'`old'"' == "" {
         _dwaf_find `api' `"`fetchkey'"' "rds pkl"
         local old `"`r(path)'"'
         local old_ext "`r(ext)'"
@@ -180,11 +205,11 @@ program define   dw_api_fetch, rclass
             noi di as error "{phang}  Fix: read it with dw_api_fetch() in R or Python and save the table you need with dw_save; or read the text with Stata's fileread().{p_end}"
             error 198
         }
-        if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`fetchkey': frozen copy{p_end}"'
+        if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`fetchkey': frozen copy`=cond("`earlier'" == "", "", " fetched at `earlier'")'{p_end}"'
         if `debug' noi di as txt `"{pstd}dw_api_fetch: copy=`hit'{p_end}"'
         * dw_use's own order applies: a reviewer reads the deposit's copy
         * first, as in R and Python. r(path) is the file read.
-        if "$dw_mode" == "reviewer" {
+        if "$dw_mode" == "reviewer" & "`earlier'" == "" {
             _dw_api_cache_path `"`api'"' `"`fetchkey'"' `"`hit_ext'"'
             capture confirm file `"`r(path)'"'
             if !_rc local hit `"`r(path)'"'
@@ -272,6 +297,19 @@ program define   dw_api_fetch, rclass
     }
     mata: st_local("shown", _dwaf_url(st_local("src")))
 
+    * A copy that cannot be kept stops the overwrite before the API is called.
+    local replacing 0
+    local dir = substr(`"`cache_path'"', 1, strrpos(`"`cache_path'"', "/") - 1)
+    if "`overwrite'" != "" {
+        capture confirm file `"`cache_path'"'
+        if !_rc {
+            local replacing 1
+            capture quietly _dw_files mkdir `"`dir'/_superseded"'
+            mata: st_local("has", strofreal(direxists(st_local("dir") + "/_superseded")))
+            if !`has' _dwaf_keepfail `"`cache_path'"' "the folder _superseded cannot be made"
+        }
+    }
+
     if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`fetchkey': fetching live{p_end}"'
     local t0 = clock("`c(current_date)' `c(current_time)'", "DMYhms")
     tempfile raw
@@ -296,12 +334,20 @@ program define   dw_api_fetch, rclass
 
     quietly _dw_utc
     local now "`r(now)'"
-    local replacing 0
+    * The copy that is about to be replaced is kept first (#601), and the new
+    * record names it. dw_save writes in the sandbox only, so a copy in the
+    * deposit, or one of before v0.21.0, stays where it is.
+    local prev_kept_as ""
     if "`overwrite'" != "" {
-        * The copy can be in the deposit only, and dw_save asks there too.
-        foreach p in cache_path canon_path {
-            capture confirm file `"``p''"'
-            if !_rc local replacing 1
+        local prev `"`old'"'
+        capture confirm file `"`canon_path'"'
+        if !_rc local prev `"`canon_path'"'
+        if `replacing' local prev `"`cache_path'"'
+        if `"`prev'"' != "" {
+            _dwaf_previous `"`prev'"' `"`fetchkey'"' `replacing'
+            foreach k in sha256 user fetched_at kept_as kept made {
+                local prev_`k' `"`r(`k')'"'
+            }
         }
     }
     if "`idvars'" == "" local idvars "_all"
@@ -328,16 +374,37 @@ program define   dw_api_fetch, rclass
             else local metadata `"`metadata'`pair';"'
         }
     }
-    local dir = substr(`"`cache_path'"', 1, strrpos(`"`cache_path'"', "/") - 1)
     quietly _dw_files mkdir `"`dir'"'
     local ow = cond(`replacing', "overwrite force", "")
     quietly dw_save, filename("`fetchkey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
         metadata(`"`metadata'"') metafile(`"`metafile'"') `ow' `takeover'
     local n_before = 0$DW_WARN_N
-    if "`overwrite'" == "" _dw_warn FETCH_NEW, fn(dw_api_fetch) path(`"`cache_path'"') ///
-        message("`api'/`fetchkey' had no frozen copy, so the API was called and the answer frozen.") ///
-        why("a new source, a new key and a mistyped key all look the same here.") ///
-        fix("nothing, if the key is new; if not, correct fetchkey() and delete the new copy.")
+    if `"`prev_kept_as'"' == "" {
+        _dw_warn FETCH_NEW, fn(dw_api_fetch) path(`"`cache_path'"') ///
+            message("`api'/`fetchkey' had no frozen copy, so the API was called and the answer frozen.") ///
+            why("a new source, a new key and a mistyped key all look the same here.") ///
+            fix("nothing, if the key is new; if not, correct fetchkey() and delete the new copy.")
+    }
+    else {
+        quietly _dw_sha256 using `"`cache_path'"'
+        local same = ("`r(sha256)'" != "" & "`r(sha256)'" == "`prev_sha256'")
+        * The same bytes: the record is kept, a second copy of the data is not.
+        if `same' & "`prev_made'" == "1" capture erase `"`prev_kept'"'
+        local when = cond("`prev_fetched_at'" == "", "", " at `prev_fetched_at'")
+        local who = cond(`"`prev_user'"' == "", "", `" by `prev_user'"')
+        if `same' {
+            local what "the data are the same, byte for byte."
+            local fix "nothing; the record of the earlier fetch is kept."
+        }
+        else {
+            local what "the data differ."
+            local fix "nothing, if you meant to bring today's data. The earlier copy is kept as `prev_kept_as'; fetchedat() reads it."
+        }
+        _dw_warn FETCH_REPLACED, fn(dw_api_fetch) path(`"`cache_path'"') ///
+            message(`"`api'/`fetchkey' was fetched again, and replaces the copy fetched`when'`who'; `what'"') ///
+            why("overwrite asks the API again, and what it answers can change from one day to the next.") ///
+            fix("`fix'")
+    }
     * The copy, not the answer: the first run and every later one compute from
     * the same data (#607).
     _dwaf_read `"`cache_path'"'
@@ -407,6 +474,153 @@ program define _dwaf_find, rclass
             continue, break
         }
     }
+end
+
+* What an overwrite replaces, for the new record: r(sha256), r(user),
+* r(fetched_at) and r(kept_as). keep 1: the copy and its record are first
+* copied to _superseded/, under a name with the fetch time and the start of the
+* SHA-256, so that keeping the same copy twice changes nothing; r(kept) is that
+* file and r(made) says whether this call wrote it. keep 0: it stays where it is.
+cap program drop _dwaf_previous
+program define _dwaf_previous, rclass
+    args file key keep
+    local dir = substr(`"`file'"', 1, strrpos(`"`file'"', "/") - 1)
+    local name = substr(`"`file'"', strrpos(`"`file'"', "/") + 1, .)
+    quietly _dw_api_versions `"`dir'"', key(`"`key'"')
+    forvalues i = 1/`r(n)' {
+        if `"`r(path_`i')'"' != `"`file'"' continue
+        return local user `"`r(user_`i')'"'
+        return local fetched_at "`r(fetched_at_`i')'"
+        local stamp "`r(stamp_`i')'"
+        local ext "`r(ext_`i')'"
+        continue, break
+    }
+    quietly _dw_sha256 using `"`file'"'
+    local sha "`r(sha256)'"
+    return local sha256 "`sha'"
+    return local kept_as `"`name'"'
+    return local made 0
+    if !`keep' exit
+    * Without a hasher the name has zeros.
+    local name "`key'__`stamp'__`=cond("`sha'" == "", "00000000", substr("`sha'", 1, 8))'.`ext'"
+    local kept `"`dir'/_superseded/`name'"'
+    return local kept_as `"_superseded/`name'"'
+    return local kept `"`kept'"'
+    capture confirm file `"`kept'"'
+    if !_rc {
+        quietly _dw_sha256 using `"`kept'"'
+        if "`r(sha256)'" == "`sha'" exit
+    }
+    return local made 1
+    capture confirm file `"`file'.provenance.json"'
+    if !_rc {
+        capture copy `"`file'.provenance.json"' `"`kept'.provenance.json"', replace
+        if _rc _dwaf_keepfail `"`file'"' "its record could not be copied (r(`=_rc'))"
+    }
+    capture copy `"`file'"' `"`kept'"', replace
+    if _rc _dwaf_keepfail `"`file'"' "it could not be copied (r(`=_rc'))"
+    quietly _dw_sha256 using `"`kept'"'
+    if "`r(sha256)'" != "`sha'" _dwaf_keepfail `"`file'"' "the copy is not the same as the original"
+end
+
+cap program drop _dwaf_keepfail
+program define _dwaf_keepfail
+    args file why
+    noi di as error `"{phang}[cso_toolkit.dw_api_fetch] The copy that overwrite would replace could not be kept: `file'{p_end}"'
+    noi di as error "{phang}  Underlying error: `why'{p_end}"
+    noi di as error "{phang}  Why: an overwrite never drops the data a result was made from, so nothing was replaced.{p_end}"
+    noi di as error "{phang}  Fix: check that you can write to the _superseded folder beside it, and run the call again.{p_end}"
+    error 603
+end
+
+* The copy of a given fetch time, the current one or an earlier one: r(path),
+* r(ext), r(stamp). A reviewer's session looks in the deposit first.
+cap program drop _dwaf_earlier
+program define _dwaf_earlier, rclass
+    args api key at
+    local at = strtrim(`"`at'"')
+    if !ustrregexm(`"`at'"', "^[0-9]{4}-?[0-9]{2}-?[0-9]{2}([T ][0-9]{2}(:?[0-9]{2}(:?[0-9]{2})?)?)?(Z|[+]00:?00)?$") {
+        noi di as error `"{phang}[cso_toolkit.dw_api_fetch] fetchedat(`at') is not a fetch time.{p_end}"'
+        noi di as error "{phang}  Fix: write it as in the record, such as 2026-12-29T05:31:00Z, or its start, such as 2026-12-29. Times are UTC.{p_end}"
+        error 198
+    }
+    local asked = ustrregexra(ustrregexrf(`"`at'"', "[+]00:?00$", ""), "[^0-9]", "")
+    _dw_api_cache_path `"`api'"' `"`key'"' x
+    local canon = substr(`"`r(path)'"', 1, strrpos(`"`r(path)'"', "/") - 1)
+    local sandbox = subinstr(`"$teamsRawData/_apis/`api'"', "\", "/", .)
+    local places = cond("$dw_mode" == "reviewer", "canon sandbox", "sandbox canon")
+    if `"`canon'"' == `"`sandbox'"' local places "sandbox"
+    local n 0
+    local stamps ""
+    foreach place of local places {
+        quietly _dw_api_versions `"``place''"', key(`"`key'"')
+        forvalues i = 1/`r(n)' {
+            if !inlist("`r(ext_`i')'", "csv", "tsv", "json", "txt", "pkl", "rds") continue
+            local ++n
+            foreach k in path there current ext stamp user sha256 {
+                local `k'`n' `"`r(`k'_`i')'"'
+            }
+            if substr(ustrregexra("`stamp`n''", "[^0-9]", ""), 1, length("`asked'")) == "`asked'" {
+                local stamps "`stamps' `stamp`n''"
+            }
+        }
+    }
+    local stamps : list uniq stamps
+    if `: word count `stamps'' != 1 {
+        noi di as error "{phang}[cso_toolkit.dw_api_fetch] `api'/`key' has `=cond("`stamps'" == "", "no", "more than one")' frozen copy fetched at `at'.{p_end}"
+        if !`n' {
+            noi di as error "{phang}  There is no copy under this key.{p_end}"
+            noi di as error "{phang}  Fix: check the api and fetchkey().{p_end}"
+        }
+        else {
+            noi di as error "{phang}  Copies:{p_end}"
+            local all ""
+            forvalues i = 1/`n' {
+                if !`: list stamp`i' in all' local all "`all' `stamp`i''"
+            }
+            local all : list sort all
+            foreach s of local all {
+                forvalues i = 1/`n' {
+                    if "`stamp`i''" != "`s'" continue
+                    local t = substr("`s'", 1, 4) + "-" + substr("`s'", 5, 2) + "-" + substr("`s'", 7, 5) + ":" + substr("`s'", 12, 2) + ":" + substr("`s'", 14, 3)
+                    noi di as error `"{phang2}`t'`=cond(`"`user`i''"' == "", "", `" by `user`i''"')'`=cond(`current`i'', " (current)", "")'{p_end}"'
+                    continue, break
+                }
+            }
+            noi di as error "{phang}  Fix: pass one of these times in fetchedat().{p_end}"
+        }
+        error cond("`stamps'" == "", 601, 198)
+    }
+    local stamps `stamps'
+    * The same fetch can be in two places, or in an old format beside the open one.
+    local best 0
+    local best_rank 9
+    forvalues i = 1/`n' {
+        if "`stamp`i''" != "`stamps'" continue
+        local rank = 2 * !`there`i'' + inlist("`ext`i''", "pkl", "rds")
+        if `rank' < `best_rank' {
+            local best `i'
+            local best_rank `rank'
+        }
+    }
+    if !`there`best'' {
+        * A fetch that brought the same bytes as another: read that one's file.
+        local same 0
+        forvalues i = 1/`n' {
+            if !`there`i'' | "`sha256`i''" == "" | "`sha256`i''" != "`sha256`best''" continue
+            local same `i'
+            continue, break
+        }
+        if !`same' {
+            noi di as error `"{phang}[cso_toolkit.dw_api_fetch] The copy of `api'/`key' fetched at `at' is not on file, only its record: `path`best''.provenance.json{p_end}"'
+            noi di as error "{phang}  Fix: ask who keeps the deposit whether a file was removed from it.{p_end}"
+            error 601
+        }
+        local best `same'
+    }
+    return local path `"`path`best''"'
+    return local ext "`ext`best''"
+    return local stamp "`stamps'"
 end
 
 * Compare a call with the record of the frozen copy it reads. Stops (459)
@@ -716,6 +930,15 @@ void _dwaf_meta(string scalar file, string scalar given, string scalar names, st
         out = out + _dwaf_js(j == 1 ? "fetch_args" : "request") + ": {" + obj + "}" + char(10)
     }
     if (sha != "") out = out + _dwaf_js("request_sha256") + ": " + _dwaf_js(sha) + char(10)
+    if (st_local("prev_kept_as") != "") {
+        n = ("sha256", "user", "fetched_at", "kept_as")
+        obj = ""
+        for (i = 1; i <= cols(n); i++) {
+            obj = obj + (i == 1 ? "" : ", ") + _dwaf_js(n[i]) + ": "
+            obj = obj + (st_local("prev_" + n[i]) == "" ? "null" : _dwaf_js(st_local("prev_" + n[i])))
+        }
+        out = out + _dwaf_js("previous_fetch") + ": {" + obj + "}" + char(10)
+    }
     _dwaf_put(file, out)
 }
 end

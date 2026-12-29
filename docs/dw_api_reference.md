@@ -34,6 +34,11 @@ A live call needs `dw_mode` to be `"producer"` and `dw_apis_allowed` to be
         <fetch_key>.<ext>.provenance.json
 ```
 
+An overwrite keeps the copy it replaces, with its record, as
+`_superseded/<fetch_key>__<fetch time>__<start of its SHA-256>.<ext>` in the
+same folder, and never deletes it. `dw_api_fetch(api, key, fetched_at =
+"2026-12-01")` reads it, in any mode, and never calls the API.
+
 A table is a `.csv`; an answer that is not a table is kept as the text that
 was sent, `.json` or `.txt`. The record has the request, the fetch time, the
 elapsed time, the user, the mode and the SHA-256.
@@ -118,12 +123,13 @@ names(codebook_sheets) <- codelist_manifest$sheet
 Use `dw_api_fetch()` with the same api and key: it reads the frozen copy, and
 in a reviewer session it never calls the API.
 
-## `dw_api_inventory(api = NULL)`
+## `dw_api_inventory(api = NULL, history = FALSE)`
 
 Lists every frozen API fetch, optionally filtered to one `api`. Reads the
 provenance sidecars and returns a data frame with `api`, `fetch_key`, `ext`,
 `size_bytes`, `mtime`, `fetched_at`. Useful for the Database Manager to
-see how old each copy is:
+see how old each copy is. `history = TRUE` also lists the earlier copies, with
+`fetched_by`, `sha256` and `current`:
 
 ```r
 dw_api_inventory("wb")

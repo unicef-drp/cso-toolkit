@@ -305,7 +305,7 @@ def test_r_and_python_write_the_same_project_file(tmp_path, monkeypatch):
 
 # --- API cache ---------------------------------------------------------------
 
-def test_overwrite_over_other_users_cache_keeps_previous_fetch(tmp_path, monkeypatch, caplog):
+def test_overwrite_over_other_users_cache_keeps_previous_fetch(tmp_path, monkeypatch, capsys):
     raw = tmp_path / "raw"
     raw.mkdir()
     multi(monkeypatch, start=FUTURE, mode="producer")
@@ -327,9 +327,8 @@ def test_overwrite_over_other_users_cache_keeps_previous_fetch(tmp_path, monkeyp
         karen = sidecar(cache)
         monkeypatch.setenv("USERNAME", "jp")
         assert m.dw_api_fetch("fake", fetch_key="k")["a"].tolist() == [1]  # hit
-        with caplog.at_level(logging.INFO, logger="cso_toolkit.dw_api"):
-            m.dw_api_fetch("fake", fetch_key="k", overwrite=True)
-    assert "overwrite replaces the fetch by karen" in caplog.text
+        m.dw_api_fetch("fake", fetch_key="k", overwrite=True)
+    assert f"fetched at {karen['metadata']['fetched_at']} by karen" in capsys.readouterr().err
     prov = sidecar(cache)
     assert prov["metadata"]["previous_fetch"]["sha256"] == karen["sha256"]
     assert prov["metadata"]["previous_fetch"]["user"] == "karen"

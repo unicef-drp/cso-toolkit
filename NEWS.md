@@ -172,6 +172,21 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **An overwrite keeps the frozen copy it replaces** (R, Python and Stata;
+  #601). `dw_api_fetch(overwrite = TRUE)` first copies it, with its record,
+  to `_superseded/` beside it, in the sandbox, the deposit and the Z: copy
+  (Stata: the sandbox, where it writes). Before, the data were gone. If the
+  copy cannot be kept, nothing is replaced. The toolkit never deletes one.
+  - **`dw_api_fetch(..., fetched_at = "2026-12-01")`** (Stata: `fetchedat()`)
+    reads the copy of that fetch time, in any mode, and never calls the API.
+  - **`dw_api_inventory(history = TRUE)`** lists every copy with its fetch
+    time, who fetched it and its size.
+  - The new record names the kept copy in `metadata.previous_fetch`, which
+    was written in multi-producer projects only, and has the new field
+    `kept_as`.
+  - When the source answers the same as before, only the earlier record is
+    kept. Copies replaced before this version cannot be brought back.
+  - `dw_pop(overwrite = TRUE)` fetches the same way, so it keeps its copy too.
 - **`dw_use()` reads `.xlsm`**, an Excel workbook with macros (R, Python and
   Stata; #358), as it reads `.xlsx`. The macros are ignored. `dw_save()`
   refuses the extension in R and Python, because the writer would drop them.
@@ -188,6 +203,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     `overwrite` writes the record.
   - `FETCH_NEW`, a note for a producer: there was no frozen copy, so the API
     was called.
+  - `FETCH_REPLACED`, a note: an overwrite replaced a copy; it says when that
+    copy was fetched, by whom, and whether the data differ.
   - `FETCH_COPY_CHANGED` and `FETCH_REQUEST_DIFFERS`, which stop the call
     (see above). In R the error has the class of its code and `dw_error`; in
     Python it is a `DwError`, with `.code` and `.dw`; in Stata the return

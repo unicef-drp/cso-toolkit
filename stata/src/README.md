@@ -167,8 +167,9 @@ the same behaviour, checked by the parity certificate:
 - [`dw_pop.ado`](dw_pop.ado) — population by country and year from the
   frozen World Bank fetch; a producer freezes the fetch with R or Python.
   Companion help: [`dw_pop.sthlp`](dw_pop.sthlp).
-- Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the cache
-  file's path) and [`_dw_args.ado`](_dw_args.ado) (an option's old name
+- Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the frozen
+  copy's path), [`_dw_api_versions.ado`](_dw_api_versions.ado) (the copies in
+  a source's folder, current and earlier) and [`_dw_args.ado`](_dw_args.ado) (an option's old name
   stops; so does `overwrite` in a reviewer session).
 
 ### Vendoring and updates (Unreleased)

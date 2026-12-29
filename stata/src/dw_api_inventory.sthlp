@@ -15,7 +15,7 @@
 {title:Syntax}
 
 {p 8 17 2}
-{cmd:dw_api_inventory} [{it:api}]
+{cmd:dw_api_inventory} [{it:api}] [{cmd:,} {cmdab:hist:ory}]
 
 {marker description}{...}
 {title:Description}
@@ -41,17 +41,28 @@ sorted by {cmd:api} and {cmd:fetch_key}. Every listed key reads back with
 An unset {cmd:$teamsRawDataCanonical} or an api with no folder gives no
 rows.{p_end}
 
+{pstd}
+{cmd:history} also lists the earlier copies, which an {cmd:overwrite} of
+{helpb dw_api_fetch} replaced and the folder {bf:_superseded} keeps, sorted by
+their fetch time, and adds {cmd:fetched_by}, {cmd:sha256} (both from the record)
+and {cmd:current} (1 or 0). A fetch that brought the same data as the one after
+it has size 0: only its record is kept. Without {cmd:history}, a message says
+how many earlier copies there are.{p_end}
+
 {marker examples}{...}
 {title:Examples}
 
 {phang}{cmd:. dw_api_inventory}{p_end}
 {phang}{cmd:. dw_api_inventory wb}{p_end}
+{phang}{cmd:. dw_api_inventory, history}{p_end}
 
 {marker stored_results}{...}
 {title:Stored results}
 
 {synoptset 22 tabbed}{...}
 {synopt:{cmd:r(N)}}the number of frozen copies listed{p_end}
+{synopt:{cmd:r(n_earlier)}}the number of earlier copies{p_end}
+{synopt:{cmd:r(bytes_earlier)}}their size in bytes{p_end}
 
 {marker author}{...}
 {title:Author}
