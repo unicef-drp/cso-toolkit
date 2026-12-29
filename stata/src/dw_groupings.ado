@@ -76,7 +76,10 @@ program define   dw_groupings, rclass
     }
     else {
         local root `"`c(pwd)'/_frozen"'
-        noi di as txt `"{phang}[dw_use:remote] Warning: \`dw_frozen_root\` global not set; falling back to `root' ('working folder' tier). Set it in your profile if this is not the canonical location.{p_end}"'
+        _dw_warn USE_FROZEN_ROOT_NOT_SET, fn(dw_use) ///
+            message(`"dw_frozen_root global not set; falling back to `root' ('working folder' tier)."') ///
+            why("a file frozen from the web would be kept under the working folder, where nobody else finds it.") ///
+            fix("set the global dw_frozen_root in your profile.")
     }
     local path `"`root'/raw.githubusercontent.com/`repo'/`ref'/`file'"'
     local path = subinstr(`"`path'"', "\", "/", .)

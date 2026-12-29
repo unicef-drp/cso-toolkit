@@ -270,7 +270,7 @@ test_that("reviewer-mode local fallback emits a provenance warning", {
   expect_warning(
     df <- dw_use(path = file.path(primary_root, "sec", "x.csv"),
                  verify_z = FALSE),
-    regexp = "(provenance|unverified|local)"
+    class = "USE_LOCAL_COPY"
   )
   expect_equal(as.integer(df$value), 99L)
 })

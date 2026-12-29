@@ -40,7 +40,7 @@ To read the codes from a program:
 |---|---|---|
 | R | `dw_warnings()`, a data frame | `tryCatch(..., FETCH_NO_RECORD = function(w) w$dw)` |
 | Python | `dw_warnings()`, a data frame | `except DwError as e: e.code`; for a warning, `w.message.code` in `warnings.catch_warnings(record=True)` |
-| Stata | `dw_warnings`, then `r(warning_codes)`, `r(note_codes)` and `r(stop_codes)` | `r(warning_codes)` after `dw_api_fetch`; for a stop, `capture`, then `dw_warnings` |
+| Stata | `dw_warnings`, then `r(warning_codes)`, `r(note_codes)` and `r(stop_codes)` | `r(warning_codes)` after the command that raised it, such as `dw_api_fetch` or `dw_use`; for a stop, `capture`, then `dw_warnings` |
 
 [Warnings a program can read](../chapters/32-external-api.qmd#sec-warning-codes) has an example in each language and the fields that come with a code.
 
@@ -414,7 +414,7 @@ Run comparison is informational: a difference between two runs is a **status**, 
 
 - `[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON` — Fix: rewrite the output with `dw_save()` to regenerate its sidecar, or restore the sidecar from version control. A *missing* sidecar is not an error: `dw_provenance_read` returns `NULL` (`None` in Python; `r(found)` is 0 in Stata).
 - `[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.` — Fix: write the output with `dw_save()` (`provenance = TRUE`, the default) before comparing runs.
-- `[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output` (Stata: `Warning: same inputs as the previous run but a different output`) — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` (Stata: `nowarn`) to silence it.
+- `PROVENANCE_OUTPUT_CHANGED: Same inputs as the previous run but a different output` — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` (Stata: `nowarn`) to silence it.
 
 ## 5. Vendor drift
 

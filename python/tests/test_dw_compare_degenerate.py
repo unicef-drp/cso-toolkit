@@ -42,7 +42,7 @@ def test_a_missing_reference_path_is_a_first_deposit(tmp_path):
     with pytest.warns(UserWarning) as rec:
         res = m.dw_compare(ROWS, str(missing), by=["REF_AREA"])
     msgs = [str(w.message) for w in rec]
-    hit = [s for s in msgs if s.startswith("[cso_toolkit.dw_compare] `reference` is empty")]
+    hit = [s for s in msgs if s.startswith("[cso_toolkit.dw_compare] COMPARE_REFERENCE_EMPTY: `reference` is empty")]
     assert hit, msgs
     assert "first deposit" in hit[0] and "(no file: [cso_toolkit.dw_use] File not found" in hit[0]
     assert "Fix:" in hit[0]
@@ -140,6 +140,6 @@ def test_only_a_missing_reference_is_a_first_deposit(tmp_path):
     # A header with no rows reads: an empty reference, a first deposit.
     header = tmp_path / "header.csv"
     header.write_bytes(b"k,v\n")
-    with pytest.warns(UserWarning, match="treating as a first deposit"):
+    with pytest.warns(UserWarning, match="treated as a first deposit"):
         res = m.dw_compare(CUR, str(header), by=["k"])
     assert _counts(res) == (2, 0)

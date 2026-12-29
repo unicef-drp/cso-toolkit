@@ -29,6 +29,7 @@
 cap program drop dw_stage
 program define   dw_stage, rclass
     version 16
+    local n_before = 0$DW_WARN_N
     syntax anything(name=path id="path") [, OVERwrite]
     local path `path'
     local pn = subinstr(`"`path'"', "\", "/", .)
@@ -249,8 +250,10 @@ program define   dw_stage, rclass
             quietly _dw_sha256 using `"`src'"'
             if "`r(sha256)'" != "`sc_sha'" {
                 local upstream 1
-                noi di as txt `"{phang}[cso_toolkit.dw_stage] Warning: UPSTREAM CHANGED: '`base'' on `=upper("`root'")' differs from the staged copy.{p_end}"'
-                noi di as txt "{phang}  Fix: re-stage with -overwrite- to refresh the sandbox to the new canonical bytes -- auto-refresh is intentionally not performed so the reviewer keeps explicit control of when canonical inputs roll forward.{p_end}"
+                _dw_warn STAGE_SOURCE_CHANGED, fn(dw_stage) path(`"`src'"') ///
+                    message(`"UPSTREAM CHANGED: '`base'' on `=upper("`root'")' differs from the staged copy, which is the one read."') ///
+                    why("the file was deposited again after you staged it. It is not refreshed by itself, so that a reviewer decides when an input moves.") ///
+                    fix("stage it again with overwrite to read the new version.")
             }
         }
     }
@@ -259,6 +262,8 @@ program define   dw_stage, rclass
     return local status "verified"
     return scalar upstream_changed = `upstream'
     return local sha256 "`sc_sha'"
+    quietly dw_warnings, from(`n_before')
+    return add
 end
 
 * Is <path> under <from> (a root the session redirects to <to>)? Returns

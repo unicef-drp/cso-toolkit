@@ -58,7 +58,6 @@ import platform
 import re
 import shutil
 import sys
-import warnings
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Union
 
@@ -68,6 +67,7 @@ import pandas as pd
 from . import _state
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso,
                          _report_header, _sha256_file)
+from .dw_warnings import DwDeprecationWarning, _quiet, _warn
 
 _log = logging.getLogger(__name__)
 
@@ -459,11 +459,11 @@ def _dw_mirror_to_z(primary_path: Union[str, Path], verbose: bool = True) -> Opt
             _log.info("[dw_save] Z: mirror -> %s", z_path)
         return z_path
     except OSError as exc:
-        warnings.warn(
-            f"[dw_save] Z: mirror FAILED for: {z_path} ({exc!s}) "
-            "(write to Teams primary succeeded; Z: is now out of sync)",
-            stacklevel=2,
-        )
+        _warn("SAVE_MIRROR_FAILED", "dw_save", path=str(primary_path),
+            message=f"Z: mirror FAILED for: {z_path} ({exc!s}). The file in the deposit was written.",
+            why="Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder "
+                "cannot be written to.",
+            fix="check that Z: can be reached, then save again with overwrite=True.")
         return None
 
 
@@ -591,16 +591,11 @@ def _dw_mirror_to_teams(primary_path: Union[str, Path],
             _log.info("[dw_save] Teams mirror -> %s", teams_path)
         return teams_path
     except OSError as exc:
-        warnings.warn(
-            f"[cso_toolkit.dw_save] Teams mirror FAILED for: "
-            f"{teams_path} ({exc!s})\n"
-            "  Reason: Teams sync may be paused, the folder may be "
-            "locked, or the network share is unreachable.\n"
-            "  Fix: confirm the Teams folder is reachable / synced and "
-            "retry; the local primary write succeeded so no data is "
-            "lost — only the canonical deposit is out of sync.",
-            stacklevel=2,
-        )
+        _warn("SAVE_MIRROR_FAILED", "dw_save", path=str(primary_path),
+            message=f"Teams mirror FAILED for: {teams_path} ({exc!s}). The file itself was written.",
+            why="the deposit now has an earlier version of the file, or none: the folder cannot be written to, "
+                "or Teams is not in sync.",
+            fix="check that the Teams folder can be reached, then save again with overwrite=True.")
         return None
 
 
@@ -984,15 +979,11 @@ def _write_provenance(
         with open(f"{path}.provenance.json", "w", encoding="utf-8") as f:
             json.dump(prov, f, indent=2, default=str)
     except (TypeError, OSError) as exc:
-        warnings.warn(
-            f"[cso_toolkit.dw_save] Provenance sidecar write failed for "
-            f"{path}: {exc}\n"
-            "  Primary file unaffected; metadata may contain "
-            "non-serialisable objects.\n"
-            "  Fix: ensure all metadata values are JSON-serialisable "
-            "(atomic types, lists of atomics, or dicts thereof).",
-            stacklevel=2,
-        )
+        _warn("SAVE_RECORD_INCOMPLETE", "dw_save", path=str(path),
+            message=f"Provenance sidecar write failed for {path}: {exc}. The file itself was written.",
+            why="a value in `metadata` that JSON cannot hold, or a folder that cannot be written to.",
+            fix="give `metadata` numbers, text, dates as text, or lists and dicts of them; then save again "
+                "with overwrite=True.")
     # The hash, for the reviewer's check (dw_review.py).
     return sha
 
@@ -1187,13 +1178,11 @@ def dw_save(
     # so old client code does not break hard.
     if "mirror_to_z" in kwargs:
         kwargs.pop("mirror_to_z")
-        warnings.warn(
-            "[cso_toolkit.dw_save] The `mirror_to_z` keyword is deprecated "
-            "as of v0.4.0 (Z: mirror is now automatic and paired with the "
-            "Teams mirror).  Ignoring.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+        _warn("SAVE_ARGUMENT_IGNORED", "dw_save", category=DwDeprecationWarning,
+            message="`mirror_to_z` is deprecated and ignored.",
+            why="since v0.4.0 a producer's save is copied to Teams and Z: by itself, whichever the session "
+                "makes available.",
+            fix="drop it from the call.")
 
     # --- Mode contract (v0.4.0: broadened reviewer guard) ---
     is_canon = dw_is_canonical(path)
@@ -1396,11 +1385,10 @@ def dw_save(
                 try:
                     shutil.copy2(sidecar, f"{mirrored}.provenance.json")
                 except OSError as exc:
-                    warnings.warn(
-                        f"[cso_toolkit.dw_save] Z: sidecar mirror FAILED "
-                        f"for: {mirrored}.provenance.json ({exc!s})",
-                        stacklevel=2,
-                    )
+                    _warn("SAVE_MIRROR_FAILED", "dw_save", path=path,
+                        message=f"Z: sidecar mirror FAILED for: {mirrored}.provenance.json ({exc!s}). The file itself was copied.",
+                        why="the copy on Z: has no provenance record, or the one of an earlier version.",
+                        fix="check that Z: can be reached, then save again with overwrite=True.")
     else:
         # Standard producer write: fan out to BOTH mirrors.
         if teams_mirror is not None:
@@ -1409,12 +1397,11 @@ def dw_save(
                 try:
                     shutil.copy2(sidecar, f"{teams_done}.provenance.json")
                 except OSError as exc:
-                    warnings.warn(
-                        f"[cso_toolkit.dw_save] Teams sidecar mirror "
-                        f"FAILED for: {teams_done}.provenance.json "
-                        f"({exc!s})",
-                        stacklevel=2,
-                    )
+                    _warn("SAVE_MIRROR_FAILED", "dw_save", path=path,
+                        message=f"Teams sidecar mirror FAILED for: {teams_done}.provenance.json ({exc!s}). "
+                                "The file itself was copied.",
+                        why="the copy in the deposit has no provenance record, or the one of an earlier version.",
+                        fix="check that the Teams folder can be reached, then save again with overwrite=True.")
         if z_mirror is not None:
             # Carbon-copy directly from primary (Z: structure is derived
             # from Teams canonical; we DO NOT want a stale teams_mirror
@@ -1426,14 +1413,11 @@ def dw_save(
                 if provenance and Path(sidecar).exists():
                     shutil.copy2(sidecar, f"{z_mirror}.provenance.json")
             except OSError as exc:
-                warnings.warn(
-                    f"[cso_toolkit.dw_save] Z: mirror FAILED for: "
-                    f"{z_mirror} ({exc!s})\n"
-                    "  Reason: Z: drive may be unmounted or unreachable.\n"
-                    "  Fix: confirm the Z: drive is mounted and writable; "
-                    "the Teams + local writes succeeded so no data is lost.",
-                    stacklevel=2,
-                )
+                _warn("SAVE_MIRROR_FAILED", "dw_save", path=path,
+                    message=f"Z: mirror FAILED for: {z_mirror} ({exc!s}). The file itself was written.",
+                    why="Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder "
+                        "cannot be written to.",
+                    fix="check that Z: can be reached, then save again with overwrite=True.")
 
     return path
 
@@ -1644,11 +1628,10 @@ def _write_remote_provenance(url: str, frozen_path: str, extra: Optional[dict] =
         with open(sidecar, "w", encoding="utf-8") as f:
             json.dump(prov, f, indent=2, default=str)
     except (TypeError, OSError) as exc:
-        warnings.warn(
-            f"[cso_toolkit.dw_use] Remote-freeze sidecar write failed for "
-            f"{frozen_path}: {exc}",
-            stacklevel=2,
-        )
+        _warn("SAVE_RECORD_INCOMPLETE", "dw_use", path=str(frozen_path),
+            message=f"Remote-freeze sidecar write failed for {frozen_path}: {exc}. The file itself was frozen.",
+            why="the folder cannot be written to, or another program holds the record.",
+            fix="check the folder, then freeze the file again with overwrite=True.")
     return sidecar
 
 
@@ -1847,17 +1830,11 @@ def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
 
     # 3. Repo-local fallback (with warning)
     if fallback_canonical and Path(path).exists():
-        warnings.warn(
-            f"[cso_toolkit.dw_use] Reviewer mode: falling back to local "
-            f"copy because Teams + Z: mirrors are unavailable.\n"
-            f"  Local:  {path}\n"
-            f"  Teams:  {teams_path or '<not configured>'}\n"
-            f"  Z:     {z_path or '<not configured>'}\n"
-            "  WARNING: this local file's provenance is unverified — "
-            "it may diverge from the canonical deposit.  Reconnect to "
-            "Teams / Z: before publishing reviewer output.",
-            stacklevel=3,
-        )
+        _warn("USE_LOCAL_COPY", "dw_use", path=path,
+            message=f"Reviewer mode: falling back to local copy at {path}, because Teams "
+                    f"({teams_path or '<not configured>'}) and Z: ({z_path or '<not configured>'}) are unavailable.",
+            why="nothing says that this copy is the deposited file, so a result made from it is not a review.",
+            fix="reconnect to Teams or Z: and run it again.")
         return path
 
     # 4. Hard stop
@@ -2004,11 +1981,11 @@ def dw_use(
         cmp = "sha256" if verify_z == "sha256" else "size"
         res = dw_verify_z(resolved, compare=cmp)
         if res["status"] not in ("match_size", "match_sha256", "no_z_mirror"):
-            warnings.warn(
-                f"[dw_use] Z: integrity check failed: {res['status']}\n"
-                f"  Teams: {res['path']}\n  Z:    {res.get('z_path')!s}",
-                stacklevel=2,
-            )
+            _warn("USE_COPIES_DIFFER", "dw_use", path=res["path"],
+                message=f"Z: integrity check failed: {res['status']}. The Teams file was read; Z: {res.get('z_path')!s}",
+                why="the two shared stores should hold the same file; one was not updated, or was changed by hand.",
+                fix='find out which copy is right (dw_verify_z() with compare="sha256"), then ask the producer to '
+                    "save the file again.")
 
     fmt = Path(resolved.removesuffix(".gz")).suffix.lower().lstrip(".")
     if fmt == "csv":
@@ -2296,15 +2273,12 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         # local time with its offset.
         if st_size != sc.get("size", -1) or _parse_iso(sc.get("mtime")) != _parse_iso(_stage_mtime_iso(src_path)):
             if sha(src_path) != sc.get("sha256"):
-                warnings.warn(
-                    f"[cso_toolkit.dw_stage] UPSTREAM CHANGED: '{name}' on "
-                    f"{src_root.upper()} differs from the staged copy.\n"
-                    " Fix: re-stage with overwrite=True to refresh the sandbox "
-                    "to the new canonical bytes -- auto-refresh is intentionally "
-                    "not performed so the reviewer keeps explicit control of "
-                    "when canonical inputs roll forward.",
-                    stacklevel=2,
-                )
+                _warn("STAGE_SOURCE_CHANGED", "dw_stage", path=str(src_path),
+                    message=f"UPSTREAM CHANGED: '{name}' on {src_root.upper()} differs from the staged copy, "
+                            "which is the one read.",
+                    why="the file was deposited again after you staged it. It is not refreshed by itself, so that a "
+                        "reviewer decides when an input moves.",
+                    fix="stage it again with overwrite=True to read the new version.")
     _log.info("[dw_stage] verified staged copy of %s", name)
     return sandbox_path
 
@@ -2541,8 +2515,7 @@ def dw_compare(
     if isinstance(current, (str, Path)) and isinstance(reference, (str, Path)):
         def _res(p):
             try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
+                with _quiet():
                     return _resolve_for_read(str(p), True)
             except Exception:  # noqa: BLE001 -- unreadable: the normal path reports it
                 return None
@@ -2566,8 +2539,7 @@ def dw_compare(
     ref_file = None
     if report and write_report_to is not None and isinstance(reference, (str, Path)):
         try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
+            with _quiet():
                 ref_file = _resolve_for_read(str(reference), True)
         except Exception:  # noqa: BLE001 -- missing or unreadable: said below
             ref_file = None
@@ -2620,21 +2592,16 @@ def dw_compare(
         return z is None or (isinstance(z, pd.DataFrame) and len(z) == 0)
 
     if _empty(current):
-        warnings.warn(
-            "[cso_toolkit.dw_compare] `current` is empty -- no data loaded in "
-            "memory to compare; every `reference` row would report as removed.\n"
-            "  Fix: pass the recomputed rows into `current` (an in-memory "
-            "DataFrame); check the upstream step produced data.",
-            UserWarning, stacklevel=2)
+        _warn("COMPARE_CURRENT_EMPTY", "dw_compare",
+            message="`current` is empty: every `reference` row reports as removed.",
+            why="no data is in memory to compare, most often because an earlier step produced none.",
+            fix="pass the recomputed rows in `current` (a DataFrame), and check the step that makes them.")
     if _empty(reference):
         why = f" (no file: {ref_missing})" if ref_missing else ""
-        warnings.warn(
-            f"[cso_toolkit.dw_compare] `reference` is empty{why} -- treating "
-            "as a first deposit: nothing to compare against; every `current` "
-            "row reports as added.\n"
-            "  Fix: expected on a first deposit; otherwise check the "
-            "reference path/deposit is present and readable.",
-            UserWarning, stacklevel=2)
+        _warn("COMPARE_REFERENCE_EMPTY", "dw_compare",
+            message=f"`reference` is empty{why}: every `current` row reports as added.",
+            why="it is treated as a first deposit: there is nothing to compare with.",
+            fix="nothing, for a first deposit. Otherwise check that the reference file is there and can be read.")
 
     # A None side becomes a 0-row frame with the other side's columns.
     if current is None:
@@ -3268,16 +3235,18 @@ def dw_merge(
     expected_x = how in ("m:1", "m:m")
     expected_y = how in ("1:m", "m:m")
     if bool(x_dup) != expected_x:
-        warnings.warn(
-            f"dw_merge: left-side duplicates on `by` ({','.join(by)}) "
-            f"do not match how={how!r}",
-            stacklevel=2,
-        )
+        _warn("MERGE_HOW_DIFFERS", "dw_merge",
+            message=f"left-side duplicates on `by` ({','.join(by)}) do not match how={how!r}: "
+                    f"the left side has {'repeated keys' if x_dup else 'no repeated keys'}.",
+            why="a key that is repeated where one row is expected multiplies the rows of the result." if x_dup
+                else "the merge is not of the kind `how` names; the result is right, the description is not.",
+            fix="check that `by` names every key column; or pass the `how` that describes the data.")
     if bool(y_dup) != expected_y:
-        warnings.warn(
-            f"dw_merge: right-side duplicates on `by` ({','.join(by)}) "
-            f"do not match how={how!r}",
-            stacklevel=2,
-        )
+        _warn("MERGE_HOW_DIFFERS", "dw_merge",
+            message=f"right-side duplicates on `by` ({','.join(by)}) do not match how={how!r}: "
+                    f"the right side has {'repeated keys' if y_dup else 'no repeated keys'}.",
+            why="a key that is repeated where one row is expected multiplies the rows of the result." if y_dup
+                else "the merge is not of the kind `how` names; the result is right, the description is not.",
+            fix="check that `by` names every key column; or pass the `how` that describes the data.")
 
     return x.merge(y, on=list(by), how="left", **kwargs)

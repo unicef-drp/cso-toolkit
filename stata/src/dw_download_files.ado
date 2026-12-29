@@ -168,11 +168,20 @@ program define   dw_download_files, rclass
         if "`wrote'" == "1" {
             local record `"`run_dir'/download.json"'
             if `verbose' noi di as txt `"{pstd}[cso_toolkit.`fn'] Manifest: `record'{p_end}"'
+            local n_nocopy 0
             if "`mode'" == "producer" mata: _dwdf_mirror()
+            forvalues i = 1/`n_nocopy' {
+                _dw_warn DOWNLOAD_RECORD_NOT_COPIED, fn(`fn') ///
+                    message(`"The record of this download was not copied to `nocopy`i''."') ///
+                    why("the folder for records there cannot be written to; the download itself is not affected.") ///
+                    fix(`"copy the folder `run_dir' there by hand."')
+            }
         }
         else {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The manifest of this download could not be written in `run_dir'.{p_end}"'
-            noi di as error "{phang}  Fix: check the records folder; the files themselves are not affected.{p_end}"
+            _dw_warn DOWNLOAD_NO_MANIFEST, fn(`fn') ///
+                message(`"The manifest of this download could not be written in `run_dir'."') ///
+                why("the records folder cannot be written to; the files themselves are not affected.") ///
+                fix("check the records folder, then call again.")
         }
     }
 
@@ -380,7 +389,7 @@ void _dwdf_mirror()
 {
     string scalar root, rec, dir, rn, dn, rel, run, sector, dest, tmp
     string colvector roots
-    real scalar m, v, ok
+    real scalar m, v, ok, n
     if (anyof(("0", "false", "no", "off", "f"), strlower(strtrim(st_global("dw_records_mirror"))))) return
     root = st_local("root")
     rec = st_local("recdir")
@@ -416,8 +425,9 @@ void _dwdf_mirror()
             if (fileexists(tmp + "/download.json")) (void) _unlink(tmp + "/download.json")
             if (direxists(tmp)) (void) _rmdir(tmp)
             if (direxists(dest)) continue
-            printf("{err}{phang}[cso_toolkit.dw_download_files] The record of this download was not copied to %s.{p_end}\n", roots[m] + "/" + rel)
-            printf("{err}{phang}  Fix: copy the folder %s there by hand; the download itself is not affected.{p_end}\n", dir)
+            n = strtoreal(st_local("n_nocopy")) + 1
+            st_local("n_nocopy", strofreal(n))
+            st_local("nocopy" + strofreal(n), roots[m] + "/" + rel)
             continue
         }
         if (v) printf("{txt}{pstd}[cso_toolkit.dw_download_files] Record copied to %s{p_end}\n", dest)

@@ -19,6 +19,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   in the deposit or on Z: it warns. The toolkit never deletes a kept file, so
   each takes its space until somebody removes it. In Stata the two commands
   also return what `dw_warnings` returns.
+- **Codes for the warnings of reading, saving, staging, comparing, merging,
+  reviewing and downloading (R, Python, Stata; part of issue 602).** 24 new
+  codes, such as `USE_COPIES_DIFFER`, `SAVE_MIRROR_FAILED`,
+  `MERGE_HOW_DIFFERS` and `DOWNLOAD_COPY_FAILED`; Appendix C has them all.
+  Each of these warnings now has one text in the three languages, with a "Why"
+  and a "Fix", is listed by `dw_warnings()`, and is written to the
+  `warnings.jsonl` of a run. What raises a warning, and when, does not
+  change, but its text does: a script that looks for the old words must look
+  for the code. In Stata `dw_compare`, `dw_merge`, `dw_provenance_diff`,
+  `dw_save`, `dw_stage` and `dw_use` also return what `dw_warnings` returns. In
+  Python, the warning about `mirror_to_z` is a `DwDeprecationWarning`, which
+  is still a `DeprecationWarning`. A warning that the toolkit silences in a
+  call of its own is not listed.
+
+### Fixed
+
+- **R's `dw_save(..., mirror_to_z = TRUE)` saves the file again.** The
+  argument has had no effect since v0.4.0 and is documented as ignored with a
+  warning. In R it was still passed on to the function that writes the file,
+  so the save stopped with "unused argument". Python was right.
 
 ### Documentation
 

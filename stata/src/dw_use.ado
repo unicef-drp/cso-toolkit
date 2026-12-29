@@ -54,6 +54,7 @@
 cap program drop dw_use
 program define   dw_use, rclass
 
+    local n_before = 0$DW_WARN_N
     syntax , FILEname(string) ///
         [ Path(string)        ///
           AS(string)          ///
@@ -201,8 +202,10 @@ program define   dw_use, rclass
         if "`resolved'" == "" & `fb' == 1 {
             capture confirm file `"`fullpath'"'
             if _rc == 0 {
-                noi di as text ///
-                    "{phang}[cso_toolkit.dw_use] Reviewer-mode canonical paths unavailable; falling back to repo-local copy at `fullpath'. This breaks provenance -- re-mount Teams / Z: before relying on this output.{p_end}"
+                _dw_warn USE_LOCAL_COPY, fn(dw_use) path(`"`fullpath'"') ///
+                    message(`"Reviewer-mode canonical paths unavailable; falling back to repo-local copy at `fullpath'."') ///
+                    why("nothing says that this copy is the deposited file, so a result made from it is not a review.") ///
+                    fix("reconnect to Teams or Z: and run it again.")
                 local resolved `"`fullpath'"'
                 local resolution "local_fallback"
             }
@@ -403,8 +406,10 @@ program define   dw_use, rclass
             }
             else {
                 local prov_status "mismatch"
-                noi di as text ///
-                    "{phang}[cso_toolkit.dw_use] Provenance datasignature mismatch: sidecar reports `prov_datasig', live `live_datasig'. Read still completed.{p_end}"
+                _dw_warn USE_FILE_CHANGED, fn(dw_use) path(`"`resolved'"') ///
+                    message("Provenance datasignature mismatch: the record says `prov_datasig', the data give `live_datasig'. The data were read.") ///
+                    why("the file was changed after its record was written.") ///
+                    fix("find out who changed it; the producer can save it again.")
             }
         }
         else if "`prov_datasig'" != "" {
@@ -423,8 +428,10 @@ program define   dw_use, rclass
             capture confirm file `"`z_path'"'
             if _rc != 0 {
                 local z_status "z_missing"
-                noi di as text ///
-                    "{phang}[cso_toolkit.dw_use] Z: mirror missing for: `z_path'. Teams read OK; Z: deposit has not been mirrored yet.{p_end}"
+                _dw_warn USE_COPIES_DIFFER, fn(dw_use) path(`"`resolved'"') ///
+                    message(`"Z: mirror missing: `z_path'. The Teams file was read."') ///
+                    why("the two shared stores should hold the same file; one was not updated, or was changed by hand.") ///
+                    fix("find out which copy is right (dw_verify_z), then ask the producer to save the file again.")
             }
             else if "`verify_z'" == "size" {
                 * -checksum- gives the length in bytes as r(filelen).
@@ -439,8 +446,10 @@ program define   dw_use, rclass
                 }
                 else {
                     local z_status "size_mismatch"
-                    noi di as text ///
-                        "{phang}[cso_toolkit.dw_use] Z: mirror size mismatch: Teams `primary_size' bytes vs Z: `z_size' bytes. Read still completed.{p_end}"
+                    _dw_warn USE_COPIES_DIFFER, fn(dw_use) path(`"`resolved'"') ///
+                        message(`"Z: mirror size mismatch: Teams `primary_size' bytes, Z: `z_size' bytes. The Teams file was read."') ///
+                        why("the two shared stores should hold the same file; one was not updated, or was changed by hand.") ///
+                        fix("find out which copy is right (dw_verify_z), then ask the producer to save the file again.")
                 }
             }
             else if "`verify_z'" == "sha256" {
@@ -462,8 +471,10 @@ program define   dw_use, rclass
                         }
                         else {
                             local z_status "sha256_mismatch"
-                            noi di as text ///
-                                "{phang}[cso_toolkit.dw_use] Z: mirror content hash mismatch: Teams `live_datasig' vs Z: `z_sig'. Read still completed.{p_end}"
+                            _dw_warn USE_COPIES_DIFFER, fn(dw_use) path(`"`resolved'"') ///
+                                message(`"Z: mirror content mismatch: the data signature is `live_datasig' on Teams and `z_sig' on Z:. The Teams file was read."') ///
+                                why("the two shared stores should hold the same file; one was not updated, or was changed by hand.") ///
+                                fix("find out which copy is right (dw_verify_z), then ask the producer to save the file again.")
                         }
                     }
                     else {
@@ -502,7 +513,8 @@ program define   dw_use, rclass
     if ("$dw_verbose" != "0" | "$dw_debug" == "1") {
         noi di as txt `"{pstd}dw_use: read `n_rows' x `n_cols' from `resolved' (resolution=`resolution', z=`z_status').{p_end}"'
     }
-
+    quietly dw_warnings, from(`n_before')
+    return add
 end
 
 * _dwu_clear_missing: a text cell that is exactly NA, or whitespace only,

@@ -34,8 +34,10 @@ a warning: a producer who fetches a new series sees {cmd:FETCH_NEW} as a
 note. A stop is kept too, and the command then ends with error 459.{p_end}
 
 {pstd}
-{helpb dw_api_fetch}, {helpb dw_download_raw} and {helpb dw_download_files} also
-return, in the same names, what they raised themselves.
+{helpb dw_api_fetch}, {helpb dw_compare}, {helpb dw_download_raw},
+{helpb dw_download_files}, {helpb dw_merge}, {helpb dw_provenance_diff},
+{helpb dw_save}, {helpb dw_stage} and {helpb dw_use} also return, in the same
+names, what they raised themselves.
 In a run of {helpb dw_run} that keeps records, the run's folder has
 {bf:warnings.jsonl}, with one line of JSON for each finding.{p_end}
 
@@ -52,36 +54,81 @@ after.{p_end}
 {marker codes}{...}
 {title:Codes}
 
+{pstd}
+What to do about each is in Appendix C of the handbook, and in the message itself.{p_end}
+
 {phang}
-{cmd:DOWNLOAD_REPLACED} {hline 2} A download with {cmd:overwrite} replaced a file
-that was different; the file it replaced is kept. A note.{p_end}
+{cmd:COMPARE_CURRENT_EMPTY} {hline 2} {cmd:dw_compare} got no new rows, so
+every row of the reference reports as removed. A warning.{p_end}
+
+{phang}
+{cmd:COMPARE_LOG_DIFFERS} {hline 2} {cmd:dw_log_compare} found rows added,
+removed or changed against the deposited file. A warning. R only.{p_end}
+
+{phang}
+{cmd:COMPARE_REFERENCE_EMPTY} {hline 2} {cmd:dw_compare} has no reference to
+compare with, so every row reports as added. A warning.{p_end}
+
+{phang}
+{cmd:DOWNLOAD_COPY_FAILED} {hline 2} A download is saved in the raw data
+folder, but its copy to the deposit or to Z: failed. A warning.{p_end}
+
+{phang}
+{cmd:DOWNLOAD_NO_MANIFEST} {hline 2} The files were downloaded, but the
+manifest that lists them could not be written. A warning.{p_end}
+
+{phang}
+{cmd:DOWNLOAD_RECORD_NOT_COPIED} {hline 2} The record of a download was not
+copied to a shared store. The files themselves are not affected. A warning.{p_end}
+
+{phang}
+{cmd:DOWNLOAD_REPLACED} {hline 2} A download with {cmd:overwrite} replaced a
+file that was different; the file it replaced is kept. A note.{p_end}
 
 {phang}
 {cmd:FETCH_COPY_CHANGED} {hline 2} The frozen copy is not the file its record
 describes: it was edited, damaged, or written only in part. A stop.{p_end}
 
 {phang}
+{cmd:FETCH_COPY_NOT_CHECKED} {hline 2} The SHA-256 of the frozen copy could
+not be worked out on this computer, so the copy is read without checking that
+it is the file its record describes. R and Python work it out themselves. A
+warning.{p_end}
+
+{phang}
+{cmd:FETCH_METADATA_RESERVED} {hline 2} {cmd:metadata} uses a name that the
+toolkit sets itself; the record keeps the toolkit's value. A warning.{p_end}
+
+{phang}
+{cmd:FETCH_METADATA_UNNAMED} {hline 2} An entry of {cmd:metadata} has no name,
+so the record leaves it out. A warning. R and Python only.{p_end}
+
+{phang}
 {cmd:FETCH_NEW} {hline 2} No frozen copy existed: the call reached the API and
-froze the answer. A note for a producer.{p_end}
-
-{phang}
-{cmd:FETCH_NO_RECORD} {hline 2} The frozen copy has no provenance record, so
-nothing says who fetched it, when, or whether it has changed since.{p_end}
-
-{phang}
-{cmd:FETCH_OLD_FORMAT} {hline 2} R and Python only: the copy is in a format of
-before v0.21.0 that one language alone reads. In Stata such a copy stops the
-command, without a code.{p_end}
+froze the answer. A note for a producer, a warning for a reviewer.{p_end}
 
 {phang}
 {cmd:FETCH_NOT_DEPOSITED} {hline 2} The session read a copy from its own raw
 data folder that the deposit does not have, or has in another version, so a
-reviewer gets other data or none. Stata writes a fetch to that folder only, so
-this is shown until somebody deposits the file. A warning.{p_end}
+reviewer gets other data or none. A warning.{p_end}
 
 {phang}
-{cmd:FETCH_REPLACED} {hline 2} A producer's {cmd:overwrite} called the API again
-and replaced the frozen copy; the copy it replaced is kept. A note.{p_end}
+{cmd:FETCH_NOT_UTF8} {hline 2} The source sent text that is not valid UTF-8;
+it is read as Latin-1. A warning. R and Python only.{p_end}
+
+{phang}
+{cmd:FETCH_NO_RECORD} {hline 2} The frozen copy has no provenance record, so
+nothing says who fetched it, when, or whether it has changed since. A warning.{p_end}
+
+{phang}
+{cmd:FETCH_OLD_FORMAT} {hline 2} The frozen copy is in a format of before
+v0.21.0 that only one language reads (.rds or .pkl). A producer's read
+converts it; Stata stops without a code, because it reads neither. A note for
+a producer, a warning for a reviewer. R and Python only.{p_end}
+
+{phang}
+{cmd:FETCH_REPLACED} {hline 2} A producer's overwrite called the API again and
+replaced the frozen copy; the copy it replaced is kept. A note.{p_end}
 
 {phang}
 {cmd:FETCH_REQUEST_DIFFERS} {hline 2} The call asks the source for something
@@ -89,7 +136,70 @@ other than what is frozen under this key. A stop.{p_end}
 
 {phang}
 {cmd:FETCH_REQUEST_NOT_COMPARED} {hline 2} Some or all of the request in the
-record could not be compared with the call. A note for a producer.{p_end}
+record could not be compared with the call, so the copy is read without that
+check. A note for a producer, a warning for a reviewer.{p_end}
+
+{phang}
+{cmd:FETCH_VERSION_IGNORED} {hline 2} The version of an SDMX flow was given
+apart from the flow, and was not sent. A warning. R and Python only.{p_end}
+
+{phang}
+{cmd:MERGE_HOW_DIFFERS} {hline 2} In {cmd:dw_merge}, one side has repeated
+keys where {cmd:how} says that they are unique, or the reverse. A warning.{p_end}
+
+{phang}
+{cmd:PROVENANCE_OUTPUT_CHANGED} {hline 2} {cmd:dw_provenance_diff} found the
+same inputs as in the previous run, but another output. A warning.{p_end}
+
+{phang}
+{cmd:REVIEW_CHECK_FAILED} {hline 2} The file was saved, but it could not be
+checked against the deposit, or the review file could not be written. A
+warning.{p_end}
+
+{phang}
+{cmd:REVIEW_NO_FOLDER} {hline 2} The folder for records in the project profile
+cannot be used, so no review file was written. A warning.{p_end}
+
+{phang}
+{cmd:SAVE_ARGUMENT_IGNORED} {hline 2} A save was given {cmd:mirror_to_z},
+which has had no effect since v0.4.0: a producer's copies are made by
+themselves. A warning. R and Python only.{p_end}
+
+{phang}
+{cmd:SAVE_MIRROR_FAILED} {hline 2} The file was saved, but its copy to the
+deposit or to Z:, or the copy of its record, failed. A warning. R and Python
+only.{p_end}
+
+{phang}
+{cmd:SAVE_RECORD_INCOMPLETE} {hline 2} The file was written, but its
+provenance record was not, or lacks the file's SHA-256. A warning.{p_end}
+
+{phang}
+{cmd:STAGE_SOURCE_CHANGED} {hline 2} The deposited file changed after it was
+staged; the staged copy is the one read. A warning.{p_end}
+
+{phang}
+{cmd:USE_COLS_NOT_MATCHED} {hline 2} With {cmd:cols_lenient}, none of the
+columns asked for is in the file, or the file's columns could not be listed
+first. A warning. R only.{p_end}
+
+{phang}
+{cmd:USE_COPIES_DIFFER} {hline 2} The deposited file and its copy on Z: are
+not the same, or the copy is missing. The deposited file is the one read. A
+warning.{p_end}
+
+{phang}
+{cmd:USE_FILE_CHANGED} {hline 2} The data are not those the file's record
+describes: Stata's data signature differs. A warning.{p_end}
+
+{phang}
+{cmd:USE_FROZEN_ROOT_NOT_SET} {hline 2} The profile does not say where files
+frozen from the web are kept, so the working folder is used, where nobody else
+finds them. A warning.{p_end}
+
+{phang}
+{cmd:USE_LOCAL_COPY} {hline 2} A reviewer's session could not reach the
+deposit or Z:, and read a local copy that nothing confirms. A warning.{p_end}
 
 {marker examples}{...}
 {title:Examples}

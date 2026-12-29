@@ -80,3 +80,27 @@ test_that("a file's record gives who, when and the language; an old one gives wh
   writeLines("{not json", paste0(f, ".provenance.json"))
   expect_true(is.na(.dw_warn_file(f)$fetched_by))
 })
+
+test_that("what the toolkit silences in a call of its own is not kept, and a stop still stops", {
+  local_raw()
+  run <- withr::local_tempdir()
+  withr::local_envvar(CSO_RUN_DIR = run)
+  dw_warnings(clear = TRUE)
+  warn <- function(code) .dw_warn(code, "f", "m", why = "w", fix = "x")
+  expect_no_warning(out <- .dw_quiet({ warn("FETCH_NO_RECORD"); 7 }))
+  expect_identical(out, 7)
+  expect_error(.dw_quiet(warn("FETCH_COPY_CHANGED")), class = "FETCH_COPY_CHANGED")
+  expect_identical(dw_warnings()$code, "FETCH_COPY_CHANGED")
+  expect_length(readLines(file.path(run, "warnings.jsonl")), 1L)
+  # And the switch is off again, after the stop too.
+  expect_warning(warn("FETCH_NO_RECORD"), class = "FETCH_NO_RECORD")
+  dw_warnings(clear = TRUE)
+})
+
+test_that("an argument that is no longer used is a warning with a code", {
+  local_state()
+  p <- file.path(withr::local_tempdir(), "a.csv")
+  w <- expect_warning(dw_save(data.frame(a = 1), path = p, mirror_to_z = TRUE, verbose = FALSE), class = "SAVE_ARGUMENT_IGNORED")
+  expect_envelope(w, "dw_save")
+  expect_true(file.exists(p))
+})

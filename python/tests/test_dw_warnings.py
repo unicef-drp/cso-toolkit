@@ -7,15 +7,18 @@ Mirror: ``r/tests/testthat/test-dw_warnings.R``.
 from __future__ import annotations
 
 import json
+import os
 import pickle
 import re
+import subprocess
+import sys
 import warnings
 
 import pandas as pd
 import pytest
 
-from cso_toolkit import DwWarning, _state, dw_api, dw_api_fetch, dw_warnings
-from cso_toolkit.dw_warnings import _FIELDS, _warn, _warn_file
+from cso_toolkit import DwDeprecationWarning, DwError, DwWarning, _state, dw_api, dw_api_fetch, dw_save, dw_warnings
+from cso_toolkit.dw_warnings import _FIELDS, _quiet, _warn, _warn_file
 
 
 @pytest.fixture
@@ -93,3 +96,41 @@ def test_a_files_record_gives_what_it_has(tmp_path):
     assert (x["fetched_by"], x["fetched_at"]) == ("jdoe", "2026-01-01T00:00:00+0000")
     side.write_text("{not json", encoding="utf-8")
     assert _warn_file(str(f))["fetched_by"] is None
+
+
+def test_what_the_toolkit_silences_in_a_call_of_its_own_is_not_kept_and_a_stop_still_stops(raw, tmp_path, monkeypatch):
+    run = tmp_path / "run"
+    run.mkdir()
+    monkeypatch.setenv("CSO_RUN_DIR", str(run))
+
+    def warn(code):
+        return _warn(code, "f", "m", why="w", fix="x")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with _quiet():
+            warn("FETCH_NO_RECORD")
+    with pytest.raises(DwError), _quiet():
+        warn("FETCH_COPY_CHANGED")
+    assert list(dw_warnings()["code"]) == ["FETCH_COPY_CHANGED"]
+    assert len((run / "warnings.jsonl").read_text(encoding="utf-8").splitlines()) == 1
+    # And the switch is off again, after the stop too.
+    with pytest.warns(DwWarning):
+        warn("FETCH_NO_RECORD")
+
+
+def test_an_argument_that_is_no_longer_used_is_still_a_deprecation_warning(tmp_path):
+    with pytest.warns(DeprecationWarning) as rec:
+        dw_save(pd.DataFrame({"a": [1]}), path=str(tmp_path / "a.csv"), mirror_to_z=True)
+    w = rec[0].message
+    assert isinstance(w, DwDeprecationWarning) and isinstance(w, DwWarning)
+    assert w.code == "SAVE_ARGUMENT_IGNORED"
+    # A script sees it: Python hides a DeprecationWarning unless it comes from __main__.
+    code = ("import warnings, pandas as pd, sys\nfrom cso_toolkit import dw_save\n"
+            "dw_save(pd.DataFrame({'a': [1]}), path=sys.argv[1], mirror_to_z=True)\n")
+    script = tmp_path / "s.py"
+    script.write_text(code, encoding="utf-8")
+    out = subprocess.run([sys.executable, str(script), str(tmp_path / "b.csv")], capture_output=True, text=True,
+                         env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    assert out.returncode == 0, out.stderr
+    assert "SAVE_ARGUMENT_IGNORED" in out.stderr

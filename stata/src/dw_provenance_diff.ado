@@ -31,6 +31,7 @@
 cap program drop dw_provenance_diff
 program define   dw_provenance_diff, rclass
     version 16
+    local n_before = 0$DW_WARN_N
     syntax , CURrent(string) [ PREVious(string) INPutskey(string) noWARN ]
     if "`inputskey'" == "" local inputskey "inputs"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -103,9 +104,10 @@ program define   dw_provenance_diff, rclass
                 if "`warn'" == "" {
                     local a = substr("`p_sha'", 1, 12)
                     local b = substr("`c_sha'", 1, 12)
-                    noi di as txt "{phang}[cso_toolkit.dw_provenance_diff] Warning: same inputs as the previous run but a different output (SHA-256 `a' -> `b').{p_end}"
-                    noi di as txt "{phang}  The code or the environment changed between the two runs.{p_end}"
-                    noi di as txt "{phang}  Fix: if the change is intended, record it (commit, NEWS); otherwise run dw_compare on the two outputs to find the records that moved.{p_end}"
+                    _dw_warn PROVENANCE_OUTPUT_CHANGED, fn(dw_provenance_diff) ///
+                        message("Same inputs as the previous run but a different output (SHA-256 `a' -> `b').") ///
+                        why("the code or the environment changed between the two runs.") ///
+                        fix("if the change is intended, record it (commit, NEWS); otherwise run dw_compare on the two outputs to find the records that moved.")
                 }
             }
             else {
@@ -126,4 +128,6 @@ program define   dw_provenance_diff, rclass
     return local inputs_added `"`added'"'
     return local inputs_removed `"`removed'"'
     return local inputs_changed `"`changed'"'
+    quietly dw_warnings, from(`n_before')
+    return add
 end

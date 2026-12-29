@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LIST = json.loads((ROOT / "conformance" / "warning_codes.json").read_text(encoding="utf-8"))
 CODES = {c["code"]: c for c in LIST["codes"]}
 WANT = {k: (c["level"]["producer"], c["level"]["reviewer"], c["file"]) for k, c in CODES.items()}
-SOURCES = {"r": ("r/R", "*.R", r'\.dw_warn\(\s*"([A-Z_]+)"'),
-           "python": ("python/src", "*.py", r'(?<![\w.])_warn\(\s*"([A-Z_]+)"'),
-           "stata": ("stata/src", "*.ado", r"_dw_warn\s+([A-Z_]+)\s*,")}
+SOURCES = {"r": ("r/R", "*.R", r'\.dw_warn\(\s*"([A-Z0-9_]+)"'),
+           "python": ("python/src", "*.py", r'(?<![\w.])_warn\(\s*"([A-Z0-9_]+)"'),
+           "stata": ("stata/src", "*.ado", r"_dw_warn\s+([A-Z0-9_]+)\s*,")}
 
 
 def read(path: str) -> str:
@@ -28,13 +28,13 @@ def read(path: str) -> str:
 
 def table(lang: str) -> dict:
     if lang == "r":
-        rows = re.findall(r'^\t([A-Z_]+)\s*= list\(producer = "(\w+)",\s*reviewer = "(\w+)",\s*file = (TRUE|FALSE)\)',
+        rows = re.findall(r'^\t([A-Z0-9_]+)\s*= list\(producer = "(\w+)",\s*reviewer = "(\w+)",\s*file = (TRUE|FALSE)\)',
                           read("r/R/dw_io.R"), re.M)
         return {c: (p, r, f == "TRUE") for c, p, r, f in rows}
     if lang == "python":
-        rows = re.findall(r'^    "([A-Z_]+)": \("(\w+)", "(\w+)", (True|False)\)', read("python/src/dw_warnings.py"), re.M)
+        rows = re.findall(r'^    "([A-Z0-9_]+)": \("(\w+)", "(\w+)", (True|False)\)', read("python/src/dw_warnings.py"), re.M)
         return {c: (p, r, f == "True") for c, p, r, f in rows}
-    rows = re.findall(r'^    local ([A-Z_]+)\s+"(\w+)\s+(\w+)\s+([01])"', read("stata/src/_dw_warn.ado"), re.M)
+    rows = re.findall(r'^    local ([A-Z0-9_]+)\s+"(\w+)\s+(\w+)\s+([01])"', read("stata/src/_dw_warn.ado"), re.M)
     return {c: (p, r, f == "1") for c, p, r, f in rows}
 
 
@@ -61,6 +61,11 @@ def test_each_language_has_the_same_table(lang):
 @pytest.mark.parametrize("lang", sorted(SOURCES))
 def test_each_code_is_raised_where_the_list_says(lang):
     assert raised(lang) == {k for k, c in CODES.items() if lang in c["languages"]}
+
+
+def test_the_stata_help_lists_every_code():
+    page = read("stata/src/dw_warnings.sthlp").split("{title:Codes}", 1)[1].split("{marker examples}", 1)[0]
+    assert re.findall(r"^\{cmd:([A-Z0-9_]+)\} \{hline 2\}", page, re.M) == sorted(CODES)
 
 
 def test_the_fields_are_the_same():

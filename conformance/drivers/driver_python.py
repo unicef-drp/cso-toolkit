@@ -1678,6 +1678,59 @@ def warning_codes(cid: str) -> None:
         plain()
 
 
+def io_warning_codes(cid: str) -> None:
+    """The codes of the input and output functions (#602): see the case's notes."""
+    d = _fresh(cid)
+    teams, z, sb = d / "teams", d / "z", d / "sandbox"
+    for r in (teams, z, sb):
+        r.mkdir(parents=True)
+
+    def put(root: Path, f: str, v: int) -> str:
+        (root / f).write_text(f"k,v\nx,{v}\n", encoding="utf-8", newline="\n")
+        return str(root / f)
+
+    plain()
+    m.dw_warnings(clear=True)
+    one = pd.DataFrame({"k": ["x"], "v": [1]})
+    try:
+        m.dw_compare(one.iloc[0:0], one, by=["k"])
+        m.dw_compare(one, one.iloc[0:0], by=["k"])
+        right = pd.DataFrame({"k": ["x"], "w": [2]})
+        m.dw_merge(pd.concat([one, one]), right, by=["k"], how="1:1")
+        out = str(d / "out.csv")
+        inputs = [{"file": "a.csv", "sha256": "aaa"}]
+        m.dw_save(one, path=out, isid=["k"], inputs=inputs)
+        before = m.dw_provenance_read(out)
+        m.dw_save(one.assign(v=2), path=out, isid=["k"], inputs=inputs, overwrite=True)
+        m.dw_provenance_diff(before, out)
+        source = put(teams, "staged.csv", 1)
+        put(z, "staged.csv", 1)
+        state.configure(dw_mode="reviewer", teamsWrkData=str(sb), teamsFolder=str(sb), teamsWrkDataCanonical=str(teams),
+                        teamsFolderCanonical=str(teams), dwZDrive=str(z), dw_z_available=True)
+        staged = m.dw_stage(source)
+        put(teams, "staged.csv", 100)
+        put(z, "staged.csv", 100)
+        m.dw_stage(staged)
+        m.dw_use(put(sb, "only.csv", 1))
+        put(z, "copies.csv", 100)
+        m.dw_use(put(teams, "copies.csv", 1))
+        saved = put(teams, "saved.csv", 1)
+        put(z, "saved.csv", 1)
+        state.configure(dw_records_dir="records", rootFolder=None)
+        m.dw_save(one, path=str(sb / "saved.csv"), isid=["k"])
+        w = m.dw_warnings(clear=True)
+        m.dw_compare(one, one, by=["k"])
+        m.dw_merge(one, right, by=["k"], how="1:1")
+        m.dw_use(saved)
+        out_json({"codes": list(w["code"]), "functions": list(w["function"]), "levels": list(w["level"]),
+                  "about_a_file": [p is not None for p in w["path"]],
+                  "clean_calls_silent": len(m.dw_warnings(clear=True)) == 0}, cid)
+    finally:
+        state.configure(teamsWrkData=None, teamsFolder=None, teamsWrkDataCanonical=None, teamsFolderCanonical=None,
+                        dwZDrive=None, dw_z_available=None, dw_records_dir=None)
+        plain()
+
+
 def _git(d: Path, *args: str) -> str:
     import subprocess
     res = subprocess.run(["git", "-C", str(d), "-c", "user.name=certify",
@@ -2945,6 +2998,7 @@ CASES = {
     "collab_out_of_band": collab_out_of_band,
     "recorded_identity": recorded_identity,
     "warning_codes": warning_codes,
+    "io_warning_codes": io_warning_codes,
     "fetch_frozen": fetch_frozen,
     "fetch_kept": fetch_kept,
     "fetch_text_copy": fetch_text_copy,

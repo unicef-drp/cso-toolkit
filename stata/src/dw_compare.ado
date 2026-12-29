@@ -66,6 +66,7 @@
 cap program drop dw_compare
 program define   dw_compare, rclass
 
+    local n_before = 0$DW_WARN_N
     syntax , CURrent(string) REFerence(string) IDvars(string) ///
         [ VALuevars(string) TOL(real 1e-5) REPort(string) LABel(string) ///
           DIAGnose NUMericvars(string) TOP(integer 5) ///
@@ -394,12 +395,16 @@ program define   dw_compare, rclass
     if `n_ref' == 0 {
         local nofile
         if `ref_missing' local nofile " (no file: `reference_path')"
-        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: reference is empty`nofile' -- treating it as a first deposit: every current row reports as added.{p_end}"
-        noi di as text "{phang}  Fix: expected on a first deposit; otherwise check that reference() holds the deposited data.{p_end}"
+        _dw_warn COMPARE_REFERENCE_EMPTY, fn(dw_compare) ///
+            message(`"reference is empty`nofile': every current row reports as added."') ///
+            why("it is treated as a first deposit: there is nothing to compare with.") ///
+            fix("nothing, for a first deposit. Otherwise check that reference() holds the deposited data.")
     }
     if `n_cur' == 0 {
-        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: current is empty -- every reference row reports as removed.{p_end}"
-        noi di as text "{phang}  Fix: check that the step that writes current() produced data.{p_end}"
+        _dw_warn COMPARE_CURRENT_EMPTY, fn(dw_compare) ///
+            message("current is empty: every reference row reports as removed.") ///
+            why("there are no new rows to compare, most often because an earlier step produced none.") ///
+            fix("check the step that writes current().")
     }
 
     *----------------------------------------------------------
@@ -505,6 +510,8 @@ program define   dw_compare, rclass
     }
 
     restore
+    quietly dw_warnings, from(`n_before')
+    return add
 end
 
 capture mata: mata drop _dwcmp_profile()

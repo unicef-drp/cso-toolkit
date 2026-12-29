@@ -165,7 +165,7 @@
 	if (length(keys) && small && ext %in% c("csv", "tsv", "txt", "dta") &&
 	    (ext != "dta" || requireNamespace("haven", quietly = TRUE)) &&
 	    requireNamespace("data.table", quietly = TRUE) && requireNamespace("dplyr", quietly = TRUE)) {
-		s <- tryCatch(suppressWarnings(suppressMessages({
+		s <- tryCatch(.dw_quiet({
 			# The file just written is read where it is, not through dw_use(): in
 			# reviewer mode dw_use() reads a sandbox path from the deposit.
 			cur <- if (identical(ext, "dta")) haven::read_dta(path) else data.table::fread(path, showProgress = FALSE)
@@ -176,7 +176,7 @@
 			# that only one of them has is counted here.
 			c(as.list(dw_compare(cur, old, by = keys, label = basename(path), verbose = FALSE, debug = FALSE)$summary),
 			  list(cols_added = length(setdiff(names(cur), names(old))), cols_removed = length(setdiff(names(old), names(cur)))))
-		})), error = function(e) NULL)
+		}), error = function(e) NULL)
 		if (!is.null(s)) {
 			rec$rows <- list(added = as.numeric(s$added), removed = as.numeric(s$removed),
 			                 changed = as.numeric(s$changed))
@@ -228,14 +228,20 @@
 	if (!exists("dw_records_dir", envir = .GlobalEnv)) return(NULL)
 	x <- get("dw_records_dir", envir = .GlobalEnv)
 	if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) {
-		warning("[cso_toolkit.dw_save] `dw_records_dir` in the project profile must be one folder name; no review file was written.\n Fix: set it to one path, such as dw_records_dir <- \"records\", or remove it.", call. = FALSE)
+		.dw_warn("REVIEW_NO_FOLDER", "dw_save",
+			message = "`dw_records_dir` in the project profile must be one folder name; no review file was written.",
+			why = "the review file goes to the project's folder for records.",
+			fix = "set it to one path, such as dw_records_dir <- \"records\", or remove it.")
 		return(NULL)
 	}
 	x <- trimws(x)
 	if (grepl("^([A-Za-z]:|/|\\\\|~)", x)) return(x)
 	root <- .try_get("projectFolder")
 	if (!is.character(root) || length(root) != 1L || is.na(root) || !nzchar(root)) {
-		warning("[cso_toolkit.dw_save] `dw_records_dir` is a relative folder and `projectFolder` is not set; no review file was written.\n Fix: source the project profile, or give `dw_records_dir` as a full path.", call. = FALSE)
+		.dw_warn("REVIEW_NO_FOLDER", "dw_save",
+			message = "`dw_records_dir` is a relative folder and `projectFolder` is not set; no review file was written.",
+			why = "the review file goes to the project's folder for records.",
+			fix = "source the project profile, or give `dw_records_dir` as a full path.")
 		return(NULL)
 	}
 	file.path(root, x)
@@ -432,8 +438,10 @@
 		}
 		invisible(rec)
 	}, error = function(e) {
-		warning(sprintf("[cso_toolkit.dw_save] The review check of %s failed: %s\n The file itself was written.",
-		                basename(path), conditionMessage(e)), call. = FALSE)
+		.dw_warn("REVIEW_CHECK_FAILED", "dw_save", path = path,
+			message = sprintf("The review check of %s failed: %s. The file itself was written.", basename(path), conditionMessage(e)),
+			why = "the deposited file, its record or the review file could not be read or written.",
+			fix = "compare the file with the deposit yourself (dw_compare()), or save it again.")
 		invisible(NULL)
 	})
 }

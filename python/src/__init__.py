@@ -43,7 +43,8 @@ from .dw_download import dw_download_files, dw_download_raw
 from .dw_mkdir import dw_mkdir
 from .dw_map_drive import dw_map_drive
 from .dw_provenance import dw_provenance_diff, dw_provenance_read
-from .dw_warnings import DwError as DwError, DwWarning as DwWarning, dw_warnings  # the classes, to catch by
+from .dw_warnings import (  # the classes, to catch by
+    DwDeprecationWarning as DwDeprecationWarning, DwError as DwError, DwWarning as DwWarning, dw_warnings)
 
 # Collaboration model (dw_project.py)
 from .dw_project import (

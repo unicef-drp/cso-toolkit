@@ -46,7 +46,6 @@ import shutil
 import tempfile
 import urllib.error
 import urllib.request
-import warnings
 import zipfile
 import zlib
 from typing import Any, Dict, Iterable, List, Optional, Union
@@ -531,9 +530,10 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
                 save_in(place)
             except OSError as exc:
                 kept_as.pop(place, None)
-                warnings.warn(
-                    f"[cso_toolkit.{fn}] {name} is saved in the raw data folder, but the copy to {place} failed: {exc}\n"
-                    f"  Fix: when {place} can be reached, call again; the call completes the copy.", stacklevel=2)
+                _warn("DOWNLOAD_COPY_FAILED", fn, path=places[first],
+                      message=f"{name} is saved in the raw data folder, but the copy to {place} failed: {exc}",
+                      why=f"{place} has an earlier version of the file, or none, or not its record.",
+                      fix=f"when {place} can be reached, call again; the call completes the copy.")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -645,9 +645,10 @@ def _mirror(records_dir: str, folder: str, v: bool) -> None:
             shutil.rmtree(tmp, ignore_errors=True)
             if os.path.isdir(dest):
                 continue
-            warnings.warn(
-                f"[cso_toolkit.dw_download_files] The record of this download was not copied to {store}: {exc}\n"
-                f"  Fix: copy the folder {folder} there by hand; the download itself is not affected.", stacklevel=3)
+            _warn("DOWNLOAD_RECORD_NOT_COPIED", "dw_download_files",
+                  message=f"The record of this download was not copied to {store}: {exc}",
+                  why="the folder for records there cannot be written to; the download itself is not affected.",
+                  fix=f"copy the folder {folder} there by hand.")
             continue
         _say("dw_download_files", v, "Record copied to ", dest)
 
@@ -808,9 +809,10 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
                 json.dump(out, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         except OSError as exc:
-            warnings.warn(
-                f"[cso_toolkit.{fn}] The manifest of this download could not be written: {exc}\n"
-                f"  Fix: check the records folder ({run_dir}); the files themselves are not affected.", stacklevel=2)
+            _warn("DOWNLOAD_NO_MANIFEST", fn,
+                  message=f"The manifest of this download could not be written: {exc}",
+                  why="the records folder cannot be written to; the files themselves are not affected.",
+                  fix=f"check the records folder ({run_dir}), then call again.")
             record = None
         else:
             _say(fn, v, "Manifest: ", record)
