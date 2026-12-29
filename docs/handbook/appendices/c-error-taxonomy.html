@@ -872,36 +872,42 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Compare with <code>cso_toolkit_diff</code> and ask the toolkit’s maintainers which commit is the release.</td>
 </tr>
 <tr class="even">
+<td><code>USE_CELLS_AS_MISSING</code></td>
+<td>warning</td>
+<td>In a text file, a column of numbers held cells such as <code>NaN</code> or <code>#N/A</code>, which are read as missing.</td>
+<td>Nothing, if no value is what they mean. Otherwise correct them in the file, or where it comes from.</td>
+</tr>
+<tr class="odd">
 <td><code>USE_COLS_NOT_MATCHED</code></td>
 <td>warning</td>
 <td>With <code>cols_lenient</code>, none of the columns asked for is in the file, or the file’s columns could not be listed first. Not raised in Python or Stata.</td>
 <td>Compare the names in <code>cols</code> with those of the file.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_COPIES_DIFFER</code></td>
 <td>warning</td>
 <td>The deposited file and its copy on Z: are not the same, or the copy is missing. The deposited file is the one read.</td>
 <td>Find out which one is right, then ask the producer to save the file again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>USE_FILE_CHANGED</code></td>
 <td>warning</td>
 <td>The data are not those the file’s record describes: Stata’s data signature differs. Not raised in R or Python.</td>
 <td>Find out who changed the file; the producer can save it again.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_FROZEN_ROOT_NOT_SET</code></td>
 <td>warning</td>
 <td>The profile does not say where files frozen from the web are kept, so the working folder is used, where nobody else finds them. Not raised in Python.</td>
 <td>Set <code>dw_frozen_root</code> in the profile.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>USE_LOCAL_COPY</code></td>
 <td>warning</td>
 <td>A reviewer’s session could not reach the deposit or Z:, and read a local copy that nothing confirms.</td>
 <td>Reconnect to Teams or Z: and run it again.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>WRITE_NOT_ALLOWED</code></td>
 <td>stop</td>
 <td>The call would write where this session may not: in the deposit or on Z: from a reviewer’s session, or in something only a producer changes.</td>
@@ -1196,7 +1202,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="callout-body-container">
 <p>R’s HTTP helper gives the same three messages, with the same prefix, method and URL, for the same fetchers, so the prefix <code>[cso_toolkit.dw_api] HTTP</code> can be matched in both languages. R raises plain errors where Python raises <code>TimeoutError</code>, <code>ConnectionError</code> and <code>RuntimeError</code>; it prints the body snippet without quotes; its timeout fix names <code>config = httr::timeout(600)</code> where Python’s names <code>timeout=600</code>; and its 404 cause reads “a wrong path or cache_key”.</p>
-<p>The <code>sdmx</code>, <code>ilo</code> and <code>wb</code> fetchers call client packages (<code>rsdmx</code> and <code>wbstats</code> in R, <code>sdmx1</code> and <code>wbgapi</code> in Python) that make their own requests. Their transport errors are those packages’ messages, without the prefix.</p>
+<p>The <code>sdmx</code> and <code>ilo</code> fetchers, and <code>wb</code> in R, call client packages (<code>rsdmx</code> and <code>wbstats</code> in R, <code>sdmx1</code> in Python) that make their own requests. Their transport errors are those packages’ messages, without the prefix.</p>
 </div>
 </div>
 </div>
@@ -1450,7 +1456,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Read the <code>&lt;func&gt;</code> token</strong> — it tells you the contract layer: <code>dw_save</code> / <code>dw_use</code> (IO), <code>dw_api</code> / <code>dw_require_no_api</code> (external API), <code>dw_isid</code> / <code>dw_stage</code> / <code>dw_verify_z</code> (integrity), <code>cso_toolkit_pull</code> / <code>cso_toolkit_sync</code> / <code>cso_toolkit_update</code> (drift).</li>
 <li><strong>Read the second word of the <code>WHAT</code> line.</strong> <code>Reviewer mode forbids</code> → category 1. <code>COPY INTEGRITY</code> / <code>SANDBOX DRIFT</code> / <code>CANONICAL INTEGRITY</code> → category 4. <code>duplicate row(s)</code>, or in Stata <code>duplicate observation(s)</code> → category 4 (<code>isid</code>). <code>HTTP ... returned status</code> → category 3. <code>is behind its target version</code> (a warning), or the informational notice <code>A newer cso-toolkit release is available</code> → category 5.</li>
 <li><strong>Check your <code>dw_mode</code> first.</strong> A large share of these stops dissolve once you confirm whether the session is a producer or a reviewer and whether that role is <em>correct</em> for the step you are running.</li>
-<li><strong>Grep the consumer project for the prefix</strong> (for example <code>[cso_toolkit.dw_save]</code>) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: <code>rsdmx</code>, <code>wbstats</code>, <code>sdmx1</code>, <code>wbgapi</code>) do <em>not</em> carry the prefix.</li>
+<li><strong>Grep the consumer project for the prefix</strong> (for example <code>[cso_toolkit.dw_save]</code>) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: <code>rsdmx</code>, <code>wbstats</code>, <code>sdmx1</code>) do <em>not</em> carry the prefix.</li>
 <li><strong>Do what the <code>Fix:</code> block says, in order.</strong> The numbered options are ranked: option 1 is the expected remedy; option 2 is usually the deliberate escape hatch reserved for the Database Manager.</li>
 </ol>
 <p>For the precise arguments and return values behind each helper named above, see the function reference appendix; for the sidecar fields the integrity checks compare, see the provenance sidecar schema appendix.</p>
