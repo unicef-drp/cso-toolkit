@@ -69,6 +69,17 @@ roundtrip <- function(fixture, ext, id) {
 	}
 }
 
+# A role's report, with the session's user and the time of the review replaced.
+.cert_role_report <- function(file, short = FALSE) {
+	if (!file.exists(file)) return(list())
+	raw <- readBin(file, "raw", n = 1e6)
+	stopifnot(!any(raw == as.raw(13L)))
+	x <- gsub(.dw_current_user(), "<user>", readLines(file, encoding = "UTF-8"), fixed = TRUE)
+	by <- startsWith(x, "> - **Reviewed by:**")
+	x[by] <- sub("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", "<time>", x[by])
+	I(if (short) x[grepl("^([*][*]|[|] a[.]csv|- )", x)] else x)
+}
+
 # A fresh work folder for a case (normalised, forward slashes).
 .cert_fresh <- function(id) {
 	d <- file.path(work, id)
@@ -2096,7 +2107,7 @@ cases <- list(
 		}
 		# The deposit's record of a file, as a producer's dw_save() leaves it.
 		record <- function(rel, rows = 3L) writeLines(jsonlite::toJSON(
-			list(sha256 = sha(in_dep(rel)), user = "alice", isid = keys, schema = list(rows = rows)),
+			list(sha256 = sha(in_dep(rel)), user = "alice", written_at = "2026-01-02T03:04:05Z", isid = keys, schema = list(rows = rows)),
 			auto_unbox = TRUE), paste0(in_dep(rel), ".provenance.json"))
 		save <- function(rel, ...) suppressMessages(dw_save(x, file.path(sb, "gn", rel), isid = keys, ...))
 		head <- "REF_AREA,TIME_PERIOD,OBS_VALUE"
@@ -2127,7 +2138,8 @@ cases <- list(
 		lines <- gsub("\"[0-9a-f]{64}\"", "\"<sha>\"", readLines(file, encoding = "UTF-8"))
 		lines <- sub(sprintf("reviewer: \"%s\"", .dw_current_user()), "reviewer: \"<user>\"", lines, fixed = TRUE)
 		out_json(list(lines = lines, lf_only = !any(first == as.raw(13L)),
-		              unchanged_by_rerun = identical(readBin(file, "raw", n = 1e6), first)), id)
+		              unchanged_by_rerun = identical(readBin(file, "raw", n = 1e6), first),
+		              report = .cert_role_report(file.path(rec, "gn", "report_reviewer.md"))), id)
 	},
 
 	# A reviewer's run looks at Z:, and adds a reproduced file that is not there (#663).
@@ -2205,6 +2217,7 @@ cases <- list(
 			if (s == "deposit_changed") put(at(teams, f), "id,v\na,7\nb,2\n")
 			res[[s]] <- if (s == "not_reproduced") save(1L) else if (s == "told_none") save(fill_z = "none")
 			            else if (s == "unknown_word") save(fill_z = "yes") else save()
+			res[[paste0(s, "_report")]] <- .cert_role_report(at(w, "records/s1/report_reviewer.md"), short = TRUE)
 			if (s %in% c("file_missing", "no_record_anywhere", "same_rows")) res[[paste0(s, "_record")]] <- kept()
 			if (s == "file_missing") {
 				before <- readBin(at(z, side), "raw", n = 1e5)

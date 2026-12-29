@@ -33,7 +33,8 @@
 # (a vintage's subfolder, or `.` for the folder's own files): the deposited
 # files of those parts that were not rerun are listed (`not_rerun`), and the
 # deposit's other parts too (`not_covered`). An entry stays while its file is
-# in the sandbox.
+# in the sandbox. The reviewer's report, report_reviewer.md, is made from its
+# entries, beside it, and says when the review was made.
 #
 # The same check and the same file in Python (dw_review.py) and Stata
 # (_dw_review.ado); parity case review_file.
@@ -125,7 +126,7 @@
 	            sandbox_folder = target$sandbox_folder,
 	            canon_root = target$canon_root, status = "not deposited", why = NA_character_,
 	            producer = NA_character_, reviewer = .dw_review_str(.dw_current_user()),
-	            deposited = list(sha256 = NA_character_, rows = NA_real_),
+	            deposited = list(sha256 = NA_character_, rows = NA_real_, at = NA_character_),
 	            reviewed = list(sha256 = tolower(cur_sha), rows = .dw_review_int(rows)), rows = NULL, columns = NULL)
 	# The deposit's own folder is not on this machine (a library that is not
 	# synced): nothing here says whether the file was deposited.
@@ -138,6 +139,7 @@
 
 	rec$producer <- .dw_review_str(dep$user)
 	rec$deposited$rows <- .dw_review_int(dep$schema$rows)
+	rec$deposited$at <- .dw_review_str(dep$written_at)
 	ref_sha <- .dw_review_str(dep$sha256)
 	if (is.na(ref_sha) && !file.exists(ref)) {
 		rec$why <- "no file"
@@ -480,7 +482,8 @@
 			sprintf("    status: %s", f$status),
 			sprintf("    producer: %s", .dw_review_q(f$producer)),
 			sprintf("    reviewer: %s", .dw_review_q(f$reviewer)),
-			sprintf("    deposited: {sha256: %s, rows: %s}", .dw_review_q(f$deposited$sha256), .dw_review_n(f$deposited$rows)),
+			sprintf("    deposited: {sha256: %s, rows: %s, at: %s}", .dw_review_q(f$deposited$sha256),
+			        .dw_review_n(f$deposited$rows), .dw_review_q(f$deposited$at)),
 			sprintf("    reviewed: {sha256: %s, rows: %s}", .dw_review_q(f$reviewed$sha256), .dw_review_n(f$reviewed$rows)),
 			if (!is.null(f$rows)) sprintf("    rows: {added: %s, removed: %s, changed: %s}",
 			                              .dw_review_n(f$rows$added), .dw_review_n(f$rows$removed), .dw_review_n(f$rows$changed)),
@@ -513,7 +516,8 @@
 			list(status = f$z$status, filled_by = .dw_review_str(f$z$filled_by))
 		}
 		list(status = f$status, producer = .dw_review_str(f$producer), reviewer = .dw_review_str(f$reviewer),
-		     deposited = list(sha256 = .dw_review_str(f$deposited$sha256), rows = .dw_review_int(f$deposited$rows)),
+		     deposited = list(sha256 = .dw_review_str(f$deposited$sha256), rows = .dw_review_int(f$deposited$rows),
+		                      at = .dw_review_str(f$deposited$at)),
 		     reviewed = list(sha256 = .dw_review_str(f$reviewed$sha256), rows = .dw_review_int(f$reviewed$rows)),
 		     rows = rows, columns = columns, z = z)
 	})
@@ -560,16 +564,86 @@
 	}
 	covers <- unique(.dw_review_part(names(files)))
 	in_part <- .dw_review_part(deposited) %in% covers
-	lines <- .dw_review_lines(rec$folder, files, setdiff(deposited[in_part], names(files)), covers,
-	                          unique(.dw_review_part(deposited[!in_part])))
+	not_rerun <- setdiff(deposited[in_part], names(files))
+	not_covered <- unique(.dw_review_part(deposited[!in_part]))
+	lines <- .dw_review_lines(rec$folder, files, not_rerun, covers, not_covered)
 	old <- if (file.exists(file)) tryCatch(readLines(file, encoding = "UTF-8", warn = FALSE), error = function(e) NULL) else NULL
-	if (!identical(old, lines)) {
-		dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
-		con <- file(file, open = "wb")
+	put <- function(to, x) {
+		con <- file(to, open = "wb")
 		on.exit(close(con), add = TRUE)
-		writeLines(enc2utf8(lines), con, sep = "\n", useBytes = TRUE)
+		writeLines(enc2utf8(x), con, sep = "\n", useBytes = TRUE)
 	}
+	dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+	if (!identical(old, lines)) put(file, lines)
+	put(file.path(dirname(file), "report_reviewer.md"),
+	    .dw_review_report(rec$folder, files, not_rerun, not_covered, .dw_now_iso()))
 	invisible(file)
+}
+
+#' The lines of the reviewer's report
+#'
+#' Made from the entries of the folder's review file and nothing else, but
+#' for the time of the review.
+#' @param folder,files,not_rerun,not_covered As in [.dw_review_lines()].
+#' @param now The time of the review.
+#' @keywords internal
+#' @noRd
+.dw_review_report <- function(folder, files, not_rerun, not_covered, now) {
+	by <- function(x) sort(x, method = "radix")
+	keys <- by(names(files))
+	s <- function(x) if (is.null(x) || is.na(x)) "" else as.character(x)
+	n <- function(x) if (is.null(x) || is.na(x)) "" else .dw_review_n(x)
+	some <- function(f) { x <- vapply(files[keys], f, ""); by(unique(x[nzchar(x)])) }
+	made <- some(function(f) s(f$producer)); times <- some(function(f) s(f$deposited$at))
+	seen <- some(function(f) s(f$reviewer))
+	status <- vapply(files[keys], function(f) f$status, "")
+	z <- vapply(files[keys], function(f) s(f$z$status), "")
+	z[!nzchar(z)] <- "not checked"
+	filler <- vapply(files[keys], function(f) s(f$z$filled_by), "")
+
+	# Z: is looked at for the files that are reproduced.
+	seen_z <- z[status %in% c("same", "same rows")]
+	count <- c("same" = "in place", "filled" = "added by a review", "differs" = "different", "missing" = "missing",
+	           "no record" = "without its record", "not checked" = "not checked")
+	parts <- unlist(lapply(names(count), function(k) if (any(seen_z == k)) paste(sum(seen_z == k), count[[k]])))
+	mirror <- if (!length(seen_z)) "not checked (no file is reproduced)" else if (all(seen_z == "no Z:")) "the project names no Z:" else
+		paste(parts, collapse = ", ")
+
+	cell <- function(x) gsub("|", "\\|", x, fixed = TRUE)
+	out <- c(paste("# Reviewer's report:", folder), "",
+	         paste0("> - **Produced by:** ", if (length(made)) paste(c(paste(made, collapse = ", "), if (length(times)) times[length(times)]), collapse = ", ")
+	                                         else "not recorded"),
+	         paste0("> - **Reviewed by:** ", paste(c(if (length(seen)) paste(seen, collapse = ", ") else "not recorded", now), collapse = ", ")),
+	         "> - **Mode:** reviewer", "",
+	         paste("**Verdict:**", .dw_review_verdict(status, length(not_rerun))), "",
+	         paste("**Copies on Z:**", mirror), "",
+	         "| File | Result | Rows added | Rows removed | Rows changed | In the deposit | On Z: | Added to Z: by |",
+	         "|---|---|---|---|---|---|---|---|")
+	for (i in seq_along(keys)) {
+		f <- files[[keys[i]]]
+		out <- c(out, sprintf("| %s | %s | %s | %s | %s | %s | %s | %s |", cell(keys[i]), f$status,
+			n(f$rows$added), n(f$rows$removed), n(f$rows$changed),
+			switch(f$status, "not deposited" = "no", "not checked" = "not checked", "yes"), z[i], cell(filler[i])))
+	}
+	list_of <- function(title, x) c("", paste("##", title), "", if (length(x)) paste("-", x) else "Nothing.")
+	each <- function(which, text) if (any(which)) paste0(keys[which], text) else character(0)
+	differs <- unlist(lapply(keys[status == "differs"], function(k) {
+		f <- files[[k]]
+		paste0(k, ": it differs from the deposit; ", if (is.null(f$rows)) "the rows were not compared." else
+			paste0(n(f$rows$added), " rows added, ", n(f$rows$removed), " removed, ", n(f$rows$changed), " changed",
+			       if (is.null(f$columns)) "." else paste0("; ", n(f$columns$added), " columns added, ", n(f$columns$removed), " removed.")))
+	}))
+	c(out,
+	  list_of("Not rerun, or not covered", c(
+	    if (length(not_rerun)) paste0(by(not_rerun), ": in the deposit, not rerun."),
+	    if (length(not_covered)) paste0(ifelse(by(not_covered) == ".", "The folder's own files", by(not_covered)), ": not covered by this review."))),
+	  list_of("Added to Z:", if (any(z == "filled")) paste0(keys[z == "filled"], ": by ", ifelse(nzchar(filler[z == "filled"]), filler[z == "filled"], "somebody"), ".")),
+	  list_of("Not confirmed", each(status == "not checked", ": it could not be compared with the deposit.")),
+	  list_of("For the producer to settle", c(differs,
+	    each(status == "not deposited", ": it is not in the deposit."),
+	    each(z == "differs", ": Z: has another file or another record."),
+	    each(z == "missing", ": it is not on Z:."),
+	    each(z == "no record", ": its record is not on Z:."))))
 }
 
 #' The reviewer's check of dw_save(), with its line and its review file

@@ -740,6 +740,24 @@ def stage_canonical_target(cid: str) -> None:
         plain()
 
 
+def _role_report(file: Path, short: bool = False) -> list:
+    """A role's report, with the session's user and the time of the review replaced."""
+    import re
+    from cso_toolkit.dw_project import _current_user
+    if not file.exists():
+        return []
+    raw = file.read_bytes()
+    assert b"\r" not in raw
+    out = []
+    for x in raw.decode("utf-8").splitlines():
+        x = x.replace(_current_user(), "<user>")
+        if x.startswith("> - **Reviewed by:**"):
+            x = re.sub(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", "<time>", x)
+        if not short or x.startswith(("**", "| a.csv", "- ")):
+            out.append(x)
+    return out
+
+
 def review_file(cid: str) -> None:
     import contextlib
     import io
@@ -768,7 +786,8 @@ def review_file(cid: str) -> None:
             """The deposit's record of a file, as a producer's dw_save() leaves it."""
             f = dep / "gn" / rel
             Path(f"{f}.provenance.json").write_text(json.dumps(
-                {"sha256": sha(f), "user": "alice", "isid": keys, "schema": {"rows": rows}}), encoding="utf-8")
+                {"sha256": sha(f), "user": "alice", "written_at": "2026-01-02T03:04:05Z", "isid": keys,
+                 "schema": {"rows": rows}}), encoding="utf-8")
 
         def save(rel: str, **kwargs) -> None:
             with contextlib.redirect_stdout(io.StringIO()):
@@ -808,7 +827,8 @@ def review_file(cid: str) -> None:
         me = f'reviewer: "{_current_user()}"'
         lines = [ln.replace(me, 'reviewer: "<user>"') for ln in lines]
         out_json({"lines": lines, "lf_only": b"\r" not in first,
-                  "unchanged_by_rerun": file.read_bytes() == first}, cid)
+                  "unchanged_by_rerun": file.read_bytes() == first,
+                  "report": _role_report(rec / "gn" / "report_reviewer.md")}, cid)
     finally:
         state.configure(teamsWrkData=None, teamsWrkDataCanonical=None, dw_records_dir=None)
         plain()
@@ -1970,6 +1990,7 @@ def review_z(cid: str) -> None:
             if s == "deposit_changed":
                 put(teams / f, "id,v\na,7\nb,2\n")
             res[s] = save(1 if s == "not_reproduced" else 0, **kw)
+            res[s + "_report"] = _role_report(review.with_name("report_reviewer.md"), short=True)
             if s in ("file_missing", "no_record_anywhere", "same_rows"):
                 res[s + "_record"] = kept()
             if s == "file_missing":

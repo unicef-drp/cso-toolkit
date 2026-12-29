@@ -147,16 +147,17 @@ program define _dw_review, rclass
     local producer ""
     local dsha ""
     local drows ""
+    local dat ""
     local dkeys ""
     capture confirm file `"`ref'"'
     local ref_there = (_rc == 0)
     local rec_read 0
     capture confirm file `"`ref'.provenance.json"'
     if !_rc {
-        capture quietly _dw_json using `"`ref'.provenance.json"', keys(sha256 user schema.rows isid)
+        capture quietly _dw_json using `"`ref'.provenance.json"', keys(sha256 user schema.rows isid written_at)
         if !_rc {
             local ok = r(ok)
-            forvalues i = 1/4 {
+            forvalues i = 1/5 {
                 local t`i' "`r(t`i')'"
                 local v`i' `"`r(v`i')'"'
             }
@@ -164,6 +165,7 @@ program define _dw_review, rclass
                 local rec_read 1
                 if "`t1'" == "string" local dsha `"`v1'"'
                 if "`t2'" == "string" local producer `"`v2'"'
+                if "`t5'" == "string" local dat `"`v5'"'
                 if "`t3'" == "number" {
                     local x = real("`v3'")
                     if `x' < . & `x' >= 0 & `x' == floor(`x') local drows = strtrim(strofreal(`x', "%20.0f"))
@@ -351,6 +353,8 @@ program define _dw_review, rclass
         quietly _dw_files mkdir `"`rdir'/`folder'"'
         local rfile `"`rdir'/`folder'/review.yml"'
         local srows "`rows'"
+        capture quietly _dw_utc
+        local now = cond(_rc, "time not known", "`r(now)'")
         local notwritten ""
         mata: _dw_review_write()
         if "`notwritten'" != "" _dw_warn REVIEW_CHECK_FAILED, fn(dw_save) path(`"`path'"') ///
@@ -380,6 +384,11 @@ capture mata: mata drop _dw_review_unq()
 capture mata: mata drop _dw_review_n()
 capture mata: mata drop _dw_review_part()
 capture mata: mata drop _dw_review_list()
+capture mata: mata drop _dw_review_put()
+capture mata: mata drop _dw_review_some()
+capture mata: mata drop _dw_review_section()
+capture mata: mata drop _dw_review_each()
+capture mata: mata drop _dw_review_report()
 
 mata:
 
@@ -446,11 +455,11 @@ string colvector _dw_review_list(string scalar name, string colvector x)
    rewritten from what can be read. Reads the caller's locals. */
 void _dw_review_write()
 {
-    string scalar file, folder, key, ln, t, k, verdict, suffix, tmp, q1, q2, sbf
+    string scalar file, folder, key, ln, t, k, verdict, suffix, sbf
     string colvector L, keys, dep, out, nr, cov, ncov
     string rowvector e, tok
     transmorphic A
-    real scalar i, j, infiles, fh, differs, unsure, rc
+    real scalar i, j, infiles, differs, unsure, rc
 
     file = st_local("rfile")
     folder = st_local("folder")
@@ -477,7 +486,7 @@ void _dw_review_write()
             t = substr(ln, 3, .)
             key = ""
             if (substr(t, strlen(t), 1) == ":") key = _dw_review_unq(substr(t, 1, strlen(t) - 1))
-            if (key != "") asarray(A, key, J(1, 14, ""))
+            if (key != "") asarray(A, key, J(1, 15, ""))
             continue
         }
         if (key == "") continue
@@ -486,9 +495,10 @@ void _dw_review_write()
         if (substr(t, 1, 8) == "status: ") e[1] = substr(t, 9, .)
         else if (substr(t, 1, 10) == "producer: ") e[2] = _dw_review_unq(substr(t, 11, .))
         else if (substr(t, 1, 10) == "reviewer: ") e[3] = _dw_review_unq(substr(t, 11, .))
-        else if (ustrregexm(t, "^deposited: \{sha256: (.*), rows: ([0-9]+|null)\}")) {
+        else if (ustrregexm(t, "^deposited: \{sha256: (.*), rows: ([0-9]+|null)(, at: (.*))?\}")) {
             e[4] = _dw_review_unq(ustrregexs(1))
             e[5] = (ustrregexs(2) == "null" ? "" : ustrregexs(2))
+            e[15] = _dw_review_unq(ustrregexs(4))
         }
         else if (ustrregexm(t, "^reviewed: \{sha256: (.*), rows: ([0-9]+|null)\}")) {
             e[6] = _dw_review_unq(ustrregexs(1))
@@ -532,7 +542,7 @@ void _dw_review_write()
     }
 
     /* This check. */
-    e = J(1, 14, "")
+    e = J(1, 15, "")
     e[1] = st_local("status")
     e[2] = st_local("producer")
     e[3] = st_local("user")
@@ -551,6 +561,7 @@ void _dw_review_write()
     }
     e[13] = st_local("z_status")
     e[14] = st_local("z_by")
+    e[15] = st_local("dat")
     asarray(A, st_local("key"), e)
     keys = sort(asarray_keys(A), 1)
 
@@ -612,7 +623,7 @@ void _dw_review_write()
             "    status: " + e[1] \
             "    producer: " + _dw_review_q(e[2]) \
             "    reviewer: " + _dw_review_q(e[3]) \
-            "    deposited: {sha256: " + _dw_review_q(e[4]) + ", rows: " + _dw_review_n(e[5]) + "}" \
+            "    deposited: {sha256: " + _dw_review_q(e[4]) + ", rows: " + _dw_review_n(e[5]) + ", at: " + _dw_review_q(e[15]) + "}" \
             "    reviewed: {sha256: " + _dw_review_q(e[6]) + ", rows: " + _dw_review_n(e[7]) + "}"
         if (e[8] != "" & e[9] != "" & e[10] != "") {
             out = out \ "    rows: {added: " + e[8] + ", removed: " + e[9] + ", changed: " + e[10] + "}"
@@ -624,6 +635,12 @@ void _dw_review_write()
     }
     out = out \ _dw_review_list("not_rerun", nr)
 
+    /* The reviewer's report, from the same entries. It says when the review
+       was made, so it is written each time. */
+    rc = _dw_review_put(_dw_review_report(folder, A, keys, nr, ncov, verdict, st_local("now")),
+                        substr(file, 1, strlen(file) - strlen("review.yml")) + "report_reviewer.md")
+    st_local("notwritten", rc ? strofreal(rc) : "")
+
     /* A rerun with the same result leaves the file as it was. */
     for (i = 1; i <= rows(L); i++) L[i] = subinstr(L[i], char(13), "")
     if (rows(L) == rows(out)) {
@@ -633,6 +650,15 @@ void _dw_review_write()
        review file that cannot be replaced (open elsewhere, read-only)
        keeps every entry it had, as R and Python leave it when their
        write fails. */
+    rc = _dw_review_put(out, file)
+    if (rc) st_local("notwritten", strofreal(rc))
+}
+
+/* Lines into a file, by way of a temporary file. Returns Stata's code. */
+real scalar _dw_review_put(string colvector out, string scalar file)
+{
+    string scalar tmp, q1, q2
+    real scalar i, fh, rc
     tmp = st_tempfilename()
     fh = fopen(tmp, "w")
     for (i = 1; i <= rows(out); i++) fwrite(fh, out[i] + char(10))
@@ -641,7 +667,111 @@ void _dw_review_write()
     q2 = char(34) + char(39)
     rc = _stata("quietly copy " + q1 + tmp + q2 + " " + q1 + file + q2 + ", replace", 1)
     if (fileexists(tmp)) unlink(tmp)
-    st_local("notwritten", rc ? strofreal(rc) : "")
+    return(rc)
+}
+
+/* The values that are not empty, each once, in byte order. */
+string colvector _dw_review_some(string colvector x)
+{
+    string colvector y
+    y = J(0, 1, "")
+    if (rows(x)) y = select(x, x :!= "")
+    return(rows(y) ? uniqrows(y) : J(0, 1, ""))
+}
+
+/* A section of the report: its title, and one item a line. */
+string colvector _dw_review_section(string scalar title, string colvector x)
+{
+    return("" \ ("## " + title) \ "" \ (rows(x) ? "- " :+ x : "Nothing."))
+}
+
+/* The files whose value is v, each with the text. */
+string colvector _dw_review_each(string colvector keys, string colvector values, string scalar v, string scalar text)
+{
+    string colvector k
+    k = select(keys, values :== v)
+    return(rows(k) ? k :+ text : J(0, 1, ""))
+}
+
+/* The lines of the reviewer's report, made from the entries of the folder's
+   review file and nothing else, but for the time of the review. */
+string colvector _dw_review_report(string scalar folder, transmorphic A, string colvector keys, string colvector nr,
+                                   string colvector ncov, string scalar verdict, string scalar now)
+{
+    string matrix E
+    string colvector out, made, times, seen, z, x, zr
+    string rowvector k, t
+    string scalar mirror, bar, line
+    real scalar i, n
+
+    n = rows(keys)
+    E = J(n, 15, "")
+    for (i = 1; i <= n; i++) E[i, .] = asarray(A, keys[i])
+    for (i = 1; i <= n; i++) if (E[i, 13] == "") E[i, 13] = "not checked"
+    z = E[., 13]
+    bar = char(92) + "|"
+    made = _dw_review_some(E[., 2])
+    times = _dw_review_some(E[., 15])
+    seen = _dw_review_some(E[., 3])
+
+    /* Z: is looked at for the files that are reproduced. */
+    zr = select(z, (E[., 1] :== "same") :| (E[., 1] :== "same rows"))
+    k = ("same", "filled", "differs", "missing", "no record", "not checked")
+    t = ("in place", "added by a review", "different", "missing", "without its record", "not checked")
+    if (!rows(zr)) mirror = "not checked (no file is reproduced)"
+    else if (all(zr :== "no Z:")) mirror = "the project names no Z:"
+    else {
+        mirror = ""
+        for (i = 1; i <= cols(k); i++) {
+            if (!any(zr :== k[i])) continue
+            mirror = mirror + (mirror == "" ? "" : ", ") + strofreal(sum(zr :== k[i])) + " " + t[i]
+        }
+    }
+
+    line = "not recorded"
+    if (rows(made)) line = invtokens(made', ", ") + (rows(times) ? ", " + times[rows(times)] : "")
+    out = ("# Reviewer's report: " + folder) \ "" \
+        ("> - **Produced by:** " + line) \
+        ("> - **Reviewed by:** " + (rows(seen) ? invtokens(seen', ", ") : "not recorded") + ", " + now) \
+        "> - **Mode:** reviewer" \ "" \
+        ("**Verdict:** " + verdict) \ "" \
+        ("**Copies on Z:** " + mirror) \ "" \
+        "| File | Result | Rows added | Rows removed | Rows changed | In the deposit | On Z: | Added to Z: by |" \
+        "|---|---|---|---|---|---|---|---|"
+    for (i = 1; i <= n; i++) {
+        out = out \ ("| " + subinstr(keys[i], "|", bar) + " | " + E[i, 1] + " | " + E[i, 8] + " | " + E[i, 9] + " | " + E[i, 10] +
+            " | " + (E[i, 1] == "not deposited" ? "no" : (E[i, 1] == "not checked" ? "not checked" : "yes")) +
+            " | " + z[i] + " | " + subinstr(E[i, 14], "|", bar) + " |")
+    }
+
+    x = J(0, 1, "")
+    if (rows(nr)) x = nr :+ ": in the deposit, not rerun."
+    for (i = 1; i <= rows(ncov); i++) {
+        x = x \ ((ncov[i] == "." ? "The folder's own files" : ncov[i]) + ": not covered by this review.")
+    }
+    out = out \ _dw_review_section("Not rerun, or not covered", x)
+    x = J(0, 1, "")
+    for (i = 1; i <= n; i++) {
+        if (z[i] == "filled") x = x \ (keys[i] + ": by " + (E[i, 14] == "" ? "somebody" : E[i, 14]) + ".")
+    }
+    out = out \ _dw_review_section("Added to Z:", x)
+    out = out \ _dw_review_section("Not confirmed",
+        _dw_review_each(keys, E[., 1], "not checked", ": it could not be compared with the deposit."))
+    x = J(0, 1, "")
+    for (i = 1; i <= n; i++) {
+        if (E[i, 1] != "differs") continue
+        line = "the rows were not compared."
+        if (E[i, 8] != "") {
+            line = E[i, 8] + " rows added, " + E[i, 9] + " removed, " + E[i, 10] + " changed" +
+                (E[i, 11] == "" ? "." : "; " + E[i, 11] + " columns added, " + E[i, 12] + " removed.")
+        }
+        x = x \ (keys[i] + ": it differs from the deposit; " + line)
+    }
+    x = x \ _dw_review_each(keys, E[., 1], "not deposited", ": it is not in the deposit.") \
+        _dw_review_each(keys, z, "differs", ": Z: has another file or another record.") \
+        _dw_review_each(keys, z, "missing", ": it is not on Z:.") \
+        _dw_review_each(keys, z, "no record", ": its record is not on Z:.")
+    return(out \ _dw_review_section("For the producer to settle", x))
 }
 
 end

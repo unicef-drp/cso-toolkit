@@ -1626,10 +1626,33 @@ program define _cert_review_x
     gen double OBS_VALUE = _n + 0.5
 end
 
+mata:
+/* A role's report as JSON strings, with the user and the time of the review replaced. */
+string scalar _cert_role_report(string scalar file, string scalar me, real scalar short)
+{
+    string colvector L
+    string scalar s, t, bs, dq
+    real scalar i
+    bs = char(92)
+    dq = char(34)
+    if (!fileexists(file)) return("")
+    if (strpos(_cert_bytes(file), char(13))) _error(3498, "a carriage return in " + file)
+    L = cat(file)
+    s = ""
+    for (i = 1; i <= rows(L); i++) {
+        t = subinstr(L[i], me, "<user>")
+        if (substr(t, 1, 20) == "> - **Reviewed by:**") t = ustrregexra(t, "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", "<time>")
+        if (short & !(substr(t, 1, 2) == "**" | substr(t, 1, 7) == "| a.csv" | substr(t, 1, 2) == "- ")) continue
+        t = subinstr(subinstr(t, bs, bs + bs), dq, bs + dq)
+        s = s + (s == "" ? "" : ", ") + dq + t + dq
+    }
+    return(s)
+}
+end
 program define _cert_review_rec
     args f rows
     quietly _dw_sha256 using "`f'"
-    local j `"{"sha256": "`r(sha256)'", "user": "alice", "isid": ["REF_AREA", "TIME_PERIOD"], "schema": {"rows": `rows'}}"'
+    local j `"{"sha256": "`r(sha256)'", "user": "alice", "written_at": "2026-01-02T03:04:05Z", "isid": ["REF_AREA", "TIME_PERIOD"], "schema": {"rows": `rows'}}"'
     mata: _cert_put(st_local("f") + ".provenance.json", st_local("j") + char(10))
 end
 
@@ -1711,7 +1734,7 @@ void _cert_review_out(string scalar file, string scalar first, string scalar me,
         t = subinstr(subinstr(t, bs, bs + bs), dq, bs + dq)
         s = s + (i > 1 ? ", " : "") + dq + t + dq
     }
-    _cert_put(out, "{" + dq + "lines" + dq + ": [" + s + "], " + dq + "lf_only" + dq + ": " + (strpos(first, char(13)) ? "false" : "true") + ", " + dq + "unchanged_by_rerun" + dq + ": " + (_cert_bytes(file) == first ? "true" : "false") + "}" + char(10))
+    _cert_put(out, "{" + dq + "lines" + dq + ": [" + s + "], " + dq + "lf_only" + dq + ": " + (strpos(first, char(13)) ? "false" : "true") + ", " + dq + "unchanged_by_rerun" + dq + ": " + (_cert_bytes(file) == first ? "true" : "false") + ", " + dq + "report" + dq + ": [" + _cert_role_report(subinstr(file, "review.yml", "report_reviewer.md"), me, 0) + "]}" + char(10))
 }
 end
 
@@ -1842,6 +1865,8 @@ program define case_review_z
         if "`s'" == "unknown_word" local opts "fillz(yes)"
         _cert_rz_save "`w'" `=("`s'" == "not_reproduced")' "`opts'"
         local body `"`body'"`s'": `r(out)', "'
+        mata: st_local("rep", _cert_role_report("`w'/records/s1/report_reviewer.md", st_global("CERT_ME"), 1))
+        local body `"`body'"`s'_report": [`rep'], "'
         if inlist("`s'", "file_missing", "no_record_anywhere", "same_rows") {
             mata: _cert_rz_kept("`z'`x'")
             local body `"`body'"`s'_record": [`kept'], "'

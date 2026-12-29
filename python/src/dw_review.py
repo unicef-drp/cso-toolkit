@@ -34,7 +34,9 @@ of the session) of each file.  It covers the parts of the folder its entries
 are in (a vintage's subfolder, or ``.`` for the folder's own files): the
 deposited files of those parts that were not rerun are listed
 (``not_rerun``), and the deposit's other parts too (``not_covered``).  An
-entry stays while its file is in the sandbox.
+entry stays while its file is in the sandbox.  The reviewer's report,
+``report_reviewer.md``, is made from its entries, beside it, and says when the
+review was made.
 
 A file that is ``same`` or ``same rows`` is also looked for on Z:, at the same
 path below ``dwZDrive``.  If it is not there, the deposit's file and its record
@@ -171,7 +173,7 @@ def _check(path: Any, rows: Optional[int] = None,
         "sandbox_folder": target["sandbox_folder"],
         "status": "not deposited", "why": None,
         "producer": None, "reviewer": _str(_current_user()),
-        "deposited": {"sha256": None, "rows": None},
+        "deposited": {"sha256": None, "rows": None, "at": None},
         "reviewed": {"sha256": cur_sha.lower(), "rows": _int(rows)}, "rows": None, "columns": None,
     }
     # The deposit's own folder is not on this machine (a library that is not
@@ -188,6 +190,7 @@ def _check(path: Any, rows: Optional[int] = None,
     rec["producer"] = _str(dep.get("user"))
     schema = dep.get("schema")
     rec["deposited"]["rows"] = _int(schema.get("rows")) if isinstance(schema, dict) else None
+    rec["deposited"]["at"] = _str(dep.get("written_at"))
     ref_sha = _str(dep.get("sha256"))
     hash_max = _state._get("dw_review_hash_max", _HASH_MAX)
     if ref_sha is None and not ref_there:
@@ -569,7 +572,8 @@ def _lines(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[st
                 f"    status: {f['status']}",
                 f"    producer: {_q(f['producer'])}",
                 f"    reviewer: {_q(f['reviewer'])}",
-                f"    deposited: {{sha256: {_q(f['deposited']['sha256'])}, rows: {_n(f['deposited']['rows'])}}}",
+                f"    deposited: {{sha256: {_q(f['deposited']['sha256'])}, rows: {_n(f['deposited']['rows'])}, "
+                f"at: {_q(f['deposited'].get('at'))}}}",
                 f"    reviewed: {{sha256: {_q(f['reviewed']['sha256'])}, rows: {_n(f['reviewed']['rows'])}}}"]
         if f.get("rows") is not None:
             r = f["rows"]
@@ -623,7 +627,9 @@ def _read(file: str) -> Dict[str, Dict[str, Any]]:
         z = ({"status": z["status"], "filled_by": _str(z.get("filled_by"))}
              if isinstance(z, dict) and z.get("status") in _Z_STATUSES else None)
         out[str(key)] = {"status": f["status"], "producer": _str(f.get("producer")),
-                         "reviewer": _str(f.get("reviewer")), "deposited": pair("deposited"),
+                         "reviewer": _str(f.get("reviewer")),
+                         "deposited": {**pair("deposited"), "at": _str((f.get("deposited") or {}).get("at"))
+                                       if isinstance(f.get("deposited"), dict) else None},
                          "reviewed": pair("reviewed"), "rows": rows, "columns": columns, "z": z}
     return out
 
@@ -694,11 +700,92 @@ def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
             old: Optional[bytes] = fh.read()
     except OSError:
         old = None
+    os.makedirs(os.path.dirname(file), exist_ok=True)
     if old != new:
-        os.makedirs(os.path.dirname(file), exist_ok=True)
         with open(file, "wb") as fh:
             fh.write(new)
+    text = "\n".join(_report(rec["folder"], files, not_rerun, not_covered, _now_iso())) + "\n"
+    with open(f"{os.path.dirname(file)}/report_reviewer.md", "wb") as fh:
+        fh.write(text.encode("utf-8"))
     return file
+
+
+def _report(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[str],
+            not_covered: Sequence[str], now: str) -> List[str]:
+    """The lines of the reviewer's report.
+
+    Made from the entries of the folder's review file (:func:`_lines`) and
+    nothing else, but for ``now``, the time of the review.
+    """
+    def by(xs: Any) -> List[str]:
+        return sorted(xs, key=lambda k: k.encode("utf-8"))
+
+    keys = by(files)
+    of = [files[k] for k in keys]
+    made = by({f["producer"] for f in of if f["producer"]})
+    times = by({f["deposited"]["at"] for f in of if f["deposited"].get("at")})
+    seen = by({f["reviewer"] for f in of if f["reviewer"]})
+    status = [f["status"] for f in of]
+    z = [(f.get("z") or {}).get("status") or "not checked" for f in of]
+    filler = [(f.get("z") or {}).get("filled_by") or "" for f in of]
+
+    # Z: is looked at for the files that are reproduced.
+    seen_z = [b for a, b in zip(status, z) if a in ("same", "same rows")]
+    count = {"same": "in place", "filled": "added by a review", "differs": "different", "missing": "missing",
+             "no record": "without its record", "not checked": "not checked"}
+    if not seen_z:
+        mirror = "not checked (no file is reproduced)"
+    elif all(x == "no Z:" for x in seen_z):
+        mirror = "the project names no Z:"
+    else:
+        mirror = ", ".join(f"{seen_z.count(k)} {t}" for k, t in count.items() if k in seen_z)
+
+    def n(f: Dict[str, Any], what: str, k: str) -> str:
+        return "" if f.get(what) is None else _n(f[what][k])
+
+    def cell(x: str) -> str:
+        return x.replace("|", "\\|")
+
+    out = [f"# Reviewer's report: {folder}", "",
+           "> - **Produced by:** " + (", ".join([*made, *times[-1:]]) if made else "not recorded"),
+           "> - **Reviewed by:** " + ", ".join([*(seen or ["not recorded"]), now]),
+           "> - **Mode:** reviewer", "",
+           f"**Verdict:** {_verdict(status, len(not_rerun))}", "",
+           f"**Copies on Z:** {mirror}", "",
+           "| File | Result | Rows added | Rows removed | Rows changed | In the deposit | On Z: | Added to Z: by |",
+           "|---|---|---|---|---|---|---|---|"]
+    for k, f, a, b, who in zip(keys, of, status, z, filler):
+        cells = [cell(k), a, n(f, "rows", "added"), n(f, "rows", "removed"), n(f, "rows", "changed"),
+                 {"not deposited": "no", "not checked": "not checked"}.get(a, "yes"), b, cell(who)]
+        out.append(f"| {' | '.join(cells)} |")
+
+    def list_of(title: str, xs: Sequence[str]) -> List[str]:
+        return ["", f"## {title}", "", *([f"- {x}" for x in xs] or ["Nothing."])]
+
+    def each(values: Sequence[str], value: str, text: str) -> List[str]:
+        return [f"{k}: {text}" for k, v in zip(keys, values) if v == value]
+
+    differs = []
+    for k, f in zip(keys, of):
+        if f["status"] != "differs":
+            continue
+        text = "the rows were not compared."
+        if f.get("rows") is not None:
+            text = f"{n(f, 'rows', 'added')} rows added, {n(f, 'rows', 'removed')} removed, {n(f, 'rows', 'changed')} changed"
+            text += ("." if f.get("columns") is None else
+                     f"; {n(f, 'columns', 'added')} columns added, {n(f, 'columns', 'removed')} removed.")
+        differs.append(f"{k}: it differs from the deposit; {text}")
+    return [*out,
+            *list_of("Not rerun, or not covered",
+                     [f"{k}: in the deposit, not rerun." for k in by(not_rerun)]
+                     + [("The folder's own files" if p == "." else p) + ": not covered by this review." for p in by(not_covered)]),
+            *list_of("Added to Z:", [f"{k}: by {who or 'somebody'}." for k, b, who in zip(keys, z, filler) if b == "filled"]),
+            *list_of("Not confirmed", each(status, "not checked", "it could not be compared with the deposit.")),
+            *list_of("For the producer to settle", differs
+                     + each(status, "not deposited", "it is not in the deposit.")
+                     + each(z, "differs", "Z: has another file or another record.")
+                     + each(z, "missing", "it is not on Z:.")
+                     + each(z, "no record", "its record is not on Z:."))]
 
 
 def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],

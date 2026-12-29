@@ -253,7 +253,7 @@ dw_save, filename(new.csv) path("$W/sb/gn") idvars(REF_AREA TIME_PERIOD)
 assert "`r(review)'" == "not deposited"
 _has "`rv'" `"  "new.csv":"'
 _has "`rv'" "    status: not deposited"
-_has "`rv'" "    deposited: {sha256: null, rows: null}"
+_has "`rv'" "    deposited: {sha256: null, rows: null, at: null}"
 * later.csv, beside the files rerun, was not rerun; sub, a part of the
 * folder that no entry is in, is not covered (#580).
 _seq "`rv'" "covers:" `"  - ".""' "not_covered:" `"  - "sub""' "files:"
@@ -420,7 +420,11 @@ _x
 dw_save, filename(z.csv) path("$W/sb/xx") idvars(REF_AREA TIME_PERIOD)
 _has "$W/rec/xx/review.yml" `"  "a b\\c.csv":"'
 _has "$W/rec/xx/review.yml" `"    producer: "o\"brien""'
-_has "$W/rec/xx/review.yml" `"    deposited: {sha256: "`h64'", rows: 3}"'
+* The entry was written before the deposit's time was kept: it reads as not known.
+_has "$W/rec/xx/review.yml" `"    deposited: {sha256: "`h64'", rows: 3, at: null}"'
+_has "$W/rec/xx/report_reviewer.md" "# Reviewer's report: xx"
+_has "$W/rec/xx/report_reviewer.md" "> - **Mode:** reviewer"
+_has "$W/rec/xx/report_reviewer.md" "## For the producer to settle"
 _has "$W/rec/xx/review.yml" "    rows: {added: 0, removed: 0, changed: 0}"
 _has "$W/rec/xx/review.yml" `"  "z.csv":"'
 _has "$W/rec/xx/review.yml" "verdict: incomplete"
