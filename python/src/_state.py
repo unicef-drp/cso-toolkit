@@ -76,8 +76,10 @@ dw_autostage: Optional[bool] = None
 #: ``<zDrive>/060.DW-MASTER`` (``zDrive`` defaults to ``"Z:/"``).
 dwZDrive: Optional[str] = None
 
-#: Set by the profile to ``True`` if Z: is reachable, ``False`` otherwise.
-dw_z_available: bool = False
+#: Set by the profile to ``True`` if Z: is reachable, ``False`` otherwise;
+#: ``None`` when the profile says nothing of Z:, as an unset global in R and
+#: Stata: a project without a Z: is not one whose Z: is away.
+dw_z_available: Optional[bool] = None
 
 # ---------------------------------------------------------------------------
 # Manifest lookup
