@@ -426,11 +426,13 @@
 #' @return The record, invisibly; `NULL` without one.
 #' @keywords internal
 #' @noRd
-.dw_fetch_check <- function(api, fetch_key, path, args, ignore = NULL, text = FALSE) {
+.dw_fetch_check <- function(api, fetch_key, path, args, ignore = NULL, text = FALSE, earlier = NULL) {
 	what <- paste0(api, "/", fetch_key)
-	sidecar <- paste0(path, ".provenance.json")
-	rec <- if (file.exists(sidecar)) tryCatch(jsonlite::read_json(sidecar), error = function(e) NULL)
-	if (!is.list(rec) || !length(rec)) {
+	# `earlier` is the copy fetched_at chose (.dw_fetch_versions()): its record
+	# is used, whichever file holds the bytes.
+	sidecar <- paste0(if (is.null(earlier)) path else earlier$path, ".provenance.json")
+	rec <- if (is.null(earlier)) .dw_read_record(path) else earlier$rec
+	if (is.null(rec)) {
 		.dw_warn("FETCH_NO_RECORD", "dw_api_fetch",
 		         sprintf("The frozen copy of %s has no provenance record%s.", what,
 		                 if (file.exists(sidecar)) " that can be read" else ""),
@@ -444,7 +446,8 @@
 		.dw_warn("FETCH_COPY_CHANGED", "dw_api_fetch",
 		         sprintf("The frozen copy of %s is not the file its record describes: the SHA-256 differs.", what),
 		         why = "the file was edited by hand, damaged, or written only in part, so it is no longer what the source sent.",
-		         fix = "put the original file back, or, as the producer, fetch it again with overwrite = TRUE.",
+		         fix = if (is.null(earlier) || earlier$current) "put the original file back, or, as the producer, fetch it again with overwrite = TRUE."
+		               else "put the original file back; the deposit or a mirror of it can hold one.",
 		         path = path)
 	}
 
@@ -771,8 +774,6 @@
 # toolkit never deletes from it.
 .DW_KEPT_DIR <- "_superseded"
 .DW_KEPT_RE <- "^(.+)__([0-9]{8}T[0-9]{6}Z)__([0-9a-f]{8})\\.([A-Za-z0-9]+)$"
-# The extensions a frozen copy can have, those of before v0.21.0 last.
-.DW_COPY_EXTS <- c("csv", "tsv", "json", "txt", "pkl", "rds")
 
 #' The record beside a file, or `NULL`
 #' @keywords internal
@@ -836,10 +837,12 @@
 #' so keeping the same copy twice changes nothing.
 #' @keywords internal
 #' @noRd
-.dw_keep_copy <- function(path, fetch_key) {
+.dw_keep_copy <- function(path) {
 	rec <- .dw_read_record(path)
 	sha <- tolower(.dw_sha256_file(path))
-	name <- sprintf("%s__%s__%s.%s", fetch_key, .dw_fetch_stamp(rec, path), substr(sha, 1L, 8L), tools::file_ext(path))
+	# The file's own name: a key with a slash in it is a folder and a name.
+	stem <- tools::file_path_sans_ext(basename(path))
+	name <- sprintf("%s__%s__%s.%s", stem, .dw_fetch_stamp(rec, path), substr(sha, 1L, 8L), tools::file_ext(path))
 	dest <- file.path(dirname(path), .DW_KEPT_DIR, name)
 	made <- !(file.exists(dest) && identical(tolower(.dw_sha256_file(dest)), sha))
 	for (end in c(".provenance.json", "")) {
@@ -857,24 +860,32 @@
 
 #' Drop the second copy when the new answer has the same bytes
 #'
-#' Its record stays, so every fetch is on file.
+#' Its record stays, so every fetch is on file; without a record, the copy
+#' itself does.
 #' @keywords internal
 #' @noRd
 .dw_same_answer <- function(kept) {
 	for (k in kept) {
-		if (k$made && file.exists(k$path) && identical(tolower(.dw_sha256_file(k$path)), k$sha256)) unlink(k$kept)
+		if (k$made && file.exists(paste0(k$kept, ".provenance.json")) && file.exists(k$path) && identical(tolower(.dw_sha256_file(k$path)), k$sha256)) unlink(k$kept)
 	}
+}
+
+#' Are two file names one? Windows does not look at the letter case.
+#' @keywords internal
+#' @noRd
+.dw_same_name <- function(a, b) {
+	if (.Platform$OS.type == "windows") identical(tolower(a), tolower(b)) else identical(a, b)
 }
 
 #' The copies in one source's folder, current and earlier
 #'
-#' `path` is where the file is or, for a fetch that brought the same bytes as
+#' With `stem`, those of that file name without its extension. `path` is where the file is or, for a fetch that brought the same bytes as
 #' the next one, where it would be: only its record was kept, and `there` is
 #' `FALSE`.
 #' @return A list with one list per copy.
 #' @keywords internal
 #' @noRd
-.dw_fetch_versions <- function(folder, fetch_key = NULL) {
+.dw_fetch_versions <- function(folder, stem = NULL) {
 	out <- list()
 	for (current in c(TRUE, FALSE)) {
 		sub <- if (current) folder else file.path(folder, .DW_KEPT_DIR)
@@ -886,10 +897,10 @@
 			there <- file.exists(path)
 			if (if (current) !there else !kept) next
 			key <- if (current) tools::file_path_sans_ext(name) else sub(.DW_KEPT_RE, "\\1", name)
-			if (!is.null(fetch_key) && !identical(key, fetch_key)) next
+			if (!is.null(stem) && !.dw_same_name(key, stem)) next
 			rec <- .dw_read_record(path)
 			out[[length(out) + 1L]] <- list(
-				path = path, fetch_key = key, ext = tools::file_ext(name), current = current, there = there,
+				path = path, fetch_key = key, ext = tools::file_ext(name), current = current, there = there, rec = rec,
 				stamp = if (current) .dw_fetch_stamp(rec, path) else sub(.DW_KEPT_RE, "\\2", name),
 				fetched_at = .dw_record_time(rec), user = .dw_str1(rec$user), sha256 = tolower(.dw_str1(rec$sha256)))
 		}
@@ -897,21 +908,64 @@
 	out
 }
 
-#' A fetch time as digits, the start of a stamp: `2026-12-29` gives `20261229`
+#' A fetch time as digits, and the start of a SHA-256 when one follows it
 #'
-#' Times are UTC.
+#' The digits are the start of a stamp: `2026-12-29` gives `20261229`. Times
+#' are UTC.
 #' @keywords internal
 #' @noRd
-.dw_fetched_at_digits <- function(x) {
+.dw_fetched_at_parts <- function(x) {
 	if (inherits(x, "POSIXt")) x <- format(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 	else if (inherits(x, "Date")) x <- format(x)
-	if (!is.character(x) || length(x) != 1L || is.na(x) ||
-	    !grepl("^[0-9]{4}-?[0-9]{2}-?[0-9]{2}([T ][0-9]{2}(:?[0-9]{2}(:?[0-9]{2})?)?)?(Z|[+]00:?00)?$", x)) {
+	re <- "^([0-9]{4}-?[0-9]{2}-?[0-9]{2}([T ][0-9]{2}(:?[0-9]{2}(:?[0-9]{2})?)?)?)(Z|[+]00:?00)?(__([0-9a-f]{4,64}))?$"
+	if (!is.character(x) || length(x) != 1L || is.na(x) || !grepl(re, x)) {
 		stop(sprintf(
 			"[cso_toolkit.dw_api_fetch] fetched_at = %s is not a fetch time.\n  Fix: write it as in the record, such as \"2026-12-29T05:31:00Z\", or its start, such as \"2026-12-29\". Times are UTC.",
 			paste(format(x), collapse = ", ")), call. = FALSE)
 	}
-	gsub("[^0-9]", "", sub("[+]00:?00$", "", x))
+	list(digits = gsub("[^0-9]", "", sub(re, "\\1", x)), sha = sub(re, "\\7", x))
+}
+
+#' The SHA-256 that tells a copy from another of the same second
+#'
+#' The one its record gives (the old file's, for a converted copy), else the
+#' file's.
+#' @keywords internal
+#' @noRd
+.dw_version_sha <- function(x) {
+	from <- if (is.list(x$rec$metadata)) x$rec$metadata$converted_from
+	sha <- if (is.list(from)) .dw_str1(from$sha256) else NA_character_
+	if (is.na(sha)) sha <- x$sha256
+	if (is.na(sha) && x$there) sha <- .dw_sha256_file(x$path)
+	if (is.na(sha)) "" else tolower(sha)
+}
+
+#' Is the file there, and the one its record describes?
+#' @keywords internal
+#' @noRd
+.dw_version_intact <- function(x) {
+	x$there && (is.na(x$sha256) || identical(tolower(.dw_sha256_file(x$path)), x$sha256) ||
+	            x$sha256 %in% .dw_sha256_eol_variants(x$path))
+}
+
+#' The copies of one key that a session reads
+#'
+#' The sandbox's and the deposit's or, for a reviewer, the deposit's alone when
+#' it has any.
+#' @keywords internal
+#' @noRd
+.dw_fetch_all_versions <- function(api, fetch_key) {
+	at <- function(p) .dw_fetch_versions(dirname(p), tools::file_path_sans_ext(basename(p)))
+	here <- .dw_api_cache_path(api, fetch_key)
+	deposit <- .dw_api_canonical_cache_path(api, fetch_key)
+	if (identical(.normalize_for_comparison(here), .normalize_for_comparison(deposit))) return(at(here))
+	theirs <- at(deposit)
+	if (identical(.try_get("dw_mode"), "reviewer") && length(theirs)) return(theirs)
+	every <- c(at(here), theirs)
+	# A staged file has no record, and its time is not a fetch time: it counts
+	# only when no copy with a record has the same bytes.
+	known <- vapply(every, function(x) x$sha256, "")
+	Filter(function(x) !is.null(x$rec) || !x$there || !tolower(.dw_sha256_file(x$path)) %in% known, every)
 }
 
 #' Read the copy of a given fetch time, the current one or an earlier one
@@ -919,36 +973,42 @@
 #' Never calls the API.
 #' @keywords internal
 #' @noRd
-.dw_fetch_earlier <- function(api, fetch_key, fetched_at, args, ignore = NULL, v = TRUE, d = FALSE) {
-	asked <- .dw_fetched_at_digits(fetched_at)
+.dw_fetch_earlier <- function(api, fetch_key, fetched_at, args, ignore = NULL, ext = NULL, v = TRUE, d = FALSE) {
+	asked <- .dw_fetched_at_parts(fetched_at)
 	shown <- format(fetched_at)
-	places <- c(.dw_api_cache_path(api, fetch_key), .dw_api_canonical_cache_path(api, fetch_key))
-	# A reviewer reads the deposit's copy first, as in any read.
-	if (identical(.try_get("dw_mode"), "reviewer")) places <- rev(places)
-	folders <- unique(vapply(dirname(places), .normalize_for_comparison, "", USE.NAMES = FALSE))
-	every <- unlist(lapply(folders, .dw_fetch_versions, fetch_key = fetch_key), recursive = FALSE)
-	every <- Filter(function(x) x$ext %in% .DW_COPY_EXTS, every)
+	every <- Filter(function(x) is.null(ext) || identical(tolower(x$ext), ext), .dw_fetch_all_versions(api, fetch_key))
 	stamps <- vapply(every, function(x) x$stamp, "")
-	found <- every[startsWith(gsub("[^0-9]", "", stamps), asked)]
-	n <- length(unique(vapply(found, function(x) x$stamp, "")))
+	shas <- vapply(every, .dw_version_sha, "")
+	ids <- if (length(every)) paste0(stamps, "__", shas) else character(0)
+	hit <- startsWith(gsub("[^0-9]", "", stamps), asked$digits) & startsWith(shas, asked$sha)
+	n <- length(unique(ids[hit]))
 	if (n != 1L) {
-		listed <- vapply(sort(unique(stamps)), function(s) {
-			x <- every[[match(s, stamps)]]
-			paste0("\n    ", sub("^(....)(..)(..)T(..)(..)(..)Z$", "\\1-\\2-\\3T\\4:\\5:\\6Z", s),
-			       if (!is.na(x$user)) paste0(" by ", x$user), if (x$current) " (current)")
+		have <- sort(unique(ids))
+		times <- sub("__.*$", "", have)
+		listed <- vapply(have, function(id) {
+			of <- which(ids == id)
+			x <- every[[of[[1]]]]
+			paste0("\n    ", sub("^(....)(..)(..)T(..)(..)(..)Z$", "\\1-\\2-\\3T\\4:\\5:\\6Z", x$stamp),
+			       if (sum(times == x$stamp) > 1L) paste0("__", substr(sub("^.*__", "", id), 1L, 8L)),
+			       if (!is.na(x$user)) paste0(" by ", x$user),
+			       if (any(vapply(every[of], function(w) w$current, NA))) " (current)")
 		}, "")
 		stop(paste0(
 			sprintf("[cso_toolkit.dw_api_fetch] %s/%s has %s fetched at %s.\n", api, fetch_key,
 			        if (n) "more than one frozen copy" else "no frozen copy", shown),
-			if (length(every)) paste0("  Copies:", paste(listed, collapse = ""), "\n  Fix: pass one of these times as fetched_at.")
+			if (length(every)) paste0("  Copies:", paste(listed, collapse = ""),
+			                          "\n  Fix: pass one of these times as fetched_at, as it is written here.")
 			else "  There is no copy under this key.\n  Fix: check api and fetch_key."), call. = FALSE)
 	}
-	# The same fetch can be in two places, or in an old format beside the open one.
-	x <- found[[order(!vapply(found, function(x) x$there, NA), vapply(found, function(x) x$ext %in% c("pkl", "rds"), NA))[[1]]]]
+	# The same fetch can be in two places, in an old format beside the open one,
+	# or damaged in one of them: the first good file is read.
+	found <- every[hit]
+	x <- found[[order(!vapply(found, .dw_version_intact, NA), !vapply(found, function(x) x$there, NA),
+	                  vapply(found, function(x) x$ext %in% c("pkl", "rds"), NA))[[1]]]]
 	path <- x$path
 	if (!x$there) {
 		# A fetch that brought the same bytes as another: read that one's file.
-		same <- Filter(function(w) w$there && !is.na(w$sha256) && identical(w$sha256, x$sha256), every)
+		same <- Filter(function(w) !is.na(x$sha256) && identical(w$sha256, x$sha256) && .dw_version_intact(w), every)
 		if (!length(same)) {
 			stop(sprintf(
 				"[cso_toolkit.dw_api_fetch] The copy of %s/%s fetched at %s is not on file, only its record: %s.provenance.json\n  Fix: ask who keeps the deposit whether a file was removed from it.",
@@ -963,10 +1023,11 @@
 	}
 	.dw_msg("dw_api_fetch", api, "/", fetch_key, " the copy fetched at ", if (is.na(x$fetched_at)) x$stamp else x$fetched_at, ": ", path, v = v)
 	exts <- .dw_fetch_exts(api, args)
-	ext <- tools::file_ext(path)
-	text <- .dw_fetch_is_text(api, if (identical(ext, "rds") && length(exts) == 1L) exts else ext)
-	.dw_fetch_check(api, fetch_key, path, args, ignore, text)
-	.dw_fetch_read(path, api, args, d)
+	old_format <- identical(tools::file_ext(path), "rds")
+	text <- .dw_fetch_is_text(api, if (old_format && length(exts) == 1L) exts else tolower(tools::file_ext(path)))
+	# The file the session reads for that path, against the chosen record.
+	.dw_fetch_check(api, fetch_key, .dw_fetch_resolved(path), args, ignore, text, earlier = x)
+	if (old_format) dw_use(path, verbose = FALSE, debug = d) else .dw_fetch_read(path, api, args, d)
 }
 
 #' The request, as the two fields of a record
@@ -1037,7 +1098,8 @@
 #'         too, and the toolkit never deletes it. When the answer is the same
 #'         as before, only the record is kept.
 #'   \item **`fetched_at =`**: the copy of that fetch time is read, the current
-#'         one or an earlier one, in any mode. The API is never called.
+#'         one or an earlier one, in any mode. The API is never called. A
+#'         reviewer's session reads the deposit's copies when it has any.
 #' }
 #'
 #' @section What is checked on every read:
@@ -1090,7 +1152,9 @@
 #'   today's date never needs this.
 #' @param fetched_at Read the copy fetched at this time (UTC): text as in the
 #'   record, such as `"2026-12-29T05:31:00Z"`, or the start of it that names
-#'   one copy, such as `"2026-12-29"`; or a `Date` or `POSIXct`.
+#'   one copy, such as `"2026-12-29"`; or a `Date` or `POSIXct`. Two copies of
+#'   the same second are told apart by the start of their SHA-256, after two
+#'   underscores: `"2026-12-29T05:31:00Z__4a7f58ea"`.
 #'   `dw_api_inventory(history = TRUE)` lists the times.
 #' @param metadata Named list merged into the copy's
 #'   `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
@@ -1179,7 +1243,7 @@ dw_api_fetch <- function(api,
 		if (isTRUE(overwrite)) {
 			stop("[cso_toolkit.dw_api_fetch] fetched_at and overwrite do not go together.\n  Why: fetched_at reads a copy that is on file; overwrite brings today's data.\n  Fix: drop one of them.", call. = FALSE)
 		}
-		return(.dw_fetch_earlier(api, fetch_key, fetched_at, args, ignore_args, v, d))
+		return(.dw_fetch_earlier(api, fetch_key, fetched_at, args, ignore_args, if (!is.null(ext)) exts, v, d))
 	}
 	hit <- .dw_fetch_find(api, fetch_key, exts)
 	if (is.na(hit) && identical(api, "github_raw") && is.null(ext) && length(exts) == 1L) {
@@ -1264,7 +1328,7 @@ dw_api_fetch <- function(api,
 	# Each copy that is about to be replaced is kept first, where it is (#601),
 	# and the new record names the deposit's (`previous_fetch`). dw_save()'s
 	# guards for multi-producer projects still apply (`takeover`).
-	kept <- if (isTRUE(overwrite)) lapply(.dw_fetch_places(cache_path, canonical_cache_path), .dw_keep_copy, fetch_key = fetch_key)
+	kept <- if (isTRUE(overwrite)) lapply(.dw_fetch_places(cache_path, canonical_cache_path), .dw_keep_copy)
 	replacing <- length(kept) > 0L
 	previous <- NULL
 	if (replacing) {
@@ -1303,14 +1367,19 @@ dw_api_fetch <- function(api,
 
 	.dw_same_answer(kept)
 	if (!is.null(previous)) {
-		same <- identical(tolower(.dw_sha256_file(cache_path)), previous$sha256)
+		same <- identical(tolower(.dw_sha256_file(cache_path)), tolower(previous$sha256))
+		# Without a record of the earlier fetch, the copy itself was kept.
+		only_record <- same && length(kept) && !file.exists(kept[[1]]$kept)
+		others <- Filter(function(k) !identical(k$sha256, tolower(previous$sha256)), kept)
 		.dw_warn("FETCH_REPLACED", "dw_api_fetch",
-		         sprintf("%s/%s was fetched again, and replaces the copy fetched%s%s; %s", api, fetch_key,
+		         sprintf("%s/%s was fetched again, and replaces the copy fetched%s%s; %s%s", api, fetch_key,
 		                 if (is.na(previous$fetched_at)) "" else paste0(" at ", previous$fetched_at),
 		                 if (is.na(previous$user)) "" else paste0(" by ", previous$user),
-		                 if (same) "the data are the same, byte for byte." else "the data differ."),
+		                 if (same) "the data are the same, byte for byte." else "the data differ.",
+		                 paste(vapply(others, function(k) sprintf(" The copy in %s was another one; it is kept there too.",
+		                                                          dirname(k$path)), ""), collapse = "")),
 		         why = "overwrite asks the API again, and what it answers can change from one day to the next.",
-		         fix = if (same) "nothing; the record of the earlier fetch is kept."
+		         fix = if (only_record) "nothing; the record of the earlier fetch is kept."
 		               else sprintf("nothing, if you meant to bring today's data. The earlier copy is kept as %s; fetched_at reads it.", previous$kept_as),
 		         path = cache_path)
 	} else {

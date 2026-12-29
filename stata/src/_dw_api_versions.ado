@@ -16,6 +16,8 @@
 *       r(stamp_i)       the fetch time as 20261229T053100Z: from the record,
 *                        and without one, from the time of the file
 *       r(fetched_at_i), r(user_i), r(sha256_i): from the record
+*       r(record_i)      1 with a record that can be read
+*       r(origin_i)      the SHA-256 of the old file a converted copy came from
 
 cap program drop _dw_api_versions
 program define   _dw_api_versions, rclass
@@ -56,7 +58,8 @@ program define   _dw_api_versions, rclass
                 local stamp = ustrregexs(2)
                 local e = ustrregexs(4)
             }
-            if `"`key'"' != "" & `"`k'"' != `"`key'"' continue
+            * Windows does not look at the letter case of a name.
+            if `"`key'"' != "" & `"`k'"' != `"`key'"' & !(c(os) == "Windows" & lower(`"`k'"') == lower(`"`key'"')) continue
             _dw_api_record `"`p'"'
             local ++n
             return local path_`n' `"`p'"'
@@ -68,21 +71,27 @@ program define   _dw_api_versions, rclass
             return local fetched_at_`n' "`r(fetched_at)'"
             return local user_`n' `"`r(user)'"'
             return local sha256_`n' "`r(sha256)'"
+            return local origin_`n' "`r(origin)'"
+            return local record_`n' "`r(record)'"
         }
     }
     return scalar n = `n'
 end
 
-* What the record beside a copy says: r(fetched_at), r(user), r(sha256), and
+* What the record beside a copy says: r(record), r(fetched_at), r(user),
+* r(sha256), r(origin), and
 * r(stamp), the fetch time as in the name of a kept copy.
 cap program drop _dw_api_record
 program define _dw_api_record, rclass
     args file
     local at ""
+    return local record 0
     capture confirm file `"`file'.provenance.json"'
     if !_rc {
-        capture _dw_json using `"`file'.provenance.json"', keys(metadata.fetched_at written_at user sha256)
+        capture _dw_json using `"`file'.provenance.json"', keys(metadata.fetched_at written_at user sha256 metadata.converted_from.sha256)
         if !_rc {
+            if r(ok) == 1 & "`r(top)'" == "object" return local record 1
+            if "`r(t5)'" == "string" return local origin = lower(`"`r(v5)'"')
             if "`r(t1)'" == "string" local at `"`r(v1)'"'
             else if "`r(t2)'" == "string" local at `"`r(v2)'"'
             if "`r(t3)'" == "string" return local user `"`r(v3)'"'

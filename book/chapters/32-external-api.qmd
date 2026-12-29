@@ -100,35 +100,37 @@ _apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv
 _apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv.provenance.json
 ```
 
-The name has the key, the fetch time in UTC and the start of the file's SHA-256. This happens in every place the overwrite writes to: the sandbox, the deposit and the Z: copy. (Stata writes to the sandbox only, so it keeps the copy there; a copy in the deposit stays as it is until you deposit the new one.) If the copy cannot be kept, the call stops and nothing is replaced. The new record names the kept copy in `metadata.previous_fetch`, so the records form a chain back to the first fetch.
+The name has the key, the fetch time in UTC and the start of the file's SHA-256. This happens in every place the overwrite writes to: the sandbox, the deposit and the Z: copy. (Stata writes to the sandbox only, so it keeps the copies there, the deposit's too. When you deposit the new file, deposit the `_superseded` folder with it, or the deposit loses its earlier copy.) If the copy cannot be kept, the call stops and nothing is replaced. The new record names the kept copy in `metadata.previous_fetch`, so the records form a chain back to the first fetch.
 
 To read an earlier copy, give its fetch time, in full or the part of it that names one copy:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-dw_api_inventory("wb", history = TRUE)          # every copy, with its time and who fetched it
+dw_api_inventory("wb", history = TRUE)          # every copy in the deposit, with its time and who fetched it
 dw_api_fetch("wb", "wb_lp", fetched_at = "2026-12-01")
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
-dw_api_inventory("wb", history=True)            # every copy, with its time and who fetched it
+dw_api_inventory("wb", history=True)            # every copy in the deposit, with its time and who fetched it
 dw_api_fetch("wb", "wb_lp", fetched_at="2026-12-01")
 ```
 
 #### Stata {.unnumbered .unlisted}
 ```stata
-dw_api_inventory wb, history                    // every copy, with its time and who fetched it
+dw_api_inventory wb, history                    // every copy in the deposit, with its time and who fetched it
 dw_api_fetch wb, fetchkey(wb_lp) fetchedat(2026-12-01)
 ```
 :::
 
-This works in any mode and never calls the API. The copy is checked against its own record, as any other. A time with no copy, or with more than one, stops with the list of the times there are.
+This works in any mode and never calls the API. The copy is checked against its own record, as any other. A time with no copy, or with more than one, stops with the list of the times there are. Two copies of the same second are told apart by the start of their SHA-256, after two underscores as in the file name: `2026-12-01T05:31:00Z__4a7f58ea`.
 
-When the source answers with the same bytes as before, a second copy of the data is not kept, only the record of the earlier fetch. Its fetch time still reads the data.
+A producer reads the sandbox's copies and the deposit's. A reviewer reads the deposit's when it has any, so that a copy only the producer's sandbox holds never stands in for it. If one of two files of the same fetch is damaged, the good one is read.
 
-The toolkit never deletes an earlier copy. `dw_api_inventory()` says how many there are and how much space they take; removing one is the Database Manager's decision, made by hand. Copies replaced before v0.21.0 are gone.
+When the source answers with the same bytes as before, a second copy of the data is not kept, only the record of the earlier fetch. Its fetch time still reads the data, from the copy that holds the same bytes.
+
+The toolkit never deletes an earlier copy. `dw_api_inventory()` says how many there are and how much space they take; removing one is the Database Manager's decision, made by hand. Before you delete one, check with `history` that no fetch of size 0 has the same SHA-256: its record points to that file. Copies replaced before v0.21.0 are gone.
 
 ## What is checked before a copy is read {#sec-frozen-checks}
 

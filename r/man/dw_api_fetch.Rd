@@ -52,7 +52,9 @@ today's date never needs this.}
 
 \item{fetched_at}{Read the copy fetched at this time (UTC): text as in the
 record, such as `"2026-12-29T05:31:00Z"`, or the start of it that names
-one copy, such as `"2026-12-29"`; or a `Date` or `POSIXct`.
+one copy, such as `"2026-12-29"`; or a `Date` or `POSIXct`. Two copies of
+the same second are told apart by the start of their SHA-256, after two
+underscores: `"2026-12-29T05:31:00Z__4a7f58ea"`.
 `dw_api_inventory(history = TRUE)` lists the times.}
 
 \item{metadata}{Named list merged into the copy's
@@ -100,7 +102,8 @@ What the call may do follows from the session's mode:
         too, and the toolkit never deletes it. When the answer is the same
         as before, only the record is kept.
   \item **`fetched_at =`**: the copy of that fetch time is read, the current
-        one or an earlier one, in any mode. The API is never called.
+        one or an earlier one, in any mode. The API is never called. A
+        reviewer's session reads the deposit's copies when it has any.
 }
 }
 \section{What is checked on every read}{

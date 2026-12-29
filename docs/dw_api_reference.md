@@ -37,7 +37,9 @@ A live call needs `dw_mode` to be `"producer"` and `dw_apis_allowed` to be
 An overwrite keeps the copy it replaces, with its record, as
 `_superseded/<fetch_key>__<fetch time>__<start of its SHA-256>.<ext>` in the
 same folder, and never deletes it. `dw_api_fetch(api, key, fetched_at =
-"2026-12-01")` reads it, in any mode, and never calls the API.
+"2026-12-01")` reads it, in any mode, and never calls the API; a reviewer reads
+the deposit's copies when it has any. Two copies of the same second are told
+apart by the start of their SHA-256: `"2026-12-01T05:31:00Z__4a7f58ea"`.
 
 A table is a `.csv`; an answer that is not a table is kept as the text that
 was sent, `.json` or `.txt`. The record has the request, the fetch time, the

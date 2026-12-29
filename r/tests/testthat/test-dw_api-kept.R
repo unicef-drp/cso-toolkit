@@ -121,8 +121,9 @@ test_that("an earlier copy is checked against its own record", {
   fetch(r, 2, 2, url = "https://x.org/b.csv")
   expect_identical(value(url = "https://x.org/a.csv", fetched_at = T[[1]]), 1)
   expect_error(value(url = "https://x.org/b.csv", fetched_at = T[[1]]), class = "FETCH_REQUEST_DIFFERS")
-  f <- grep("[.]csv$", list.files(file.path(r$sandbox, "_apis", "csv", "_superseded"), full.names = TRUE), value = TRUE)
-  writeLines(c("id,v", "a,9"), f)
+  for (root in c(r$sandbox, r$canon)) {
+    writeLines(c("id,v", "a,9"), list.files(file.path(root, "_apis", "csv", "_superseded"), "[.]csv$", full.names = TRUE))
+  }
   expect_error(value(fetched_at = T[[1]]), class = "FETCH_COPY_CHANGED")
 })
 
@@ -192,4 +193,145 @@ test_that("the inventory lists earlier copies only when asked", {
   expect_identical(inv$fetched_by, rep("ana", 3))
   expect_identical(inv$current, c(FALSE, FALSE, TRUE))
   expect_true(all(nchar(inv$sha256) == 64L))
+})
+
+# ---- what the independent review found ------------------------------------
+
+# Write a copy and its record by hand.
+freeze <- function(root, body, at, name = "k.csv", api = "csv", record = TRUE) {
+  d <- file.path(root, "_apis", api)
+  dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  f <- file.path(d, name)
+  writeBin(charToRaw(body), f)
+  if (record) {
+    writeLines(jsonlite::toJSON(list(
+      sha256 = .dw_sha256_file(f), user = "ana", written_with = "R",
+      metadata = list(api = api, fetch_key = "k", fetched_at = at, request = list(url = "https://x.org/a.csv"))),
+      auto_unbox = TRUE), paste0(f, ".provenance.json"))
+  }
+  f
+}
+
+test_that("a reviewer reads the deposit's copies when it has any", {
+  r <- kept_roots()
+  freeze(r$sandbox, "id,v\na,2\n", T[[2]])
+  freeze(r$canon, "id,v\na,1\n", T[[1]])
+  expect_identical(value(fetched_at = T[[2]]), 2)          # a producer reads both places
+  local_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
+  expect_identical(value(fetched_at = T[[1]]), 1)
+  expect_error(value(fetched_at = T[[2]]), "no frozen copy fetched at")
+})
+
+test_that("two copies of the same second are told apart", {
+  r <- kept_roots()
+  fetch(r, 1, 1)
+  for (v in 2:3) {
+    r$body <- sprintf("id,v\na,%d\n", v)
+    quiet(dw_api_fetch("csv", "k", url = "https://x.org/a.csv", overwrite = TRUE))
+  }
+  e <- expect_error(value(fetched_at = T[[1]]), "more than one frozen copy")
+  times <- regmatches(conditionMessage(e), gregexpr("2026-12-01T05:31:00Z__[0-9a-f]{8}", conditionMessage(e)))[[1]]
+  expect_length(times, 3L)
+  expect_setequal(vapply(times, function(t) value(fetched_at = t), 1), 1:3)
+})
+
+test_that("ext chooses between two copies of one time", {
+  r <- kept_roots()
+  freeze(r$canon, "id,v\na,1\n", T[[1]])
+  freeze(r$canon, "id\tv\na\t2\n", T[[1]], name = "k.tsv")
+  expect_identical(value(fetched_at = T[[1]], ext = "csv"), 1)
+  expect_identical(value(fetched_at = T[[1]], ext = "tsv"), 2)
+})
+
+test_that("an earlier copy in another format reads", {
+  pkgs <- c(parquet = "arrow", xlsx = "writexl", dta = "haven")
+  for (ext in names(pkgs)) {
+    skip_if_not_installed(pkgs[[ext]])
+    r <- kept_roots()
+    for (i in 1:2) {
+      r$now <- T[[i]]
+      r$body <- sprintf("id,v\na,%d\n", i)
+      quiet(dw_api_fetch("csv", "k", url = "https://x.org/a.csv", ext = ext, overwrite = i > 1L))
+    }
+    expect_identical(value(fetched_at = T[[1]]), 1, info = ext)
+    expect_identical(value(fetched_at = T[[2]], ext = ext), 2, info = ext)
+  }
+})
+
+test_that("a good copy is read when another one of that time is damaged", {
+  r <- kept_roots()
+  fetch(r, 1, 1)
+  writeBin(charToRaw("id,v\na,99\n"), file.path(r$sandbox, "_apis", "csv", "k.csv"))
+  fetch(r, 2, 2)                    # keeps the edited file, and the deposit's good one
+  expect_identical(value(fetched_at = T[[1]]), 1)
+  good <- list.files(file.path(r$canon, "_apis", "csv", "_superseded"), "[.]csv$", full.names = TRUE)
+  writeBin(charToRaw("id,v\na,98\n"), good)
+  e <- expect_error(value(fetched_at = T[[1]]), "FETCH_COPY_CHANGED")
+  expect_match(conditionMessage(e), "a mirror of it can hold one", fixed = TRUE)
+})
+
+test_that("a fetch with only its record is checked against that record", {
+  r <- kept_roots()
+  fetch(r, 1, 1, url = "https://x.org/a.csv")
+  fetch(r, 2, 1, url = "https://x.org/b.csv")
+  expect_identical(value(fetched_at = T[[1]], url = "https://x.org/a.csv"), 1)
+  expect_error(value(fetched_at = T[[1]], url = "https://x.org/b.csv"), "FETCH_REQUEST_DIFFERS")
+})
+
+test_that("an old text copy reads by its time", {
+  r <- kept_roots()
+  f <- freeze(r$canon, "", T[[1]], name = "k.rds", api = "http", record = FALSE)
+  saveRDS("hello", f)
+  writeLines(sprintf('{"sha256": "%s", "metadata": {"fetched_at": "%s"}}', .dw_sha256_file(f), T[[1]]),
+             paste0(f, ".provenance.json"))
+  expect_identical(quiet(dw_api_fetch("http", "k", fetched_at = T[[1]])), "hello")
+})
+
+test_that("a key with a slash can be replaced", {
+  r <- kept_roots()
+  for (i in 1:2) {
+    r$now <- T[[i]]
+    r$body <- sprintf("id,v\na,%d\n", i)
+    out <- quiet(dw_api_fetch("csv", "sub/k", url = "https://x.org/a.csv", overwrite = i > 1L))
+  }
+  expect_identical(as.numeric(out$v), 2)
+  expect_identical(as.numeric(quiet(dw_api_fetch("csv", "sub/k", fetched_at = T[[1]]))$v), 1)
+})
+
+test_that("a staged copy is not a second fetch", {
+  r <- kept_roots()
+  freeze(r$canon, "id,v\na,1\n", T[[1]])
+  freeze(r$sandbox, "id,v\na,1\n", record = FALSE)        # no record, today's file time
+  e <- expect_error(value(fetched_at = format(Sys.time(), "%Y-%m-%d", tz = "UTC")), "no frozen copy")
+  expect_match(conditionMessage(e), "2026-12-01T05:31:00Z by ana (current)\n  Fix", fixed = TRUE)
+  expect_identical(value(fetched_at = T[[1]]), 1)
+})
+
+test_that("the same answer without an earlier record keeps the copy", {
+  r <- kept_roots()
+  freeze(r$sandbox, "id,v\na,1\n", record = FALSE)
+  quiet(dw_api_fetch("csv", "k", url = "https://x.org/a.csv", overwrite = TRUE))
+  k <- kept(r$sandbox)
+  expect_length(k, 1L)
+  expect_match(utils::tail(dw_warnings()$fix, 1), k, fixed = TRUE)
+})
+
+test_that("a different copy in the sandbox is named", {
+  r <- kept_roots()
+  fetch(r, 1, 1)
+  writeBin(charToRaw("id,v\na,99\n"), file.path(r$sandbox, "_apis", "csv", "k.csv"))
+  fetch(r, 2, 1)
+  message <- utils::tail(dw_warnings()$message, 1)
+  expect_match(message, "the data are the same", fixed = TRUE)
+  expect_match(message, "was another one; it is kept there too", fixed = TRUE)
+})
+
+test_that("earlier copies are not inputs", {
+  r <- kept_roots()
+  fetch(r, 1, 1)
+  fetch(r, 2, 2)
+  local <- file.path(withr::local_tempdir(), "local")
+  got <- quiet(dw_fetch_inputs(local, "_apis/csv", teams_root = r$canon, verbose = FALSE))
+  expect_setequal(got$file, c("k.csv", "k.csv.provenance.json"))
+  expect_false(dir.exists(file.path(local, "_superseded")))
 })

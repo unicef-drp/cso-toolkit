@@ -35,7 +35,9 @@ record names it in `metadata["previous_fetch"]` (`sha256`, `user`,
 `fetched_at`, `kept_as`), and the note `FETCH_REPLACED` says so. When the
 answer is the same as before, only the record is kept.
 `dw_api_fetch(api, key, fetched_at="2026-12-01")` reads an earlier copy, in
-any mode, and never calls the API.
+any mode, and never calls the API; a reviewer reads the deposit's copies when
+it has any. Two copies of the same second are told apart by the start of their
+SHA-256: `"2026-12-01T05:31:00Z__4a7f58ea"`.
 
 ## What is checked before a copy is read
 

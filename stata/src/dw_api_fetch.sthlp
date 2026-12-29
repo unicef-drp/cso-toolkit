@@ -58,13 +58,16 @@ in a URL are not written to the record.{p_end}
 {phang2}6. {cmd:overwrite} keeps the copy it replaces, with its record, in the
 folder {bf:_superseded} beside it, and the toolkit never deletes it. When the
 answer is the same as before, only the record is kept. The new record names
-the kept copy. {cmd:dw_save} writes to the sandbox only in Stata, so a copy in
-the deposit stays as it is.{p_end}
+the kept copy. Stata writes to the sandbox only, so it keeps the deposit's copy
+there too: when you deposit the new file, deposit the folder {bf:_superseded}
+with it.{p_end}
 {phang2}7. {cmd:fetchedat()} reads the copy of that fetch time (UTC), the
 current one or an earlier one, in any mode, and never calls the API. Write the
 time as in the record, {bf:2026-12-29T05:31:00Z}, or the start of it that names
-one copy, {bf:2026-12-29}. {cmd:dw_api_inventory, history} lists the
-times.{p_end}
+one copy, {bf:2026-12-29}. {cmd:dw_api_inventory, history} lists the times in
+the deposit. Two copies of the same second are told apart by the start of their
+SHA-256, after two underscores: {bf:2026-12-29T05:31:00Z__4a7f58ea}. A reviewer
+reads the deposit's copies when it has any.{p_end}
 
 {pstd}
 Stata reads tables only. A copy that is text ({bf:http}, {bf:json_get}, and a

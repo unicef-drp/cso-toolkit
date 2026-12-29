@@ -141,7 +141,7 @@ foreach t in 2026-12 yesterday 2026-12-01T05:31:00+0200 {
 capture dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01) overwrite
 assert _rc == 198
 local f "$T_KEEP/k__20261201T090000Z__00000000.csv"
-copy "$T_KEEP/`name'" "`f'"
+mata: _t_put(st_local("f"), "id,v" + char(10) + "a,8" + char(10))
 capture dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01)
 assert _rc == 198
 dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01T05)
@@ -229,12 +229,129 @@ mata: _t_put("`d'/canon/_apis/csv/k.csv", "id,v" + char(10) + "a,7" + char(10))
 _fetch 2 overwrite
 assert "`r(note_codes)'" == "FETCH_REPLACED"
 _dw_json using "`d'/fourth/_apis/csv/k.csv.provenance.json", keys(metadata.previous_fetch.kept_as)
-assert "`r(v1)'" == "k.csv"
+assert strpos("`r(v1)'", "_superseded/k__") == 1
+confirm file "`d'/fourth/_apis/csv/`r(v1)'"
 confirm file "`d'/canon/_apis/csv/k.csv"
 
 dw_api_fetch csv, fetchkey(typo) url("$T_SRC") overwrite
 assert "`r(note_codes)'" == "FETCH_NEW"
 di as result "KEPT-08 PASS"
+
+*------------------------------------------------------------------
+* KEPT-09. an empty time stops, and does not read the current copy
+*------------------------------------------------------------------
+local nothing ""
+capture dw_api_fetch csv, fetchkey(k) fetchedat(`nothing')
+assert _rc == 198
+di as result "KEPT-09 PASS"
+
+* _copy_of <folder> <name> <value> <time>: a copy and a small record.
+capture program drop _copy_of
+program define _copy_of
+    args dir name v at
+    _dw_files mkdir "`dir'"
+    mata: _t_put(st_local("dir") + "/" + st_local("name"), "id,v" + char(10) + "a," + st_local("v") + char(10))
+    quietly _dw_sha256 using "`dir'/`name'"
+    mata: _t_put(st_local("dir") + "/" + st_local("name") + ".provenance.json", `"{"sha256": ""' + st_global("r(sha256)") + `"", "user": "ana", "metadata": {"fetched_at": ""' + st_local("at") + `""}}"')
+end
+
+*------------------------------------------------------------------
+* KEPT-10. a reviewer reads the deposit's copies, a sandbox one never in their place
+*------------------------------------------------------------------
+global teamsRawData "`d'/five"
+global teamsRawDataCanonical "`d'/fivecanon"
+_copy_of "`d'/five/_apis/csv" k.csv 1 2026-12-01T05:31:00Z
+_copy_of "`d'/fivecanon/_apis/csv" k.csv 2 2026-12-02T05:31:00Z
+global dw_mode "reviewer"
+capture dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01)
+assert _rc == 601
+dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-02)
+assert v[1] == 2
+global dw_mode "producer"
+dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01)
+assert v[1] == 1
+di as result "KEPT-10 PASS"
+
+*------------------------------------------------------------------
+* KEPT-11. two copies of the same second are told apart by their SHA-256
+*------------------------------------------------------------------
+_copy_of "`d'/fivecanon/_apis/csv" k.csv 2 2026-12-01T05:31:00Z
+quietly _dw_sha256 using "`d'/fivecanon/_apis/csv/k.csv"
+local id = substr("`r(sha256)'", 1, 8)
+quietly log using "`lf'", text replace name(kept)
+capture noisily dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01T05:31:00Z)
+local rc = _rc
+quietly log close kept
+assert `rc' == 198
+mata: st_local("said", strofreal(strpos(_t_get(st_local("lf")), "2026-12-01T05:31:00Z__" + st_local("id")) > 0))
+assert `said'
+dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01T05:31:00Z__`id')
+assert v[1] == 2
+di as result "KEPT-11 PASS"
+
+*------------------------------------------------------------------
+* KEPT-12. a damaged copy does not hide a good one of the same fetch
+*------------------------------------------------------------------
+_copy_of "`d'/fivecanon/_apis/csv" k.csv 1 2026-12-01T05:31:00Z
+mata: _t_put("`d'/five/_apis/csv/k.csv", "id,v" + char(10) + "a,9" + char(10))
+dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01)
+assert v[1] == 1
+mata: _t_put("`d'/fivecanon/_apis/csv/k.csv", "id,v" + char(10) + "a,9" + char(10))
+capture dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-01)
+assert _rc == 459
+di as result "KEPT-12 PASS"
+
+*------------------------------------------------------------------
+* KEPT-13. the sandbox's and the deposit's copies are both kept when they differ
+*------------------------------------------------------------------
+global teamsRawData "`d'/six"
+global teamsRawDataCanonical "`d'/sixcanon"
+global T_KEEP "`d'/six/_apis/csv/_superseded"
+_copy_of "`d'/six/_apis/csv" k.csv 1 2026-12-01T05:31:00Z
+_copy_of "`d'/sixcanon/_apis/csv" k.csv 2 2026-12-02T05:31:00Z
+_fetch 3 overwrite
+dw_warnings
+assert strpos(`"`r(note`r(n_notes)'_message)'"', "was another one; it is kept there too") > 0
+_kept
+assert r(n) == 4
+_dw_json using "`d'/six/_apis/csv/k.csv.provenance.json", keys(metadata.previous_fetch.fetched_at metadata.previous_fetch.kept_as)
+assert "`r(v1)'" == "2026-12-02T05:31:00Z" & strpos("`r(v2)'", "_superseded/k__20261202T053100Z__") == 1
+forvalues i = 1/2 {
+    dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-0`i')
+    assert v[1] == `i'
+}
+capture confirm file "`d'/sixcanon/_apis/csv/_superseded"
+mata: st_local("has", strofreal(direxists("`d'/sixcanon/_apis/csv/_superseded")))
+assert !`has'
+di as result "KEPT-13 PASS"
+
+*------------------------------------------------------------------
+* KEPT-14. a kept file with another extension reads; the letter case is Windows'
+*------------------------------------------------------------------
+_dw_files mkdir "`d'/six/_apis/wb"
+clear
+quietly set obs 1
+generate v = 5
+quietly save "`d'/six/_apis/wb/t.dta"
+_dw_api_versions "`d'/six/_apis/wb", key(t)
+local at "`r(stamp_1)'"
+dw_api_fetch wb, fetchkey(t) fetchedat(`at')
+assert v[1] == 5
+if c(os) == "Windows" {
+    dw_api_fetch csv, fetchkey(K) fetchedat(2026-12-01)
+    assert v[1] == 1
+}
+di as result "KEPT-14 PASS"
+
+*------------------------------------------------------------------
+* KEPT-15. the earlier copies are never inputs of dw_fetch_inputs
+*------------------------------------------------------------------
+_dw_files mkdir "`d'/inlocal"
+dw_fetch_inputs, localroot("`d'/inlocal") reldir("_apis") teamsroot("`d'/six")
+assert strpos(`"`r(files)'"', "csv/k.csv") > 0 & strpos(`"`r(files)'"', "_superseded") == 0
+mata: st_local("has", strofreal(direxists("`d'/inlocal/csv/_superseded")))
+assert !`has'
+di as result "KEPT-15 PASS"
 
 di as result "test_dw_api_kept.do: all checks passed"
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

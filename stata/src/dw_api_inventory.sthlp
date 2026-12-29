@@ -46,7 +46,8 @@ rows.{p_end}
 {helpb dw_api_fetch} replaced and the folder {bf:_superseded} keeps, sorted by
 their fetch time, and adds {cmd:fetched_by}, {cmd:sha256} (both from the record)
 and {cmd:current} (1 or 0). A fetch that brought the same data as the one after
-it has size 0: only its record is kept. Without {cmd:history}, a message says
+it has size 0: only its record is kept, and the file with the same
+{cmd:sha256} holds its data, so do not delete that file. Without {cmd:history}, a message says
 how many earlier copies there are.{p_end}
 
 {marker examples}{...}

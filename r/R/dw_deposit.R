@@ -70,8 +70,9 @@
 .dw_deposit_list <- function(dir, pattern = NULL) {
 	if (is.na(dir) || !dir.exists(dir)) return(character(0))
 	files <- list.files(dir, pattern = pattern, recursive = TRUE)
-	# never treat a folder placeholder or an interrupted fetch as an input
-	files[!grepl("(^|/)\\.gitkeep$|\\.dw_fetch\\.tmp$", files)]
+	# never treat a folder placeholder, an interrupted fetch, or the earlier
+	# copies of a frozen fetch (dw_api_fetch(overwrite = TRUE)) as an input
+	files[!grepl("(^|/)\\.gitkeep$|\\.dw_fetch\\.tmp$|(^|/)_superseded/", files)]
 }
 
 #' Subfolders under a folder, relative to it (`character(0)` if absent)
@@ -80,7 +81,8 @@
 #' @noRd
 .dw_deposit_subdirs <- function(dir) {
 	if (is.na(dir) || !dir.exists(dir)) return(character(0))
-	setdiff(list.dirs(dir, full.names = FALSE, recursive = TRUE), "")
+	dirs <- setdiff(list.dirs(dir, full.names = FALSE, recursive = TRUE), "")
+	dirs[!grepl("(^|/)_superseded(/|$)", dirs)]
 }
 
 #' Make sure a folder tree exists locally, each folder holding a `.gitkeep`
