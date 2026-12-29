@@ -20,6 +20,7 @@ import pandas as pd
 
 from . import _state
 from .dw_project import _current_user
+from .dw_warnings import _stop
 
 
 def _sentinel_name(repo_name: str) -> str:
@@ -115,10 +116,10 @@ def dw_profile_create(
         ) from exc
     path = out_dir / filename
     if path.exists() and not overwrite:
-        raise FileExistsError(
+        raise _stop("FILE_EXISTS", FileExistsError,
             f"[cso_toolkit.dw_profile_create] File already exists: {path}\n"
             "  Fix: pass overwrite=True to replace it, or delete the "
-            "existing profile first."
+            "existing profile first.", path=path
         )
 
     timestamp = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")

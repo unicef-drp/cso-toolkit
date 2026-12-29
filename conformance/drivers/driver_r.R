@@ -2816,6 +2816,60 @@ cases <- list(
 		              about_a_file = I(!is.na(w$path)), clean_calls_silent = nrow(dw_warnings(clear = TRUE)) == 0), id)
 	},
 
+	# The codes of the errors a script can act on (#602): see the case's notes.
+	stop_codes = function(id) {
+		d <- .cert_fresh(id)
+		teams <- file.path(d, "teams"); sb <- file.path(d, "sandbox")
+		for (r in c(teams, sb)) dir.create(r)
+		plain()
+		on.exit({
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL, teamsWrkData = NULL, teamsFolder = NULL,
+			          teamsWrkDataCanonical = NULL,
+			          teamsFolderCanonical = NULL, dw_frozen_root = NULL)
+			plain()
+		})
+		quiet <- function(expr) suppressWarnings(suppressMessages(expr))
+		one <- data.frame(k = "x", v = 1)
+		writeLines("a", file.path(d, "a.xyz"))
+		there <- file.path(d, "there.csv")
+		quiet(dw_save(one, path = there, isid = "k", verbose = FALSE))
+		utils::write.csv(one, file.path(teams, "in.csv"), row.names = FALSE)
+		ref <- .cert_ref("e")
+		.cert_region_release(d, ref, one)
+		dw_warnings(clear = TRUE)
+		same <- coded <- logical(0)
+		stops <- function(was, expr) {
+			e <- tryCatch({ quiet(expr); NULL }, error = identity)
+			same <<- c(same, inherits(e, was) && inherits(e, "dw_error"))
+			coded <<- c(coded, !is.null(e) && grepl(paste0("^\\[cso_toolkit\\.[^]]+\\] ", e$dw$code, ": "), conditionMessage(e)))
+		}
+		stops("defunctError", dw_api_fetch("http", cache_key = "x"))
+		stops("cso_toolkit_not_found", dw_use(file.path(d, "none.csv"), verbose = FALSE))
+		stops("simpleError", dw_use(file.path(d, "a.xyz"), verbose = FALSE))
+		stops("simpleError", dw_isid(rbind(one, one), "k"))
+		stops("simpleError", dw_save(one, path = there, isid = "k", verbose = FALSE))
+		set_state(dw_mode = "producer", dw_apis_allowed = TRUE, teamsRawData = file.path(d, "raw"),
+		          teamsRawDataCanonical = file.path(d, "raw"))
+		stops("simpleError", dw_api_fetch("http", "x", url = "http://127.0.0.1:9/a.txt", verbose = FALSE))
+		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE, teamsWrkData = sb, teamsFolder = sb,
+		          teamsWrkDataCanonical = teams, teamsFolderCanonical = teams, dw_frozen_root = file.path(d, "_frozen"))
+		stops("simpleError", dw_save(one, path = file.path(teams, "out.csv"), isid = "k", verbose = FALSE))
+		stops("simpleError", dw_require_no_api())
+		staged <- quiet(dw_stage(file.path(teams, "in.csv"), verbose = FALSE))
+		writeLines(c("k,v", "x,2"), staged)
+		stops("simpleError", dw_stage(staged, verbose = FALSE))
+		unlink(paste0(staged, ".staged.json"))
+		stops("simpleError", dw_stage(staged, verbose = FALSE))
+		writeLines("k", list.files(file.path(d, "_frozen"), "^country_region.csv$", recursive = TRUE, full.names = TRUE))
+		stops("simpleError", dw_groupings(ref = ref, verbose = FALSE))
+		w <- dw_warnings(clear = TRUE)
+		plain()
+		quiet(dw_compare(one, file.path(d, "none.csv"), by = "k", verbose = FALSE))
+		out_json(list(codes = I(w$code), functions = I(w[["function"]]), about_a_file = I(!is.na(w$path)),
+		              all_stops = all(w$level == "stop"), code_in_the_message = all(coded),
+		              same_errors_as_before = all(same), first_deposit = I(dw_warnings(clear = TRUE)$code)), id)
+	},
+
 	# The files of fixtures/download, read through file:// addresses: a first
 	# download, the same again, a corrected file without and with replace, a
 	# file cut short, a file of two gzip members and the same cut short, and

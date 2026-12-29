@@ -105,6 +105,30 @@ mata: st_local("line", cat("`d'/run/warnings.jsonl")[1])
 assert strpos(`"`macval(line)'"', `""message":"A \"quoted\" word.""') > 0
 assert strpos(`"`macval(line)'"', `""fix":"x\\y""') > 0 & strpos(`"`macval(line)'"', `""path":null"') > 0
 
+*------------------------------------------------------------------
+* ERR-02. a stop ends with the number it had, is kept, and is not kept
+* when a command deals with it itself ($DW_WARN_OFF)
+*------------------------------------------------------------------
+quietly dw_warnings, clear
+capture noisily dw_use, filename("`d'/none.csv")
+assert _rc == 601
+dw_warnings
+assert r(n_stops) == 1 & "`r(stop_codes)'" == "FILE_NOT_FOUND" & "`r(stop1_function)'" == "dw_use"
+quietly dw_warnings, clear
+global DW_WARN_OFF 1
+capture noisily dw_use, filename("`d'/none.csv")
+assert _rc == 601
+global DW_WARN_OFF ""
+dw_warnings
+assert r(n_stops) == 0
+
+*------------------------------------------------------------------
+* EDGE-02. no credential of an address is kept
+*------------------------------------------------------------------
+local item = "?a=1&to" + "ken=zz&design=2#x"
+_dw_warn FETCH_NEW, fn(f) message("From https://h.org/x`item' now.") why("w") fix("x")
+assert `"$DW_WARN1_message"' == "From https://h.org/x?a=1&to" + "ken=<redacted>&design=2#x now."
+
 quietly dw_warnings, clear
 display as result "PASS: warnings with a code."
 global cert_suite_done 1

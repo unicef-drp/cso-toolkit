@@ -61,11 +61,11 @@ program define   dw_stage, rclass
     * #226: a target still in the canonical deposit or on Z: stops here.
     quietly dw_is_canonical `"`sandbox'"'
     if "`r(canonical)'" == "1" {
-        noi di as error `"{phang}[cso_toolkit.dw_stage] Refusing to stage '`base'': the target is inside the canonical deposit or its Z: copy.{p_end}"'
-        noi di as error `"{phang}  Target: `sandbox'{p_end}"'
-        noi di as error "{phang}  Why: dw_stage copies into the reviewer's sandbox, and this path does not map to one, so staging would write into the deposit.{p_end}"
-        noi di as error "{phang}  Fix: redirect teamsFolder, teamsRawData and teamsWrkData to the sandbox in reviewer mode (the standard profile does), or pass the sandbox path.{p_end}"
-        error 459
+        _dw_warn WRITE_NOT_ALLOWED, fn(dw_stage) rc(459) path(`"`sandbox'"') ///
+            message(`"Refusing to stage '`base'': the target is inside the canonical deposit or its Z: copy."') ///
+            d1(`"Target: `sandbox'"') ///
+            why("dw_stage copies into the reviewer's sandbox, and this path does not map to one, so staging would write into the deposit.") ///
+            fix("redirect teamsFolder, teamsRawData and teamsWrkData to the sandbox in reviewer mode (the standard profile does), or pass the sandbox path.")
     }
 
     * 2. The canonical sources: Teams through the Wrk/Raw roots, Z: from it.
@@ -116,10 +116,10 @@ program define   dw_stage, rclass
 
     if !`exists' | "`overwrite'" != "" {
         if `"`src'"' == "" {
-            noi di as error `"{phang}[cso_toolkit.dw_stage] '`base'' not found in sandbox, Z:, or Teams.{p_end}"'
-            noi di as error `"{phang}  Looked: `sandbox' `z' `teams'{p_end}"'
-            noi di as error "{phang}  Fix: ask the producer to deposit this input, or remount the missing canonical drive.{p_end}"
-            error 601
+            _dw_warn FILE_NOT_FOUND, fn(dw_stage) rc(601) path(`"`sandbox'"') ///
+                message("'`base'' not found in sandbox, Z:, or Teams.") ///
+                d1(`"Looked: `sandbox' `z' `teams'"') ///
+                fix("ask the producer to deposit this input, or remount the missing canonical drive.")
         }
         * Both mirrors exist: they must agree.
         if `"`z'"' != "" & `"`teams'"' != "" {
@@ -132,10 +132,10 @@ program define   dw_stage, rclass
                 quietly _dw_sha256 using `"`teams'"'
                 local tsha "`r(sha256)'"
                 if "`zsha'" != "" & "`tsha'" != "" & "`zsha'" != "`tsha'" {
-                    noi di as error `"{phang}[cso_toolkit.dw_stage] CANONICAL INTEGRITY: Z: and Teams disagree for '`base''.{p_end}"'
-                    noi di as error `"{phang}  Z=`=substr("`zsha'", 1, 12)' Teams=`=substr("`tsha'", 1, 12)'{p_end}"'
-                    noi di as error "{phang}  Fix: re-deposit the canonical artifact on whichever mirror is stale and re-stage; the producer's deposit pipeline must converge Z: and Teams before any reviewer reads.{p_end}"
-                    error 459
+                    _dw_warn FILE_DIFFERS, fn(dw_stage) rc(459) path(`"`sandbox'"') ///
+                        message(`"CANONICAL INTEGRITY: Z: and Teams disagree for '`base''."') ///
+                        d1(`"Z=`=substr("`zsha'", 1, 12)' Teams=`=substr("`tsha'", 1, 12)'"') ///
+                        fix("re-deposit the canonical artifact on whichever mirror is stale and re-stage; the producer's deposit pipeline must converge Z: and Teams before any reviewer reads.")
                 }
             }
         }
@@ -166,9 +166,9 @@ program define   dw_stage, rclass
         }
         if !`ok' {
             capture _dw_sha256 using `"`sandbox'"'
-            noi di as error `"{phang}[cso_toolkit.dw_stage] COPY INTEGRITY: sandbox copy of '`base'' does not match source after re-copy (src `=substr("`ssha'", 1, 12)' != sandbox `=substr("`r(sha256)'", 1, 12)').{p_end}"'
-            noi di as error `"{phang}  Fix: investigate the filesystem between `=upper("`root'")' and the sandbox (disk full / antivirus / permission); re-stage with -overwrite- once the filesystem is healthy.{p_end}"'
-            error 693
+            _dw_warn COPY_DAMAGED, fn(dw_stage) rc(693) path(`"`sandbox'"') ///
+                message(`"COPY INTEGRITY: sandbox copy of '`base'' does not match source after re-copy (src `=substr("`ssha'", 1, 12)' != sandbox `=substr("`r(sha256)'", 1, 12)')."') ///
+                fix(`"investigate the filesystem between `=upper("`root'")' and the sandbox (disk full / antivirus / permission); re-stage with -overwrite- once the filesystem is healthy."')
         }
         * The sidecar, with the keys R and Python write.
         quietly _dw_files size `"`src'"'
@@ -209,9 +209,9 @@ program define   dw_stage, rclass
     * 3. A later call: check the staged copy, then the source; never re-copy.
     capture confirm file `"`sidecar'"'
     if _rc {
-        noi di as error `"{phang}[cso_toolkit.dw_stage] '`base'' present in sandbox but has no archived hash sidecar at `sidecar'.{p_end}"'
-        noi di as error "{phang}  Fix: re-stage with -overwrite- to establish the baseline.{p_end}"
-        error 601
+        _dw_warn RECORD_NOT_READABLE, fn(dw_stage) rc(601) path(`"`sandbox'"') ///
+            message("'`base'' present in sandbox but has no archived hash sidecar at `sidecar'.") ///
+            fix("re-stage with -overwrite- to establish the baseline.")
     }
     quietly _dw_json using `"`sidecar'"', keys(type sha256 size mtime)
     local sc_ok = r(ok)
@@ -220,19 +220,19 @@ program define   dw_stage, rclass
     local sc_size "`r(v3)'"
     local sc_mtime "`r(v4)'"
     if `sc_ok' & `"`sc_type'"' != "" & `"`sc_type'"' != "dw_stage" {
-        noi di as error `"{phang}[cso_toolkit.dw_stage] sidecar at `sidecar' has type='`sc_type'' (expected 'dw_stage').{p_end}"'
-        noi di as error "{phang}  Fix: re-stage with -overwrite- to refresh -- the sidecar was likely written by another tool (e.g. dw_save) and shouldn't be interpreted as a dw_stage archive.{p_end}"
-        error 459
+        _dw_warn RECORD_NOT_READABLE, fn(dw_stage) rc(459) path(`"`sandbox'"') ///
+            message(`"sidecar at `sidecar' has type='`sc_type'' (expected 'dw_stage')."') ///
+            fix("re-stage with -overwrite- to refresh -- the sidecar was likely written by another tool (e.g. dw_save) and shouldn't be interpreted as a dw_stage archive.")
     }
     quietly _dw_sha256 using `"`sandbox'"'
     local live "`r(sha256)'"
     if !`sc_ok' | "`live'" == "" | "`live'" != "`sc_sha'" {
         local a = cond("`sc_sha'" == "", "<na>", substr("`sc_sha'", 1, 12))
         local b = cond("`live'" == "", "<na>", substr("`live'", 1, 12))
-        noi di as error `"{phang}[cso_toolkit.dw_stage] SANDBOX DRIFT: '`base'' no longer matches its archived hash (archived `a' != live `b').{p_end}"'
-        noi di as error "{phang}  The staged copy was modified out of band.{p_end}"
-        noi di as error "{phang}  Fix: re-stage with -overwrite- to restore the canonical version, or investigate which tool wrote to the sandbox before re-running the review.{p_end}"
-        error 459
+        _dw_warn FILE_DIFFERS, fn(dw_stage) rc(459) path(`"`sandbox'"') ///
+            message(`"SANDBOX DRIFT: '`base'' no longer matches its archived hash (archived `a' != live `b')."') ///
+            d1("The staged copy was modified out of band.") ///
+            fix("re-stage with -overwrite- to restore the canonical version, or investigate which tool wrote to the sandbox before re-running the review.")
     }
     * Upstream: size and mtime first; the SHA-256 only when either moved.
     local upstream 0

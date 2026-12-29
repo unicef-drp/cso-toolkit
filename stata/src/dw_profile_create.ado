@@ -48,9 +48,9 @@ program define   dw_profile_create, rclass
     local path `"`outputpath'/profile_`repo'.do"'
     capture confirm file `"`path'"'
     if !_rc & "`overwrite'" == "" {
-        noi di as error `"{phang}[cso_toolkit.dw_profile_create] File already exists: `path'{p_end}"'
-        noi di as error "{phang}  Fix: pass overwrite to replace it, or delete the existing profile first.{p_end}"
-        error 602
+        _dw_warn FILE_EXISTS, fn(dw_profile_create) rc(602) path(`"`path'"') ///
+            message(`"File already exists: `path'"') ///
+            fix("pass overwrite to replace it, or delete the existing profile first.")
     }
     local sentinel = "profile_" + ustrregexra(`"`repo'"', "[-.]+", "_")
     local stamp = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD") + " " + substr(c(current_time), 1, 5)

@@ -17,8 +17,8 @@ import warnings
 import pandas as pd
 import pytest
 
-from cso_toolkit import DwDeprecationWarning, DwError, DwWarning, _state, dw_api, dw_api_fetch, dw_save, dw_warnings
-from cso_toolkit.dw_warnings import _FIELDS, _quiet, _warn, _warn_file
+from cso_toolkit import DwDeprecationWarning, DwError, DwWarning, _state, dw_api, dw_api_fetch, dw_save, dw_use, dw_warnings
+from cso_toolkit.dw_warnings import _FIELDS, _expecting, _no_credentials, _quiet, _warn, _warn_file
 
 
 @pytest.fixture
@@ -112,8 +112,8 @@ def test_what_the_toolkit_silences_in_a_call_of_its_own_is_not_kept_and_a_stop_s
             warn("FETCH_NO_RECORD")
     with pytest.raises(DwError), _quiet():
         warn("FETCH_COPY_CHANGED")
-    assert list(dw_warnings()["code"]) == ["FETCH_COPY_CHANGED"]
-    assert len((run / "warnings.jsonl").read_text(encoding="utf-8").splitlines()) == 1
+    # Neither is kept: the caller deals with what its inner call finds.
+    assert len(dw_warnings()) == 0 and not (run / "warnings.jsonl").exists()
     # And the switch is off again, after the stop too.
     with pytest.warns(DwWarning):
         warn("FETCH_NO_RECORD")
@@ -134,3 +134,36 @@ def test_an_argument_that_is_no_longer_used_is_still_a_deprecation_warning(tmp_p
                          env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
     assert out.returncode == 0, out.stderr
     assert "SAVE_ARGUMENT_IGNORED" in out.stderr
+
+
+def test_a_stop_is_still_the_error_it_was_and_can_be_pickled(tmp_path):
+    with pytest.raises(FileNotFoundError) as e:
+        dw_use(str(tmp_path / "none.csv"))
+    assert isinstance(e.value, DwError) and e.value.code == "FILE_NOT_FOUND"
+    assert str(e.value).startswith("[cso_toolkit.dw_use] FILE_NOT_FOUND: ")
+    assert e.value.dw["why"] is None and e.value.dw["fix"]
+    # Another process, such as a worker of a pool, sends it back whole.
+    back = pickle.loads(pickle.dumps(e.value))
+    assert type(back) is type(e.value) and back.code == "FILE_NOT_FOUND" and str(back) == str(e.value)
+
+
+def test_a_stop_that_the_caller_expects_is_not_kept_and_another_one_is(tmp_path):
+    dw_warnings(clear=True)
+    with pytest.raises(DwError), _expecting("FILE_NOT_FOUND"):
+        dw_use(str(tmp_path / "none.csv"))
+    assert len(dw_warnings()) == 0
+    (tmp_path / "a.xyz").write_text("a", encoding="utf-8")
+    with pytest.raises(DwError), _expecting("FILE_NOT_FOUND"):
+        dw_use(str(tmp_path / "a.xyz"))
+    assert list(dw_warnings(clear=True)["code"]) == ["FORMAT_NOT_SUPPORTED"]
+
+
+def test_no_credential_of_an_address_is_kept():
+    dw_warnings(clear=True)
+    item = "?a=1&to" + "ken=zz&design=2#x"
+    with pytest.warns(DwWarning):
+        _warn("FETCH_NO_RECORD", "f", f"From https://h.org/x{item} now.", why="w", fix="x")
+    assert dw_warnings(clear=True)["message"][0] == "From https://h.org/x?a=1&to" + "ken=<redacted>&design=2#x now."
+    login = "jdoe" + ":" + "pw"
+    assert _no_credentials(f"See ftp://{login}@h.org/x") == "See ftp://<redacted>@h.org/x"
+    assert _no_credentials("write to a@b.org, not https://h.org/a@b") == "write to a@b.org, not https://h.org/a@b"

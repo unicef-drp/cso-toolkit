@@ -224,6 +224,23 @@ void _csov_say(string scalar s)
     for (i = 1; i <= cols(L); i++) display("{txt}" + _csov_esc(L[i]))
 }
 
+// A stop that a script can act on (#602): _csov_fail() with a code, which goes
+// after the message's [cso_toolkit.<command>] and to dw_warnings.
+void _csov_stop(string scalar code, string scalar fn, string scalar msg, real scalar rc)
+{
+    string scalar body
+    real scalar w, f
+    body = substr(msg, strlen(_csov_fname(fn)) + 1, .)
+    w = strpos(body, char(10) + "  Why: ")
+    f = strpos(body, char(10) + "  Fix: ")
+    st_local("w_what", _csov_t(subinstr(substr(body, 1, w - 1), char(10), " ")))
+    st_local("w_why", _csov_t(substr(body, w + 8, f - w - 8)))
+    st_local("w_fix", _csov_t(substr(body, f + 8, .)))
+    stata("_dw_warn " + code + ", keeponly fn(" + fn + ") message(" + _csov_mac("w_what") + ") why(" + _csov_mac("w_why") +
+        ") fix(" + _csov_mac("w_fix") + ")")
+    _csov_fail(_csov_fname(fn) + code + ": " + body, rc)
+}
+
 void _csov_fail(string scalar msg, real scalar rc)
 {
     string rowvector L
@@ -986,7 +1003,7 @@ string scalar _csov_target_tag(transmorphic M, string scalar tv, string scalar l
     }
     tag = _csov_upstream_latest(_csov_mget(M, "source"))
     if (tag == "") {
-        _csov_fail(_csov_fname(fn) + "Could not find the latest release of " + _csov_mget(M, "source") + "." + char(10) +
+        _csov_stop("SOURCE_NO_ANSWER", fn, _csov_fname(fn) + "Could not find the latest release of " + _csov_mget(M, "source") + "." + char(10) +
             "  Why: @@git ls-remote@@ over HTTPS did not reach GitHub." + char(10) +
             "  Fix: check the network, or pass a tag (e.g. v0.16.0), or " +
             `"toolkitsource("<a local cso-toolkit clone>")."', 631)
@@ -1031,7 +1048,9 @@ string rowvector _csov_tree(string scalar source, string scalar tag, string scal
         ok = _csov_git2("", "clone --quiet --depth 1 --branch " + tag + " --no-checkout " + url +
             " " + _csov_q(d), L, E)
         if (!ok) {
-            _csov_fail(_csov_fname(fn) + "Could not read tag " + tag + " from " + url + "." + char(10) +
+            // git's words for a tag the source does not have; otherwise it was not reached
+            _csov_stop(strpos(_csov_join(E, " "), "not found in upstream") ? "SOURCE_REFUSED" : "SOURCE_NO_ANSWER",
+                fn, _csov_fname(fn) + "Could not read tag " + tag + " from " + url + "." + char(10) +
                 "   git: " + _csov_join(_csov_tail(E, 3), " | ") + char(10) +
                 "  Why: the tag does not exist there, or GitHub is not reachable over HTTPS from " +
                 "this machine." + char(10) +
@@ -1657,7 +1676,7 @@ void _csov_diff()
     }
     lsrc = _csov_local(st_local("toolkitsource"))
     if (lsrc == "" & !strtoreal(st_local("__allowed"))) {
-        _csov_fail(_csov_fname(fn) + "Forbidden in reviewer mode without a local clone." + char(10) +
+        _csov_stop("NETWORK_NOT_ALLOWED", fn, _csov_fname(fn) + "Forbidden in reviewer mode without a local clone." + char(10) +
             "  Why: reading a release from GitHub is a network call, which the reviewer-mode contract forbids." + char(10) +
             `"  Fix: pass toolkitsource("<a local cso-toolkit clone>") (read offline), or switch the "' +
             "profile to producer mode (dw_mode: producer in user_config.yml).", 459)
@@ -1693,7 +1712,7 @@ real scalar _csov_pull(string scalar fn, string scalar tv, real scalar confirm, 
     real scalar same, isdirty, i, n, add
     real rowvector todo
     if (!strtoreal(st_local("__allowed"))) {
-        _csov_fail(_csov_fname(fn) + "Forbidden in reviewer mode." + char(10) +
+        _csov_stop("WRITE_NOT_ALLOWED", fn, _csov_fname(fn) + "Forbidden in reviewer mode." + char(10) +
             "  Why: an update changes the vendored helpers and re-pins the manifest, a producer's " +
             "decision (and reading a release from GitHub is a network call, which reviewer mode forbids)." + char(10) +
             "  Fix: switch the profile to producer mode (dw_mode: producer in user_config.yml, or " +
@@ -2044,7 +2063,7 @@ void _csov_update()
     dry = strtoreal(st_local("__dry"))
     tv = st_local("tag")
     if (!strtoreal(st_local("__allowed"))) {
-        _csov_fail(_csov_fname(fn) + "Forbidden in reviewer mode." + char(10) +
+        _csov_stop("WRITE_NOT_ALLOWED", fn, _csov_fname(fn) + "Forbidden in reviewer mode." + char(10) +
             "  Why: an update changes the vendored helpers, makes a branch and commits, a producer's decision." + char(10) +
             "  Fix: switch the profile to producer mode (dw_mode: producer in user_config.yml, or global " +
             "dw_apis_allowed true) before re-running; to inspect only, use " +

@@ -26,7 +26,7 @@ test_that("a missing CSV stops with the envelope", {
   expect_error(
     dw_generate_markdown_report(file.path(d, "absent.csv"), "REF_AREA", "TIME_PERIOD",
                              "INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE),
-    "^\\[cso_toolkit\\.dw_generate_markdown_report\\] Input CSV not found")
+    "^\\[cso_toolkit\\.dw_generate_markdown_report\\] FILE_NOT_FOUND: Input CSV not found")
   expect_false(file.exists(file.path(d, "absent.md")))
 })
 

@@ -248,8 +248,12 @@ program define _dw_review, rclass
                 }
             }
             if !`rc' {
+                local was_off "$DW_WARN_OFF"
+                global DW_WARN_OFF 1
                 capture quietly dw_compare, current(`"`cur'"') reference(`"`old'"') idvars(`keys')
-                if !_rc {
+                local crc = _rc
+                global DW_WARN_OFF "`was_off'"
+                if !`crc' {
                     local added = r(n_added)
                     local removed = r(n_removed)
                     local changed = r(n_changed_rows)

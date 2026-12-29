@@ -45,7 +45,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from . import _state
 from .dw_project import _current_user
-from .dw_warnings import _warn
+from .dw_warnings import _stop, _warn
 
 _log = logging.getLogger(__name__)
 
@@ -486,7 +486,7 @@ def _cso_target_tag(m: dict, target_version: Optional[str], local: Optional[str]
         return _cso_resolve_tag(src, None, fn, arg="target_version")["tag"]
     tag = _cso_upstream_latest_tag(m["source"])
     if tag is None:
-        raise ConnectionError(
+        raise _stop("SOURCE_NO_ANSWER", ConnectionError,
             f"[cso_toolkit.{fn}] Could not find the latest release of {m['source']}.\n"
             "  Why: neither the gh CLI, the GitHub API nor `git ls-remote` over HTTPS "
             "reached GitHub.\n"
@@ -546,7 +546,8 @@ def _cso_upstream_tree(source_repo: str, tag: str, toolkit_source, fn: str,
         if res.returncode != 0:
             _Tree(d, tag, "", False).cleanup()
             err = " | ".join((res.stderr or b"").decode("utf-8", "replace").strip().splitlines()[-3:])
-            raise ConnectionError(
+            # git's words for a tag the source does not have; otherwise it was not reached
+            raise _stop("SOURCE_REFUSED" if "not found in upstream" in err else "SOURCE_NO_ANSWER", ConnectionError,
                 f"[cso_toolkit.{fn}] Could not read tag {tag} from {url}.\n"
                 f"   git: {err}\n"
                 "  Why: the tag does not exist there, or GitHub is not reachable over "
@@ -1141,7 +1142,7 @@ def cso_toolkit_diff(target_version: Optional[str] = None, *,
         return None
     local = _cso_local_source(toolkit_source)
     if local is None and not _state._get("dw_apis_allowed"):
-        raise PermissionError(
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.{fn}] Forbidden in reviewer mode without a local clone.\n"
             "  Why: reading a release from GitHub is a network call, which the "
             "reviewer-mode contract forbids.\n"
@@ -1244,7 +1245,7 @@ def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
     and ``drop`` (files the update drops, left out of the frame)."""
     verbose = verbose or debug
     if not _state._get("dw_apis_allowed"):
-        raise PermissionError(
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.{fn}] Forbidden in reviewer mode.\n"
             "  Why: an update changes the vendored helpers and re-pins the manifest, "
             "a producer's decision (and reading a release from GitHub is a network "
@@ -1945,7 +1946,7 @@ def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[
     fn = "cso_toolkit_update"
     verbose = verbose or debug
     if not _state._get("dw_apis_allowed"):
-        raise PermissionError(
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.{fn}] Forbidden in reviewer mode.\n"
             "  Why: an update changes the vendored helpers, makes a branch and commits, a "
             "producer's decision.\n"

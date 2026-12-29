@@ -213,11 +213,9 @@ program define   dw_use, rclass
 
         * 2d. Hard-stop
         if "`resolved'" == "" {
-            noi di as error ///
-                "{phang}[cso_toolkit.dw_use] Reviewer-mode read: file `filename' not found on Teams, Z:, or in the repo.{p_end}"
-            noi di as error ///
-                "{phang}  Fix: the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.{p_end}"
-            error 601
+            _dw_warn FILE_NOT_FOUND, fn(dw_use) rc(601) path(`"`fullpath'"') ///
+                message("Reviewer-mode read: file `filename' not found on Teams, Z:, or in the repo.") ///
+                fix("the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.")
         }
     }
     else {
@@ -249,11 +247,9 @@ program define   dw_use, rclass
             }
         }
         if "`resolved'" == "" {
-            noi di as error ///
-                "{phang}[cso_toolkit.dw_use] File not found at literal path or under any configured canonical root: `fullpath'.{p_end}"
-            noi di as error ///
-                "{phang}  Fix: confirm the file was produced by the upstream pipeline, or that team*Canonical globals are set to the right roots.{p_end}"
-            error 601
+            _dw_warn FILE_NOT_FOUND, fn(dw_use) rc(601) path(`"`fullpath'"') ///
+                message("File not found at literal path or under any configured canonical root: `fullpath'.") ///
+                fix("confirm the file was produced by the upstream pipeline, or that team*Canonical globals are set to the right roots.")
         }
     }
 
@@ -308,10 +304,10 @@ program define   dw_use, rclass
         if substr(`"`inner'"', -4, 4) == ".csv" local ext "csv"
         if substr(`"`inner'"', -4, 4) == ".tsv" local ext "tsv"
         if "`ext'" == "" {
-            noi di as error "{phang}[cso_toolkit.dw_use] Unsupported file extension (path: `resolved').{p_end}"
-            noi di as error "{phang}  Why: of gzipped files, the Stata side reads .csv.gz and .tsv.gz only.{p_end}"
-            noi di as error "{phang}  Fix: decompress the file first, or read it from R or Python.{p_end}"
-            error 198
+            _dw_warn FORMAT_NOT_SUPPORTED, fn(dw_use) rc(198) path(`"`resolved'"') ///
+                message("Unsupported file extension (path: `resolved').") ///
+                why("of gzipped files, the Stata side reads .csv.gz and .tsv.gz only.") ///
+                fix("decompress the file first, or read it from R or Python.")
         }
         tempfile gunz
         local src `"`resolved'"'
@@ -377,11 +373,10 @@ program define   dw_use, rclass
         if "`r(cleared)'" != "" _dwu_excel_types `"`resolved'"' `r(cleared)'
     }
     else {
-        noi di as error ///
-            "{phang}[cso_toolkit.dw_use] Unsupported file extension .`ext' (path: `resolved').{p_end}"
-        noi di as error ///
-            "{phang}  Supported on the Stata side: .dta, .csv, .tsv, .csv.gz, .tsv.gz, .xlsx, .xlsm. For .parquet / .rds route through R / Python and dw_save() to .dta.{p_end}"
-        error 198
+        _dw_warn FORMAT_NOT_SUPPORTED, fn(dw_use) rc(198) path(`"`resolved'"') ///
+            message("Unsupported file extension .`ext' (path: `resolved').") ///
+            d1("Supported on the Stata side: .dta, .csv, .tsv, .csv.gz, .tsv.gz, .xlsx, .xlsm.") ///
+            fix("for .parquet / .rds route through R / Python and dw_save() to .dta.")
     }
 
     quietly count

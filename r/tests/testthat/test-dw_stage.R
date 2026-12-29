@@ -404,7 +404,7 @@ test_that("#226: an unmapped canonical target stops and writes nothing", {
       err <- tryCatch({ dw_stage(p, overwrite = ow); NULL }, error = identity)
       expect_s3_class(err, "error")
       msg <- conditionMessage(err)
-      expect_match(msg, "[cso_toolkit.dw_stage] Refusing to stage", fixed = TRUE)
+      expect_match(msg, "[cso_toolkit.dw_stage] WRITE_NOT_ALLOWED: Refusing to stage", fixed = TRUE)
       expect_true(startsWith(msg, "[cso_toolkit.dw_stage]"))
       expect_match(msg, "Fix:", fixed = TRUE)
       expect_false(file.exists(paste0(p, ".staged.json")))

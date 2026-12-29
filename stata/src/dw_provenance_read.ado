@@ -55,9 +55,9 @@ program define   dw_provenance_read, rclass
     local keys "`keys' metadata.`inputskey' written_with.language written_with.version written_with.toolkit"
     quietly _dw_json using `"`sidecar'"', keys(`keys')
     if r(ok) != 1 {
-        noi di as error `"{phang}[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON: `sidecar'{p_end}"'
-        noi di as error "{phang}  Fix: rewrite the output with dw_save to regenerate its sidecar, or restore the sidecar from version control.{p_end}"
-        error 610
+        _dw_warn RECORD_NOT_READABLE, fn(dw_provenance_read) rc(610) ///
+            message(`"The provenance sidecar is not valid JSON: `sidecar'"') ///
+            fix("rewrite the output with dw_save to regenerate its sidecar, or restore the sidecar from version control.")
     }
     local i 0
     foreach k of local top {

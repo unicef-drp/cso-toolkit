@@ -57,7 +57,7 @@ from .aggregate_data import dw_aggregate_data_v2
 from .dw_io import _url_to_frozen_path, _write_remote_provenance
 from .dw_pop import dw_pop
 from .dw_project import _sha256_file
-from .dw_warnings import _warn
+from .dw_warnings import _stop, _warn
 
 __all__ = ["dw_groupings", "dw_aggregate_groupings"]
 
@@ -159,7 +159,7 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
     known = _RELEASES.get(ref)
     if known is not None:
         if got != known["sha256"] and fetched:
-            raise ValueError(
+            raise _stop("COPY_DAMAGED", ValueError,
                 f"[cso_toolkit.dw_groupings] The fetched file is not the release of {known['date']}, "
                 "so it was not frozen.\n"
                 f"  SHA-256 expected: {known['sha256']}\n"
@@ -169,13 +169,13 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
                 "its .provenance.json from the deposit."
             )
         if got != known["sha256"]:
-            raise ValueError(
+            raise _stop("COPY_DAMAGED", ValueError,
                 f"[cso_toolkit.dw_groupings] The region file is not the release of {known['date']}.\n"
                 f"  File: {path}\n"
                 f"  SHA-256 expected: {known['sha256']}\n"
                 f"  SHA-256 found:    {got}\n"
                 "  Fix: delete the file and its .provenance.json, then fetch it again in producer "
-                "mode, or copy the frozen file from the deposit."
+                "mode, or copy the frozen file from the deposit.", path=path
             )
         return got
     if fetched:
@@ -190,22 +190,22 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
         except (OSError, ValueError, AttributeError):
             recorded = None
     if not isinstance(recorded, str) or not recorded:
-        raise ValueError(
+        raise _stop("RECORD_NOT_READABLE", ValueError,
             "[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n"
             f"  File: {path}\n"
             "  The toolkit records the SHA-256 of its default release only. A file of another commit "
             "is checked against the `sha256` in its .provenance.json, which is missing or cannot be "
             "read.\n"
             "  Fix: copy the file together with its .provenance.json from the deposit, or fetch it "
-            "again in producer mode with overwrite=True."
+            "again in producer mode with overwrite=True.", path=path
         )
     if recorded.lower() != got:
-        raise ValueError(
+        raise _stop("COPY_DAMAGED", ValueError,
             "[cso_toolkit.dw_groupings] The region file does not match its provenance record.\n"
             f"  File: {path}\n"
             f"  SHA-256 recorded: {recorded.lower()}\n"
             f"  SHA-256 found:    {got}\n"
-            "  Fix: delete the file and its .provenance.json, then fetch it again in producer mode."
+            "  Fix: delete the file and its .provenance.json, then fetch it again in producer mode.", path=path
         )
     return got
 
@@ -365,7 +365,7 @@ def _check_commit(path: Union[str, Path], ref: str, remote: Optional[str], froze
         )
     got = _git_blob_id(path)
     if got != remote:
-        raise ValueError(
+        raise _stop("COPY_DAMAGED", ValueError,
             f"[cso_toolkit.dw_groupings] The fetched file is not the file of commit {ref}, "
             "so it was not frozen.\n"
             f"  Git blob id at the commit: {remote}\n"
@@ -387,7 +387,7 @@ def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) ->
         _verify(frozen, ref)
         return frozen
     if is_reviewer:
-        raise PermissionError(
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
             "[cso_toolkit.dw_groupings] Reviewer mode forbids fetching from the network.\n"
             f"  Missing frozen copy: {frozen}\n"
             "  Fix:\n"
@@ -401,7 +401,7 @@ def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) ->
     try:
         _say("dw_groupings", v, f"fetching the region release at {ref}")
         if not _download(ref, tmp) or not _layout_ok(tmp):
-            raise RuntimeError(
+            raise _stop("SOURCE_NO_ANSWER", RuntimeError,
                 f"[cso_toolkit.dw_groupings] Could not fetch the region release ({_REPO} at {ref}): "
                 f"no route returned a file with the header of {_FILE}.\n"
                 "  The repository is private, so the fetch needs your GitHub access.\n"

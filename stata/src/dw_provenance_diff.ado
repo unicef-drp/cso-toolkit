@@ -40,9 +40,9 @@ program define   dw_provenance_diff, rclass
     * The current run must have a sidecar.
     quietly dw_provenance_read `"`current'"', inputskey(`inputskey')
     if r(found) != 1 {
-        noi di as error `"{phang}[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar: `r(sidecar)'{p_end}"'
-        noi di as error "{phang}  Fix: write the output with dw_save (without -nosidecar-) before comparing runs.{p_end}"
-        error 601
+        _dw_warn RECORD_NOT_READABLE, fn(dw_provenance_diff) rc(601) ///
+            message(`"The current output has no provenance sidecar: `r(sidecar)'"') ///
+            fix("write the output with dw_save (without -nosidecar-) before comparing runs.")
     }
     local c_sha "`r(sha256)'"
     local c_has = r(has_inputs)

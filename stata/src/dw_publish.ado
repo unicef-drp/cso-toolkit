@@ -32,10 +32,10 @@ program define   dw_publish, rclass
     if "`endpoint'" == "" local endpoint "helix"
 
     if "$dw_mode" == "reviewer" {
-        noi di as error "{phang}[cso_toolkit.dw_publish] Reviewer mode forbids API submissions to '`endpoint''.{p_end}"
-        noi di as error "{phang}  Why: only producer sessions hold Helix credentials and may submit deposits; reviewer sessions read frozen caches and publish nothing.{p_end}"
-        noi di as error `"{phang}  Fix: re-run this do-file in producer mode (global dw_mode "producer" in your profile), or ask the producer to publish.{p_end}"'
-        error 459
+        _dw_warn NETWORK_NOT_ALLOWED, fn(dw_publish) rc(459) ///
+            message("Reviewer mode forbids API submissions to '`endpoint''.") ///
+            why("only producer sessions hold Helix credentials and may submit deposits; reviewer sessions read frozen caches and publish nothing.") ///
+            fix(`"re-run this do-file in producer mode (global dw_mode "producer" in your profile), or ask the producer to publish."')
     }
 
     * Missing (option absent), not a single word, empty ("").
@@ -77,10 +77,10 @@ program define   dw_publish, rclass
     }
     mata: st_local("isfile", strofreal(fileexists(st_local("path")) & !direxists(st_local("path"))))
     if !`isfile' {
-        noi di as error `"{phang}[cso_toolkit.dw_publish] Local artifact not found at path: `path'{p_end}"'
-        noi di as error "{phang}  Why: dw_publish submits an EXISTING file -- it does not write one. Run dw_save first if the artifact has not been deposited yet.{p_end}"
-        noi di as error "{phang}  Fix: confirm the path, OR run dw_save first to produce the file.{p_end}"
-        error 601
+        _dw_warn FILE_NOT_FOUND, fn(dw_publish) rc(601) path(`"`path'"') ///
+            message(`"Local artifact not found at path: `path'"') ///
+            why("dw_publish submits an EXISTING file -- it does not write one. Run dw_save first if the artifact has not been deposited yet.") ///
+            fix("confirm the path, OR run dw_save first to produce the file.")
     }
     if "`endpoint'" != "helix" {
         noi di as error "{phang}[cso_toolkit.dw_publish] Unsupported endpoint '`endpoint''.{p_end}"

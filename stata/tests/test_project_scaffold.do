@@ -378,7 +378,7 @@ _log_has "`lf'" "[cso_toolkit.dw_create_sector_script] Pass the sector's name, t
 assert r(found) == "1"
 _run "`lf'" create_dw_sector_script "Water and Sanitation" ws, projectroot("`d'/dw")
 assert r(rc) == 602
-_log_has "`lf'" "[cso_toolkit.dw_create_sector_script] File already exists:"
+_log_has "`lf'" "[cso_toolkit.dw_create_sector_script] FILE_EXISTS: File already exists:"
 assert r(found) == "1"
 
 foreach g in dw_mode dw_verbose projectFolder errorOccurred myProfile {

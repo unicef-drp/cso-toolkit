@@ -117,9 +117,9 @@ In a reviewer session, or without `_state.dw_apis_allowed`, when there is no cop
 `dw_api_fetch` raises `PermissionError`:
 
 ```text
-[cso_toolkit.dw_api] Reviewer mode forbids live API calls.
+[cso_toolkit.dw_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls.
   Call:   dw_api_fetch('sdmx_codelist', fetch_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
-  Reason: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
+  Why: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
   Fix:
     1. The expected workflow is that a Database Manager has already frozen the
        answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.

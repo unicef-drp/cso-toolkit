@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import List, Optional, Sequence, Union
 
 from .dw_project import _current_user
+from .dw_warnings import _stop
 
 
 def dw_create_sector_script(
@@ -89,11 +90,11 @@ def dw_create_sector_script(
             "base_dir."
         ) from exc
     if script_path.exists() and not overwrite:
-        raise FileExistsError(
+        raise _stop("FILE_EXISTS", FileExistsError,
             f"[cso_toolkit.dw_create_sector_script] File already exists: "
             f"{script_path}\n"
             "  Fix: pass overwrite=True to replace it, or delete the "
-            "existing script first."
+            "existing script first.", path=script_path
         )
 
     input_components = ", ".join(repr(c) for c in (*input_subpath, sector_code))

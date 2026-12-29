@@ -87,7 +87,7 @@ file write `fh' `"{"sha256": "x",}"' _n
 file close `fh'
 _run "`lf'" dw_provenance_read "`d'/bad.csv"
 assert r(rc) == 610
-_log_has "`lf'" "[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON"
+_log_has "`lf'" "[cso_toolkit.dw_provenance_read] RECORD_NOT_READABLE: The provenance sidecar is not valid JSON"
 assert r(found) == "1"
 
 *------------------------------------------------------------------
@@ -162,7 +162,7 @@ assert "`r(status)'" == "no_input_record"
 * The current run without a sidecar: error 601 with the envelope.
 _run "`lf'" dw_provenance_diff, current("`d'/absent.csv") previous("`d'/keep")
 assert r(rc) == 601
-_log_has "`lf'" "[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar"
+_log_has "`lf'" "[cso_toolkit.dw_provenance_diff] RECORD_NOT_READABLE: The current output has no provenance sidecar"
 assert r(found) == "1"
 
 *------------------------------------------------------------------

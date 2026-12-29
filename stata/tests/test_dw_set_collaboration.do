@@ -152,7 +152,7 @@ assert r(rc) == 601
 global dw_mode "reviewer"
 _run "`lf'" dw_set_collaboration single-producer, root("`d'")
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change"
+_log_has "`lf'" "[cso_toolkit.dw_set_collaboration] WRITE_NOT_ALLOWED: Reviewer mode cannot change"
 assert r(found) == "1"
 
 foreach g in dw_mode dw_verbose dw_collaboration_model dw_project_file dw_session_start {

@@ -137,8 +137,7 @@ dw_set_collaboration <- function(model = c("single-producer", "multi-producer"),
 			paste(model, collapse = ", ")), call. = FALSE)
 	}
 	if (isTRUE(.try_get("dw_mode") == "reviewer")) {
-		stop("[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.\n Fix: run it in a producer session, then open one pull request with the result for review.",
-		     call. = FALSE)
+		.dw_stop("WRITE_NOT_ALLOWED", "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.\n Fix: run it in a producer session, then open one pull request with the result for review.")
 	}
 	root <- root %||% .try_get("rootFolder") %||% getwd()
 	if (!dir.exists(root)) {

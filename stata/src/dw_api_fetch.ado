@@ -248,10 +248,10 @@ program define   dw_api_fetch, rclass
     }
     if "`overwrite'" == "" & `"`old'"' != "" {
         local by = cond("`old_ext'" == "rds", "R", "Python")
-        noi di as error `"{phang}[cso_toolkit.dw_api_fetch] The frozen copy of `api'/`fetchkey' is a file of type .`old_ext', the format `by' used before v0.21.0, and Stata cannot read it.{p_end}"'
-        noi di as error `"{phang}  File: `old'{p_end}"'
-        noi di as error "{phang}  Fix: call dw_api_fetch() for it once in `by', in a producer's session. That writes the copy in an open format, with its original fetch time.{p_end}"
-        error 198
+        _dw_warn FORMAT_NOT_SUPPORTED, fn(dw_api_fetch) rc(198) path(`"`old'"') ///
+            message(`"The frozen copy of `api'/`fetchkey' is a file of type .`old_ext', the format `by' used before v0.21.0, and Stata cannot read it."') ///
+            d1(`"File: `old'"') ///
+            fix("call dw_api_fetch() for it once in `by', in a producer's session. That writes the copy in an open format, with its original fetch time.")
     }
 
     * No copy (or overwrite): only a producer may call the API.
@@ -272,13 +272,11 @@ program define   dw_api_fetch, rclass
         local copy = cond(`"`hit'"' != "", `"`hit'"', `"`old'"')
         if "`overwrite'" != "" & `"`copy'"' != "" local reason `"overwrite requested; the frozen copy at `copy' is read without it"'
         else local reason `"no frozen copy at `canon_path'"'
-        noi di as error "{phang}[cso_toolkit.dw_api] `refusal' forbids live API calls.{p_end}"
-        noi di as error `"{phang}  Call:   dw_api_fetch `api', fetchkey(`fetchkey'){p_end}"'
-        noi di as error `"{phang}  Reason: `reason'{p_end}"'
-        noi di as error "{phang}  Fix:{p_end}"
-        noi di as error "{phang2}1. The expected workflow is that a Database Manager has already frozen the answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.{p_end}"
-        noi di as error "{phang2}2. If you ARE the producer, set dw_mode: producer in user_config.yml, then run the profile again, which also sets dw_apis_allowed.{p_end}"
-        error 459
+        _dw_warn NETWORK_NOT_ALLOWED, fn(dw_api) rc(459) ///
+            message("`refusal' forbids live API calls.") ///
+            d1(`"Call:   dw_api_fetch `api', fetchkey(`fetchkey')"') ///
+            why(`"`reason'"') ///
+            fix("1. The expected workflow is that a Database Manager has already frozen the answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above. 2. If you ARE the producer, set dw_mode: producer in user_config.yml, then run the profile again, which also sets dw_apis_allowed.")
     }
 
     if !`: list api in own' {
@@ -337,9 +335,13 @@ program define   dw_api_fetch, rclass
     capture copy `"`macval(src)'"' `"`tmp'"', replace
     if _rc {
         local rc = _rc
-        noi di as error `"{phang}[cso_toolkit.dw_api] HTTP GET could not reach: `macval(shown)' (r(`rc')).{p_end}"'
-        noi di as error "{phang}  Fix: check the URL and the network (a proxy may need Stata's set httpproxy).{p_end}"
-        error 631
+        * 601 and 672: the server answered, and has or gives no such file
+        if inlist(`rc', 601, 672) _dw_warn SOURCE_REFUSED, fn(dw_api) rc(631) ///
+            message(`"HTTP GET was refused: `macval(shown)' (r(`rc'))."') ///
+            fix("check the URL and what the call asks for.")
+        _dw_warn SOURCE_NO_ANSWER, fn(dw_api) rc(631) ///
+            message(`"HTTP GET could not reach: `macval(shown)' (r(`rc'))."') ///
+            fix("check the URL and the network (a proxy may need Stata's set httpproxy).")
     }
     capture noisily _dwaf_read `"`tmp'"'
     if _rc {
@@ -767,9 +769,9 @@ program define _dwaf_earlier, rclass
             continue, break
         }
         if !`same' {
-            noi di as error `"{phang}[cso_toolkit.dw_api_fetch] The copy of `api'/`key' fetched at `at' is not on file, only its record: `path`best''.provenance.json{p_end}"'
-            noi di as error "{phang}  Fix: ask who keeps the deposit whether a file was removed from it.{p_end}"
-            error 601
+            _dw_warn FILE_NOT_FOUND, fn(dw_api_fetch) rc(601) ///
+                message(`"The copy of `api'/`key' fetched at `at' is not on file, only its record: `path`best''.provenance.json"') ///
+                fix("ask who keeps the deposit whether a file was removed from it.")
         }
         local best `same'
     }

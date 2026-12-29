@@ -94,7 +94,7 @@ clear
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off) nofallback_canonical
 assert r(rc) == 601
 assert _N == 0
-_log_has "`lf'" "[cso_toolkit.dw_use] File not found at literal path"
+_log_has "`lf'" "[cso_toolkit.dw_use] FILE_NOT_FOUND: File not found at literal path"
 assert "`r(found)'" == "1"
 
 * ERR-03. missing everywhere stops with the envelope
@@ -141,7 +141,7 @@ assert "`r(found)'" == "0"
 erase "`d'/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
 assert r(rc) == 601
-_log_has "`lf'" "[cso_toolkit.dw_use] Reviewer-mode read: file f.dta not found on Teams, Z:, or in the repo."
+_log_has "`lf'" "[cso_toolkit.dw_use] FILE_NOT_FOUND: Reviewer-mode read: file f.dta not found on Teams, Z:, or in the repo."
 assert "`r(found)'" == "1"
 _log_has "`lf'" "Fix:"
 assert "`r(found)'" == "1"

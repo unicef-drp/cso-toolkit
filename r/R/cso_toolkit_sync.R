@@ -515,9 +515,9 @@
 	}
 	tag <- .cso_upstream_latest_tag(m$source)
 	if (is.null(tag)) {
-		stop(sprintf(
+		.dw_stop("SOURCE_NO_ANSWER", sprintf(
 			"[cso_toolkit.%s] Could not find the latest release of %s.\n Why: neither the gh CLI, the GitHub API nor `git ls-remote` over HTTPS reached GitHub.\n Fix: check the network, or pass `target_version = \"vX.Y.Z\"`, or `toolkit_source = \"<a local cso-toolkit clone>\"`.",
-			fn, m$source), call. = FALSE)
+			fn, m$source))
 	}
 	.cso_norm_tag(tag)
 }
@@ -563,9 +563,11 @@
 		                      "--no-checkout", url, shQuote(dir)), 300)
 		if (!identical(as.integer(attr(out, "status")), 0L)) {
 			unlink(dir, recursive = TRUE, force = TRUE)
-			stop(sprintf(
+			# git's words for a tag the source does not have; otherwise it was not reached
+			gone <- any(grepl("not found in upstream", out, fixed = TRUE))
+			.dw_stop(if (gone) "SOURCE_REFUSED" else "SOURCE_NO_ANSWER", sprintf(
 				"[cso_toolkit.%s] Could not read tag %s from %s.\n   git: %s\n Why: the tag does not exist there, or GitHub is not reachable over HTTPS from this machine.\n Fix: check the tag name (cso_toolkit_check(quiet = FALSE) shows the latest) and the network; or pass `toolkit_source = \"<a local cso-toolkit clone>\"` after `git -C <clone> fetch --tags`.",
-				fn, tag, url, paste(utils::tail(out, 3), collapse = " | ")), call. = FALSE)
+				fn, tag, url, paste(utils::tail(out, 3), collapse = " | ")))
 		}
 		sha <- .cso_git_out(dir, "rev-parse", "HEAD")
 		tree <- list(dir = normalizePath(dir, winslash = "/"), tag = tag, sha = sha[1], local = FALSE,
@@ -1066,9 +1068,9 @@ cso_toolkit_diff <- function(target_version = NULL, toolkit_source = NULL,
 	if (is.null(m)) return(invisible(NULL))
 	local <- .cso_local_source(toolkit_source)
 	if (is.null(local) && !isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("NETWORK_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode without a local clone.\n Why: reading a release from GitHub is a network call, which the reviewer-mode contract forbids.\n Fix: pass `toolkit_source = \"<a local cso-toolkit clone>\"` (read offline), or switch the profile to producer mode (dw_mode: producer in user_config.yml).",
-			fn), call. = FALSE)
+			fn))
 	}
 	m <- .cso_require_manifest(fn)
 	mdir <- dirname(.cso_manifest_path())
@@ -1238,9 +1240,9 @@ cso_toolkit_sync <- function(target_version = NULL,
                            allow_downgrade, verbose, debug, sync, ctx = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode.\n Why: an update changes the vendored helpers and re-pins the manifest, a producer's decision (and reading a release from GitHub is a network call, which reviewer mode forbids).\n Fix: switch the profile to producer mode (set dw_mode: producer in user_config.yml) before re-running; to inspect only, use cso_toolkit_diff(toolkit_source = \"<a local clone>\").",
-			fn), call. = FALSE)
+			fn))
 	}
 	m <- if (!is.null(ctx$m)) ctx$m else .cso_require_manifest(fn)
 	mpath <- .cso_manifest_path()
@@ -1972,9 +1974,9 @@ cso_toolkit_update <- function(target_version,
 	fn <- "cso_toolkit_update"
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode.\n Why: an update changes the vendored helpers, makes a branch and commits, a producer's decision.\n Fix: switch the profile to producer mode (set dw_mode: producer in user_config.yml) before re-running; to inspect only, use cso_toolkit_diff(toolkit_source = \"<a local clone>\").",
-			fn), call. = FALSE)
+			fn))
 	}
 	if (missing(target_version) || is.null(target_version)) {
 		stop(sprintf(

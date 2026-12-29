@@ -23,8 +23,12 @@ program define   _dw_report_header, rclass
     local produced ""
     if `"`path'"' != "" {
         local path = subinstr(`"`path'"', "\", "/", .)
+        local was_off "$DW_WARN_OFF"
+        global DW_WARN_OFF 1
         capture quietly dw_provenance_read `"`path'"'
-        if !_rc & r(found) == 1 {
+        local rc = _rc
+        global DW_WARN_OFF "`was_off'"
+        if !`rc' & r(found) == 1 {
             local who `"`r(user)'"'
             local at `"`r(written_at)'"'
             local lang = strtrim(`"`r(written_with_language)' `r(written_with_version)'"')

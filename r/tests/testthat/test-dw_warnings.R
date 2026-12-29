@@ -90,8 +90,9 @@ test_that("what the toolkit silences in a call of its own is not kept, and a sto
   expect_no_warning(out <- .dw_quiet({ warn("FETCH_NO_RECORD"); 7 }))
   expect_identical(out, 7)
   expect_error(.dw_quiet(warn("FETCH_COPY_CHANGED")), class = "FETCH_COPY_CHANGED")
-  expect_identical(dw_warnings()$code, "FETCH_COPY_CHANGED")
-  expect_length(readLines(file.path(run, "warnings.jsonl")), 1L)
+  # Neither is kept: the caller deals with what its inner call finds.
+  expect_identical(nrow(dw_warnings()), 0L)
+  expect_false(file.exists(file.path(run, "warnings.jsonl")))
   # And the switch is off again, after the stop too.
   expect_warning(warn("FETCH_NO_RECORD"), class = "FETCH_NO_RECORD")
   dw_warnings(clear = TRUE)
@@ -103,4 +104,42 @@ test_that("an argument that is no longer used is a warning with a code", {
   w <- expect_warning(dw_save(data.frame(a = 1), path = p, mirror_to_z = TRUE, verbose = FALSE), class = "SAVE_ARGUMENT_IGNORED")
   expect_envelope(w, "dw_save")
   expect_true(file.exists(p))
+})
+
+test_that("a stop has its code, and the classes it had", {
+  local_state()
+  d <- withr::local_tempdir()
+  dw_warnings(clear = TRUE)
+  e <- tryCatch(dw_use(file.path(d, "none.csv"), verbose = FALSE), error = identity)
+  expect_s3_class(e, c("FILE_NOT_FOUND", "cso_toolkit_not_found", "dw_error", "error", "condition"), exact = TRUE)
+  expect_match(conditionMessage(e), "^\\[cso_toolkit\\.dw_use\\] FILE_NOT_FOUND: ")
+  e <- tryCatch(dw_isid(data.frame(k = c(1, 1)), "k"), error = identity)
+  expect_s3_class(e, c("KEYS_NOT_UNIQUE", "dw_error", "simpleError", "error", "condition"), exact = TRUE)
+  w <- dw_warnings(clear = TRUE)
+  expect_identical(w$code, c("FILE_NOT_FOUND", "KEYS_NOT_UNIQUE"))
+  expect_true(all(w$level == "stop" & nzchar(w$fix)))
+  expect_error(.dw_stop("NOT_A_CODE", "[cso_toolkit.f] m"), "Not a stop with a code")
+})
+
+test_that("a stop that the caller expects is not kept, and another one is", {
+  local_state()
+  d <- withr::local_tempdir()
+  dw_warnings(clear = TRUE)
+  expect_error(.dw_expecting("FILE_NOT_FOUND", dw_use(file.path(d, "none.csv"), verbose = FALSE)), class = "FILE_NOT_FOUND")
+  expect_identical(nrow(dw_warnings()), 0L)
+  writeLines("a", file.path(d, "a.xyz"))
+  expect_error(.dw_expecting("FILE_NOT_FOUND", dw_use(file.path(d, "a.xyz"), verbose = FALSE)), class = "FORMAT_NOT_SUPPORTED")
+  expect_identical(dw_warnings(clear = TRUE)$code, "FORMAT_NOT_SUPPORTED")
+})
+
+test_that("no credential of an address is kept", {
+  dw_warnings(clear = TRUE)
+  item <- paste0("?a=1&to", "ken=zz&design=2#x")
+  expect_warning(.dw_warn("FETCH_NO_RECORD", "f", paste0("From https://h.org/x", item, " now."), why = "w", fix = "x"),
+                 class = "FETCH_NO_RECORD")
+  expect_identical(dw_warnings(clear = TRUE)$message, paste0("From https://h.org/x?a=1&to", "ken=<redacted>&design=2#x now."))
+  login <- paste("jdoe", "pw", sep = ":")
+  expect_identical(.dw_no_credentials(paste0("See ftp://", login, "@h.org/x")), "See ftp://<redacted>@h.org/x")
+  same <- "write to a@b.org, not https://h.org/a@b"
+  expect_identical(.dw_no_credentials(same), same)
 })

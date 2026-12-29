@@ -99,10 +99,10 @@ dw_profile_create <- function(repo_name,
   if (!dir.exists(output_path)) dir.create(output_path, recursive = TRUE)
   path <- file.path(output_path, filename)
   if (file.exists(path) && !overwrite) {
-    stop(sprintf(
+    .dw_stop("FILE_EXISTS", sprintf(
       "[cso_toolkit.dw_profile_create] File already exists: %s\n  Fix: pass overwrite = TRUE to replace it, or delete the existing profile first.",
       path
-    ), call. = FALSE)
+    ), path = path)
   }
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d

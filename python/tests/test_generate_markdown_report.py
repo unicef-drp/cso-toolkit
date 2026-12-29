@@ -76,7 +76,7 @@ def test_default_working_folder_and_a_missing_output_folder_is_created(tmp_path,
 
 
 def test_a_missing_unparseable_or_non_utf8_csv_is_refused_with_the_envelope(tmp_path):
-    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] Input CSV not found"):
+    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] FILE_NOT_FOUND: Input CSV not found"):
         dw_generate_markdown_report(tmp_path / "absent.csv", *COLS, output_path=tmp_path)
     assert not (tmp_path / "absent.md").exists()
     bad = tmp_path / "bad.csv"

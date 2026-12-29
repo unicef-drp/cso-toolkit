@@ -195,14 +195,13 @@
 #' @keywords internal
 #' @noRd
 .dw_require_no_api <- function(api_name, reason, why = "Reviewer mode") {
-	stop(paste0(
+	.dw_stop("NETWORK_NOT_ALLOWED", paste0(
 		"[cso_toolkit.dw_api] ", why, " forbids live API calls.\n",
 		"  Call:   ", api_name, "\n",
-		"  Reason: ", reason, "\n",
+		"  Why: ", reason, "\n",
 		"  Fix:\n",
 		"    1. The expected workflow is that a Database Manager has already frozen the answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.\n",
-		"    2. If you ARE the producer, set dw_mode: producer in user_config.yml and re-source the profile, which also sets dw_apis_allowed."),
-		call. = FALSE)
+		"    2. If you ARE the producer, set dw_mode: producer in user_config.yml and re-source the profile, which also sets dw_apis_allowed."))
 }
 
 # ============================================================================
@@ -915,16 +914,16 @@
 		# A fetch that brought the same bytes as another: read that one's file.
 		same <- Filter(function(w) !is.na(x$sha256) && identical(w$sha256, x$sha256) && .dw_version_intact(w), every)
 		if (!length(same)) {
-			stop(sprintf(
+			.dw_stop("FILE_NOT_FOUND", sprintf(
 				"[cso_toolkit.dw_api_fetch] The copy of %s/%s fetched at %s is not on file, only its record: %s.provenance.json\n  Fix: ask who keeps the deposit whether a file was removed from it.",
-				api, fetch_key, shown, path), call. = FALSE)
+				api, fetch_key, shown, path), path = path)
 		}
 		path <- same[[1]]$path
 	}
 	if (identical(tools::file_ext(path), "pkl")) {
-		stop(sprintf(
+		.dw_stop("FORMAT_NOT_SUPPORTED", sprintf(
 			"[cso_toolkit.dw_api_fetch] That copy of %s/%s is a .pkl, the format Python used before v0.21.0, and R cannot read it.\n  File: %s\n  Fix: read it in Python.",
-			api, fetch_key, path), call. = FALSE)
+			api, fetch_key, path), path = path)
 	}
 	.dw_msg("dw_api_fetch", api, "/", fetch_key, " the copy fetched at ", if (is.na(x$fetched_at)) x$stamp else x$fetched_at, ": ", path, v = v)
 	exts <- .dw_fetch_exts(api, args)
@@ -1215,9 +1214,9 @@ dw_api_fetch <- function(api,
 		if (!is.na(hit_old)) return(.dw_fetch_old(hit_old, api, fetch_key, exts, args, ignore_args, d))
 		python <- .dw_fetch_find(api, fetch_key, "pkl")
 		if (!is.na(python)) {
-			stop(sprintf(
+			.dw_stop("FORMAT_NOT_SUPPORTED", sprintf(
 				"[cso_toolkit.dw_api_fetch] The frozen copy of %s/%s is a .pkl, the format Python used before v0.21.0, and R cannot read it.\n  File: %s\n  Fix: call dw_api_fetch() for it once in Python, in a producer's session. That writes the copy in an open format, with its original fetch time.",
-				api, fetch_key, python), call. = FALSE)
+				api, fetch_key, python), path = python)
 		}
 	}
 
@@ -1513,19 +1512,19 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 	resp <- tryCatch(verb(url, ...), curl_error = function(e) {
 		why <- conditionMessage(e)
 		if (inherits(e, "curl_error_operation_timedout")) {
-			stop(sprintf(
+			.dw_stop("SOURCE_NO_ANSWER", sprintf(
 				"[cso_toolkit.dw_api] HTTP %s timed out: %s\n  Underlying error: %s\n  Fix: retry later, or, for the sources that hand extra arguments to httr (sdmx_codelist, unsd_sdg, http), pass config = httr::timeout(600) to dw_api_fetch() (named: unnamed, it lands in another argument). If this is a UNICEF-laptop corporate-network issue, try a different network -- corporate proxies sometimes block long-lived API calls invisibly.",
-				method, shown, why), call. = FALSE)
+				method, shown, why))
 		}
-		stop(sprintf(
+		.dw_stop("SOURCE_NO_ANSWER", sprintf(
 			"[cso_toolkit.dw_api] HTTP %s could not reach: %s\n  Underlying error: %s\n  Fix: verify network reachability; if on the UNICEF corporate network, try a personal hotspot or VPN. The corporate proxy may silently block this host.",
-			method, shown, why), call. = FALSE)
+			method, shown, why))
 	})
 	if (httr::http_error(resp)) {
 		body <- tryCatch(.dw_quiet(.dw_http_text(resp)), error = function(e) "")
-		stop(sprintf(
+		.dw_stop("SOURCE_REFUSED", sprintf(
 			"[cso_toolkit.dw_api] HTTP %s %s returned status %s.\n  Body (truncated): %s\n  Fix: check the API's docs for that status code; common causes are bad query parameters (400), missing auth (401/403), a wrong path or fetch_key (404), or rate limiting (429).",
-			method, shown, httr::status_code(resp), substr(body, 1, 300)), call. = FALSE)
+			method, shown, httr::status_code(resp), substr(body, 1, 300)))
 	}
 	resp
 }

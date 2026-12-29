@@ -203,7 +203,7 @@ NULL
 	named <- paste0("`", all[-seq_len(at)], "`")
 	k <- length(read)
 	stop(sprintf(
-		"[cso_toolkit.%s] %d argument(s) after %s have no name.\n  Reason: only %s %s read by position. The others (%s) and the arguments passed on must be named in full.\n  Fix: name each one, for example `%s`.",
+		"[cso_toolkit.%s] %d argument(s) after %s have no name.\n  Why: only %s %s read by position. The others (%s) and the arguments passed on must be named in full.\n  Fix: name each one, for example `%s`.",
 		fn, unnamed, read[k],
 		if (k > 1L) paste(paste(read[-k], collapse = ", "), "and", read[k]) else read,
 		if (k > 1L) "are" else "is",
@@ -227,11 +227,10 @@ NULL
 .dw_args_renamed <- function(fn, renamed, given) {
 	if (!any(given)) return(invisible(NULL))
 	used <- renamed[given]
-	stop(structure(class = c("defunctError", "error", "condition"), list(
-		message = sprintf("[cso_toolkit.%s] %s in v0.21.0.\n  Fix: write %s.", fn,
-		                  paste(sprintf("`%s` was renamed `%s`", names(used), used), collapse = " and "),
-		                  paste(sprintf("`%s =` in place of `%s =`", used, names(used)), collapse = " and ")),
-		call = NULL)))
+	.dw_stop("ARGUMENT_RENAMED", class = "defunctError",
+	         sprintf("[cso_toolkit.%s] %s in v0.21.0.\n  Fix: write %s.", fn,
+	                 paste(sprintf("`%s` was renamed `%s`", names(used), used), collapse = " and "),
+	                 paste(sprintf("`%s =` in place of `%s =`", used, names(used)), collapse = " and ")))
 }
 
 #' Stop when a reviewer session asks to replace data
@@ -246,9 +245,9 @@ NULL
 #' @noRd
 .dw_reviewer_no_overwrite <- function(fn, what, overwrite = TRUE) {
 	if (!isTRUE(overwrite) || !isTRUE(.try_get("dw_mode") == "reviewer")) return(invisible(NULL))
-	stop(sprintf(
-		"[cso_toolkit.%s] A reviewer session does not replace %s.\n  Reason: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n  Fix: call without `overwrite`, or ask the producer to replace it.",
-		fn, what), call. = FALSE)
+	.dw_stop("WRITE_NOT_ALLOWED", sprintf(
+		"[cso_toolkit.%s] A reviewer session does not replace %s.\n  Why: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n  Fix: call without `overwrite`, or ask the producer to replace it.",
+		fn, what))
 }
 
 #' Stop: a function's old name was removed in v0.20.0
@@ -1046,12 +1045,12 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 	n_dup <- nrow(dup)
 	if (n_dup > 0) {
 		sample_show <- utils::head(dup, 5)
-		stop(sprintf(
+		.dw_stop("KEYS_NOT_UNIQUE", sprintf(
 			"[cso_toolkit.dw_isid] (%s) %d duplicate row(s) on key (%s).\n First duplicates:\n%s\n Fix: deduplicate before saving (`df <- dplyr::distinct(df, %s, .keep_all = TRUE)`) or extend the key set so the rows become unique.",
 			where, n_dup, paste(keys, collapse = ", "),
 			paste(utils::capture.output(print(sample_show)), collapse = "\n"),
 			paste(keys, collapse = ", ")
-		), call. = FALSE)
+		))
 	}
 	.dw_msg("dw_isid", "OK -- unique on [", paste(keys, collapse = ","), "] (", nrow(df), " rows)", v = v)
 	invisible(TRUE)
@@ -1386,10 +1385,10 @@ dw_save <- function(x,
 		under_z <- .dw_path_is_under_z(path)
 		if (is_canon || under_z) {
 			where <- if (under_z) "Z: drive" else "canonical (Teams) deposit"
-			stop(sprintf(
+			.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 				"[cso_toolkit.dw_save] Reviewer mode forbids writes to %s: %s\n Reviewer sessions must keep canonical / Z: deposits read-only to preserve vintage permanence; writes go to the local repo sandbox.\n Fix:\n 1. Resolve a sandbox path instead (the profile's `teamsWrkData` should point there in reviewer mode), OR\n 2. If this is a deliberate Database Manager bootstrap, pass `allow_canonical_write = TRUE`.",
 				where, path
-			), call. = FALSE)
+			), path = path)
 		}
 	}
 
@@ -1431,16 +1430,15 @@ dw_save <- function(x,
 			}
 		}
 		if (length(existing) > 0) {
-			stop(
+			.dw_stop("FILE_EXISTS", paste0(
 				"[cso_toolkit.dw_save] File exists at the following ",
 				"destination(s) and `overwrite = FALSE`:\n ",
 				paste(existing, collapse = "\n "),
 				"\n Fix: pass `overwrite = TRUE` to confirm intentional ",
 				"replacement, or write to a different path. ",
 				"(Default flipped from TRUE to FALSE in v0.4.0; see NEWS.md ",
-				"migration notes.)",
-				call. = FALSE
-			)
+				"migration notes.)"
+			), path = path)
 		}
 	}
 
@@ -1473,12 +1471,12 @@ dw_save <- function(x,
 					paste(overwriting, collapse = "\n "))
 				ans <- tolower(trimws(readline("  Overwrite? [y/N]: ")))
 				if (!ans %in% c("y", "yes")) {
-					stop("[cso_toolkit.dw_save] Overwrite declined at the prompt -- nothing written.\n Fix: re-run and answer 'y' to overwrite, or write to a different path.", call. = FALSE)
+					.dw_stop("FILE_EXISTS", "[cso_toolkit.dw_save] Overwrite declined at the prompt -- nothing written.\n Fix: re-run and answer 'y' to overwrite, or write to a different path.", path = path)
 				}
 			} else {
-				stop(sprintf(
+				.dw_stop("FILE_EXISTS", sprintf(
 					"[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit non-interactively:\n %s\n Fix: run interactively to confirm at the prompt, or pass `force = TRUE` for a deliberate automated re-deposit.",
-					paste(overwriting, collapse = "\n ")), call. = FALSE)
+					paste(overwriting, collapse = "\n ")), path = path)
 			}
 		}
 	}
@@ -1520,10 +1518,10 @@ dw_save <- function(x,
 		 pretty = TRUE, ...) },
 		yml = { .require("yaml"); yaml::write_yaml(x, file = tmp_path, ...) },
 		yaml = { .require("yaml"); yaml::write_yaml(x, file = tmp_path, ...) },
-		stop(sprintf(
+		.dw_stop("FORMAT_NOT_SUPPORTED", sprintf(
 			"[cso_toolkit.dw_save] Unsupported file extension '%s' (path: %s).\n Supported extensions: csv, tsv, txt, xlsx, rds, RData, rda, dta, parquet, json, yml, yaml\n Fix: rename the output so it has one of the supported extensions.",
 			fmt_for_dispatch, path
-		), call. = FALSE)
+		), path = path)
 	), dots, quote = TRUE)
 
 	# The record first, then the file's final name.
@@ -2063,10 +2061,10 @@ dw_use <- function(path = NULL,
 		json = { .require("jsonlite"); jsonlite::read_json(resolved, ...) },
 		yml = { .require("yaml"); yaml::read_yaml(resolved, ...) },
 		yaml = { .require("yaml"); yaml::read_yaml(resolved, ...) },
-		stop(sprintf(
+		.dw_stop("FORMAT_NOT_SUPPORTED", sprintf(
 			"[cso_toolkit.dw_use] Unsupported file extension '%s' (path: %s).\n Supported extensions: csv, tsv, txt, xlsx, xlsm, rds, RData, rda, dta, parquet, json, yml, yaml\n Fix: ensure the file has one of the supported extensions.",
 			fmt, resolved
-		), call. = FALSE)
+		), path = resolved)
 	)
 
 	if (fmt %in% c("csv", "tsv", "txt", "xlsx", "xlsm", "dta", "parquet")) {
@@ -2210,9 +2208,9 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	# Teams file with overwrite = TRUE, and leave a .staged.json beside it.
 	# Stop before any I/O. dw_is_canonical() counts dwZDrive paths too.
 	if (isTRUE(dw_is_canonical(sandbox_path, debug = d))) {
-		stop(sprintf(
+		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.dw_stage] Refusing to stage '%s': the target is inside the canonical deposit or its Z: copy.\n Target: %s\n Why: dw_stage copies into the reviewer's sandbox, and this path does not map to one, so staging would write into the deposit.\n Fix: redirect teamsFolder, teamsRawData and teamsWrkData to the sandbox in reviewer mode (the standard profile does), or pass the sandbox path.",
-			basename(sandbox_path), sandbox_path), call. = FALSE)
+			basename(sandbox_path), sandbox_path), path = sandbox_path)
 	}
 	# Derive the canonical source mirrors from the sandbox target.
 	# In reviewer mode teams*Data == sandbox; *Canonical == the real source.
@@ -2249,16 +2247,16 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 				"[cso_toolkit.dw_stage] '%s' not found in sandbox, Z:, or Teams.\n Looked: %s\n Fix: ask the producer to deposit this input, or remount the missing canonical drive.",
 				basename(sandbox_path),
 				paste(unique(c(sandbox_path, unname(src_candidates))), collapse = "\n        ")
-			))
+			), path = sandbox_path)
 		}
 		# cross-mirror integrity: if BOTH mirrors exist, they must agree
 		if (!is.na(src_candidates["z"]) && !is.na(src_candidates["teams"]) &&
 		 file.exists(src_candidates[["z"]]) && file.exists(src_candidates[["teams"]])) {
 			zsha <- sha(src_candidates[["z"]]); tsha <- sha(src_candidates[["teams"]])
 			if (!is.na(zsha) && !is.na(tsha) && zsha != tsha) {
-				stop(sprintf(
+				.dw_stop("FILE_DIFFERS", sprintf(
 					"[cso_toolkit.dw_stage] CANONICAL INTEGRITY: Z: and Teams disagree for '%s'.\n Z=%s Teams=%s\n Fix: re-deposit the canonical artifact on whichever mirror is stale and re-stage; the producer's deposit pipeline must converge Z: and Teams before any reviewer reads.",
-					basename(sandbox_path), short(zsha), short(tsha)), call. = FALSE)
+					basename(sandbox_path), short(zsha), short(tsha)), path = sandbox_path)
 			}
 		}
 		src_sha <- sha(src$path)
@@ -2294,9 +2292,9 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 			 basename(sandbox_path), " -- retrying once ...")
 		}
 		if (!ok_copy) {
-			stop(sprintf(
+			.dw_stop("COPY_DAMAGED", sprintf(
 				"[cso_toolkit.dw_stage] COPY INTEGRITY: sandbox copy of '%s' does not match source after re-copy (src %s != sandbox %s).\n Fix: investigate the filesystem between %s and the sandbox (disk full / antivirus / permission); re-stage with overwrite = TRUE once the filesystem is healthy.",
-				basename(sandbox_path), short(src_sha), short(sha(sandbox_path)), toupper(src$root)), call. = FALSE)
+				basename(sandbox_path), short(src_sha), short(sha(sandbox_path)), toupper(src$root)), path = sandbox_path)
 		}
 		# Sidecar: use jsonlite (same writer dw_save's .write_provenance uses);
 		# `type` discriminates this sidecar from dw_save's `.provenance.json`
@@ -2318,9 +2316,9 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 
 	# ---- later run, overwrite = FALSE: verify, do NOT re-copy ----
 	if (!file.exists(sidecar)) {
-		stop(sprintf(
+		.dw_stop("RECORD_NOT_READABLE", sprintf(
 			"[cso_toolkit.dw_stage] '%s' present in sandbox but has no archived hash sidecar at %s.\n Fix: re-stage with overwrite = TRUE to establish the baseline.",
-			basename(sandbox_path), sidecar), call. = FALSE)
+			basename(sandbox_path), sidecar), path = sandbox_path)
 	}
 	sc <- tryCatch(
 		jsonlite::fromJSON(sidecar, simplifyVector = TRUE),
@@ -2331,15 +2329,15 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	# is tolerated for backwards compatibility with sidecars written
 	# during the v0.4.5-dev iterations before the schema was finalised.
 	if (!is.null(sc) && nzchar(sc$type %||% "") && !identical(sc$type, "dw_stage")) {
-		stop(sprintf(
+		.dw_stop("RECORD_NOT_READABLE", sprintf(
 			"[cso_toolkit.dw_stage] sidecar at %s has type='%s' (expected 'dw_stage').\n Fix: re-stage with overwrite = TRUE to refresh -- the sidecar was likely written by another tool (e.g. dw_save) and shouldn't be interpreted as a dw_stage archive.",
-			sidecar, sc$type), call. = FALSE)
+			sidecar, sc$type), path = sandbox_path)
 	}
 	live <- sha(sandbox_path)
 	if (is.null(sc) || is.na(live) || !identical(live, sc$sha256)) {
-		stop(sprintf(
+		.dw_stop("FILE_DIFFERS", sprintf(
 			"[cso_toolkit.dw_stage] SANDBOX DRIFT: '%s' no longer matches its archived hash (archived %s != live %s).\n The staged copy was modified out of band.\n Fix: re-stage with overwrite = TRUE to restore the canonical version, or investigate which tool wrote to the sandbox before re-running the review.",
-			basename(sandbox_path), short(sc$sha256 %||% NA), short(live)), call. = FALSE)
+			basename(sandbox_path), short(sc$sha256 %||% NA), short(live)), path = sandbox_path)
 	}
 	# optional upstream-drift check (size+mtime fast-path; sha256 only on change).
 	# The times are compared as times, to the second: a sidecar written before
@@ -2897,10 +2895,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		} else {
 			paste(allow, collapse = ", ")
 		}
-		stop(sprintf(
+		.dw_stop("NETWORK_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.dw_use] URL not in `dw_url_allowlist`: %s\n Configured allowlist: %s\n Fix: extend dw_url_allowlist in the consumer's profile, e.g.\n dw_url_allowlist <- c(dw_url_allowlist, '^https://raw\\\\.githubusercontent\\\\.com/your-org/')",
 			url, allow_str
-		), call. = FALSE)
+		))
 	}
 	resolved <- .dw_frozen_root_resolved()
 	.dw_frozen_root_notify_once(resolved)
@@ -2920,10 +2918,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 			githubFolder   = "fallback via `<githubFolder>/_frozen`",
 			getwd          = "fallback via `<getwd()>/_frozen` (least reliable)"
 		)
-		stop(sprintf(
+		.dw_stop("NETWORK_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching from the network.\n Missing frozen copy: %s\n URL: %s\n Frozen-root resolution: %s (%s)\n Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_use('%s') once and commit the frozen file + sidecar before the reviewer pipeline can read it.",
 			frozen_path, url, resolved$path, root_hint, url
-		), call. = FALSE)
+		))
 	}
 	.download_and_freeze(url, frozen_path)
 	frozen_path
@@ -3010,7 +3008,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		"[cso_toolkit.dw_use] Reviewer-mode read: file '%s' not found on Teams, Z:, or in the repo.\n Attempted:\n %s\n Fix: the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.",
 		basename(path),
 		paste(unique(attempted), collapse = "\n ")
-	))
+	), path = path)
 }
 
 #' Resolve a read path with LOCAL-FIRST order (producer mode; v0.3.0
@@ -3024,7 +3022,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		.dw_stop_not_found(sprintf(
 			"[cso_toolkit.dw_use] File not found and fallback_canonical = FALSE: %s\n Fix: drop the fallback_canonical = FALSE argument, or verify the path exists.",
 			path
-		))
+		), path = path)
 	}
 	swaps <- list(
 		c(.try_get("teamsRawData"), .try_get("teamsRawDataCanonical")),
@@ -3046,7 +3044,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	.dw_stop_not_found(sprintf(
 		"[cso_toolkit.dw_use] File not found at literal path or under any configured canonical root.\n Attempted:\n %s\n Fix: confirm the file was produced by the upstream pipeline, or that team*Canonical globals are set to the right roots.",
 		paste(attempted, collapse = "\n ")
-	))
+	), path = path)
 }
 
 #' Stop because a file to read is not there (#320)
@@ -3056,11 +3054,11 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' first deposit) from one that exists but cannot be read (an error).
 #'
 #' @param msg The message, with its envelope.
+#' @param path The file.
 #' @keywords internal
 #' @noRd
-.dw_stop_not_found <- function(msg) {
-	stop(structure(class = c("cso_toolkit_not_found", "error", "condition"),
-	               list(message = msg, call = NULL)))
+.dw_stop_not_found <- function(msg, path = NULL) {
+	.dw_stop("FILE_NOT_FOUND", msg, path = path, class = "cso_toolkit_not_found")
 }
 
 # ============================================================================
@@ -3357,8 +3355,8 @@ dw_compare <- function(current, reference,
 				ref_path, why), call. = FALSE)
 		}
 		reference <- tryCatch(
-			dw_use(reference, verbose = v, debug = d),
-			cso_toolkit_not_found = function(e) { ref_missing <<- conditionMessage(e); NULL },
+			.dw_expecting("FILE_NOT_FOUND", dw_use(reference, verbose = v, debug = d)),
+			cso_toolkit_not_found = function(e) { ref_missing <<- e$dw$message; NULL },
 			error = function(e) unreadable(conditionMessage(e))
 		)
 		if (is.data.frame(reference) && ncol(reference) == 0L) {
@@ -3416,9 +3414,11 @@ dw_compare <- function(current, reference,
 			lines <- c(lines, sprintf("columns of current: %s", cols_of(current)),
 			           sprintf("columns of the reference: %s", cols_of(reference)))
 		}
-		stop(sprintf("[cso_toolkit.dw_compare] %s%s\n Why: %s\n Fix: %s", kp$what,
-		             if (length(lines)) paste0(":\n ", paste(lines, collapse = "\n ")) else ".",
-		             kp$why, kp$fix), call. = FALSE)
+		text <- sprintf("[cso_toolkit.dw_compare] %s%s\n Why: %s\n Fix: %s", kp$what,
+		                if (length(lines)) paste0(":\n ", paste(lines, collapse = "\n ")) else ".",
+		                kp$why, kp$fix)
+		if (identical(kp$kind, "duplicated")) .dw_stop("KEYS_NOT_UNIQUE", text)
+		stop(text, call. = FALSE)
 	}
 	value_cols <- if (is.null(value_cols)) setdiff(common, by) else value_cols[value_cols %in% common]
 	numeric_value_cols <- intersect(numeric_value_cols, value_cols)
@@ -4353,9 +4353,11 @@ dw_current_user <- function() .dw_current_user()
 .dw_warning_codes <- list(
 	AGGREGATE_NO_COUNTRY_COLUMN = list(producer = "warning", reviewer = "warning", file = FALSE),
 	AGGREGATE_ROWS_DROPPED      = list(producer = "warning", reviewer = "warning", file = FALSE),
+	ARGUMENT_RENAMED            = list(producer = "stop",    reviewer = "stop",    file = FALSE),
 	COMPARE_CURRENT_EMPTY       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	COMPARE_LOG_DIFFERS         = list(producer = "warning", reviewer = "warning", file = FALSE),
 	COMPARE_REFERENCE_EMPTY     = list(producer = "warning", reviewer = "warning", file = FALSE),
+	COPY_DAMAGED                = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	DOWNLOAD_COPY_FAILED        = list(producer = "warning", reviewer = "warning", file = TRUE),
 	DOWNLOAD_NO_MANIFEST        = list(producer = "warning", reviewer = "warning", file = FALSE),
 	DOWNLOAD_RECORD_NOT_COPIED  = list(producer = "warning", reviewer = "warning", file = FALSE),
@@ -4374,12 +4376,19 @@ dw_current_user <- function() .dw_current_user()
 	FETCH_REQUEST_DIFFERS       = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	FETCH_REQUEST_NOT_COMPARED  = list(producer = "note",    reviewer = "warning", file = TRUE),
 	FETCH_VERSION_IGNORED       = list(producer = "warning", reviewer = "warning", file = FALSE),
+	FILE_DIFFERS                = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	FILE_EXISTS                 = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	FILE_NOT_FOUND              = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	FORMAT_NOT_SUPPORTED        = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	GROUP_COUNTRY_OUTSIDE       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	GROUP_SEVERAL_NAMES         = list(producer = "warning", reviewer = "warning", file = FALSE),
+	KEYS_NOT_UNIQUE             = list(producer = "stop",    reviewer = "stop",    file = FALSE),
 	MERGE_HOW_DIFFERS           = list(producer = "warning", reviewer = "warning", file = FALSE),
 	NESTWEIGHT_MISSING_STRATUM  = list(producer = "warning", reviewer = "warning", file = FALSE),
+	NETWORK_NOT_ALLOWED         = list(producer = "stop",    reviewer = "stop",    file = FALSE),
 	PROJECT_RECORD_NOT_UPDATED  = list(producer = "warning", reviewer = "warning", file = TRUE),
 	PROVENANCE_OUTPUT_CHANGED   = list(producer = "warning", reviewer = "warning", file = FALSE),
+	RECORD_NOT_READABLE         = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	REGISTER_FINDINGS           = list(producer = "warning", reviewer = "warning", file = FALSE),
 	REPORT_COLUMN_NOT_FOUND     = list(producer = "warning", reviewer = "warning", file = FALSE),
 	REVIEW_CHECK_FAILED         = list(producer = "warning", reviewer = "warning", file = TRUE),
@@ -4389,6 +4398,8 @@ dw_current_user <- function() .dw_current_user()
 	SAVE_ARGUMENT_IGNORED       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SAVE_MIRROR_FAILED          = list(producer = "warning", reviewer = "warning", file = TRUE),
 	SAVE_RECORD_INCOMPLETE      = list(producer = "warning", reviewer = "warning", file = TRUE),
+	SOURCE_NO_ANSWER            = list(producer = "stop",    reviewer = "stop",    file = FALSE),
+	SOURCE_REFUSED              = list(producer = "stop",    reviewer = "stop",    file = FALSE),
 	STAGE_SOURCE_CHANGED        = list(producer = "warning", reviewer = "warning", file = TRUE),
 	SYNC_BEHIND_TARGET          = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SYNC_FILES_REMOVED          = list(producer = "warning", reviewer = "warning", file = FALSE),
@@ -4401,7 +4412,8 @@ dw_current_user <- function() .dw_current_user()
 	USE_COPIES_DIFFER           = list(producer = "warning", reviewer = "warning", file = TRUE),
 	USE_FILE_CHANGED            = list(producer = "warning", reviewer = "warning", file = TRUE),
 	USE_FROZEN_ROOT_NOT_SET     = list(producer = "warning", reviewer = "warning", file = FALSE),
-	USE_LOCAL_COPY              = list(producer = "warning", reviewer = "warning", file = TRUE)
+	USE_LOCAL_COPY              = list(producer = "warning", reviewer = "warning", file = TRUE),
+	WRITE_NOT_ALLOWED           = list(producer = "stop",    reviewer = "stop",    file = FALSE)
 )
 
 .dw_warning_fields <- c("code", "level", "function", "mode", "user", "language", "toolkit_version", "at",
@@ -4438,7 +4450,8 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 #' Run one of the toolkit's own inner calls without its warnings and messages
 #'
 #' What the caller is not shown is not kept either: neither [dw_warnings()] nor
-#' the run's `warnings.jsonl` has it. A stop still stops.
+#' the run's `warnings.jsonl` has it. A stop still stops, and is not kept: the
+#' caller deals with it.
 #' @keywords internal
 #' @noRd
 .dw_quiet <- function(expr) {
@@ -4446,6 +4459,86 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 	.dw_warn_state$quiet <- TRUE
 	on.exit(.dw_warn_state$quiet <- was, add = TRUE)
 	suppressWarnings(suppressMessages(expr))
+}
+
+#' Run an inner call whose stop `code` the caller deals with
+#'
+#' Such as a reference that is not there yet: that one is not kept.
+#' @keywords internal
+#' @noRd
+.dw_expecting <- function(code, expr) {
+	was <- .dw_warn_state$expected
+	.dw_warn_state$expected <- c(was, code)
+	on.exit(.dw_warn_state$expected <- was, add = TRUE)
+	expr
+}
+
+#' A text without the credentials of the URLs in it: a record is written to a file
+#' @keywords internal
+#' @noRd
+.dw_no_credentials <- function(s) {
+	if (is.null(s)) return(s)
+	s <- gsub("(://)[^/?#\\s]*@", "\\1<redacted>@", s, perl = TRUE)
+	gsub(paste0("(?i)([?&](?:[^=&\\s]*(?:key|token|secret|passw|pwd|auth|signature|credential)[^=&\\s]*|sig)=)",
+	            "[^&#\\s]+"), "\\1<redacted>", s, perl = TRUE)
+}
+
+#' The record of a finding: kept for [dw_warnings()] and in the run's folder
+#'
+#' Inside [.dw_quiet()] the record is made, not kept: the toolkit deals with
+#' what its own inner calls find.
+#' @return The record, a list with the fields of [dw_warnings()].
+#' @keywords internal
+#' @noRd
+.dw_warn_keep <- function(code, level, fn, message, why, fix, path = NULL) {
+	rec <- list(code = code, level = level,
+	            "function" = fn, mode = .dw_str1(.try_get("dw_mode")), user = .dw_current_user(),
+	            language = "R", toolkit_version = dw_toolkit_version(debug = FALSE),
+	            at = .dw_now_iso(),
+	            message = .dw_no_credentials(message), why = .dw_no_credentials(why), fix = .dw_no_credentials(fix))
+	about <- if (is.null(path)) list() else .dw_warn_file(path)
+	for (k in .dw_warning_fields[12:16]) rec[[k]] <- if (is.null(about[[k]])) NA_character_ else about[[k]]
+	if (isTRUE(.dw_warn_state$quiet) || code %in% .dw_warn_state$expected) return(rec)
+	.dw_warn_state$log <- c(.dw_warn_state$log, list(rec))
+
+	run_dir <- Sys.getenv("CSO_RUN_DIR", unset = "")
+	if (nzchar(run_dir) && dir.exists(run_dir)) tryCatch({
+		con <- file(file.path(run_dir, "warnings.jsonl"), open = "ab")
+		on.exit(close(con), add = TRUE)
+		writeLines(enc2utf8(as.character(jsonlite::toJSON(rec, auto_unbox = TRUE, na = "null"))), con, sep = "\n", useBytes = TRUE)
+	}, error = function(e) NULL)
+	rec
+}
+
+#' Stop with an error that carries a code (#602)
+#'
+#' @param code A code of `conformance/warning_codes.json` whose level is stop.
+#' @param text The whole message, with its `[cso_toolkit.<function>]`. The code
+#'   goes after that prefix; the parts of the message go to the record.
+#' @param path The file it is about, when there is one.
+#' @param class Another class the error has, so that code which already
+#'   catches that class still does.
+#' @return Nothing: it stops, with the classes `code`, `class` and `dw_error`.
+#' @keywords internal
+#' @noRd
+.dw_stop <- function(code, text, path = NULL, class = NULL) {
+	tag <- regmatches(text, regexpr("^\\[cso_toolkit\\.[^]]+\\] ", text))
+	if (is.null(.dw_warning_codes[[code]]) || !length(tag)) {
+		stop(sprintf("[cso_toolkit] Not a stop with a code: %s, %s", code, substr(text, 1, 60)), call. = FALSE)
+	}
+	body <- substring(text, nchar(tag) + 1L)
+	cut <- function(x, at) {   # what is before and after the first `at`
+		m <- regexpr(at, x)
+		if (m < 0) return(c(x, NA_character_))
+		c(substr(x, 1L, m - 1L), substring(x, m + attr(m, "match.length")))
+	}
+	line <- function(x) if (is.na(x)) x else trimws(gsub("[[:space:]]+", " ", x))
+	fix <- cut(body, "\n[[:space:]]*Fix:")
+	why <- cut(fix[1], "\n[[:space:]]*(Why|Reason)[^:\n]*:")
+	rec <- .dw_warn_keep(code, "stop", sub("^\\[cso_toolkit\\.([^]:/]+).*$", "\\1", tag),
+	                     line(why[1]), line(why[2]), line(fix[2]), path)
+	stop(structure(class = unique(c(code, class, "dw_error", if (is.null(class)) "simpleError", "error", "condition")),
+	               list(message = paste0(tag, code, ": ", body), call = NULL, dw = rec)))
 }
 
 #' Raise a warning, or a note, that carries a code
@@ -4469,21 +4562,7 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 	mode <- .dw_str1(.try_get("dw_mode"))
 	level <- if (identical(mode, "reviewer")) def$reviewer else def$producer
 	if (isTRUE(.dw_warn_state$quiet) && level != "stop") return(invisible(NULL))   # .dw_quiet()
-	rec <- list(code = code, level = level,
-	            "function" = fn, mode = mode, user = .dw_current_user(),
-	            language = "R", toolkit_version = dw_toolkit_version(debug = FALSE),
-	            at = .dw_now_iso(),
-	            message = message, why = why, fix = fix)
-	about <- if (is.null(path)) list() else .dw_warn_file(path)
-	for (k in .dw_warning_fields[12:16]) rec[[k]] <- if (is.null(about[[k]])) NA_character_ else about[[k]]
-	.dw_warn_state$log <- c(.dw_warn_state$log, list(rec))
-
-	run_dir <- Sys.getenv("CSO_RUN_DIR", unset = "")
-	if (nzchar(run_dir) && dir.exists(run_dir)) tryCatch({
-		con <- file(file.path(run_dir, "warnings.jsonl"), open = "ab")
-		on.exit(close(con), add = TRUE)
-		writeLines(enc2utf8(as.character(jsonlite::toJSON(rec, auto_unbox = TRUE, na = "null"))), con, sep = "\n", useBytes = TRUE)
-	}, error = function(e) NULL)
+	rec <- .dw_warn_keep(code, level, fn, message, why, fix, path)
 
 	known <- c(if (!is.na(rec$fetched_at)) rec$fetched_at,
 	           if (!is.na(rec$fetched_by)) paste("by", rec$fetched_by),
@@ -4856,9 +4935,9 @@ dw_collaboration <- function(root = NULL, reload = FALSE, verbose = NULL, debug 
 		.dw_dbg("dw_save", "multi-producer guards on ", basename(path), ": ",
 		        if (length(fired)) paste(fired, collapse = ", ") else "none", d = d)
 		if (length(fired) && !isTRUE(takeover)) {
-			stop(sprintf(
+			.dw_stop("FILE_DIFFERS", sprintf(
 				"[cso_toolkit.dw_save] Multi-producer project: refusing to replace %s.\n%s\n Fix:\n 1. Reconcile first: sync or pull the other change, check the file's history (git log, the sidecar's user and written_at), and re-run, OR\n 2. If you have checked it and mean to replace it, pass `takeover = TRUE`; the takeover is recorded in the new sidecar.",
-				path, paste(why, collapse = "\n")), call. = FALSE)
+				path, paste(why, collapse = "\n")), path = path)
 		}
 		if (length(fired)) {
 			.dw_msg("dw_save", "takeover: replacing ", basename(path), " despite ",

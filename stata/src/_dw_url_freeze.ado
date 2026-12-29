@@ -50,10 +50,10 @@ program define   _dw_url_freeze, rclass
     if !r(allowed) {
         local allow `"$dw_url_allowlist"'
         if `"`allow'"' == "" local allow "<empty>"
-        noi di as error `"{phang}[cso_toolkit.dw_use] URL not in the dw_url_allowlist global: `url'{p_end}"'
-        noi di as error `"{phang}  Configured allowlist: `allow'{p_end}"'
-        noi di as error "{phang}  Fix: add a quoted pattern to the global dw_url_allowlist in the consumer's profile; dw_default_unicef_allowlist, set puts the two unicef-drp GitHub patterns there.{p_end}"
-        error 459
+        _dw_warn NETWORK_NOT_ALLOWED, fn(dw_use) rc(459) ///
+            message(`"URL not in the dw_url_allowlist global: `url'"') ///
+            d1(`"Configured allowlist: `allow'"') ///
+            fix("add a quoted pattern to the global dw_url_allowlist in the consumer's profile; dw_default_unicef_allowlist, set puts the two unicef-drp GitHub patterns there.")
     }
 
     local root "$dw_frozen_root"
@@ -72,11 +72,11 @@ program define   _dw_url_freeze, rclass
         exit
     }
     if "$dw_mode" == "reviewer" {
-        noi di as error "{phang}[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching from the network.{p_end}"
-        noi di as error `"{phang}  Missing frozen copy: `frozen'{p_end}"'
-        noi di as error `"{phang}  URL:                 `url'{p_end}"'
-        noi di as error `"{phang}  Fix: a producer must read this URL once with dw_use and commit the frozen file + sidecar before the reviewer pipeline can read it.{p_end}"'
-        error 459
+        _dw_warn NETWORK_NOT_ALLOWED, fn(dw_use:remote) rc(459) ///
+            message("Reviewer mode forbids fetching from the network.") ///
+            d1(`"Missing frozen copy: `frozen'"') ///
+            d2(`"URL:                 `url'"') ///
+            fix(`"a producer must read this URL once with dw_use and commit the frozen file + sidecar before the reviewer pipeline can read it."')
     }
 
     local dir = substr(`"`frozen'"', 1, strrpos(`"`frozen'"', "/") - 1)
@@ -86,9 +86,13 @@ program define   _dw_url_freeze, rclass
     if _rc {
         local rc = _rc
         capture erase `"`frozen'"'
-        noi di as error `"{phang}[cso_toolkit.dw_use:remote] Could not download `url' (r(`rc')).{p_end}"'
-        noi di as error "{phang}  Fix: check the URL and the network (a proxy may need Stata's set httpproxy), then read it again.{p_end}"
-        error 631
+        * 601 and 672: the server answered, and has or gives no such file
+        if inlist(`rc', 601, 672) _dw_warn SOURCE_REFUSED, fn(dw_use:remote) rc(631) ///
+            message(`"Could not download `url' (r(`rc'))."') ///
+            fix("check the URL, then read it again.")
+        _dw_warn SOURCE_NO_ANSWER, fn(dw_use:remote) rc(631) ///
+            message(`"Could not download `url' (r(`rc'))."') ///
+            fix("check the URL and the network (a proxy may need Stata's set httpproxy), then read it again.")
     }
 
     quietly _dw_sha256 using `"`frozen'"'

@@ -18,6 +18,7 @@ from typing import Any, Dict, Optional, Union
 from . import _state
 from .dw_io import _TOOLKIT_VERSION
 from .dw_project import _current_user, _now_iso, _sha256_file
+from .dw_warnings import _stop
 
 __all__ = ["dw_publish"]
 
@@ -92,7 +93,7 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
     'dry_run'
     """
     if _state._get("dw_mode") == "reviewer":
-        raise PermissionError(
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_publish] Reviewer mode forbids API submissions to '{endpoint}'.\n"
             "  Why: only producer sessions hold Helix credentials and may submit deposits; "
             "reviewer sessions read frozen caches and publish nothing.\n"
@@ -119,11 +120,11 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
             f"[cso_toolkit.dw_publish] Empty required argument(s): {', '.join(empty)}\n"
             "  Fix: pass non-empty single-string values for path, indicator, vintage, and sector.")
     if not os.path.isfile(path):
-        raise FileNotFoundError(
+        raise _stop("FILE_NOT_FOUND", FileNotFoundError,
             f"[cso_toolkit.dw_publish] Local artifact not found at path: {path}\n"
             "  Why: dw_publish() submits an EXISTING file -- it does not write one. Call "
             "dw_save() first if the artifact has not been deposited yet.\n"
-            "  Fix: confirm the path, OR call dw_save(...) first to produce the file.")
+            "  Fix: confirm the path, OR call dw_save(...) first to produce the file.", path=path)
     if endpoint not in _ENDPOINTS:
         raise ValueError(
             f"[cso_toolkit.dw_publish] Unsupported endpoint '{endpoint}'.\n"

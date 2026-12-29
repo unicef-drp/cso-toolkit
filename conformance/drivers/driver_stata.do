@@ -2539,6 +2539,110 @@ program define case_analysis_warning_codes
     _cert_json, id(`id') body(`"{"codes": [`j_code'], "functions": [`j_function'], "levels": [`j_level'], "about_a_file": [`j_file'], `r(s)'}"')
 end
 
+* One stop of stop_codes: the number it must end with, then the command.
+program define _cert_stops
+    gettoken was cmd : 0
+    global CERT_STOPS = $CERT_STOPS + 1
+    tempfile lf
+    capture log close _cert_stop
+    quietly log using `"`lf'"', text replace name(_cert_stop)
+    capture noisily `cmd'
+    local rc = _rc
+    quietly log close _cert_stop
+    global CERT_SAME = $CERT_SAME & `rc' == `was'
+    local code "${DW_WARN${CERT_STOPS}_code}"
+    mata: st_local("said", strofreal(strpos(invtokens(cat(st_local("lf"))'), "] " + st_local("code") + ": ") > 0))
+    global CERT_SAID = $CERT_SAID & "`code'" != "" & `said'
+end
+
+program define case_stop_codes
+    local id stop_codes
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    foreach r in teams sandbox {
+        _cert_mkdirs "`d'/`r'"
+    }
+    local names dw_mode dw_apis_allowed teamsRawData teamsRawDataCanonical teamsWrkData teamsFolder teamsWrkDataCanonical teamsFolderCanonical dw_frozen_root dwZDrive dw_z_available
+    foreach g of local names {
+        local s_`g' `"${`g'}"'
+        global `g' ""
+    }
+    local e = 40 * "e"
+    local nl = char(10)
+    mata: _cert_put("`d'/a.xyz", "a")
+    _cert_kv "`d'/teams/in.csv" 1
+    _cert_kv "`d'/one.csv" 1
+    _cert_release, dir(`d') ref(`e') lines(`"k,v"' `"x,1"')
+    import delimited using "`d'/one.csv", clear varnames(1) case(preserve)
+    quietly save "`d'/one.dta"
+    quietly dw_save, filename(there.csv) path("`d'") idvars(k)
+    quietly dw_warnings, clear
+    global CERT_STOPS 0
+    global CERT_SAME 1
+    global CERT_SAID 1
+    _cert_stops 198 dw_api_fetch csv, cachekey(x)
+    _cert_stops 601 dw_use, filename("`d'/none.csv")
+    _cert_stops 198 dw_use, filename("`d'/a.xyz")
+    quietly use "`d'/one.dta", clear
+    quietly expand 2
+    _cert_stops 459 dw_isid k
+    quietly use "`d'/one.dta", clear
+    _cert_stops 602 dw_save, filename(there.csv) path("`d'") idvars(k)
+    global dw_mode "producer"
+    global dw_apis_allowed "TRUE"
+    global teamsRawData "`d'/raw"
+    global teamsRawDataCanonical "`d'/raw"
+    _cert_stops 631 dw_api_fetch csv, fetchkey(x) url("http://127.0.0.1:9/a.csv")
+    global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
+    global teamsWrkData "`d'/sandbox"
+    global teamsFolder "`d'/sandbox"
+    global teamsWrkDataCanonical "`d'/teams"
+    global teamsFolderCanonical "`d'/teams"
+    global dw_frozen_root "`d'/_frozen"
+    quietly use "`d'/one.dta", clear
+    _cert_stops 459 dw_save, filename(out.csv) path("`d'/teams") idvars(k)
+    _cert_stops 459 dw_require_no_api
+    quietly dw_stage "`d'/teams/in.csv"
+    local staged `"`r(path)'"'
+    _cert_kv "`staged'" 2
+    _cert_stops 459 dw_stage "`staged'"
+    erase "`staged'.staged.json"
+    _cert_stops 601 dw_stage "`staged'"
+    mata: _cert_put("`d'/_frozen/raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/`e'/country_region.csv", "k" + char(10))
+    _cert_stops 459 dw_groupings, ref(`e')
+    local n = 0$DW_WARN_N
+    foreach k in code function file {
+        local j_`k' ""
+    }
+    local stops 1
+    forvalues i = 1/`n' {
+        local c = cond(`i' > 1, ", ", "")
+        foreach k in code function {
+            local j_`k' `"`j_`k''`c'"${DW_WARN`i'_`k'}""'
+        }
+        local j_file "`j_file'`c'`=cond(`"${DW_WARN`i'_path}"' == "", "false", "true")'"
+        local stops = `stops' & "${DW_WARN`i'_level}" == "stop"
+    }
+    quietly dw_warnings, clear
+    foreach g of local names {
+        global `g' ""
+    }
+    quietly dw_compare, current("`d'/one.dta") reference("`d'/none.dta") idvars(k)
+    local first ""
+    forvalues i = 1/`=0$DW_WARN_N' {
+        local first `"`first'`=cond(`i' > 1, ", ", "")'"${DW_WARN`i'_code}""'
+    }
+    quietly dw_warnings, clear
+    foreach g of local names {
+        global `g' `"`s_`g''"'
+    }
+    _cert_flags all_stops `stops' code_in_the_message $CERT_SAID same_errors_as_before $CERT_SAME
+    _cert_json, id(`id') body(`"{"codes": [`j_code'], "functions": [`j_function'], "about_a_file": [`j_file'], `r(s)', "first_deposit": [`first']}"')
+    macro drop CERT_STOPS CERT_SAME CERT_SAID
+end
+
 program define case_io_warning_codes
     local id io_warning_codes
     _cert_fresh `id'

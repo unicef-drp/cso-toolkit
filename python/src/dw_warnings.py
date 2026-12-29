@@ -7,9 +7,11 @@ is ``conformance/warning_codes.json``; R and Stata have the same table as
 """
 from __future__ import annotations
 
+import builtins
 import contextlib
 import json
 import os
+import re
 import sys
 import warnings
 from pathlib import Path
@@ -27,9 +29,11 @@ __all__ = ["DwDeprecationWarning", "DwError", "DwWarning", "dw_warnings"]
 _CODES = {
     "AGGREGATE_NO_COUNTRY_COLUMN": ("warning", "warning", False),
     "AGGREGATE_ROWS_DROPPED": ("warning", "warning", False),
+    "ARGUMENT_RENAMED": ("stop", "stop", False),
     "COMPARE_CURRENT_EMPTY": ("warning", "warning", False),
     "COMPARE_LOG_DIFFERS": ("warning", "warning", False),
     "COMPARE_REFERENCE_EMPTY": ("warning", "warning", False),
+    "COPY_DAMAGED": ("stop", "stop", True),
     "DOWNLOAD_COPY_FAILED": ("warning", "warning", True),
     "DOWNLOAD_NO_MANIFEST": ("warning", "warning", False),
     "DOWNLOAD_RECORD_NOT_COPIED": ("warning", "warning", False),
@@ -48,12 +52,19 @@ _CODES = {
     "FETCH_REQUEST_DIFFERS": ("stop", "stop", True),
     "FETCH_REQUEST_NOT_COMPARED": ("note", "warning", True),
     "FETCH_VERSION_IGNORED": ("warning", "warning", False),
+    "FILE_DIFFERS": ("stop", "stop", True),
+    "FILE_EXISTS": ("stop", "stop", True),
+    "FILE_NOT_FOUND": ("stop", "stop", True),
+    "FORMAT_NOT_SUPPORTED": ("stop", "stop", True),
     "GROUP_COUNTRY_OUTSIDE": ("warning", "warning", False),
     "GROUP_SEVERAL_NAMES": ("warning", "warning", False),
+    "KEYS_NOT_UNIQUE": ("stop", "stop", False),
     "MERGE_HOW_DIFFERS": ("warning", "warning", False),
     "NESTWEIGHT_MISSING_STRATUM": ("warning", "warning", False),
+    "NETWORK_NOT_ALLOWED": ("stop", "stop", False),
     "PROJECT_RECORD_NOT_UPDATED": ("warning", "warning", True),
     "PROVENANCE_OUTPUT_CHANGED": ("warning", "warning", False),
+    "RECORD_NOT_READABLE": ("stop", "stop", True),
     "REGISTER_FINDINGS": ("warning", "warning", False),
     "REPORT_COLUMN_NOT_FOUND": ("warning", "warning", False),
     "REVIEW_CHECK_FAILED": ("warning", "warning", True),
@@ -63,6 +74,8 @@ _CODES = {
     "SAVE_ARGUMENT_IGNORED": ("warning", "warning", False),
     "SAVE_MIRROR_FAILED": ("warning", "warning", True),
     "SAVE_RECORD_INCOMPLETE": ("warning", "warning", True),
+    "SOURCE_NO_ANSWER": ("stop", "stop", False),
+    "SOURCE_REFUSED": ("stop", "stop", False),
     "STAGE_SOURCE_CHANGED": ("warning", "warning", True),
     "SYNC_BEHIND_TARGET": ("warning", "warning", False),
     "SYNC_FILES_REMOVED": ("warning", "warning", False),
@@ -76,6 +89,7 @@ _CODES = {
     "USE_FILE_CHANGED": ("warning", "warning", True),
     "USE_FROZEN_ROOT_NOT_SET": ("warning", "warning", False),
     "USE_LOCAL_COPY": ("warning", "warning", True),
+    "WRITE_NOT_ALLOWED": ("stop", "stop", False),
 }
 
 _FIELDS = ["code", "level", "function", "mode", "user", "language", "toolkit_version", "at",
@@ -83,6 +97,7 @@ _FIELDS = ["code", "level", "function", "mode", "user", "language", "toolkit_ver
 
 _LOG: List[Dict[str, Optional[str]]] = []
 _muted = False   # set by _quiet()
+_expected: List[str] = []   # set by _expecting()
 
 
 class DwWarning(UserWarning):
@@ -149,7 +164,7 @@ def _quiet() -> Iterator[None]:
 
     What the caller is not shown is not kept either: neither
     :func:`dw_warnings` nor the run's ``warnings.jsonl`` has it. A stop still
-    stops.
+    stops, and is not kept: the caller deals with it.
     """
     global _muted
     was, _muted = _muted, True
@@ -159,6 +174,95 @@ def _quiet() -> Iterator[None]:
             yield
     finally:
         _muted = was
+
+
+@contextlib.contextmanager
+def _expecting(code: str) -> Iterator[None]:
+    """Run an inner call whose stop ``code`` the caller deals with, such as a
+    reference that is not there yet: that one is not kept."""
+    _expected.append(code)
+    try:
+        yield
+    finally:
+        _expected.pop()
+
+
+_CREDENTIAL = re.compile(r"([?&](?:[^=&\s]*(?:key|token|secret|passw|pwd|auth|signature|credential)[^=&\s]*|sig)=)"
+                         r"[^&#\s]+", re.IGNORECASE)
+
+
+def _no_credentials(s: Optional[str]) -> Optional[str]:
+    """A text without the credentials of the URLs in it: a record is written to a file."""
+    if s is None:
+        return None
+    return _CREDENTIAL.sub(r"\1<redacted>", re.sub(r"(://)[^/?#\s]*@", r"\1<redacted>@", s))
+
+
+def _keep(code: str, level: str, fn: str, message: str, why: Optional[str], fix: Optional[str],
+          path: Optional[str] = None) -> Dict[str, Optional[str]]:
+    """The record of a finding, kept for :func:`dw_warnings` and added to
+    ``warnings.jsonl`` of the run. Inside :func:`_quiet` it is made, not kept."""
+    from .dw_io import _TOOLKIT_VERSION
+    rec: Dict[str, Optional[str]] = dict.fromkeys(_FIELDS)
+    rec.update(code=code, level=level, function=fn, mode=_str1(_state._get("dw_mode")),
+               user=_current_user(), language="Python", toolkit_version=_TOOLKIT_VERSION,
+               at=_now_iso(),
+               message=_no_credentials(message), why=_no_credentials(why), fix=_no_credentials(fix))
+    if path is not None:
+        rec.update(_warn_file(str(path)))
+    if _muted or code in _expected:
+        return rec
+    _LOG.append(rec)
+
+    run_dir = os.environ.get("CSO_RUN_DIR", "")
+    if run_dir and os.path.isdir(run_dir):
+        try:
+            with open(os.path.join(run_dir, "warnings.jsonl"), "a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(rec, ensure_ascii=False, separators=(",", ":")) + "\n")
+        except OSError:
+            pass
+    return rec
+
+
+def _stop(code: str, kind: Type[Exception], text: str, path: Optional[Any] = None) -> DwError:
+    """An error that carries a code, to be raised by the caller (#602).
+
+    ``text`` is the whole message, with its ``[cso_toolkit.<function>]``; the
+    code goes after that prefix, and the parts of the message go to the
+    record. The error is a :class:`DwError` and also a ``kind``, so code that
+    already catches ``kind`` still does.
+    """
+    m = re.match(r"\[cso_toolkit\.([^\]]+)\] ", text)
+    if code not in _CODES or m is None:
+        raise ValueError(f"[cso_toolkit] Not a stop with a code: {code}, {text[:60]}")
+    what, fix = (re.split(r"\n\s*Fix:", text[m.end():], maxsplit=1) + [""])[:2]
+    parts = re.split(r"\n\s*(?:Why|Reason)[^:\n]*:", what, maxsplit=1)
+    said = [" ".join(x.split()) or None for x in (parts[0], parts[1] if len(parts) > 1 else "", fix)]
+    rec = _keep(code, "stop", re.split(r"[:/]", m.group(1))[0], said[0] or "", said[1], said[2],
+                None if path is None else str(path))
+    return _stop_class(kind)(f"{m.group(0)}{code}: {text[m.end():]}", rec)
+
+
+def _stop_class(kind: Type[Exception]) -> Type[DwError]:
+    """The class that is a :class:`DwError` and a ``kind``, such as
+    ``DwFileNotFoundError``; made once, and kept in this module."""
+    name = f"Dw{kind.__name__}"
+    if name not in globals():
+        globals()[name] = type(name, (DwError, kind), {
+            "__module__": __name__, "__doc__": f"A :class:`DwError` that is also a ``{kind.__name__}``."})
+    made: Type[DwError] = globals()[name]
+    return made
+
+
+def __getattr__(name: str) -> Any:
+    """The classes of :func:`_stop_class` by name: another process that
+    unpickles an error of this one looks its class up here."""
+    if name.startswith("Dw"):
+        from . import _deprecation
+        kind = getattr(builtins, name[2:], None) or getattr(_deprecation, name[2:], None)
+        if isinstance(kind, type) and issubclass(kind, Exception):
+            return _stop_class(kind)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _warn(code: str, fn: str, message: str, why: str, fix: str,
@@ -176,23 +280,7 @@ def _warn(code: str, fn: str, message: str, why: str, fix: str,
     level = reviewer if mode == "reviewer" else producer
     if _muted and level != "stop":
         return {}
-    from .dw_io import _TOOLKIT_VERSION
-    rec: Dict[str, Optional[str]] = dict.fromkeys(_FIELDS)
-    rec.update(code=code, level=level, function=fn, mode=mode,
-               user=_current_user(), language="Python", toolkit_version=_TOOLKIT_VERSION,
-               at=_now_iso(),
-               message=message, why=why, fix=fix)
-    if path is not None:
-        rec.update(_warn_file(str(path)))
-    _LOG.append(rec)
-
-    run_dir = os.environ.get("CSO_RUN_DIR", "")
-    if run_dir and os.path.isdir(run_dir):
-        try:
-            with open(os.path.join(run_dir, "warnings.jsonl"), "a", encoding="utf-8", newline="\n") as f:
-                f.write(json.dumps(rec, ensure_ascii=False, separators=(",", ":")) + "\n")
-        except OSError:
-            pass
+    rec = _keep(code, level, fn, message, why, fix, path)
 
     known = [p for p in (rec["fetched_at"], rec["fetched_by"] and f"by {rec['fetched_by']}",
                          rec["fetched_with"] and f"with {rec['fetched_with']}") if p]

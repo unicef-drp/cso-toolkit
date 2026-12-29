@@ -1,0 +1,71 @@
+{
+  "id": "stop_codes",
+  "title": "An error that a script can act on carries the same code, and stays the error it was",
+  "surface": [
+    "dw_api_fetch",
+    "dw_groupings",
+    "dw_isid",
+    "dw_require_no_api",
+    "dw_save",
+    "dw_stage",
+    "dw_use",
+    "dw_warnings"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "codes": [
+      "ARGUMENT_RENAMED",
+      "FILE_NOT_FOUND",
+      "FORMAT_NOT_SUPPORTED",
+      "KEYS_NOT_UNIQUE",
+      "FILE_EXISTS",
+      "SOURCE_NO_ANSWER",
+      "WRITE_NOT_ALLOWED",
+      "NETWORK_NOT_ALLOWED",
+      "FILE_DIFFERS",
+      "RECORD_NOT_READABLE",
+      "COPY_DAMAGED"
+    ],
+    "functions": [
+      "dw_api_fetch",
+      "dw_use",
+      "dw_use",
+      "dw_isid",
+      "dw_save",
+      "dw_api",
+      "dw_save",
+      "dw_require_no_api",
+      "dw_stage",
+      "dw_stage",
+      "dw_groupings"
+    ],
+    "about_a_file": [
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "all_stops": true,
+    "code_in_the_message": true,
+    "same_errors_as_before": true,
+    "first_deposit": [
+      "COMPARE_REFERENCE_EMPTY"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "In this order: an argument renamed in v0.21.0; a file that is not there; a file of a type no language reads; two rows with one key; a save over a file without overwrite; an address where nothing listens; then, as a reviewer, a save into the deposit, a live call, a staged file that was edited, one whose record is gone, and a region file that is not what its record says. same_errors_as_before: each is still the class (R, Python) or the number (Stata) that it was before it had a code. first_deposit: a comparison with a reference that is not there yet warns, and does not list the missing file as an error (issue 602).",
+  "gaps": {},
+  "divergences": {}
+}

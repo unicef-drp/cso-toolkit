@@ -23,7 +23,7 @@ local lf = subinstr("`base'_api.log", "\", "/", .)
 global dw_mode "reviewer"
 _run "`lf'" dw_require_no_api, context("ed/06_pull_uis")
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_require_no_api] Reviewer mode forbids live API calls (context: ed/06_pull_uis)."
+_log_has "`lf'" "[cso_toolkit.dw_require_no_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls (context: ed/06_pull_uis)."
 assert "`r(found)'" == "1"
 _log_has "`lf'" "Why: reviewer sessions must read frozen producer caches"
 assert "`r(found)'" == "1"
