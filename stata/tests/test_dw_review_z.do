@@ -293,8 +293,14 @@ program define _use
     quietly dw_warnings, clear
     assert "`r(warning_codes)'" == "`codes'"
 end
+* a folder for records that cannot be used is said only with a file to list
+global dw_records_dir "records"
+global projectFolder ""
+_use ""
 erase "$Z"
 erase "$Z.provenance.json"
+_use "REVIEW_NO_FOLDER"
+global dw_records_dir "$D/records"
 _use ""
 _is_there "$D/records/s1/reads.yml" 1
 _is_there "$Z" 0

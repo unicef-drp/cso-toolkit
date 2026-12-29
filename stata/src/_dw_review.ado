@@ -447,6 +447,8 @@ program define   _dw_reads, rclass
         if `"`dir'"' == "" exit
         if !ustrregexm(`"`dir'"', "^([A-Za-z]:|[/~])") {
             if `"$projectFolder"' == "" {
+                * Said only when there is a file to list.
+                if `own' | "`z_status'" == "same" exit
                 _dw_warn REVIEW_NO_FOLDER, fn(dw_use) ///
                     message("The global dw_records_dir is a relative folder and the global projectFolder is not set; no list of the files only read was written.") ///
                     why("the list of the files only read goes to the project's folder for records.") ///

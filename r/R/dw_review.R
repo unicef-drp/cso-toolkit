@@ -755,7 +755,11 @@
 		z <- list(status = if (!has) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "same", filled_by = NA_character_)
 		if (!own && !identical(z$status, "same") && identical(fill, "all")) z <- .dw_z_check("dw_use", at$teams, "not reproduced", NA_character_, fill)
 		if (!exists("dw_records_dir", envir = .GlobalEnv)) return(invisible(NULL))
-		if (is.null(dir)) dir <- .dw_records_dir("dw_use", "list of the files only read")
+		if (is.null(dir)) {
+			# A folder that cannot be used is said only when there is a file to list.
+			look <- function() .dw_records_dir("dw_use", "list of the files only read")
+			dir <- if (own || identical(z$status, "same")) .dw_quiet(look()) else look()
+		}
 		if (is.null(dir)) return(invisible(NULL))
 		file <- file.path(dir, at$folder, "reads.yml")
 		files <- .dw_reads_read(file)

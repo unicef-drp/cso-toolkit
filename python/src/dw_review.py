@@ -904,7 +904,9 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None) -> Optional[Di
         if not own and z["status"] != "same" and fill == "all":
             z = _z_check("dw_use", teams, "not reproduced", None, fill)
         if dir_ is None:
-            dir_ = _dir("dw_use", "list of the files only read")
+            # A folder that cannot be used is said only when there is a file to list.
+            with _quiet() if own or z["status"] == "same" else contextlib.nullcontext():
+                dir_ = _dir("dw_use", "list of the files only read")
         if dir_ is None:
             return None
         file = f"{str(dir_).rstrip('/')}/{at['folder']}/reads.yml"

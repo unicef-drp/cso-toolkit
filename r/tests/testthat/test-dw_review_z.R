@@ -224,6 +224,13 @@ test_that("a file only read is listed, or added with fill_z all, and a read neve
 		dw_warnings(clear = TRUE)$code
 	}
 	list_file <- file.path(p$dir, "records/s1/reads.yml")
+	# a folder for records that cannot be used is said only with a file to list
+	assign("dw_records_dir", "records", envir = globalenv())
+	expect_identical(use(), "REVIEW_NO_FOLDER")
+	expect_length(use(fill_z = "all"), 2L)
+	expect_length(use(), 0L)
+	unlink(c(p$z, side(p$z)))
+	assign("dw_records_dir", file.path(p$dir, "records"), envir = globalenv())
 	expect_length(use(), 0L)
 	expect_identical(yaml::read_yaml(list_file)$files, list("01/wrk/s1/v 1/x.csv" = list(z = "missing", filled_by = NULL)))
 	expect_false(file.exists(p$z))

@@ -233,6 +233,14 @@ def test_a_file_only_read_is_listed_or_added_with_fill_z_all_and_a_read_never_st
             assert len(m.dw_use(str(p.mine), verify_z=False, **kwargs)) == 2
         return list(m.dw_warnings(clear=True)["code"])
 
+    # a folder for records that cannot be used is said only with a file to list
+    _state.configure(dw_records_dir="records", rootFolder=None)
+    assert use() == ["REVIEW_NO_FOLDER"]
+    assert use(fill_z="all") == ["REVIEW_Z_FILLED", "REVIEW_NO_FOLDER"]
+    assert use() == []
+    p.z.unlink()
+    side(p.z).unlink()
+    _state.configure(dw_records_dir=str(p.dir / "records"))
     assert use() == []
     assert yaml.safe_load(listed.read_text(encoding="utf-8"))["files"] == {
         "01/wrk/s1/v 1/x.csv": {"z": "missing", "filled_by": None}}
