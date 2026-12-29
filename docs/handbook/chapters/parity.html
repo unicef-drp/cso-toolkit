@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -452,9 +452,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </ul></li>
   <li><a href="#the-certificate" id="toc-the-certificate" class="nav-link" data-scroll-target="#the-certificate"><span class="header-section-number">17.6</span> The certificate</a></li>
   <li><a href="#running-it" id="toc-running-it" class="nav-link" data-scroll-target="#running-it"><span class="header-section-number">17.7</span> Running it</a></li>
-  <li><a href="#adding-a-case" id="toc-adding-a-case" class="nav-link" data-scroll-target="#adding-a-case"><span class="header-section-number">17.8</span> Adding a case</a></li>
-  <li><a href="#in-the-release-checklist" id="toc-in-the-release-checklist" class="nav-link" data-scroll-target="#in-the-release-checklist"><span class="header-section-number">17.9</span> In the release checklist</a></li>
-  <li><a href="#what-it-has-found" id="toc-what-it-has-found" class="nav-link" data-scroll-target="#what-it-has-found"><span class="header-section-number">17.10</span> What it has found</a></li>
+  <li><a href="#the-defaults" id="toc-the-defaults" class="nav-link" data-scroll-target="#the-defaults"><span class="header-section-number">17.8</span> The defaults</a></li>
+  <li><a href="#adding-a-case" id="toc-adding-a-case" class="nav-link" data-scroll-target="#adding-a-case"><span class="header-section-number">17.9</span> Adding a case</a></li>
+  <li><a href="#in-the-release-checklist" id="toc-in-the-release-checklist" class="nav-link" data-scroll-target="#in-the-release-checklist"><span class="header-section-number">17.10</span> In the release checklist</a></li>
+  <li><a href="#what-it-has-found" id="toc-what-it-has-found" class="nav-link" data-scroll-target="#what-it-has-found"><span class="header-section-number">17.11</span> What it has found</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/parity.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -854,6 +855,22 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td><code>config_user_block</code></td>
 <td>json</td>
 <td>dw_mode from user_config.yml: the user’s block, dw_mode_by_project, the top-level fallback, no default</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="odd">
+<td><code>defaults_analysis</code></td>
+<td>json</td>
+<td>The functions that join, compare, aggregate and share out weights give the same by default</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="even">
+<td><code>defaults_files</code></td>
+<td>json</td>
+<td>The functions for files, paths, inputs, downloads and publishing do the same by default</td>
 <td>checked</td>
 <td>checked</td>
 <td>checked</td>
@@ -1460,7 +1477,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>97 cases: 278 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>99 cases: 284 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>compare_float_text</code>, Stata: The case builds data frames of two column types in memory; Stata’s dw_compare reads the reference from a file and sets the types itself. (#399)</li>
@@ -1499,27 +1516,27 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <tbody>
 <tr class="odd">
 <td><code>dw_save</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
+<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
+<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
+<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
-<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
-<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
-<td><code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>save_line_endings</code>, <code>stop_codes</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_compare</code></td>
-<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_default_tolerance</code>, <code>compare_diagnose</code>, <code>compare_float_text</code>, <code>compare_fold_spaces</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_ref_unreadable</code>, <code>compare_report</code>, <code>compare_same_file</code>, <code>io_warning_codes</code>, <code>report_header</code></td>
-<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_default_tolerance</code>, <code>compare_diagnose</code>, <code>compare_float_text</code>, <code>compare_fold_spaces</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_ref_unreadable</code>, <code>compare_report</code>, <code>compare_same_file</code>, <code>io_warning_codes</code>, <code>report_header</code></td>
-<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_default_tolerance</code>, <code>compare_diagnose</code>, <code>compare_fold_spaces</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_ref_unreadable</code>, <code>compare_report</code>, <code>compare_same_file</code>, <code>io_warning_codes</code>, <code>report_header</code>; gap: <code>compare_float_text</code></td>
+<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_default_tolerance</code>, <code>compare_diagnose</code>, <code>compare_float_text</code>, <code>compare_fold_spaces</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_ref_unreadable</code>, <code>compare_report</code>, <code>compare_same_file</code>, <code>defaults_analysis</code>, <code>io_warning_codes</code>, <code>report_header</code></td>
+<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_default_tolerance</code>, <code>compare_diagnose</code>, <code>compare_float_text</code>, <code>compare_fold_spaces</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_ref_unreadable</code>, <code>compare_report</code>, <code>compare_same_file</code>, <code>defaults_analysis</code>, <code>io_warning_codes</code>, <code>report_header</code></td>
+<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_default_tolerance</code>, <code>compare_diagnose</code>, <code>compare_fold_spaces</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_ref_unreadable</code>, <code>compare_report</code>, <code>compare_same_file</code>, <code>defaults_analysis</code>, <code>io_warning_codes</code>, <code>report_header</code>; gap: <code>compare_float_text</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_profile_diff</code></td>
-<td><code>compare_diagnose</code></td>
-<td><code>compare_diagnose</code></td>
-<td><code>compare_diagnose</code></td>
+<td><code>compare_diagnose</code>, <code>defaults_analysis</code></td>
+<td><code>compare_diagnose</code>, <code>defaults_analysis</code></td>
+<td><code>compare_diagnose</code>, <code>defaults_analysis</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_log_output</code></td>
@@ -1565,9 +1582,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_merge</code></td>
-<td><code>io_warning_codes</code>, <code>merge_cardinality</code>, <code>merge_shared_column</code></td>
-<td><code>io_warning_codes</code>, <code>merge_cardinality</code>, <code>merge_shared_column</code></td>
-<td><code>io_warning_codes</code>, <code>merge_cardinality</code>, <code>merge_shared_column</code></td>
+<td><code>defaults_analysis</code>, <code>io_warning_codes</code>, <code>merge_cardinality</code>, <code>merge_shared_column</code></td>
+<td><code>defaults_analysis</code>, <code>io_warning_codes</code>, <code>merge_cardinality</code>, <code>merge_shared_column</code></td>
+<td><code>defaults_analysis</code>, <code>io_warning_codes</code>, <code>merge_cardinality</code>, <code>merge_shared_column</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_isid</code></td>
@@ -1577,9 +1594,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_verify_z</code></td>
-<td><code>verify_z_mirror</code></td>
-<td><code>verify_z_mirror</code></td>
-<td><code>verify_z_mirror</code></td>
+<td><code>defaults_files</code>, <code>verify_z_mirror</code></td>
+<td><code>defaults_files</code>, <code>verify_z_mirror</code></td>
+<td><code>defaults_files</code>, <code>verify_z_mirror</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_stage</code></td>
@@ -1589,15 +1606,15 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_fetch_inputs</code></td>
-<td><code>deposit_fetch_inputs</code></td>
-<td><code>deposit_fetch_inputs</code></td>
-<td><code>deposit_fetch_inputs</code></td>
+<td><code>defaults_files</code>, <code>deposit_fetch_inputs</code></td>
+<td><code>defaults_files</code>, <code>deposit_fetch_inputs</code></td>
+<td><code>defaults_files</code>, <code>deposit_fetch_inputs</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_check_deposit</code></td>
-<td><code>deposit_fetch_inputs</code></td>
-<td><code>deposit_fetch_inputs</code></td>
-<td><code>deposit_fetch_inputs</code></td>
+<td><code>defaults_files</code>, <code>deposit_fetch_inputs</code></td>
+<td><code>defaults_files</code>, <code>deposit_fetch_inputs</code></td>
+<td><code>defaults_files</code>, <code>deposit_fetch_inputs</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_download_raw</code></td>
@@ -1607,9 +1624,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_download_files</code></td>
-<td><code>download_raw</code></td>
-<td><code>download_raw</code></td>
-<td><code>download_raw</code></td>
+<td><code>defaults_files</code>, <code>download_raw</code></td>
+<td><code>defaults_files</code>, <code>download_raw</code></td>
+<td><code>defaults_files</code>, <code>download_raw</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_provenance_read</code></td>
@@ -1643,15 +1660,15 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_root</code></td>
-<td><code>root_resolve_paths</code></td>
-<td><code>root_resolve_paths</code></td>
-<td><code>root_resolve_paths</code></td>
+<td><code>defaults_files</code>, <code>root_resolve_paths</code></td>
+<td><code>defaults_files</code>, <code>root_resolve_paths</code></td>
+<td><code>defaults_files</code>, <code>root_resolve_paths</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_resolve_path</code></td>
-<td><code>root_resolve_paths</code></td>
-<td><code>root_resolve_paths</code></td>
-<td><code>root_resolve_paths</code></td>
+<td><code>defaults_files</code>, <code>root_resolve_paths</code></td>
+<td><code>defaults_files</code>, <code>root_resolve_paths</code></td>
+<td><code>defaults_files</code>, <code>root_resolve_paths</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_is_canonical</code></td>
@@ -1709,33 +1726,33 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_require_no_api</code></td>
-<td><code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
-<td><code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
-<td><code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
+<td><code>defaults_files</code>, <code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
+<td><code>defaults_files</code>, <code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
+<td><code>defaults_files</code>, <code>reviewer_guard_refuses</code>, <code>stop_codes</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_publish</code></td>
-<td><code>publish_dry_run</code></td>
-<td><code>publish_dry_run</code></td>
-<td><code>publish_dry_run</code></td>
+<td><code>defaults_files</code>, <code>publish_dry_run</code></td>
+<td><code>defaults_files</code>, <code>publish_dry_run</code></td>
+<td><code>defaults_files</code>, <code>publish_dry_run</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_aggregate_data</code></td>
-<td><code>aggregate_v1</code></td>
-<td><code>aggregate_v1</code></td>
-<td><code>aggregate_v1</code></td>
+<td><code>aggregate_v1</code>, <code>defaults_analysis</code></td>
+<td><code>aggregate_v1</code>, <code>defaults_analysis</code></td>
+<td><code>aggregate_v1</code>, <code>defaults_analysis</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_aggregate_data_v2</code></td>
-<td><code>aggregate_total</code>, <code>aggregate_weighted_mean</code>, <code>analysis_warning_codes</code></td>
-<td><code>aggregate_total</code>, <code>aggregate_weighted_mean</code>, <code>analysis_warning_codes</code></td>
-<td><code>aggregate_total</code>, <code>aggregate_weighted_mean</code>, <code>analysis_warning_codes</code></td>
+<td><code>aggregate_total</code>, <code>aggregate_weighted_mean</code>, <code>analysis_warning_codes</code>, <code>defaults_analysis</code></td>
+<td><code>aggregate_total</code>, <code>aggregate_weighted_mean</code>, <code>analysis_warning_codes</code>, <code>defaults_analysis</code></td>
+<td><code>aggregate_total</code>, <code>aggregate_weighted_mean</code>, <code>analysis_warning_codes</code>, <code>defaults_analysis</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_apply_time_window</code></td>
-<td><code>analysis_warning_codes</code>, <code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
-<td><code>analysis_warning_codes</code>, <code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
-<td><code>analysis_warning_codes</code>, <code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
+<td><code>analysis_warning_codes</code>, <code>defaults_analysis</code>, <code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
+<td><code>analysis_warning_codes</code>, <code>defaults_analysis</code>, <code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
+<td><code>analysis_warning_codes</code>, <code>defaults_analysis</code>, <code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_generate_agg_footnote</code></td>
@@ -1745,15 +1762,15 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_nestweight</code></td>
-<td><code>analysis_warning_codes</code>, <code>nestweight_redistribute</code></td>
-<td><code>analysis_warning_codes</code>, <code>nestweight_redistribute</code></td>
-<td><code>analysis_warning_codes</code>, <code>nestweight_redistribute</code></td>
+<td><code>analysis_warning_codes</code>, <code>defaults_analysis</code>, <code>nestweight_redistribute</code></td>
+<td><code>analysis_warning_codes</code>, <code>defaults_analysis</code>, <code>nestweight_redistribute</code></td>
+<td><code>analysis_warning_codes</code>, <code>defaults_analysis</code>, <code>nestweight_redistribute</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_pop</code></td>
-<td><code>pop_from_cache</code></td>
-<td><code>pop_from_cache</code></td>
-<td><code>pop_from_cache</code></td>
+<td><code>defaults_files</code>, <code>pop_from_cache</code></td>
+<td><code>defaults_files</code>, <code>pop_from_cache</code></td>
+<td><code>defaults_files</code>, <code>pop_from_cache</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_groupings</code></td>
@@ -1829,9 +1846,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>create_official_stats_project</code></td>
-<td><code>project_scaffold</code>, <code>project_scaffold_guards</code></td>
-<td><code>project_scaffold</code>, <code>project_scaffold_guards</code></td>
-<td><code>project_scaffold</code>, <code>project_scaffold_guards</code></td>
+<td><code>defaults_files</code>, <code>project_scaffold</code>, <code>project_scaffold_guards</code></td>
+<td><code>defaults_files</code>, <code>project_scaffold</code>, <code>project_scaffold_guards</code></td>
+<td><code>defaults_files</code>, <code>project_scaffold</code>, <code>project_scaffold_guards</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_generate_markdown_report</code></td>
@@ -1885,17 +1902,28 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/certify <span class="at">--record</span>                     <span class="co"># all three languages; write and commit the certificate</span></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/certify <span class="at">--verify</span>                     <span class="co"># is there a passing certificate for this tree?</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/certify <span class="at">--lint</span>                       <span class="co"># are the case files well formed? (runs no language)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Every run first checks what <code>--lint</code> checks, and stops if anything is wrong: - each case file is a JSON object with the fields its kind needs (<code>id</code>, <code>title</code>, <code>kind</code>, <code>fixtures</code> and <code>languages</code>; <code>columns</code> and <code>keys</code> for a values case; a non-empty <code>expect</code> for a json case), each <code>gaps</code> and <code>divergences</code> entry has a string <code>issue</code> and <code>reason</code>, any <code>tolerance</code> is a non-negative number, <code>reference</code> is <code>"fixture"</code> or <code>"expected"</code> if present, <code>"reference": "fixture"</code> comes with a fixture and <code>"reference": "expected"</code> with its table in <code>conformance/fixtures/expected/</code>; - each id matches its file name, and no id is retired; - every case a committed certificate records still has a case file, or is retired; - each Stata suite ends with <code>global cert_suite_done 1</code>.</p>
+<p>Every run first checks what <code>--lint</code> checks, and stops if anything is wrong: - each case file is a JSON object with the fields its kind needs (<code>id</code>, <code>title</code>, <code>kind</code>, <code>fixtures</code> and <code>languages</code>; <code>columns</code> and <code>keys</code> for a values case; a non-empty <code>expect</code> for a json case), each <code>gaps</code> and <code>divergences</code> entry has a string <code>issue</code> and <code>reason</code>, any <code>tolerance</code> is a non-negative number, <code>reference</code> is <code>"fixture"</code> or <code>"expected"</code> if present, <code>"reference": "fixture"</code> comes with a fixture and <code>"reference": "expected"</code> with its table in <code>conformance/fixtures/expected/</code>; - each id matches its file name, and no id is retired; - every case a committed certificate records still has a case file, or is retired; - each Stata suite ends with <code>global cert_suite_done 1</code>; - every function that R, Python and Stata share has a case that calls it by default (see <a href="#the-defaults">The defaults</a>).</p>
 <p>The <code>Conformance</code> workflow runs <code>--lint</code> on pull requests into <code>develop</code> and <code>main</code>, in its <code>compare</code> job (which runs once the R and Python jobs pass). <code>--record</code>, <code>--verify</code> and <code>--lint</code> are separate modes; give one.</p>
 <p>Environment variables: - <code>CSO_PYTHON</code>: a Python with the toolkit’s dependencies, for the Python driver; - <code>CSO_RSCRIPT</code>: Rscript, if it is not on the PATH; - <code>STATA_EXE</code>: the Stata executable, if it is not in a usual folder.</p>
 <p>On Windows, a typical call from Git Bash is:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="va">CSO_PYTHON</span><span class="op">=</span>/path/to/venv/Scripts/python.exe <span class="dt">\</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="va">STATA_EXE</span><span class="op">=</span>C:/Users/Public/Software/Stata17/StataMP-64.exe <span class="dt">\</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/certify <span class="at">--record</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The harness has its own tests in <code>conformance/tests/test_certify.py</code>. They write the outputs a driver would have written and check how <code>certify.py</code> judges them, without running R or Stata: <code>python -m pytest conformance/tests</code>.</p>
+<p>The harness has its own tests in <code>conformance/tests/</code>. Those of <code>test_certify.py</code> write the outputs a driver would have written and check how <code>certify.py</code> judges them, without running R or Stata: <code>python -m pytest conformance/tests</code>.</p>
 </section>
-<section id="adding-a-case" class="level2" data-number="17.8">
-<h2 data-number="17.8" class="anchored" data-anchor-id="adding-a-case"><span class="header-section-number">17.8</span> Adding a case</h2>
+<section id="the-defaults" class="level2" data-number="17.8">
+<h2 data-number="17.8" class="anchored" data-anchor-id="the-defaults"><span class="header-section-number">17.8</span> The defaults</h2>
+<p>Most calls give no options, so the defaults decide most results. <code>conformance/defaults.json</code> lists each function the three languages share, with the case that calls it by default. <code>conformance/defaults_check.py</code>, which <code>--lint</code> runs, reads the three drivers and fails when:</p>
+<ul>
+<li>a function that the three languages share is not in the list, or its case leaves a language out;</li>
+<li>one of the drivers has no call by default in that case. A call may pass an argument that says where or on what the function works, such as a folder or a key; the entry then names it in <code>passes</code>, and <code>arguments</code> says why. An argument that says how the function works may never be passed;</li>
+<li>a default value differs between the signatures of R and Python and is not in <code>different</code> with the reason.</li>
+</ul>
+<p>The check reads the calls; the case compares the results. A call it cannot read, such as one whose arguments are in a list, is named in <code>by_hand</code> with what was checked by eye. The default values of Stata’s options are set in the code of each command and not in its syntax, so only the cases compare those. <code>python conformance/defaults_check.py --calls</code> shows, for each function, the cases that call it and the options they pass.</p>
+<p>When you add a function to the third language, add its entry to the list. If its results by default differ from the other languages, correct the function; do not pass an option in the case to hide it.</p>
+</section>
+<section id="adding-a-case" class="level2" data-number="17.9">
+<h2 data-number="17.9" class="anchored" data-anchor-id="adding-a-case"><span class="header-section-number">17.9</span> Adding a case</h2>
 <ol type="1">
 <li><p>Write <code>conformance/cases/&lt;id&gt;.json</code>, copying a case of the same kind; the <code>id</code> is the file name. List every language either in <code>languages</code> or in <code>gaps</code>, with the issue (or “coverage matrix”) and a one-line reason. Name the functions under test in <code>surface</code>, by their exported names only, and run <code>sh tools/docs-tables</code> so the coverage table picks the case up.</p>
 <p><strong>An id is permanent.</strong> Certificates and the gap register name cases by id, so an id keeps one meaning for ever. When a case is removed, or changes so much that its old results no longer describe it, add its id to <code>conformance/retired_ids.txt</code> with the date and the reason, and give any replacement a new id. <code>--lint</code> fails when a case uses a retired id, and when a case some committed certificate records has disappeared without its id being retired.</p></li>
@@ -1913,13 +1941,13 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <p>For a json case, prefer facts that would differ if the behaviour broke: whether a file exists, whether its hash changed, which error text appeared. “No error” alone is a weak check. For example, <code>stage_lifecycle</code> records whether a second call re-copied the file, and the test suite separately checks that a re-copy would change the file’s modification time.</p>
 <p>A fixture whose exact bytes matter needs its own line in <code>.gitattributes</code>. The repository checks every text file out with LF line endings, so a CRLF fixture would reach the drivers as LF and the case would test the wrong bytes. <code>file_sha256</code>, which hashes a CRLF file, has <code>conformance/fixtures/sha256/** -text -eol</code>.</p>
 </section>
-<section id="in-the-release-checklist" class="level2" data-number="17.9">
-<h2 data-number="17.9" class="anchored" data-anchor-id="in-the-release-checklist"><span class="header-section-number">17.9</span> In the release checklist</h2>
+<section id="in-the-release-checklist" class="level2" data-number="17.10">
+<h2 data-number="17.10" class="anchored" data-anchor-id="in-the-release-checklist"><span class="header-section-number">17.10</span> In the release checklist</h2>
 <p>A release is tagged only when <code>sh tools/certify --verify</code> passes on the commit being tagged, and the release notes link the certificate (chapter “Versioning and releases”). The release-prep pull request records a fresh certificate after the version stamps change, since <code>r/R</code> and <code>python/src</code> carry the version.</p>
 <p>No function may be left without a case at a release: each public function has, in each language that has it, a case that checks it or a gap a case registers. <code>sh tools/docs-tables</code> fails while a function has neither, with or without <code>--check</code>, so <code>sh tools/check</code> holds this on every commit and the function table never shows a cell reading <strong>none</strong>.</p>
 </section>
-<section id="what-it-has-found" class="level2" data-number="17.10">
-<h2 data-number="17.10" class="anchored" data-anchor-id="what-it-has-found"><span class="header-section-number">17.10</span> What it has found</h2>
+<section id="what-it-has-found" class="level2" data-number="17.11">
+<h2 data-number="17.11" class="anchored" data-anchor-id="what-it-has-found"><span class="header-section-number">17.11</span> What it has found</h2>
 <p>The first full run, in November 2026, found three defects that had been in the toolkit since May 2026, and fixed them: - <strong>Stata’s <code>dw_compare</code> failed on every call:</strong> a <code>} else {</code> on one line. - <strong>Stata’s <code>dw_save</code> failed on every call that wrote a sidecar, the default:</strong> its JSON escaping expanded to invalid syntax, and the sidecar’s <code>file write</code> lines used a <code>_q</code> directive that does not exist. - <strong>R’s <code>dw_api_fetch</code> lacked the envelope in reviewer mode:</strong> it called a profile-only function with arguments the profile’s version does not take, so the error said “could not find function” or “unused arguments”.</p>
 <p>It also registered two divergences, both fixed since: - Stata’s sidecar had no <code>sha256</code> (#191). Fixed with #168 through Stata’s Python integration, and with #334 without Python (the operating system’s hasher, through <code>shell</code>). - R read a doubled quote in CSV as two quotes (#192). <code>data.table::fread()</code> keeps them, a long-standing upstream limitation, so <code>dw_use()</code> now unescapes them.</p>
 <p>For v0.12.0, the new cases <code>aggregate_total</code> and <code>stage_lifecycle</code> came with the Python ports of <code>method = "total"</code> and <code>dw_stage</code>. The <code>stage_lifecycle</code> case also caught a mistake in its own first draft: it checked the staged file’s hash after the test had already changed the source.</p>
