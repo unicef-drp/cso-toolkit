@@ -620,7 +620,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><code>dw_mode</code> reflects whatever the profile placed in the session state. If no profile set a mode, the key is still emitted as <code>null</code>, in R and Python alike. The key is therefore always present — a sidecar with a <code>null</code> <code>dw_mode</code> was written by a session that never declared producer or reviewer mode. (The remote-URL freeze sidecar below substitutes the literal <code>"unknown"</code> in this case; the write sidecar does not.)</p>
+<p><code>dw_mode</code> reflects whatever the profile placed in the session state. If no profile set a mode, the key is still emitted as <code>null</code>, in R and Python alike. The key is therefore always present — a sidecar with a <code>null</code> <code>dw_mode</code> was written by a session that never declared a mode. It is never <code>publisher</code>: such a session saves no data. (The remote-URL freeze sidecar below substitutes the literal <code>"unknown"</code> in this case; the write sidecar does not.)</p>
 </div>
 </div>
 <section id="the-schema-object" class="level3" data-number="B.2.1">
