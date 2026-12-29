@@ -54,6 +54,7 @@ import json
 import logging
 import math
 import os
+import platform
 import re
 import shutil
 import warnings
@@ -133,6 +134,11 @@ def dw_toolkit_version() -> str:
     '0.20.2'
     """
     return _TOOLKIT_VERSION
+
+
+def _written_with() -> dict:
+    """What wrote a file: the ``written_with`` field of every sidecar (#600)."""
+    return {"language": "Python", "version": platform.python_version(), "toolkit": _TOOLKIT_VERSION}
 
 
 def dw_verbosity(verbose: Optional[bool] = None, debug: Optional[bool] = None) -> dict:
@@ -899,6 +905,7 @@ def _write_provenance(
         "written_at": _utc_now_iso(),
         "user": _current_user(),
         "dw_mode": _state._get("dw_mode"),
+        "written_with": _written_with(),
         "vintage": vintage,
         "sha256": sha,
         "isid": list(isid) if isid else None,
@@ -1487,6 +1494,7 @@ def _write_remote_provenance(url: str, frozen_path: str, extra: Optional[dict] =
         "fetched_at": _utc_now_iso(),
         "fetched_by": _current_user(),
         "dw_mode": _state._get("dw_mode") or "unknown",
+        "written_with": _written_with(),
     }
     sidecar = f"{frozen_path}.provenance.json"
     try:

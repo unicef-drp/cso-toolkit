@@ -167,11 +167,7 @@ program define _dw_run_main, rclass
     * action(export): run the steps
     *------------------------------------------------------------------
     * Who runs it, and on what.
-    local user `"$USERNAME"'
-    foreach e in USERNAME LOGNAME USER LNAME {
-        if `"`user'"' == "" local user : env `e'
-    }
-    if `"`user'"' == "" local user "`c(username)'"
+    _dw_current_user user, session
     local br `"$repoBranch"'
     local cm `"$repoCommit"'
     if `"`br'"' == "" local br `"`gitbranch'"'

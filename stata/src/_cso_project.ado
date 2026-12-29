@@ -38,11 +38,7 @@ program define _cso_project, rclass
 
     * The session, read here and handed to Mata in locals.
     local __envroot : env CSO_TOOLKIT_ROOT
-    local __user : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`__user'"' == "" local __user : env `v'
-    }
-    if `"`__user'"' == "" local __user `"`c(username)'"'
+    _dw_current_user __user
     if `"`__user'"' == "" local __user "unknown"
     local __today = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD")
     local __verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")

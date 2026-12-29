@@ -113,11 +113,7 @@ program define   dw_download_files, rclass
     * profile says where they are.
     local mode "$dw_mode"
     if "`mode'" == "" local mode "local"
-    local me `"$USERNAME"'
-    foreach v in USERNAME LOGNAME USER LNAME {
-        if `"`me'"' == "" local me : env `v'
-    }
-    if `"`me'"' == "" local me `"`c(username)'"'
+    _dw_current_user me, session
     quietly _dw_utc
     local started = subinstr("`r(now)'", "+0000", "Z", 1)
     if "`started'" == "" local started = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%tcCCYY-NN-DD!THH:MM:SS")

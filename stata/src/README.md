@@ -33,6 +33,13 @@ sector that runs partly in Stata and partly in R uses the same producer
   project between single- and multi-producer: writes `cso_project.yml` and
   baselines the existing provenance sidecars, as R and Python do.
   Companion help: [`dw_set_collaboration.sthlp`](dw_set_collaboration.sthlp).
+- [`dw_current_user.ado`](dw_current_user.ado) — the name recorded in the
+  files the toolkit writes: `$CSO_USER_ID`, then the environment variable of
+  that name, then the login. Companion help:
+  [`dw_current_user.sthlp`](dw_current_user.sthlp). Internal, **vendor them
+  too**: [`_dw_current_user.ado`](_dw_current_user.ado) (the same, into a
+  local; the commands that record a name call it) and
+  [`_dw_written_with.ado`](_dw_written_with.ado) (a record's `written_with`).
 - Internal helpers for `dw_save` and `dw_collaboration` (#334), without
   help files; **vendor them with the other `.ado` files**:
   [`_dw_shell.ado`](_dw_shell.ado) (one command through `shell`),
@@ -317,7 +324,9 @@ memory, and every command leaves the data as they were on error:
   Hard-stops when `dw_mode` is missing or not in `{producer, reviewer}`.
   Reads the user's block (named after the user), then top-level keys
   as a fallback; `dw_mode` comes from `dw_mode_by_project[<project>]`,
-  else `dw_mode`; another tool's block (e.g. `datalib:`) is ignored. Companion help:
+  else `dw_mode`; another tool's block (e.g. `datalib:`) is ignored.
+  `dw_user_id` in the user's block sets `$CSO_USER_ID`, unless it or the
+  environment variable is already set. Companion help:
   [`dw_load_config.sthlp`](dw_load_config.sthlp).
 
 ### Onboarding helpers (since v0.6.0)

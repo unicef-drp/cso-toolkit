@@ -97,11 +97,7 @@ program define   dw_load_config, rclass
     }
 
     if `"`user'"' == "" {
-        local user : env USERNAME
-        foreach v in LOGNAME USER LNAME {
-            if `"`user'"' == "" local user : env `v'
-        }
-        if `"`user'"' == "" local user `"`c(username)'"'
+        _dw_current_user user, login
     }
 
     if `"`project'"' == "" {
@@ -136,6 +132,7 @@ program define   dw_load_config, rclass
     local u_bp ""
     local t_bp ""
     local bp_scalar ""
+    local u_user_id ""
 
     tempname fh
     file open `fh' using `"`filepath'"', read text
@@ -214,6 +211,7 @@ program define   dw_load_config, rclass
                     local u_`key' `"`value'"'
                     local u_set_`key' 1
                 }
+                else if "`key'" == "dw_user_id" local u_user_id = strtrim(`"`value'"')
             }
             else if `ind' > `uind' & "`sub'" == "bp" {
                 if `"`key'"' == `"`project'"' & `"`project'"' != "" local u_bp `"`value'"'
@@ -278,6 +276,14 @@ program define   dw_load_config, rclass
             global `k' `"`t_`k''"'
             return local `k' `"`t_`k''"'
         }
+    }
+
+    * The name recorded in the files the toolkit writes (#261): dw_user_id of
+    * the user's block, unless CSO_USER_ID is already set.
+    if `"`u_user_id'"' != "" {
+        local idenv : env CSO_USER_ID
+        if strtrim(`"$CSO_USER_ID"') == "" & strtrim(`"`idenv'"') == "" global CSO_USER_ID `"`u_user_id'"'
+        return local dw_user_id `"`u_user_id'"'
     }
 
     return local filepath `"`filepath'"'

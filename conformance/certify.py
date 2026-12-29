@@ -206,6 +206,7 @@ def run_drivers(repo: Path, cases: list, out: Path, langs: list) -> dict:
     fix = repo / "conformance" / "fixtures"
     drv = repo / "conformance" / "drivers"
     env = dict(os.environ, CERT_REPO=str(repo), PYTHONUTF8="1")
+    env.pop("CSO_USER_ID", None)      # the drivers' files record their own user (#261)
     status = {}
     for lang in langs:
         d = out / lang

@@ -29,6 +29,7 @@ counterpart.
 | `dw_provenance_diff`  | Compares the sidecars of two runs and returns a `status`; writes nothing                    | Same                                                                                              |
 | `dw_collaboration`    | Returns `"single-producer"` or `"multi-producer"` from `cso_project.yml` (no file: single-producer); cached for the session | Same                                                 |
 | `dw_set_collaboration`| Writes `cso_project.yml` and, with `baseline=True`, adds a `baseline` object to existing sidecars | Raises `PermissionError`: the call writes                                                   |
+| `dw_current_user`     | Returns the name recorded in the files the toolkit writes: `CSO_USER_ID`, else the login    | Same                                                                                              |
 | `dw_toolkit_version`  | Returns the toolkit version, `"0.20.2"` in this release                                    | Same                                                                                              |
 
 The package exports more than this file covers (`__all__` in
@@ -112,8 +113,9 @@ Every `dw_save` emits `<path>.provenance.json`, unless
   "path": "...",
   "format": "csv",
   "written_at": "2026-05-25T14:23:11+0000",
-  "user": "jpazvd",
+  "user": "jdoe",
   "dw_mode": "producer",
+  "written_with": {"language": "Python", "version": "3.14.0", "toolkit": "0.21.0"},
   "vintage": "2026-05",
   "sha256": "...",
   "isid": ["DATAFLOW", "REF_AREA", ...],

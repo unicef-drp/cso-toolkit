@@ -22,7 +22,8 @@
 *   4. In reviewer mode a missing copy stops (459): nothing is fetched.
 *   5. Otherwise the URL is downloaded once (Stata's copy) and a
 *      <copy>.provenance.json sidecar records url, sha256, bytes,
-*      fetched_at, fetched_by and dw_mode, as R and Python write it.
+*      fetched_at, fetched_by, dw_mode and written_with, as R and Python
+*      write it.
 *      Commit the frozen file and its sidecar so later runs are
 *      deterministic.
 *
@@ -96,14 +97,11 @@ program define   _dw_url_freeze, rclass
     local bytes = r(filelen)
     quietly _dw_utc
     local now "`r(now)'"
-    local me : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`me'"' == "" local me : env `v'
-    }
-    if `"`me'"' == "" local me `"`c(username)'"'
+    _dw_current_user me
     local mode "$dw_mode"
     if "`mode'" == "" local mode "unknown"
-    mata: _dwuf_sidecar(st_local("frozen") + ".provenance.json", st_local("url"), st_local("sha"), st_local("bytes"), st_local("now"), st_local("me"), st_local("mode"))
+    _dw_written_with ww
+    mata: _dwuf_sidecar(st_local("frozen") + ".provenance.json", st_local("url"), st_local("sha"), st_local("bytes"), st_local("now"), st_local("me"), st_local("mode"), st_local("ww"))
     if `verbose' {
         noi di as txt `"{phang}[dw_use:remote] Frozen to: `frozen'{p_end}"'
         noi di as txt `"{phang}[dw_use:remote] COMMIT the frozen file + `=substr(`"`frozen'"', strrpos(`"`frozen'"', "/") + 1, .)'.provenance.json so subsequent runs are deterministic.{p_end}"'
@@ -122,7 +120,7 @@ string scalar _dwuf_j(string scalar s)
 }
 void _dwuf_sidecar(string scalar f, string scalar url, string scalar sha,
                    string scalar bytes, string scalar now, string scalar me,
-                   string scalar mode)
+                   string scalar mode, string scalar ww)
 {
     real scalar fh
     string scalar nl, t
@@ -133,7 +131,8 @@ void _dwuf_sidecar(string scalar f, string scalar url, string scalar sha,
         `"  "bytes": "' + bytes + "," + nl +
         `"  "fetched_at": "' + _dwuf_j(now) + "," + nl +
         `"  "fetched_by": "' + _dwuf_j(me) + "," + nl +
-        `"  "dw_mode": "' + _dwuf_j(mode) + nl + "}"
+        `"  "dw_mode": "' + _dwuf_j(mode) + "," + nl +
+        `"  "written_with": "' + ww + nl + "}"
     if (fileexists(f)) unlink(f)
     fh = fopen(f, "w")
     fwrite(fh, t)

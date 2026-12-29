@@ -28,6 +28,7 @@
         "dw_provenance_diff",
         "dw_collaboration",
         "dw_set_collaboration",
+        "dw_current_user",
         "dw_save_guards",
         "dw_root",
         "dw_resolve_path",
@@ -177,6 +178,10 @@
     "dw_set_collaboration": {
       "stata": "Yes: `dw_set_collaboration multi-producer, root() members()`; results in `r()`",
       "chapter": "21-roles-and-modes"
+    },
+    "dw_current_user": {
+      "stata": "Yes: `dw_current_user`; the name is in `r(user)`",
+      "chapter": "profiles-and-modes"
     },
     "dw_root": {},
     "dw_resolve_path": {},

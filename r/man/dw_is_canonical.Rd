@@ -39,6 +39,7 @@ dw_is_canonical(dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed",
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
 \code{\link{dw_download_files}()},
 \code{\link{dw_download_raw}()},

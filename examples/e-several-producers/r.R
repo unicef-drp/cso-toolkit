@@ -19,7 +19,11 @@ rootFolder <- tempfile("use_case_e_")
 dir.create(file.path(rootFolder, "output"), recursive = TRUE)
 before <- dw_collaboration(root = rootFolder)
 
-# 2. Two producers from now on
+# 2. Two producers from now on. Each is recorded under a name: the login, or
+#    the one in CSO_USER_ID, which the profile sets from dw_user_id
+old_id <- Sys.getenv("CSO_USER_ID", unset = NA)
+Sys.setenv(CSO_USER_ID = "alice")
+producer <- dw_current_user()
 dw_set_collaboration("multi-producer", root = rootFolder, members = c("alice", "bob"))
 after <- dw_collaboration(root = rootFolder, reload = TRUE)
 
@@ -42,11 +46,13 @@ sidecar <- dw_provenance_read(out)
 
 result <- data.frame(
   step = c("model_before", "model_after", "out_of_band_write_refused",
-           "takeover_recorded", "takeover_overrode", "sidecar_collaboration"),
+           "takeover_recorded", "takeover_overrode", "sidecar_collaboration",
+           "producer_name", "sidecar_user"),
   value = c(before, after, tolower(refused),
             tolower(!is.null(sidecar$takeover)),
             paste(unlist(sidecar$takeover$overrode), collapse = ","),
-            sidecar$collaboration))
+            sidecar$collaboration, producer, sidecar$user))
+if (is.na(old_id)) Sys.unsetenv("CSO_USER_ID") else Sys.setenv(CSO_USER_ID = old_id)
 print(result)
 if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
   write.csv(result, Sys.getenv("CSO_EXAMPLE_RESULT"), row.names = FALSE)

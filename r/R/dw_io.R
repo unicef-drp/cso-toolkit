@@ -1795,6 +1795,7 @@ dw_save <- function(x,
 			written_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z", tz = "UTC"),
 			user = .dw_current_user(),
 			dw_mode = .try_get("dw_mode"),
+			written_with = .dw_written_with(),
 			vintage = vintage,
 			sha256 = sha,
 			# I(): a one-column key stays a JSON array under auto_unbox, as
@@ -2752,7 +2753,8 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		bytes = unname(file.size(frozen_path)),
 		fetched_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
 		fetched_by = .dw_current_user(),
-		dw_mode = .try_get("dw_mode") %||% "unknown"
+		dw_mode = .try_get("dw_mode") %||% "unknown",
+		written_with = .dw_written_with()
 	)
 	if (length(extra) > 0) prov <- append(prov, extra, after = 2L)
 	sidecar <- paste0(frozen_path, ".provenance.json")
@@ -3993,24 +3995,88 @@ dw_merge <- function(x, using, by, ..., how = c("m:1", "1:1", "1:m", "m:m"), ver
 	as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
 }
 
-#' The current user, wherever the toolkit records or looks up one
+#' The login name: the key of a user's block in `user_config.yml`
 #'
 #' `USERNAME` (Windows), then `LOGNAME`, `USER`, `LNAME` (macOS, Linux), then
 #' the operating system's user: the order of Python's
-#' `os.environ.get("USERNAME") or getpass.getuser()`, so R and Python record
-#' the same name on every platform (#178). Sidecars, the multi-producer
-#' guards, the pull record, publish payloads, report preambles and generated
-#' headers all use it, and the generated profiles and Stata follow the same
-#' order (step 4, decision 3). `""` only when nothing is set.
+#' `os.environ.get("USERNAME") or getpass.getuser()`, so R and Python find
+#' the same name on every platform (#178); the generated profiles and Stata
+#' follow the same order (step 4, decision 3). `""` only when nothing is set.
 #' @keywords internal
 #' @noRd
-.dw_current_user <- function() {
+.dw_login <- function() {
 	for (var in c("USERNAME", "LOGNAME", "USER", "LNAME")) {
 		u <- Sys.getenv(var, unset = "")
 		if (nzchar(u)) return(u)
 	}
 	u <- tryCatch(Sys.info()[["user"]], error = function(e) "")
 	if (is.character(u) && length(u) == 1 && !is.na(u) && nzchar(u) && u != "unknown") u else ""
+}
+
+#' The identity a user chose to have recorded (#261), or `""`
+#'
+#' The environment variable `CSO_USER_ID`, trimmed. The generated profile
+#' sets it from `dw_user_id` in the user's block of `user_config.yml`.
+#' @keywords internal
+#' @noRd
+.dw_identity <- function() trimws(Sys.getenv("CSO_USER_ID", unset = ""))
+
+#' The name recorded in every file the toolkit writes
+#'
+#' The identity when one is set, else the login. Sidecars, the
+#' multi-producer guards, the pull record, publish payloads, report
+#' preambles and generated headers all use it. What selects a user's block
+#' or builds a path uses the login (`.dw_login()`).
+#' @keywords internal
+#' @noRd
+.dw_current_user <- function() {
+	id <- .dw_identity()
+	if (nzchar(id)) id else .dw_login()
+}
+
+#' The name the toolkit records for you
+#'
+#' The toolkit writes a name into the files it makes: the provenance record
+#' of each output, the record of a download, the records of a run, the
+#' toolkit manifest, reports and generated scripts. That name is your login
+#' unless you choose another one.
+#'
+#' To choose one, add `dw_user_id` to your block of
+#' `~/.config/user_config.yml`; the project profile copies it into the
+#' environment variable `CSO_USER_ID`. Or set `CSO_USER_ID` yourself, which
+#' wins. Spaces around the value are dropped, and an empty value counts as
+#' not set. Your login still selects your block in `user_config.yml` and
+#' builds the paths.
+#'
+#' Use this function in a script that writes its own records, so that they
+#' carry the same name.
+#'
+#' In a multi-producer project the guards of [dw_save()] compare this name.
+#' After you set or change it, the first save over a file of yours may stop,
+#' because the record holds your former name: check that the file is yours
+#' and save once with `takeover = TRUE`.
+#'
+#' @return Character scalar; `""` when neither an identity nor a login can
+#'   be found.
+#' @examples
+#' old <- Sys.getenv("CSO_USER_ID", unset = NA)
+#' Sys.setenv(CSO_USER_ID = "Data team")
+#' dw_current_user()
+#' if (is.na(old)) Sys.unsetenv("CSO_USER_ID") else Sys.setenv(CSO_USER_ID = old)
+#' @seealso [dw_save()], [dw_profile_create()]
+#' @family io
+#' @export
+dw_current_user <- function() .dw_current_user()
+
+#' What wrote a file: the language, its version and the toolkit's (#600)
+#'
+#' The `written_with` field of every sidecar.
+#' @keywords internal
+#' @noRd
+.dw_written_with <- function() {
+	list(language = "R",
+	     version = paste(R.version$major, R.version$minor, sep = "."),
+	     toolkit = dw_toolkit_version(debug = FALSE))
 }
 
 #' A non-empty character scalar, or NA_character_ (for sidecar fields that

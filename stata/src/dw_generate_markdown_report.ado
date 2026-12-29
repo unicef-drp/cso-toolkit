@@ -48,11 +48,7 @@ program define   dw_generate_markdown_report, rclass
     if `debug' noi di as txt `"{pstd}dw_generate_markdown_report: csv=`csv' outputpath=`=cond(`"`outputpath'"' == "", "<cwd>", `"`outputpath'"')'{p_end}"'
 
     * The user, in the order the toolkit records it.
-    local user : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`user'"' == "" local user : env `v'
-    }
-    if `"`user'"' == "" local user `"`c(username)'"'
+    _dw_current_user user
     local stamp = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD") + " " + c(current_time)
 
     preserve

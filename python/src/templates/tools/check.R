@@ -547,10 +547,10 @@ if (RECORD && n_fail == 0) {
       toolkit = toolkit,
       r_version = paste(R.version$major, R.version$minor, sep = "."),
       platform = R.version$platform,
-      # git's user.name, else the toolkit's order (USERNAME, LOGNAME, USER,
-      # LNAME, then the system user), as in profile.R and the sidecars.
+      # git's user.name, else the name the toolkit records (CSO_USER_ID, then
+      # USERNAME, LOGNAME, USER, LNAME, then the system user), as in the sidecars.
       user = if (attr(user, "status") == 0L && length(user)) user[1] else {
-        u <- Sys.getenv(c("USERNAME", "LOGNAME", "USER", "LNAME"))
+        u <- trimws(Sys.getenv(c("CSO_USER_ID", "USERNAME", "LOGNAME", "USER", "LNAME")))
         c(u[nzchar(u)], tryCatch(Sys.info()[["user"]], error = function(e) ""))[1]
       },
       checked_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),

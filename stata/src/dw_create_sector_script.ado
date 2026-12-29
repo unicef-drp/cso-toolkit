@@ -36,11 +36,7 @@ program define dw_create_sector_script, rclass
     local basedir = subinstr(`"`basedir'"', "\", "/", .)
     local __verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local __debug = ("$dw_debug" == "1")
-    local __user : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`__user'"' == "" local __user : env `v'
-    }
-    if `"`__user'"' == "" local __user `"`c(username)'"'
+    _dw_current_user __user
     local __stamp = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD") + " " + substr(c(current_time), 1, 5)
 
     if `__verbose' {

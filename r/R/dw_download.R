@@ -420,11 +420,14 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 	prov <- Find(length, records)
 	if (is.null(prov)) prov <- list()
 	# Who saved these bytes, and when. Not known for a file placed by hand.
+	known <- identical(tolower(text(prov$sha256)), sha)
 	saved <- if (!same[[1]]) list(now, user, mode)
-		else if (identical(tolower(text(prov$sha256)), sha)) lapply(prov[c("written_at", "user", "dw_mode")], text)
+		else if (known) lapply(prov[c("written_at", "user", "dw_mode")], text)
 		else list(NA_character_, NA_character_, NA_character_)
+	# What saved them; a record from before v0.21.0 does not say (#600).
+	with <- if (!same[[1]]) .dw_written_with() else if (known && is.list(prov$written_with)) prov$written_with else NA_character_
 	fields <- list(path = dest, format = type, written_at = saved[[1]], user = saved[[2]], dw_mode = saved[[3]],
-								 vintage = text(vintage), sha256 = sha)
+								 written_with = with, vintage = text(vintage), sha256 = sha)
 	prov[names(fields)] <- fields
 	if (is.null(prov$metadata)) prov$metadata <- list()
 	prov$metadata$url <- url
@@ -609,8 +612,7 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 	# profile says where they are.
 	mode <- .dw_run_global_str("dw_mode")
 	if (is.na(mode)) mode <- "local"
-	user <- .dw_run_global_str("USERNAME")
-	if (is.na(user)) user <- .dw_current_user()
+	user <- .dw_run_user()
 	root <- .dw_run_global_str("projectFolder")
 	records_dir <- if (!is.na(root) && dir.exists(root)) tryCatch(
 		.dw_run_records_dir(normalizePath(root, winslash = "/")),

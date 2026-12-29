@@ -47,6 +47,7 @@ from .dw_provenance import dw_provenance_diff, dw_provenance_read
 # Collaboration model (dw_project.py)
 from .dw_project import (
     dw_collaboration,
+    dw_current_user,
     dw_set_collaboration,
 )
 from .dw_require_no_api import dw_require_no_api
@@ -144,7 +145,7 @@ __all__ = [
     "dw_fetch_inputs", "dw_check_deposit", "dw_provenance_read", "dw_provenance_diff",
     "dw_download_raw", "dw_download_files",
     # Collaboration model
-    "dw_collaboration", "dw_set_collaboration",
+    "dw_collaboration", "dw_set_collaboration", "dw_current_user",
     # API
     "dw_api_fetch", "dw_api_inventory", "dw_publish",
     # Sync
