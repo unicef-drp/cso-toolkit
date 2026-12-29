@@ -1213,7 +1213,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <tr class="odd">
 <td><code>script_rules</code></td>
 <td>json</td>
-<td>dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit</td>
+<td>dw_test_scripts flags the same lines of equivalent R, Python and Stata scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged (a cso-allow inside a string does not count), hidden, ignored files and folders are skipped, a script that sets the mode is flagged but a profile is not, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit and are counted in its message</td>
 <td>checked</td>
 <td>checked</td>
 <td>checked</td>
