@@ -954,7 +954,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The auditor and the wrappers are two layers of the same defence. The wrappers enforce the contract at the call site: once you call <code>dw_save()</code>, mode routing and provenance happen. The auditor enforces it at review time, catching the calls that never reached a wrapper at all.</p>
 <section id="what-it-does" class="level3" data-number="14.7.1">
 <h3 data-number="14.7.1" class="anchored" data-anchor-id="what-it-does"><span class="header-section-number">14.7.1</span> What it does</h3>
-<p>For each file whose name matches <code>pattern</code>, the auditor reads the file line by line. Before matching, it replaces string literals with empty strings (so a URL or file name inside quotes does not trigger a rule) and strips trailing comments (so commented-out code is not flagged), while keeping any <code># cso-allow:</code> directive, which it reads from the raw line. It then tests the line against every rule. A match is a violation.</p>
+<p>For each file whose name matches <code>pattern</code>, the auditor reads the file line by line. Before matching, it replaces string literals with empty strings (so a URL or file name inside quotes does not trigger a rule) and strips trailing comments (so commented-out code is not flagged), after reading any <code># cso-allow:</code> directive in the comment. It then tests the line against every rule. A match is a violation. Files and folders whose name starts with a dot are not read, unless <code>path</code> names the file.</p>
 <p>It is a lexical check, not a parser: fast, with no dependencies beyond base R or pandas, but it sees text, not an abstract syntax tree. The <a href="#false-positives-and-limits">false positives</a> section says what that costs.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
@@ -1074,6 +1074,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct Rilostat::get_ilostat call.</td>
 </tr>
 <tr class="odd">
+<td><code>api-mode</code></td>
+<td>api</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>A script sets the session’s mode, or switches live API calls on.</td>
+</tr>
+<tr class="even">
 <td><code>api-requests</code></td>
 <td>api</td>
 <td>—</td>
@@ -1081,7 +1089,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct HTTP call via requests.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>api-sdmx</code></td>
 <td>api</td>
 <td>Yes</td>
@@ -1089,7 +1097,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>R: Direct rsdmx::readSDMX call. Python: Direct sdmx.Client call. Stata: Direct sdmxuse call.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>api-url-read</code></td>
 <td>api</td>
 <td>—</td>
@@ -1097,7 +1105,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>File read from a URL bypasses the frozen copy.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>api-urllib</code></td>
 <td>api</td>
 <td>—</td>
@@ -1105,7 +1113,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct HTTP call via urllib.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>api-urlretrieve</code></td>
 <td>api</td>
 <td>—</td>
@@ -1113,7 +1121,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct file download bypasses the cache.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>api-wbdata</code></td>
 <td>api</td>
 <td>—</td>
@@ -1121,7 +1129,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct wbdata call.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>api-wbgapi</code></td>
 <td>api</td>
 <td>—</td>
@@ -1129,7 +1137,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct wbgapi call.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>api-wbopendata</code></td>
 <td>api</td>
 <td>—</td>
@@ -1137,13 +1145,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>Direct wbopendata call.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>api-wbstats</code></td>
 <td>api</td>
 <td>Yes</td>
 <td>—</td>
 <td>—</td>
 <td>Direct wbstats call.</td>
+</tr>
+<tr class="odd">
+<td><code>io-append</code></td>
+<td>io</td>
+<td>—</td>
+<td>—</td>
+<td>Yes</td>
+<td>Direct read of the file to append.</td>
 </tr>
 <tr class="even">
 <td><code>io-dta</code></td>
@@ -1162,6 +1178,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct CSV write.</td>
 </tr>
 <tr class="even">
+<td><code>io-file-open</code></td>
+<td>io</td>
+<td>—</td>
+<td>—</td>
+<td>Yes</td>
+<td>Raw file open.</td>
+</tr>
+<tr class="odd">
 <td><code>io-fread</code></td>
 <td>io</td>
 <td>Yes</td>
@@ -1169,13 +1193,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct data.table fread / fwrite.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-import-delimited</code></td>
 <td>io</td>
 <td>—</td>
 <td>—</td>
 <td>Yes</td>
 <td>Direct CSV read.</td>
+</tr>
+<tr class="odd">
+<td><code>io-import-other</code></td>
+<td>io</td>
+<td>—</td>
+<td>—</td>
+<td>Yes</td>
+<td>Direct read / write of a SAS, SPSS, dBase or fixed-format file.</td>
 </tr>
 <tr class="even">
 <td><code>io-json</code></td>
@@ -1194,12 +1226,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct JSON file read / write.</td>
 </tr>
 <tr class="even">
+<td><code>io-lines</code></td>
+<td>io</td>
+<td>Yes</td>
+<td>—</td>
+<td>—</td>
+<td>Direct read / write of a file’s lines.</td>
+</tr>
+<tr class="odd">
 <td><code>io-load-save</code></td>
 <td>io</td>
 <td>Yes</td>
 <td>—</td>
 <td>—</td>
 <td>Direct save() / load() for .RData.</td>
+</tr>
+<tr class="even">
+<td><code>io-merge</code></td>
+<td>io</td>
+<td>—</td>
+<td>—</td>
+<td>Yes</td>
+<td>Direct read of the other file of a merge.</td>
 </tr>
 <tr class="odd">
 <td><code>io-open</code></td>
@@ -1250,6 +1298,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct Excel read.</td>
 </tr>
 <tr class="odd">
+<td><code>io-read-other</code></td>
+<td>io</td>
+<td>—</td>
+<td>Yes</td>
+<td>—</td>
+<td>Direct read via pandas.</td>
+</tr>
+<tr class="even">
 <td><code>io-read-parquet</code></td>
 <td>io</td>
 <td>—</td>
@@ -1257,7 +1313,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct Parquet read.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io-read-stata</code></td>
 <td>io</td>
 <td>—</td>
@@ -1265,13 +1321,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct Stata .dta read.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-save</code></td>
 <td>io</td>
 <td>—</td>
 <td>—</td>
 <td>Yes</td>
 <td>Direct .dta write.</td>
+</tr>
+<tr class="odd">
+<td><code>io-table</code></td>
+<td>io</td>
+<td>Yes</td>
+<td>—</td>
+<td>—</td>
+<td>Direct text-table read / write.</td>
 </tr>
 <tr class="even">
 <td><code>io-to-csv</code></td>
@@ -1290,6 +1354,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct Excel write.</td>
 </tr>
 <tr class="even">
+<td><code>io-to-other</code></td>
+<td>io</td>
+<td>—</td>
+<td>Yes</td>
+<td>—</td>
+<td>Direct write via a pandas .to_*() method.</td>
+</tr>
+<tr class="odd">
 <td><code>io-to-parquet</code></td>
 <td>io</td>
 <td>—</td>
@@ -1297,7 +1369,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct Parquet write.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-to-stata</code></td>
 <td>io</td>
 <td>—</td>
@@ -1305,7 +1377,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct Stata .dta write.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io-use</code></td>
 <td>io</td>
 <td>—</td>
@@ -1313,7 +1385,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>Direct .dta read.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-write-csv</code></td>
 <td>io</td>
 <td>Yes</td>
@@ -1321,7 +1393,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct CSV write.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io-xlsx</code></td>
 <td>io</td>
 <td>Yes</td>
@@ -1329,7 +1401,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>R: Direct Excel read / write / sheet-enumeration. Stata: Direct Excel read / write.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-yaml</code></td>
 <td>io</td>
 <td>Yes</td>
@@ -1339,10 +1411,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>R has 16 rules, Python 19 and Stata 11; ids are shared where the call is the same in spirit, so a <code>cso-allow:</code> directive reads the same in each (<code>#</code> in R and Python, <code>//</code> or <code>*</code> in Stata).</p>
-<p>The registries differ because the raw calls differ by ecosystem. The R rules target base R and the tidyverse, data.table, haven, readxl / openxlsx / writexl, arrow, jsonlite, yaml, httr / httr2, rsdmx, wbstats, Rilostat and curl. They catch both the bare and the namespaced form of a call (<code>read_csv(</code> and <code>readr::read_csv(</code>), and use a negative lookbehind so that <code>my_read_csv(</code> or <code>dw_save(</code> does not match. A few rules reach further than their names suggest: <code>io-xlsx</code> also flags sheet enumeration (<code>getSheetNames</code>, <code>excel_sheets</code>, <code>loadWorkbook</code>), because <code>dw_use(sheet = NULL)</code> reads all sheets; <code>io-load-save</code> flags any <code>save(</code> or <code>load(</code>; <code>api-httr</code> flags <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code> and httr2’s <code>request</code>; and <code>api-download</code> flags <code>download.file</code> and curl’s <code>curl_download</code>, <code>curl_fetch_memory</code> and <code>curl_fetch_disk</code>.</p>
-<p>The Python rules target pandas (<code>read_*</code> and the <code>.to_*</code> methods), pickle, json, yaml, requests, httpx (including <code>Client</code> and <code>AsyncClient</code>), urllib, sdmx, wbgapi and wbdata. <code>io-json</code> flags <code>json.dump</code> and <code>json.load</code> on file handles, not <code>json.dumps</code> or <code>json.loads</code> on strings. <code>io-open</code> is a heuristic: it flags <code>open()</code> called with an explicit mode, read or write, as <code>open(&lt;path&gt;, "&lt;mode&gt;")</code> or <code>open(..., mode="&lt;mode&gt;")</code>, and leaves <code>open(path)</code> with no mode alone; its suggestion notes that a raw <code>open()</code> is fine for scratch files but should not touch warehouse paths. It cannot tell a read mode from a write mode, because the mode is a string literal and literals are blanked before matching. Up to v0.13.0 it was called <code>io-open-write</code>; <code># cso-allow: io-open-write</code> still silences it.</p>
-<p>The Stata rules scan <code>.do</code> and <code>.ado</code> files. A command counts when it is the first word of a line, after any <code>quietly</code>, <code>noisily</code> or <code>capture</code> prefix, so <code>local msg "use x"</code> or <code>my_import delimited x</code> does not match: <code>io-use</code> and <code>io-save</code> (<code>save</code>, <code>saveold</code>), <code>io-import-delimited</code> (<code>import delimited</code>, <code>insheet</code>), <code>io-export-delimited</code> (<code>export delimited</code>, <code>outsheet</code>), <code>io-xlsx</code> (<code>import excel</code>, <code>export excel</code>), <code>api-download</code> (<code>shell</code>, <code>winexec</code> or <code>!</code> running <code>curl</code>, <code>wget</code> or <code>Invoke-WebRequest</code>), and two rules matched against the raw line because the URL is a string literal: <code>api-copy-url</code> (<code>copy</code> from an <code>http(s)</code> or <code>ftp</code> URL) and <code>api-url-read</code> (<code>use</code>, <code>import</code> or <code>infile</code> of a URL). Three match a name anywhere on the line: <code>io-yaml</code> (<code>yaml read</code>, <code>yaml write</code>), <code>api-sdmx</code> (<code>sdmxuse</code>) and <code>api-wbopendata</code>. Comments are stripped first: a line starting with <code>*</code>, everything after <code>//</code>, and block comments, nested or spread over several lines.</p>
+<p>R has 19 rules, Python 22 and Stata 16; ids are shared where the call is the same in spirit, so a <code>cso-allow:</code> directive reads the same in each (<code>#</code> in R and Python, <code>//</code> or <code>*</code> in Stata).</p>
+<p>The registries differ because the raw calls differ by ecosystem. The R rules target base R and the tidyverse, data.table, haven, readxl / openxlsx / writexl, arrow, jsonlite, yaml, httr / httr2, rsdmx, wbstats, Rilostat and curl. They catch both the bare and the namespaced form of a call (<code>read_csv(</code> and <code>readr::read_csv(</code>), and use a negative lookbehind so that <code>my_read_csv(</code> or <code>dw_save(</code> does not match. A few rules reach further than their names suggest: <code>io-xlsx</code> also flags sheet enumeration (<code>getSheetNames</code>, <code>excel_sheets</code>, <code>loadWorkbook</code>), because <code>dw_use(sheet = NULL)</code> reads all sheets; <code>io-load-save</code> flags any <code>save(</code> or <code>load(</code>; <code>api-httr</code> flags <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code> and httr2’s <code>request</code>; and <code>api-download</code> flags <code>download.file</code> and curl’s <code>curl_download</code>, <code>curl_fetch_memory</code> and <code>curl_fetch_disk</code>. <code>io-lines</code> flags <code>readLines()</code>, and <code>writeLines()</code> when it has a second argument other than <code>sep</code>: <code>writeLines(x)</code> prints to the console, which is no file.</p>
+<p>The Python rules target pandas (<code>read_*</code> and the <code>.to_*</code> methods, the less common ones under <code>io-read-other</code> and <code>io-to-other</code>), pickle, json, yaml, requests, httpx (including <code>Client</code> and <code>AsyncClient</code>), urllib, sdmx, wbgapi and wbdata. <code>io-json</code> flags <code>json.dump</code> and <code>json.load</code> on file handles, not <code>json.dumps</code> or <code>json.loads</code> on strings. In the same way, <code>.to_json()</code>, <code>.to_html()</code> and <code>.to_xml()</code> count only when they are given a path; without one they return text. <code>io-open</code> is a heuristic: it flags <code>open()</code> called with an explicit mode, read or write, as <code>open(&lt;path&gt;, "&lt;mode&gt;")</code> or <code>open(..., mode="&lt;mode&gt;")</code>, and leaves <code>open(path)</code> with no mode alone; its suggestion notes that a raw <code>open()</code> is fine for scratch files but should not touch warehouse paths. It cannot tell a read mode from a write mode, because the mode is a string literal and literals are blanked before matching. <code>gzip.open()</code> and a path’s own <code>.open()</code> are not flagged. Up to v0.13.0 it was called <code>io-open-write</code>; <code># cso-allow: io-open-write</code> still silences it.</p>
+<p>The Stata rules scan <code>.do</code> and <code>.ado</code> files. A command counts when it is the first word of a line, after any <code>quietly</code>, <code>noisily</code> or <code>capture</code> prefix, so <code>local msg "use x"</code> or <code>my_import delimited x</code> does not match: <code>io-use</code> and <code>io-save</code> (<code>save</code>, <code>saveold</code>), <code>io-merge</code> (<code>merge</code>, <code>joinby</code>, <code>cross</code>), <code>io-append</code>, <code>io-import-delimited</code> (<code>import delimited</code>, <code>insheet</code>), <code>io-export-delimited</code> (<code>export delimited</code>, <code>outsheet</code>), <code>io-xlsx</code> (<code>import excel</code>, <code>export excel</code>), <code>io-import-other</code> (<code>import</code> or <code>export</code> of SAS, SPSS and dBase files, <code>infile</code>, <code>infix</code>), <code>io-file-open</code> (<code>file open</code>), <code>api-download</code> (<code>shell</code>, <code>winexec</code> or <code>!</code> running <code>curl</code>, <code>wget</code> or <code>Invoke-WebRequest</code>), and two rules matched against the raw line because the URL is a string literal: <code>api-copy-url</code> (<code>copy</code> from an <code>http(s)</code> or <code>ftp</code> URL) and <code>api-url-read</code> (<code>use</code>, <code>import</code> or <code>infile</code> of a URL). Three match a name anywhere on the line: <code>io-yaml</code> (<code>yaml read</code>, <code>yaml write</code>), <code>api-sdmx</code> (<code>sdmxuse</code>) and <code>api-wbopendata</code>. Comments are stripped first: a line starting with <code>*</code>, everything after <code>//</code>, and block comments, nested or spread over several lines. A merge or an append reads a file as <code>use</code> does, so it is flagged even when the file is a tempfile the script has just written; mark that line with <code>// cso-allow: io-merge</code>.</p>
+<p>One rule is about the session, and is the same in the three languages. <code>api-mode</code> flags a script that sets <code>dw_mode</code>, or sets <code>dw_apis_allowed</code> to anything but false: such a script would call an API or write to the deposit in a session that is only meant to check. Setting the mode to <code>reviewer</code>, or <code>dw_apis_allowed</code> to false, only takes something away, so neither is flagged. Nor is a file whose name starts with <code>profile</code>, because the profile is where the mode is set (<a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>).</p>
 </section>
 <section id="extending-the-rule-set" class="level3" data-number="14.7.3">
 <h3 data-number="14.7.3" class="anchored" data-anchor-id="extending-the-rule-set"><span class="header-section-number">14.7.3</span> Extending the rule set</h3>
@@ -1398,7 +1471,7 @@ Violations    : 1
   &gt; df &lt;- read_csv("raw/nt.csv")
   -&gt; dw_use(name = ..., sector = ..., kind = ...)
 ------------------------------------------------------------------------</code></pre>
-<p>By default the function only reports. The gate is <code>error_on_violation</code>. When it is <code>TRUE</code> and at least one violation belongs to the <code>io</code> or <code>api</code> family, the function raises after printing, with the toolkit’s error envelope: the <code>[cso_toolkit.dw_test_scripts]</code> prefix, the number of violations and files, up to five offending files (with “and N more”), and a <code>Fix:</code> line that says to replace the raw call with its wrapper or annotate a legitimate exception with <code># cso-allow:</code>. In R this is a <code>stop()</code>, in Python a <code>RuntimeError</code>, in Stata error 459 (<code>erroronviolation</code>), with <code>// cso-allow:</code> in the <code>Fix:</code> line; either way the process exits non-zero, which is what a CI runner needs to mark the step failed.</p>
+<p>By default the function only reports. The gate is <code>error_on_violation</code>. When it is <code>TRUE</code> and at least one violation belongs to the <code>io</code> or <code>api</code> family, the function raises after printing, with the toolkit’s error envelope: the <code>[cso_toolkit.dw_test_scripts]</code> prefix, the number of <code>io</code> and <code>api</code> violations and of the files that have them, up to five offending files (with “and N more”), and a <code>Fix:</code> line that says to replace the raw call with its wrapper or annotate a legitimate exception with <code># cso-allow:</code>. In R this is a <code>stop()</code>, in Python a <code>RuntimeError</code>, in Stata error 459 (<code>erroronviolation</code>), with <code>// cso-allow:</code> in the <code>Fix:</code> line; either way the process exits non-zero, which is what a CI runner needs to mark the step failed.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
@@ -1429,7 +1502,7 @@ Violations    : 1
 <section id="exceptions-cso-allow" class="level3" data-number="14.7.5">
 <h3 data-number="14.7.5" class="anchored" data-anchor-id="exceptions-cso-allow"><span class="header-section-number">14.7.5</span> Exceptions: <code># cso-allow:</code></h3>
 <p>The contract has principled exceptions. The canonical one is the profile’s own configuration read: a profile reads <code>user_config.yml</code> with a raw <code>yaml::read_yaml()</code> / <code>yaml.safe_load()</code> because it bootstraps the configuration before any toolkit path resolution exists, and forcing it through <code>dw_use()</code> would be circular (<a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>).</p>
-<p>For those, append <code># cso-allow: &lt;rule-id&gt;</code> to the line (in Stata a comment: <code>// cso-allow: &lt;rule-id&gt;</code>, or <code>/* cso-allow: &lt;rule-id&gt; */</code>). The auditor skips exactly the named rules on that one line; every other rule still applies to it, and every other line is still scanned. Several ids can be listed, comma-separated.</p>
+<p>For those, append <code># cso-allow: &lt;rule-id&gt;</code> to the line (in Stata a comment: <code>// cso-allow: &lt;rule-id&gt;</code>, or <code>/* cso-allow: &lt;rule-id&gt; */</code>). The auditor skips exactly the named rules on that one line; every other rule still applies to it, and every other line is still scanned. Several ids can be listed, comma-separated. A <code>cso-allow:</code> inside a string literal does nothing.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-5-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-1" role="tab" aria-controls="tabset-5-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-2" role="tab" aria-controls="tabset-5-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-3" role="tab" aria-controls="tabset-5-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
