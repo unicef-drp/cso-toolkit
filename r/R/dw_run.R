@@ -1857,7 +1857,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	nested <- isTRUE(ctx$depth > 0)
 	# Producer mode: a code made by shared steps, whether its node was named or
 	# found through the register, would leave a partial file in the deposit.
-	if (identical(.try_get("dw_mode"), "producer")) {
+	.dw_not_publisher("dw_run", "runs no code")
+	if (identical(.dw_mode("dw_run"), "producer")) {
 		shared <- unique(unlist(lapply(sel$nodes, `[[`, "shared"), use.names = FALSE))
 		if (length(shared)) {
 			at <- names(Filter(function(i) length(i$shared) > 0, sel$nodes))

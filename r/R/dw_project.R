@@ -2,7 +2,7 @@
 # dw_project -- set the project-level collaboration model (cso_project.yml)
 # =============================================================================
 #
-# Session MODES stay per person: `dw_mode` (producer | reviewer) comes from
+# Session MODES stay per person: `dw_mode` (producer | reviewer | publisher) comes from
 # each user's ~/.config/user_config.yml. How many people may PRODUCE is a
 # property of the PROJECT, committed in the repository as `cso_project.yml`
 # (schema: cso_project/1; collaboration: single-producer | multi-producer;
@@ -59,7 +59,7 @@
 .dw_project_yaml <- function(model, since, members = NULL, extra = list()) {
 	lines <- c(
 		"# cso_project.yml -- project-level cso-toolkit settings. Commit this file.",
-		"# Session modes (dw_mode: producer | reviewer) stay per person in",
+		"# Session modes (dw_mode: producer | reviewer | publisher) stay per person in",
 		"# ~/.config/user_config.yml; this file says how many people may produce.",
 		"# Change it with dw_set_collaboration() in one reviewed pull request.",
 		paste0("schema: ", .DW_PROJECT_SCHEMA),
@@ -136,7 +136,8 @@ dw_set_collaboration <- function(model = c("single-producer", "multi-producer"),
 			"[cso_toolkit.dw_set_collaboration] Unknown collaboration model '%s'.\n Fix: pass 'single-producer' or 'multi-producer'.",
 			paste(model, collapse = ", ")), call. = FALSE)
 	}
-	if (isTRUE(.try_get("dw_mode") == "reviewer")) {
+	.dw_not_publisher("dw_set_collaboration", "does not change the project's collaboration model")
+	if (identical(.dw_mode("dw_set_collaboration"), "reviewer")) {
 		.dw_stop("WRITE_NOT_ALLOWED", "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.\n Fix: run it in a producer session, then open one pull request with the result for review.")
 	}
 	root <- root %||% .try_get("rootFolder") %||% getwd()

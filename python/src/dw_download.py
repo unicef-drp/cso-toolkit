@@ -53,7 +53,7 @@ from typing import Any, Dict, Iterable, List, Optional, Union
 import pandas as pd
 
 from . import _state
-from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
+from ._deprecation import RENAMED_ARG, args_renamed, not_publisher, reviewer_no_overwrite
 from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
 from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
                     _rel_under, _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
@@ -372,6 +372,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
         raise ValueError(_envelope(fn, "`overwrite` must be True or False.",
                                    "it says whether a file with a different content may be replaced.",
                                    "pass overwrite=True only after finding out what changed."))
+    not_publisher(fn, "downloads nothing")
     reviewer_no_overwrite(fn, "a downloaded file", overwrite)
     rel = rel_path.replace("\\", "/")
     if re.match(r"^([A-Za-z]:|/|~)", rel) or ".." in rel.split("/"):
@@ -399,8 +400,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
                                    "the file is saved under the raw data folder that the session sets.",
                                    "set it with _state.configure(teamsRawData=...), then call again."))
     dest = f"{raw_root.rstrip('/')}/{rel}"
-    mode = _state._get("dw_mode")
-    mode = mode if _one(mode) else "unknown"
+    mode = _state._mode(fn) or "unknown"
     if mode == "reviewer" and (dw_is_canonical(dest) or _dw_path_is_under_z(dest)):
         raise _stop("WRITE_NOT_ALLOWED", PermissionError, _envelope(fn, f"A reviewer session does not download into the deposit: {dest}",
                                         "only a producer session writes to the deposit and to Z:.",
@@ -762,6 +762,7 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
         raise ValueError(_envelope(fn, "`vintage` must be one string, or None.", "it names the edition in the records.",
                                    'pass the edition, such as vintage="2024", or leave it out.'))
     overwrite = [overwrite] if isinstance(overwrite, str) else list(overwrite)
+    not_publisher(fn, "downloads nothing")
     reviewer_no_overwrite(fn, "a downloaded file", overwrite)
     keys = [x["key"] for x in rows]
     unknown = [k for k in overwrite if k not in keys]
@@ -770,8 +771,7 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
                                    f"it takes the keys of the files that may replace a different file (the keys are: {', '.join(keys)}).",
                                    "name the files by their key."))
 
-    mode = _state._get("dw_mode")
-    mode = mode if _one(mode) else "local"
+    mode = _state._mode(fn) or "local"
     user = _current_user()
     records_dir = _records_dir()
     run_dir = _run_folder(records_dir, sector, mode, user or "unknown") if records_dir else None

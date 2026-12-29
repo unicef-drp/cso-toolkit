@@ -184,6 +184,7 @@ program define _dwdl_body, rclass
         local raw = substr(`"`raw'"', 1, length(`"`raw'"') - 1)
     }
     local dest `"`raw'/`rel'"'
+    _dw_mode, fn(dw_download_raw) notpublisher("downloads nothing")
     local mode "$dw_mode"
     if "`mode'" == "" local mode "unknown"
     quietly dw_is_canonical `"`dest'"'

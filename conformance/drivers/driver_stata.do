@@ -2666,6 +2666,188 @@ program define case_fetch_frozen
 end
 
 * An overwrite keeps the copy it replaces (#601): see the case's notes.
+mata:
+/* A review file as dw_save writes it, for two of the three files. */
+void _cert_pub_review(string scalar f, string scalar sha)
+{
+    string scalar q, nl
+    q = char(34)
+    nl = char(10)
+    _cert_put(f, "files:" + nl +
+        "  " + q + "a.csv" + q + ":" + nl + "    status: same rows" + nl + "    producer: " + q + "ana" + q + nl +
+        "    reviewer: " + q + "carla" + q + nl + "    deposited: {sha256: " + q + sha + q + ", rows: 1}" + nl +
+        "    reviewed: {sha256: null, rows: 1}" + nl +
+        "  " + q + "sub/c.csv" + q + ":" + nl + "    status: same" + nl + "    producer: " + q + "ana" + q + nl +
+        "    reviewer: " + q + "dan" + q + nl + "    deposited: {sha256: " + q + 64 * "0" + q + ", rows: 1}" + nl +
+        "    reviewed: {sha256: null, rows: 1}" + nl)
+}
+/* The case's result: the steps, the kept record without who checked it, when
+   and with what, and the report's lines. */
+void _cert_pub_out(string scalar f, string scalar rec, string scalar steps)
+{
+    string colvector L, R
+    string scalar out, q, t
+    real scalar i
+    q = char(34)
+    out = "{" + q + "steps" + q + ": [" + steps + "], " + q + "record" + q + ": "
+    R = cat(rec + "/publish/b.csv.json")
+    for (i = 1; i <= rows(R); i++) {
+        if (ustrregexm(R[i], "^  .(checked_by|checked_at|written_with).: ")) continue
+        out = out + R[i] + char(10)
+    }
+    out = out + ", " + q + "report" + q + ": ["
+    L = cat(rec + "/report_publisher.md")
+    for (i = 1; i <= rows(L); i++) {
+        t = L[i]
+        if (strpos(t, "> - **Checked by:**") == 1) t = "> - **Checked by:** (who and when)"
+        out = out + (i > 1 ? ", " : "") + q + subinstr(t, q, char(92) + q) + q
+    }
+    _cert_put(f, out + "]}" + char(10))
+}
+end
+
+* A project to publish from: three files, their records, the same bytes in
+* every language.
+program define _cert_pub_project, rclass
+    args w
+    mata: _cert_rmtree("`w'")
+    foreach p in teams/wrk/s1/sub z/wrk/s1/sub box/s1 {
+        _cert_mkdirs "`w'/`p'"
+    }
+    local a "`w'/teams/wrk/s1"
+    local z "`w'/z/wrk/s1"
+    local nl = char(10)
+    foreach f in a b {
+        mata: _cert_put("`a'/`f'.csv", "id,v`nl'`f',`=cond("`f'" == "a", 1, 2)'`nl'")
+        quietly _dw_sha256 using "`a'/`f'.csv"
+        local sha_`f' "`r(sha256)'"
+        mata: _cert_put("`z'/`f'.csv", "id,v`nl'a,1`nl'")
+    }
+    _cert_pub_record "`a'/a.csv" `sha_a' ana 2026-12-28T10:00:00Z R
+    _cert_pub_record "`z'/a.csv" `sha_a' ana 2026-12-28T10:00:00Z R `", "z_copy": {"what": "copied"}"'
+    _cert_pub_record "`a'/b.csv" `sha_b' ben 2026-12-28T13:30:00+0100 Python
+    foreach p in a z {
+        mata: _cert_put("``p''/sub/c.csv", "id,v`nl'c,3`nl'")
+        _cert_pub_record "``p''/sub/c.csv" `=substr("0" * 64, 1, 64)' ana 2026-12-27T10:00:00Z R
+    }
+    global teamsWrkData "`w'/teams/wrk"
+    global teamsWrkDataCanonical "`w'/teams/wrk"
+    global teamsFolderCanonical "`w'/teams"
+    global dwZDrive "`w'/z"
+    global dw_z_available "1"
+    global dw_records_dir "`w'/records"
+    return local sha "`sha_a'"
+end
+program define _cert_pub_record
+    args f sha user at lang mark
+    local t `"{"user": "`user'", "written_at": "`at'", "sha256": "`sha'", "written_with": {"language": "`lang'", "version": "1.2", "toolkit": "0.22.0"}`mark'}"'
+    mata: _cert_put(st_local("f") + ".provenance.json", st_local("t") + char(10))
+end
+* The codes of one call, sorted, each once; refused without a code.
+program define _cert_pub_step, rclass
+    args path mode opts
+    global dw_mode "`mode'"
+    quietly dw_warnings, clear
+    capture noisily dw_publish "`path'", indicator(IND_X) vintage(2026-01) sector(s1) `opts'
+    local rc = _rc
+    quietly dw_warnings
+    local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    if "`codes'" == "" local codes = cond(`rc', "refused", "ok")
+    return local codes "`codes'"
+end
+
+* A publisher's session stops where the two places do not agree (#604).
+program define case_publish_check
+    local id publish_check
+    _cert_fresh `id'
+    local w "`r(d)'/p"
+    local a "`w'/teams/wrk/s1/a.csv"
+    local z "`w'/z/wrk/s1/a.csv"
+    local nl = char(10)
+    local body ""
+    foreach s in ready by_z_path by_project_path file_not_on_z file_not_in_deposit record_not_on_z ///
+        record_not_in_deposit files_differ records_differ two_problems z_away no_z no_place no_file {
+        _cert_pub_project "`w'"
+        local f "`a'"
+        if "`s'" == "by_z_path" local f "`z'"
+        if "`s'" == "by_project_path" {
+            global teamsWrkData "`w'/box"
+            local f "`w'/box/s1/a.csv"
+        }
+        if "`s'" == "file_not_on_z" erase "`z'"
+        if "`s'" == "file_not_in_deposit" erase "`a'"
+        if "`s'" == "record_not_on_z" erase "`z'.provenance.json"
+        if "`s'" == "record_not_in_deposit" erase "`a'.provenance.json"
+        if "`s'" == "files_differ" mata: _cert_put("`z'", "id,v`nl'a,9`nl'")
+        if "`s'" == "records_differ" {
+            local t `"{"user": "x"}"'
+            mata: _cert_put("`z'.provenance.json", st_local("t") + char(10))
+        }
+        if "`s'" == "two_problems" local f "`w'/teams/wrk/s1/b.csv"
+        if "`s'" == "z_away" global dw_z_available "0"
+        if "`s'" == "no_z" _cert_unset dwZDrive dw_z_available
+        if "`s'" == "no_place" {
+            local f "`w'/alone.csv"
+            mata: _cert_put("`f'", "a`nl'")
+        }
+        if "`s'" == "no_file" local f "`w'/none.csv"
+        _cert_pub_step "`f'" publisher
+        local one "`r(codes)'"
+        _cert_pub_step "`f'" producer
+        local body `"`body'"`s'": ["`one'", "`r(codes)'"], "'
+    }
+    _cert_pub_project "`w'"
+    foreach s in reviewer no_mode unknown_mode {
+        _cert_pub_step "`a'" "`=cond("`s'" == "reviewer", "reviewer", cond("`s'" == "no_mode", "", "reviewr"))'"
+        local body `"`body'"`s'": "`r(codes)'", "'
+    }
+    mata: st_local("kept", direxists("`w'/records/s1") ? "true" : "false")
+    local body `"`body'"kept_by_others": `kept', "'
+    foreach s in producer publisher {
+        _cert_pub_step "`a'" `s' live
+        local body `"`body'"live_`s'": "`r(codes)'", "'
+    }
+    _dw_files list "`w'/records/s1"
+    local files ""
+    foreach f in `r(files)' {
+        local files `"`files'`=cond(`"`files'"' == "", "", ", ")'"`f'""'
+    }
+    global dw_mode "publisher"
+    quietly dw_warnings, clear
+    clear
+    quietly set obs 1
+    generate str1 id = "a"
+    capture noisily dw_save, filename(n.csv) path("`w'/teams/wrk/s1") idvars(id)
+    quietly dw_warnings
+    local save "`r(stop_codes)'"
+    mata: st_local("saved", fileexists("`w'/teams/wrk/s1/n.csv") ? "true" : "false")
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_records_dir
+    _cert_json, id(`id') body(`"{`body'"kept_by_publisher": [`files'], "save": "`save'", "saved": `saved'}"')
+end
+
+* The publisher's report, and the record it is made from (#604).
+program define case_publish_report
+    local id publish_report
+    _cert_fresh `id'
+    local w "`r(d)'/p"
+    _cert_pub_project "`w'"
+    local sha "`r(sha)'"
+    local rec "`w'/records/s1"
+    _cert_mkdirs "`rec'"
+    mata: _cert_pub_review("`rec'/review.yml", "`sha'")
+    local steps ""
+    foreach f in a.csv b.csv sub/c.csv {
+        _cert_pub_step "`w'/teams/wrk/s1/`f'" publisher
+        local steps `"`steps'`=cond(`"`steps'"' == "", "", ", ")'"`r(codes)'""'
+    }
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_records_dir
+    mata: _cert_pub_out("$CERT_OUT/`id'.json", "`rec'", st_local("steps"))
+end
+
 * A producer's save reaches the deposit and Z:, nobody else's does.
 * One save of one row: r(codes), sorted, each once; refused without a code.
 program define _cert_save_step, rclass
@@ -3434,8 +3616,9 @@ program define case_publish_dry_run
     local rs : r(scalars)
     local have `rm' `rs'
     local names ""
-    foreach n in submission_id status response_body idempotent {
-        if `: list n in have' local names = cond(`"`names'"' == "", `""`n'""', `"`names', "`n'""')
+    * An empty r(report) is no macro in r(): no publisher's session, no report.
+    foreach n in submission_id status response_body idempotent decision codes report {
+        if `: list n in have' | ("`n'" == "report" & "`r(report)'" == "") local names = cond(`"`names'"' == "", `""`n'""', `"`names', "`n'""')
     }
     local status "`r(status)'"
     local sid = cond(missing(r(submission_id)), "null", "`r(submission_id)'")

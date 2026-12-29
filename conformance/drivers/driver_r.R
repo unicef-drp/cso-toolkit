@@ -77,6 +77,46 @@ roundtrip <- function(fixture, ext, id) {
 	normalizePath(d, winslash = "/")
 }
 
+# A project to publish from: three files, their records, the same bytes in
+# every language.
+.cert_put <- function(f, text) writeBin(charToRaw(text), f)
+.cert_publish_project <- function(w) {
+	unlink(w, recursive = TRUE)
+	teams <- file.path(w, "teams/wrk/s1"); z <- file.path(w, "z/wrk/s1")
+	for (p in c(file.path(teams, "sub"), file.path(z, "sub"), file.path(w, "box/s1"))) dir.create(p, recursive = TRUE)
+	record <- function(sha, user, at, lang, mark = "") paste0(
+		'{"user": "', user, '", "written_at": "', at, '", "sha256": "', sha, '", "written_with": {"language": "', lang,
+		'", "version": "1.2", "toolkit": "0.22.0"}', mark, "}\n")
+	a <- "id,v\na,1\n"; b <- "id,v\nb,2\n"; k <- "id,v\nc,3\n"
+	sha <- list(a = digest::digest(a, "sha256", serialize = FALSE), b = digest::digest(b, "sha256", serialize = FALSE))
+	.cert_put(file.path(teams, "a.csv"), a)
+	.cert_put(file.path(z, "a.csv"), a)
+	.cert_put(file.path(teams, "a.csv.provenance.json"), record(sha$a, "ana", "2026-12-28T10:00:00Z", "R"))
+	.cert_put(file.path(z, "a.csv.provenance.json"), record(sha$a, "ana", "2026-12-28T10:00:00Z", "R", ', "z_copy": {"what": "copied"}'))
+	.cert_put(file.path(teams, "b.csv"), b)
+	.cert_put(file.path(z, "b.csv"), a)
+	.cert_put(file.path(teams, "b.csv.provenance.json"), record(sha$b, "ben", "2026-12-28T13:30:00+0100", "Python"))
+	for (p in c(teams, z)) {
+		.cert_put(file.path(p, "sub/c.csv"), k)
+		.cert_put(file.path(p, "sub/c.csv.provenance.json"), record(strrep("0", 64), "ana", "2026-12-27T10:00:00Z", "R"))
+	}
+	set_state(teamsWrkData = file.path(w, "teams/wrk"), teamsWrkDataCanonical = file.path(w, "teams/wrk"),
+	          teamsFolderCanonical = file.path(w, "teams"), dwZDrive = file.path(w, "z"), dw_z_available = TRUE,
+	          dw_records_dir = file.path(w, "records"))
+	list(teams = teams, z = z, sha = sha, records = file.path(w, "records/s1"))
+}
+.cert_publish_unset <- function() set_state(teamsWrkData = NULL, teamsWrkDataCanonical = NULL, teamsFolderCanonical = NULL,
+	dwZDrive = NULL, dw_z_available = NULL, dw_records_dir = NULL, dw_mode = NULL)
+# The codes of one call, sorted, each once; refused without a code.
+.cert_publish_step <- function(path, mode, ...) {
+	set_state(dw_mode = mode)
+	dw_warnings(clear = TRUE)
+	ok <- tryCatch({suppressWarnings(suppressMessages(dw_publish(path, "IND_X", "2026-01", "s1", ...))); TRUE},
+	               error = function(e) FALSE)
+	codes <- paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")
+	if (nzchar(codes)) codes else if (ok) "ok" else "refused"
+}
+
 # USERNAME/USER = certify and no CSO_TOOLKIT_ROOT; returns a function that restores them.
 .cert_user <- function() {
 	old <- Sys.getenv(c("USERNAME", "USER", "CSO_TOOLKIT_ROOT"), unset = NA)
@@ -2789,6 +2829,74 @@ cases <- list(
 			request_is_url = identical(meta$request, list(url = src)),
 			request_hash = identical(meta$request_sha256,
 			                         digest::digest(enc2utf8(paste0("url\t", src, "\n")), "sha256", serialize = FALSE)))), id)
+	},
+
+	# A publisher's session stops where the two places do not agree (#604).
+	publish_check = function(id) {
+		w <- file.path(.cert_fresh(id), "p")
+		plain()
+		on.exit({.cert_publish_unset(); plain()}, add = TRUE)
+		res <- list()
+		both <- function(name, change = NULL, path = NULL) {
+			p <- .cert_publish_project(w)
+			if (!is.null(change)) change(p)
+			f <- if (is.null(path)) file.path(p$teams, "a.csv") else path
+			res[[name]] <<- I(c(.cert_publish_step(f, "publisher"), .cert_publish_step(f, "producer")))
+		}
+		drop <- function(place, name) function(p) unlink(file.path(p[[place]], name))
+		at <- function(...) file.path(w, ...)
+		both("ready")
+		both("by_z_path", path = at("z/wrk/s1/a.csv"))
+		both("by_project_path", function(p) set_state(teamsWrkData = at("box")), at("box/s1/a.csv"))
+		both("file_not_on_z", drop("z", "a.csv"))
+		both("file_not_in_deposit", drop("teams", "a.csv"))
+		both("record_not_on_z", drop("z", "a.csv.provenance.json"))
+		both("record_not_in_deposit", drop("teams", "a.csv.provenance.json"))
+		both("files_differ", function(p) .cert_put(file.path(p$z, "a.csv"), "id,v\na,9\n"))
+		both("records_differ", function(p) .cert_put(file.path(p$z, "a.csv.provenance.json"), '{"user": "x"}\n'))
+		both("two_problems", path = at("teams/wrk/s1/b.csv"))
+		both("z_away", function(p) set_state(dw_z_available = FALSE))
+		both("no_z", function(p) set_state(dwZDrive = NULL, dw_z_available = NULL))
+		both("no_place", function(p) .cert_put(at("alone.csv"), "a\n"), at("alone.csv"))
+		both("no_file", path = at("none.csv"))
+		p <- .cert_publish_project(w)
+		f <- file.path(p$teams, "a.csv")
+		res$reviewer <- .cert_publish_step(f, "reviewer")
+		res$no_mode <- .cert_publish_step(f, NULL)
+		res$unknown_mode <- .cert_publish_step(f, "reviewr")
+		res$kept_by_others <- dir.exists(p$records)
+		res$live_producer <- .cert_publish_step(f, "producer", dry_run = FALSE)
+		res$live_publisher <- .cert_publish_step(f, "publisher", dry_run = FALSE)
+		res$kept_by_publisher <- I(sort(list.files(p$records, recursive = TRUE), method = "radix"))
+		set_state(dw_mode = "publisher")
+		dw_warnings(clear = TRUE)
+		new <- file.path(p$teams, "n.csv")
+		tryCatch(suppressMessages(dw_save(data.frame(id = "a", v = 1L), new)), error = function(e) NULL)
+		res$save <- paste(dw_warnings(clear = TRUE)$code, collapse = " ")
+		res$saved <- file.exists(new)
+		out_json(res, id)
+	},
+
+	# The publisher's report, and the record it is made from (#604).
+	publish_report = function(id) {
+		w <- file.path(.cert_fresh(id), "p")
+		plain()
+		on.exit({.cert_publish_unset(); plain()}, add = TRUE)
+		p <- .cert_publish_project(w)
+		dir.create(p$records, recursive = TRUE)
+		.cert_put(file.path(p$records, "review.yml"), paste0(
+			'files:\n  "a.csv":\n    status: same rows\n    producer: "ana"\n    reviewer: "carla"\n',
+			'    deposited: {sha256: "', p$sha$a, '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n',
+			'  "sub/c.csv":\n    status: same\n    producer: "ana"\n    reviewer: "dan"\n',
+			'    deposited: {sha256: "', strrep("0", 64), '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n'))
+		steps <- vapply(c("a.csv", "b.csv", "sub/c.csv"), function(f) .cert_publish_step(file.path(p$teams, f), "publisher"), "")
+		lines <- readLines(file.path(p$records, "report_publisher.md"), encoding = "UTF-8")
+		lines[startsWith(lines, "> - **Checked by:**")] <- "> - **Checked by:** (who and when)"
+		kept <- jsonlite::read_json(file.path(p$records, "publish/b.csv.json"))
+		fields <- c("format", "file", "folder", "decision", "codes", "indicator", "vintage", "sector", "endpoint", "dry_run",
+		            "submitted", "sha256", "record_describes_file", "produced_by", "produced_at", "produced_with", "review",
+		            "reviewed_by", "teams", "z", "same", "problems")
+		out_json(list(steps = I(unname(steps)), record = kept[fields], report = I(lines)), id)
 	},
 
 	# An overwrite keeps the copy it replaces (#601): see the case's notes.

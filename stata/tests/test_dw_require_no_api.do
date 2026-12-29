@@ -62,8 +62,14 @@ assert r(rc) == 459
 _log_has "`lf'" "Why: a live call needs a producer's session"
 assert "`r(found)'" == "1"
 
-* ERR-03. an unknown mode stops with 198
+* ERR-03. a publisher's session stops as a reviewer's does (#604), an unknown mode with 198
 global dw_mode "publisher"
+global dw_apis_allowed "true"
+_run "`lf'" dw_require_no_api
+assert r(rc) == 459
+_log_has "`lf'" "Publisher mode forbids live API calls"
+assert "`r(found)'" == "1"
+global dw_mode "editor"
 _run "`lf'" dw_require_no_api
 assert r(rc) == 198
 

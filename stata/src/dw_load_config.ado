@@ -242,7 +242,7 @@ program define   dw_load_config, rclass
     * dw_mode_by_project: the user block's map if it has one, else the
     * top level's (as R's user_setting("dw_mode_by_project")).
     if (`u_has_bp' & "`bp_scalar'" == "user") | (!`u_has_bp' & `t_has_bp' & "`bp_scalar'" == "top") {
-        noi di as error `"[cso_toolkit.dw_load_config] dw_mode_by_project must map project names to "producer" or "reviewer", not a single value (`filepath')."'
+        noi di as error `"[cso_toolkit.dw_load_config] dw_mode_by_project must map project names to "producer", "reviewer" or "publisher", not a single value (`filepath')."'
         _dwcfg_hint, filepath(`"`filepath'"') user(`"`uname'"') project(`"`pname'"')
         error 459
     }
@@ -261,10 +261,10 @@ program define   dw_load_config, rclass
         local mode `"`t_dw_mode'"'
         local source "dw_mode (top level)"
     }
-    if !inlist(`"`mode'"', "producer", "reviewer") {
+    if !inlist(`"`mode'"', "producer", "reviewer", "publisher") {
         local found = cond(`"`mode'"' == "", "none found", `"found "`mode'" in `source'"')
-        noi di as error `"[cso_toolkit.dw_load_config] No valid dw_mode ("producer" or "reviewer") for `where' (`found')."'
-        noi di as error "  Why: every cso-toolkit helper reads \$dw_mode to choose its producer or reviewer behaviour; there is no default."
+        noi di as error `"[cso_toolkit.dw_load_config] No valid dw_mode ("producer", "reviewer" or "publisher") for `where' (`found')."'
+        noi di as error "  Why: every cso-toolkit helper reads \$dw_mode to choose its producer, reviewer or publisher behaviour; there is no default."
         _dwcfg_hint, filepath(`"`filepath'"') user(`"`uname'"') project(`"`pname'"')
         error 459
     }

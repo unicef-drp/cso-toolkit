@@ -1238,6 +1238,8 @@ def dw_save(
     >>> Path(out + ".provenance.json").exists()
     True
     """
+    from ._deprecation import not_publisher
+    not_publisher("dw_save", "saves no data")
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind, vintage=vintage)
     path = str(path)
@@ -1256,7 +1258,7 @@ def dw_save(
     # --- Mode contract (v0.4.0: broadened reviewer guard) ---
     is_canon = dw_is_canonical(path)
     is_under_z = _dw_path_is_under_z(path)
-    dw_mode = _state._get("dw_mode")
+    dw_mode = _state._mode("dw_save")
     is_reviewer = dw_mode == "reviewer"
     is_producer = dw_mode == "producer"
 
@@ -1893,9 +1895,10 @@ def _resolve_remote_url(url: str) -> str:
         _log.info("[dw_use:remote] Reading frozen: %s",
                   frozen_path.replace(_dw_frozen_root(), "<dw_frozen_root>"))
         return frozen_path
-    if _state._get("dw_mode") == "reviewer":
+    mode = _state._mode("dw_use")
+    if mode in ("reviewer", "publisher"):
         raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
-            f"[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching "
+            f"[cso_toolkit.dw_use:remote] {mode.capitalize()} mode forbids fetching "
             f"from the network.\n"
             f"  Missing frozen copy: {frozen_path}\n"
             f"  URL:                 {url}\n"
@@ -2022,7 +2025,7 @@ def _resolve_for_read(path: str, fallback_canonical: bool) -> str:
     if path.startswith("http://") or path.startswith("https://"):
         return _resolve_remote_url(path)
 
-    if _state._get("dw_mode") == "reviewer":
+    if _state._reads_deposit("dw_use"):
         return _resolve_for_read_reviewer(path, fallback_canonical)
     return _resolve_for_read_producer(path, fallback_canonical)
 
@@ -2136,7 +2139,7 @@ def dw_use(
     # Reviewer auto-stage (R v0.4.9).  Opt-in per call (stage=True) or for
     # the session (dw_autostage).  Off by default: read in place as before.
     stage_on = bool(stage) if stage is not None else bool(_state._get("dw_autostage"))
-    if (stage_on and _state._get("dw_mode") == "reviewer"
+    if (stage_on and _state._mode("dw_use") == "reviewer"
             and not path.lower().startswith(("http://", "https://"))):
         resolved = dw_stage(path, overwrite=overwrite)
     else:
@@ -2264,7 +2267,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
     >>> Path(p).read_text()
     'REF_AREA,OBS_VALUE\\nAAA,1\\n'
     """
-    if _state._get("dw_mode") != "reviewer":
+    if _state._mode("dw_stage") != "reviewer":
         return str(path)
 
     sandbox_path = _dw_canonical_to_sandbox(path)
@@ -2701,9 +2704,9 @@ def dw_compare(
                 return None
         rc, rr = _res(current), _res(reference)
         if _same_file(rc, rr):
-            why = ("in reviewer mode dw_use() reads a sandbox path network-first from the "
+            why = (f"in {_state._mode('dw_compare')} mode dw_use() reads a sandbox path network-first from the "
                    "canonical deposit, so the new output was replaced by the deposited one."
-                   if _state._get("dw_mode") == "reviewer" else "both arguments point at one file.")
+                   if _state._reads_deposit("dw_compare") else "both arguments point at one file.")
             raise ValueError(
                 "[cso_toolkit.dw_compare] `current` and `reference` resolve to the same file, so "
                 "the comparison would report no change whatever the data:\n"

@@ -303,6 +303,29 @@ def configure(**kwargs: Any) -> None:
         globals()[key] = value
 
 
+def _mode(fn: str) -> Optional[str]:
+    """The session's mode: ``"producer"``, ``"reviewer"``, ``"publisher"`` or ``None``.
+
+    Every function that asks for the mode asks here, so that a mode that is
+    none of the three raises, and is not taken for one that is allowed more
+    (#604). ``None`` is a session that sets no mode. As R's ``.dw_mode()``.
+    """
+    mode = _get("dw_mode")
+    if mode in (None, ""):
+        return None
+    if mode in ("producer", "reviewer", "publisher"):
+        return str(mode)
+    raise ValueError(
+        f'[cso_toolkit.{fn}] Unknown dw_mode "{mode}".\n'
+        "  Why: the mode decides what a session may read and write, so another word is not guessed at.\n"
+        "  Fix: set dw_mode to producer, reviewer or publisher.")
+
+
+def _reads_deposit(fn: str) -> bool:
+    """Whether this session reads the deposit first and never the network."""
+    return _mode(fn) in ("reviewer", "publisher")
+
+
 def _get(name: str, default: Any = None) -> Any:
     """Safe accessor.  Equivalent to R's ``.try_get`` helper.
 

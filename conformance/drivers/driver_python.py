@@ -1736,6 +1736,139 @@ def fetch_frozen(cid: str) -> None:
         plain()
 
 
+def _publish_project(w: Path) -> dict:
+    """Three files, their records, and a review, the same bytes in every language."""
+    import shutil
+    if w.exists():
+        shutil.rmtree(w)
+    teams, z = w / "teams" / "wrk" / "s1", w / "z" / "wrk" / "s1"
+    for p in (teams / "sub", z / "sub", w / "box" / "s1"):
+        p.mkdir(parents=True)
+
+    def put(f: Path, text: str) -> None:
+        f.write_bytes(text.encode("utf-8"))
+
+    def record(sha: str, user: str, at: str, lang: str, mark: str = "") -> str:
+        return ('{"user": "' + user + '", "written_at": "' + at + '", "sha256": "' + sha
+                + '", "written_with": {"language": "' + lang + '", "version": "1.2", "toolkit": "0.22.0"}' + mark + "}\n")
+
+    a, b, c = "id,v\na,1\n", "id,v\nb,2\n", "id,v\nc,3\n"
+    sha = {k: hashlib.sha256(x.encode()).hexdigest() for k, x in (("a", a), ("b", b))}
+    put(teams / "a.csv", a)
+    put(z / "a.csv", a)
+    put(teams / "a.csv.provenance.json", record(sha["a"], "ana", "2026-12-28T10:00:00Z", "R"))
+    put(z / "a.csv.provenance.json", record(sha["a"], "ana", "2026-12-28T10:00:00Z", "R", ', "z_copy": {"what": "copied"}'))
+    put(teams / "b.csv", b)
+    put(z / "b.csv", a)
+    put(teams / "b.csv.provenance.json", record(sha["b"], "ben", "2026-12-28T13:30:00+0100", "Python"))
+    put(teams / "sub" / "c.csv", c)
+    put(z / "sub" / "c.csv", c)
+    for p in (teams, z):
+        put(p / "sub" / "c.csv.provenance.json", record("0" * 64, "ana", "2026-12-27T10:00:00Z", "R"))
+    state.configure(teamsWrkData=str(w / "teams" / "wrk"), teamsWrkDataCanonical=str(w / "teams" / "wrk"),
+                    teamsFolderCanonical=str(w / "teams"), dwZDrive=str(w / "z"), dw_z_available=True,
+                    dw_records_dir=str(w / "records"))
+    return {"teams": teams, "z": z, "sha": sha, "put": put, "records": w / "records" / "s1"}
+
+
+_PUBLISH_KEYS = ("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available",
+                 "dw_records_dir", "dw_mode", "dw_apis_allowed")
+
+
+def _publish_step(path, mode, **kw) -> str:
+    """The codes of one call, sorted, each once; refused without a code."""
+    state.configure(dw_mode=mode)
+    m.dw_warnings(clear=True)
+    ok = True
+    try:
+        m.dw_publish(str(path), "IND_X", "2026-01", "s1", **kw)
+    except Exception:  # noqa: BLE001
+        ok = False
+    codes = " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+    return codes or ("ok" if ok else "refused")
+
+
+def publish_check(cid: str) -> None:
+    """A publisher's session stops where the two places do not agree (#604)."""
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    was = {k: getattr(state, k) for k in _PUBLISH_KEYS}
+    res: dict = {}
+
+    def both(name: str, change=None, path=None) -> None:
+        p = _publish_project(w)
+        f = p["teams"] / "a.csv" if path is None else path
+        if change is not None:
+            change(p)
+        res[name] = [_publish_step(f, "publisher"), _publish_step(f, "producer")]
+
+    def drop(place: str, name: str):
+        return lambda p: (p[place] / name).unlink()
+
+    try:
+        both("ready")
+        both("by_z_path", path=w / "z/wrk/s1/a.csv")
+        both("by_project_path", lambda p: state.configure(teamsWrkData=str(w / "box")), path=w / "box/s1/a.csv")
+        both("file_not_on_z", drop("z", "a.csv"))
+        both("file_not_in_deposit", drop("teams", "a.csv"))
+        both("record_not_on_z", drop("z", "a.csv.provenance.json"))
+        both("record_not_in_deposit", drop("teams", "a.csv.provenance.json"))
+        both("files_differ", lambda p: p["put"](p["z"] / "a.csv", "id,v\na,9\n"))
+        both("records_differ", lambda p: p["put"](p["z"] / "a.csv.provenance.json", '{"user": "x"}\n'))
+        both("two_problems", path=w / "teams/wrk/s1/b.csv")
+        both("z_away", lambda p: state.configure(dw_z_available=False))
+        both("no_z", lambda p: state.configure(dwZDrive=None, dw_z_available=None))
+        both("no_place", lambda p: p["put"](w / "alone.csv", "a\n"), path=w / "alone.csv")
+        both("no_file", path=w / "none.csv")
+        p = _publish_project(w)
+        f = p["teams"] / "a.csv"
+        res["reviewer"] = _publish_step(f, "reviewer")
+        res["no_mode"] = _publish_step(f, None)
+        res["unknown_mode"] = _publish_step(f, "reviewr")
+        res["kept_by_others"] = p["records"].exists()
+        res["live_producer"] = _publish_step(f, "producer", dry_run=False)
+        res["live_publisher"] = _publish_step(f, "publisher", dry_run=False)
+        res["kept_by_publisher"] = sorted(x.relative_to(p["records"]).as_posix() for x in p["records"].rglob("*") if x.is_file())
+        state.configure(dw_mode="publisher")
+        m.dw_warnings(clear=True)
+        try:
+            m.dw_save(pd.DataFrame({"id": ["a"], "v": [1]}), str(p["teams"] / "n.csv"))
+        except Exception:  # noqa: BLE001
+            pass
+        res["save"] = " ".join(m.dw_warnings(clear=True)["code"])
+        res["saved"] = (p["teams"] / "n.csv").exists()
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
+def publish_report(cid: str) -> None:
+    """The publisher's report, and the record it is made from (#604)."""
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    was = {k: getattr(state, k) for k in _PUBLISH_KEYS}
+    try:
+        p = _publish_project(w)
+        p["records"].mkdir(parents=True)
+        p["put"](p["records"] / "review.yml",
+                 'files:\n  "a.csv":\n    status: same rows\n    producer: "ana"\n    reviewer: "carla"\n'
+                 '    deposited: {sha256: "' + p["sha"]["a"] + '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n'
+                 '  "sub/c.csv":\n    status: same\n    producer: "ana"\n    reviewer: "dan"\n'
+                 '    deposited: {sha256: "' + "0" * 64 + '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n')
+        steps = [_publish_step(p["teams"] / f, "publisher") for f in ("a.csv", "b.csv", "sub/c.csv")]
+        lines = (p["records"] / "report_publisher.md").read_text(encoding="utf-8").splitlines()
+        kept = json.loads((p["records"] / "publish" / "b.csv.json").read_text(encoding="utf-8"))
+    finally:
+        state.configure(**was)
+        plain()
+    fields = ("format", "file", "folder", "decision", "codes", "indicator", "vintage", "sector", "endpoint", "dry_run",
+              "submitted", "sha256", "record_describes_file", "produced_by", "produced_at", "produced_with", "review",
+              "reviewed_by", "teams", "z", "same", "problems")
+    out_json({"steps": steps, "record": {k: kept[k] for k in fields},
+              "report": ["> - **Checked by:** (who and when)" if x.startswith("> - **Checked by:**") else x for x in lines]}, cid)
+
+
 def save_places(cid: str) -> None:
     """A producer's save reaches the deposit and Z:, nobody else's does."""
     w = _fresh(cid).resolve()
@@ -3439,6 +3572,8 @@ CASES = {
     "io_warning_codes": io_warning_codes,
     "stop_codes": stop_codes,
     "fetch_frozen": fetch_frozen,
+    "publish_check": publish_check,
+    "publish_report": publish_report,
     "save_places": save_places,
     "fetch_places": fetch_places,
     "fetch_kept": fetch_kept,

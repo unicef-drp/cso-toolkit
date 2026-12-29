@@ -40,7 +40,7 @@ The same boundaries, seen from the other side:
 | **REVIEWER** | write to canonical paths; call external APIs; modify frozen copies in the deposit |
 | **PUBLISHER** | promote outputs that have not passed the producer's checklist and the reviewer's compare; publish without a provenance chain back to the original API fetches; roll back without amending the source |
 
-The producer's prohibitions are *procedural*: enforced by checklist and review, not by code. The reviewer's are *mechanical*: enforced by `dw_mode`, as the next section shows. The publisher's are mostly procedural, with one mechanical exception: `dw_publish` refuses reviewer-mode calls (see [The publisher and `dw_publish`](#the-publisher-and-dw_publish)).
+The producer's prohibitions are *procedural*: enforced by checklist and review, not by code. The reviewer's are *mechanical*: enforced by `dw_mode`, as the next section shows. The publisher's are partly mechanical since v0.22.0: a publisher's session writes no data and calls no source, and `dw_publish` stops unless the deposit and Z: hold the same file and the same record (see [The publisher and `dw_publish`](#the-publisher-and-dw_publish)). That the sector lead signed off is still procedure.
 
 ## The data flow
 
@@ -70,7 +70,7 @@ The reviewer's arrows are read only; the publisher's fan out from the blessed `0
 
 ## How `dw_mode` enforces the boundaries
 
-The producer/reviewer split is one session-level setting, `dw_mode`, which each person sets to `producer` or `reviewer` in their own `~/.config/user_config.yml`. It has no default, because defaulting either way is unsafe. From it the profile derives the path globals: the working globals (`teamsWrkData`, `teamsRawData`) point at the deposit for a producer and at the sandbox for a reviewer, the `*Canonical` aliases always point at the deposit, and `dw_apis_allowed` is true only for a producer. So the same scripts write to the deposit in one mode and to the sandbox in the other. How the mode is set and resolved, and the derivation, are in [Profiles and the mode switch](profiles-and-modes.qmd).
+The mode is one session-level setting, `dw_mode`, which each person sets to `producer`, `reviewer` or `publisher` in their own `~/.config/user_config.yml`. It has no default, because defaulting either way is unsafe. From it the profile derives the path globals: the working globals (`teamsWrkData`, `teamsRawData`) point at the deposit for a producer or a publisher and at the sandbox for a reviewer, the `*Canonical` aliases always point at the deposit, and `dw_apis_allowed` is true only for a producer. So the same scripts write to the deposit in one mode and to the sandbox in the other. How the mode is set and resolved, and the derivation, are in [Profiles and the mode switch](profiles-and-modes.qmd).
 
 Routing paths at the profile is the first layer. The write and fetch helpers then check the mode *again* at the call site, so a script that builds a canonical path by hand, or calls the network directly, is still stopped. Two guards do this work.
 
@@ -184,7 +184,7 @@ dw_require_no_api , context("ed/06_pull_uis")
 ```
 :::
 
-Both go on only in a session that may call an API: `dw_mode` is `producer` and `dw_apis_allowed` is true. A session with no mode stops too, and so does a producer's when a script has switched live calls off with `dw_apis_allowed`. A generated profile defines its own `dw_require_no_api` for sessions that do not load the toolkit; it stops a reviewer's session with a one-line `[X]` message ([Profiles and the mode switch](profiles-and-modes.qmd)).
+Both go on only in a session that may call an API: `dw_mode` is `producer` and `dw_apis_allowed` is true. A publisher's session stops, a session with no mode stops too, and so does a producer's when a script has switched live calls off with `dw_apis_allowed`. A generated profile defines its own `dw_require_no_api` for sessions that do not load the toolkit; it stops a reviewer's session with a one-line `[X]` message ([Profiles and the mode switch](profiles-and-modes.qmd)).
 
 ## The helper subset each role uses
 
@@ -192,16 +192,16 @@ The same functions serve all three roles, but each role uses a different subset 
 
 | Helper | PRODUCER | REVIEWER | PUBLISHER |
 |---|---|---|---|
-| `dw_save` | writes to the deposit (Z: mirror automatic) | sandbox writes only; canonical/Z: writes fail | reads only |
-| `dw_use` | reads anywhere | reads sandbox with canonical fallback; Z: integrity check | reads `013_wrkdata` |
-| `dw_api_fetch` | fetches live and freezes in the deposit | reads the frozen copy; a live fetch is blocked | n/a |
+| `dw_save` | writes to the deposit (Z: mirror automatic) | sandbox writes only; canonical/Z: writes fail | refused |
+| `dw_use` | reads anywhere | reads sandbox with canonical fallback; Z: integrity check | reads the deposit; Z: integrity check |
+| `dw_api_fetch` | fetches live and freezes in the deposit | reads the frozen copy; a live fetch is blocked | reads the frozen copy; a live fetch is blocked |
 | `dw_api_inventory` | audits how old the frozen copies are | audits what is available | audits provenance before publication |
 | `dw_compare` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z` | confirms the mirror landed after a canonical write | verifies integrity on canonical reads | final pre-publication check |
 | `dw_fetch_inputs` / `dw_check_deposit` | fetch gitignored inputs from the deposit and verify them (read only on the deposit) | same: reproduce from the deposited inputs, never write to Teams or Z: | n/a |
 | `dw_download_raw` / `dw_download_files` | download a source's files into the deposit, with a copy on Z: | download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops | n/a |
 | `dw_provenance_read` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
-| `dw_publish` | submits to Helix (dry-run stub today) | refused | n/a |
+| `dw_publish` | dry run only; what would stop a publisher is a warning | refused | checks the deposit and Z:, keeps the record, writes the report; submission waits for issue #15 |
 
 Which language has each helper is shown under its heading in [The IO contract](31-io.qmd) and [The external-API contract](32-external-api.qmd), and in full in [Appendix A](../appendices/a-coverage-matrix.qmd).
 
@@ -209,11 +209,49 @@ Which language has each helper is shown under its heading in [The IO contract](3
 
 {{< include ../_generated/badges/dw_publish.md >}}
 
-PRODUCER and REVIEWER are fully wired into the mode contract; PUBLISHER only partly. One piece of the role is code: `dw_publish(path, indicator, vintage, sector, endpoint = "helix", dry_run = TRUE)`. Where `dw_save` writes a file to the Teams folder and its Z: mirror, `dw_publish` submits a file that already exists to Helix through its API; calling the canonical write "publish" confuses the two.
+The publisher comes last: the producer has deposited the file, a reviewer has reproduced it, and somebody now sends it to the data warehouse. That is a mode of its own, `dw_mode: publisher`, and one function, `dw_publish(path, indicator, vintage, sector, endpoint = "helix", dry_run = TRUE)`. Where `dw_save` writes a file to the Teams folder and its Z: mirror, `dw_publish` works on a file that already exists; calling the canonical write "publish" confuses the two.
 
-It already enforces the call-site contract: a reviewer-mode call stops before any I/O (`[cso_toolkit.dw_publish] Reviewer mode forbids API submissions to 'helix'.`); `path`, `indicator`, `vintage` and `sector` must each be a single non-empty string; the artefact must exist on disk; and the endpoint allowlist admits only `"helix"`.
+### What is checked {#sec-publish-check}
 
-What it does *not* yet do is submit. It is a dry-run stub: `dry_run = TRUE` validates the call and returns `status = "dry_run"` with the payload a live submission would send, including the file's `sha256`; `dry_run = FALSE` stops with an envelope pointing at issue #15, where the Helix endpoint contract is being negotiated with sector leads. Stata's `dw_publish "path", indicator() vintage() sector()` makes the same checks in the same order and returns the payload in `r()` (`r(response_body)` is the payload as JSON); its `live` option stops with error 498. The publisher's transport (to Helix, SDMX, the data portal and the SoWC tables) and its other boundaries are still enforced by procedure and review: a contract honoured mostly by hand, with the mechanical version arriving one helper at a time.
+A file is ready to be published when all of this holds:
+
+- the deposit (Teams) has the file and its record, `<file>.provenance.json`;
+- Z: has both too;
+- the two copies are the same: the files byte for byte, the records apart from `z_copy`, the mark of a copy that a review added to Z:.
+
+The script that made the file is not run again: the reviewer did that. Nothing is copied or repaired either. A publisher who finds something missing sends it back to the person the message names.
+
+| Code | What was found | Who can settle it |
+|---|---|---|
+| `PUBLISH_NOT_CHECKED` | the deposit or Z: cannot be reached, the file cannot be read, or the file has no place there | whoever publishes, by connecting the folder or the drive; the producer, when the file has no place |
+| `PUBLISH_FILE_MISSING` | the file is not in the deposit, or not on Z: | the producer; for Z:, a reviewer's run too |
+| `PUBLISH_RECORD_MISSING` | the file is there and its record is not | the producer |
+| `PUBLISH_COPIES_DIFFER` | the two places hold different versions of the file or of its record | the producer |
+
+A project whose profile names no Z: is checked in the deposit only, and the report says so. A file that nobody reviewed can be published; the report then says "no review found".
+
+What happens with a problem depends on the mode:
+
+- **A publisher's session stops.** The message names every problem at once.
+- **A producer's session, and one with no mode, gets the same problems as warnings**, so a producer can check a file before handing it over. Nothing is written, and only the dry run is allowed.
+- **A reviewer's session is refused** before anything else (`Reviewer mode forbids API submissions to 'helix'.`).
+
+### What is kept
+
+When the profile sets `dw_records_dir`, a publisher's session keeps each check, also one that stopped, in the project's folder for records:
+
+```
+records/
+  <folder>/
+    publish/<file>.json        the check of one file: what was found, by whom, when
+    report_publisher.md        written again from all of these after each check
+```
+
+The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people.
+
+### What does not work yet
+
+`dw_publish` does not submit. `dry_run = TRUE` returns `status = "dry_run"` with the payload a live submission would send, including the file's `sha256`; `dry_run = FALSE` in a publisher's session stops with an envelope pointing at issue #15, where the Helix endpoint contract is being negotiated with sector leads. `path`, `indicator`, `vintage` and `sector` must each be a single non-empty string, and the only endpoint is `"helix"`. Stata's `dw_publish "path", indicator() vintage() sector()` makes the same checks in the same order and returns the payload in `r()` (`r(response_body)` is the payload as JSON); its `live` option stops with error 498. The other downstream surfaces (SDMX, the data portal, the SoWC tables) are still updated by procedure.
 
 ## Collaboration model: single- and multi-producer projects
 
@@ -225,7 +263,7 @@ Everything above assumes one producer per deposit. Co-authored research projects
 
 | Setting | Question | Where it lives | Who sets it | Values |
 |---|---|---|---|---|
-| `dw_mode` | Is *this session* producing or reviewing? | `~/.config/user_config.yml` (personal, never committed) | each person, as often as their role changes | `producer`, `reviewer` |
+| `dw_mode` | Is *this session* producing, reviewing or publishing? | `~/.config/user_config.yml` (personal, never committed) | each person, as often as their role changes | `producer`, `reviewer`, `publisher` |
 | `collaboration` | How many people may *produce* in this project? | `cso_project.yml` at the repository root (committed) | the project, in one reviewed commit | `single-producer`, `multi-producer` |
 
 A missing `cso_project.yml` means `single-producer`, so existing projects need no change. The file is short (template: `templates/cso_project.yml`):
@@ -245,9 +283,9 @@ The model is resolved once per session and cached: `dw_collaboration()` returns 
 
 The same first call records the **session start**, `dw_session_start`: the time, in UTC and in the sidecar's `written_at` format, when this session first asked for the model (in practice, when the profile loaded). It is set once and never moves while the session lives (Stata: the global `$dw_session_start`). The concurrent-write guard below compares sidecars against it, so a session left open for days treats every write by someone else in those days as concurrent unless it arrived through git. Re-sourcing the profile does not reset it; a new R, Python or Stata session does.
 
-### Why not a third mode or a new role
+### Why not another mode or a new role
 
-The obvious alternative was a third session mode (say, `co-producer`) or a fourth role. It was rejected because a mode cannot be coordinated. Modes are per person, set in a file nobody else sees. If the number of producers were a mode, two co-authors could run under different rules on the same outputs, and a producer session that knew nothing of the other producer would overwrite their work without a trace. The number of producers is a fact about the project, so it belongs in the repository: the same for everyone, changed in one reviewed commit, with a history. Modes keep their meaning.
+The obvious alternative was another session mode (say, `co-producer`) or a fourth role. It was rejected because a mode cannot be coordinated. Modes are per person, set in a file nobody else sees. If the number of producers were a mode, two co-authors could run under different rules on the same outputs, and a producer session that knew nothing of the other producer would overwrite their work without a trace. The number of producers is a fact about the project, so it belongs in the repository: the same for everyone, changed in one reviewed commit, with a history. Modes keep their meaning.
 
 ### What `multi-producer` changes
 

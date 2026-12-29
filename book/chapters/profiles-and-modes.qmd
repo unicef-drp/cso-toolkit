@@ -5,7 +5,7 @@ aliases:
   - 35-scaffolding-audit.html
 ---
 
-Every session in a CSO repository starts by sourcing one script, the **profile** (`profile_<repo>.R` or `.py`, or a profile do-file in Stata). It works out who is running, reads their personal configuration, settles whether the session is a producer or a reviewer, and sets the globals every toolkit helper reads. [Roles and the mode contract](21-roles-and-modes.qmd) explains the two modes. This chapter is the operational side: how a repository makes its own code honour that contract, and the helpers that write and audit the scripts involved.
+Every session in a CSO repository starts by sourcing one script, the **profile** (`profile_<repo>.R` or `.py`, or a profile do-file in Stata). It works out who is running, reads their personal configuration, settles whether the session is a producer, a reviewer or a publisher, and sets the globals every toolkit helper reads. [Roles and the mode contract](21-roles-and-modes.qmd) explains the three modes. This chapter is the operational side: how a repository makes its own code honour that contract, and the helpers that write and audit the scripts involved.
 
 The idea that holds it together is *single-switch routing*. You set `dw_mode` once, in one file, and everything downstream is derived from it: where writes land, whether live API calls are allowed, where reads fall back to. No script needs editing and no call needs a flag. Get one step wrong, though, and the failure the contract prevents comes back silently: a reviewer overwriting the canonical deposit, or a reviewer run reaching a live API and breaking provenance.
 
@@ -17,7 +17,7 @@ Each person keeps a configuration file at `~/.config/user_config.yml` (on Window
 jdoe:
   githubFolder: "C:/GitHub/mytasks"                  # read by DW-Production's profile, not the toolkit's templates
   teamsRoot: "C:/Users/jdoe/UNICEF/Chief Statistician Office - Documents"
-  dw_mode: "reviewer"                                # producer | reviewer
+  dw_mode: "reviewer"                                # producer | reviewer | publisher
   sandboxRoot: "C:/Users/jdoe/dw-repro"         # used only when dw_mode = reviewer
   dw_mode_by_project:                                # optional, per repository
     learning-mobility: "producer"
@@ -46,10 +46,10 @@ To record another name, set `dw_user_id` in your block of `user_config.yml`. The
 
 ### No default
 
-`dw_mode` must be exactly `"producer"` or `"reviewer"`. If neither key gives a valid value, the profile stops. Defaulting either way is unsafe. A default of `producer` would let a reviewer corrupt the canonical deposit the first time they forgot the key; a default of `reviewer` would divert a database manager's writes into a sandbox in the middle of a legitimate deposit. There is no safe default, so the profile refuses to guess and prints the YAML to add, with your user name and the project filled in:
+`dw_mode` must be exactly `"producer"`, `"reviewer"` or `"publisher"` (since v0.22.0). If neither key gives a valid value, the profile stops. Defaulting either way is unsafe. A default of `producer` would let a reviewer corrupt the canonical deposit the first time they forgot the key; a default of `reviewer` would divert a database manager's writes into a sandbox in the middle of a legitimate deposit. There is no safe default, so the profile refuses to guess and prints the YAML to add, with your user name and the project filled in:
 
 ```
-[X] No valid dw_mode ("producer" or "reviewer") for Proj-X.
+[X] No valid dw_mode ("producer", "reviewer" or "publisher") for Proj-X.
     Add it to C:/Users/tester/.config/user_config.yml, in your user block:
       tester:
         dw_mode: "reviewer"
@@ -71,7 +71,7 @@ user_setting <- function(key) {
 dw_mode <- user_setting("dw_mode_by_project")[[repo_name]]
 if (is.null(dw_mode)) dw_mode <- user_setting("dw_mode")
 if (!(is.character(dw_mode) && length(dw_mode) == 1 &&
-      dw_mode %in% c("producer", "reviewer"))) {
+      dw_mode %in% c("producer", "reviewer", "publisher"))) {
   stop(...)  # names the file and shows the YAML to add
 }
 dw_apis_allowed <- identical(dw_mode, "producer")
@@ -86,7 +86,7 @@ def user_setting(key):
 dw_mode = (user_setting("dw_mode_by_project") or {}).get(repo_name)
 if dw_mode is None:
     dw_mode = user_setting("dw_mode")
-if dw_mode not in ("producer", "reviewer"):
+if dw_mode not in ("producer", "reviewer", "publisher"):
     raise ValueError(...)  # names the file and shows the YAML to add
 ```
 
@@ -177,6 +177,8 @@ The reference derivation is the official-statistics profile's deposit block (`te
 | `teamsWrkData` | `teamsWrkDataCanonical` | `sandboxRoot/01_dw_prep/013_wrkdata` |
 | `dw_apis_allowed` | `TRUE` | `FALSE` |
 
+A publisher's session has the producer's paths, because it looks at the deposit itself, and `dw_apis_allowed` is `FALSE`. It writes no data: `dw_save()` stops in that mode, and so does every other function that writes to the deposit, the sandbox or Z:.
+
 Two patterns matter. First, the split between diverted write globals and preserved read aliases. In reviewer mode `teamsRawData` and `teamsWrkData` lead into the sandbox, but the `*Canonical` aliases still lead to the deposit. Reviewer code can therefore *read* canonical inputs and outputs for a compare-against-warehouse step without being able to *write* over them. In producer mode the aliases and the working globals are the same paths, because the producer reads and writes the same place.
 
 Second, `dw_apis_allowed`. This one boolean is `TRUE` only in producer mode. It is what `dw_api_fetch` consults before going to the network, and it is the single place the "reviewers never touch live APIs" rule is encoded. (In the templates it is set right after `dw_mode` resolves, not in the deposit block.)
@@ -213,9 +215,9 @@ _cso_state.configure(
 ```stata
 * dw_load_config sets $dw_mode and whichever team* / canonical /
 * sandboxRoot keys the YAML holds, but derives nothing. The profile
-* do-file makes the producer/reviewer swap itself after it returns,
-* e.g. $teamsWrkData at the canonical root for a producer and under
-* $sandboxRoot for a reviewer.
+* do-file makes the switch by mode itself after it returns,
+* e.g. $teamsWrkData at the canonical root for a producer or a
+* publisher, and under $sandboxRoot for a reviewer.
 ```
 :::
 
@@ -228,6 +230,7 @@ A profile should announce its mode at load time, so you can never be unsure whic
 ```
 [!] PRODUCER mode: writes go to the canonical deposit, <teamsFolder>
 [OK] REVIEWER mode: writes go to <sandboxRoot>; the deposit is read only.
+[OK] PUBLISHER mode: the deposit is read only; dw_publish() keeps its record in the project.
 ```
 
 and ends with a summary line: `[OK] profile_<project>.R loaded: user <name>, dw_mode <mode>, <collaboration model>, cso-toolkit <version>`. The banner is cheap and catches most accidental cross-mode runs: you notice the wrong banner scroll past. DW-Production's own profile prints the same message with emoji markers; if your terminal renders emoji poorly, use the plain `[OK]` / `[!]` / `[X]` markers the toolkit uses everywhere else. A profile from `dw_profile_create()` prints no mode banner, only the collaboration model and a loaded line, so add one when you add the path derivation.
@@ -259,14 +262,14 @@ dw_require_no_api , context("ed/06_pull_uis")
 
 It returns, and the script goes on, only when `dw_mode` is `producer` **and** `dw_apis_allowed` is true. The profile sets both. It stops:
 
-- in a reviewer's session, whatever `dw_apis_allowed` says;
+- in a reviewer's or a publisher's session, whatever `dw_apis_allowed` says;
 - in a session with no mode, such as one where no profile ran;
 - in a producer's session where a script switched live calls off with `dw_apis_allowed <- FALSE`;
 - when `dw_mode` is a word it does not know.
 
 Call the guard at the top of any script that reaches a remote outside `dw_api_fetch`. `dw_api_fetch` follows the same rule, after it has looked for a frozen copy and before any HTTP request. The messages are in [Roles and the mode contract](21-roles-and-modes.qmd); the fetch helper is in [The external-API contract](32-external-api.qmd).
 
-A profile from `dw_profile_create()` also defines a function of this name (when `include_dw_mode` is on), for sessions that do not load the toolkit. It stops a reviewer's session with a one-line `[X]` message.
+A profile from `dw_profile_create()` also defines a function of this name (when `include_dw_mode` is on), for sessions that do not load the toolkit. It stops a reviewer's or a publisher's session with a one-line `[X]` message.
 
 ## The conductor shadow pattern
 
@@ -399,7 +402,7 @@ The generated profile opens with a header (title, filename, author, timestamp, a
 3. **Repository name and root**: the literal `repo_name <- "DW-Production"`, then `rootFolder` (the working directory, unless you set `rootFolder` before sourcing the profile) and `projectFolder <- rootFolder`, the folder that sector scripts build their paths from.
 4. **Z: drive advisory** (only with `include_z_drive_check`). Non-blocking, with the three-second `vol` probe described above.
 5. **Config load.** Reads `~/.config/user_config.yml` with `yaml::read_yaml()` / `yaml.safe_load()` and stops if the file is missing (the R profile first checks that the `yaml` package is installed). Defines `user_block` and `user_setting()`: your block first, then top-level keys. Copies `dw_user_id` from your block into `CSO_USER_ID` when that is not set.
-6. **Producer/reviewer mode** (only with `include_dw_mode`). Resolves `dw_mode` as above, rejects a scalar `dw_mode_by_project`, sets `dw_apis_allowed`, prints the agent notice, and defines `dw_require_no_api()`.
+6. **Producer/reviewer/publisher mode** (only with `include_dw_mode`). Resolves `dw_mode` as above, rejects a scalar `dw_mode_by_project`, sets `dw_apis_allowed`, prints the agent notice, and defines `dw_require_no_api()`.
 7. **Collaboration model.** Calls `dw_collaboration(reload = TRUE)` when the toolkit is loaded and prints the model read from `cso_project.yml`; otherwise it says the model is resolved on the first `dw_save()`.
 8. **Packages / imports.** The R block lists `dplyr`, `tidyr`, `readr` and `yaml` for you to edit, and never installs anything: a missing package stops the session with the list and the `install.packages()` call to run once. The Python block imports `pandas`.
 9. **Profile sentinel.** Sets `profile_<repo> <- TRUE` (R) or `profile_<repo> = True` (Python) and prints a confirmation. Sector scripts can refuse to run without it.

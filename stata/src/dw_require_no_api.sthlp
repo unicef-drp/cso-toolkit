@@ -25,7 +25,7 @@
 {cmd:dw_require_no_api} returns only in a session that may call an API:
 {bf:$dw_mode} is {bf:producer} and {bf:$dw_apis_allowed} is {bf:true}, as the
 profile sets them. In any other session it stops with error 459 and the
-toolkit's message: a reviewer's, one with no mode set, and one where a script
+toolkit's message: a reviewer's, a publisher's, one with no mode set, and one where a script
 switched live calls off with {cmd:global dw_apis_allowed "false"}. An unknown
 mode stops with error 198.{p_end}
 

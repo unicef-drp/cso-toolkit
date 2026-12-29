@@ -134,7 +134,7 @@ The `<file>.provenance.json` written next to each output, recording when, by who
 
 ## Publisher
 
-The role (DBP) that pushes deposits the producer has signed off and the reviewer has checked to downstream platforms such as Helix. It reads canonical and writes only outside the deposit; `dw_publish()` so far supports only a dry run. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
+The role (DBP) that pushes deposits the producer has signed off and the reviewer has checked to downstream platforms such as Helix. Set with `dw_mode: publisher`. A publisher's session writes no data; `dw_publish()` checks that the deposit and Z: hold the same file and record, and so far submits nothing. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
 
 ## Review gate
 

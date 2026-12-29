@@ -3,7 +3,7 @@
 Python port of ``r/R/dw_project.R``: same file, same keys, same error
 envelopes, same sidecar fields.
 
-Session MODES stay per person: ``dw_mode`` (producer | reviewer) comes from
+Session MODES stay per person: ``dw_mode`` (producer | reviewer | publisher) comes from
 each user's ``~/.config/user_config.yml``.  How many people may PRODUCE is a
 property of the PROJECT, committed in the repository as ``cso_project.yml``::
 
@@ -167,6 +167,7 @@ def _report_header(path: Union[str, os.PathLike, None]) -> List[str]:
     mode = _state._get("dw_mode") or None
     return ([f"> - **Produced by:** {produced}"]
             + ([f"> - **Reviewed by:** {_current_user()}, {_now_iso()}"] if mode == "reviewer" else [])
+            + ([f"> - **Checked by:** {_current_user()}, {_now_iso()}"] if mode == "publisher" else [])
             + [f"> - **Mode:** {mode or 'not set'}"])
 
 
@@ -334,7 +335,7 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
     Returns ``"single-producer"`` or ``"multi-producer"``.  The model is a
     **project** property, committed in ``cso_project.yml`` at the
     repository root, the same for every collaborator; the session **mode**
-    (``dw_mode``: producer or reviewer) stays per person.  An absent file
+    (``dw_mode``: producer, reviewer or publisher) stays per person.  An absent file
     means ``"single-producer"``, the toolkit's behaviour before the file
     existed.
 
@@ -645,7 +646,7 @@ def _project_yaml(model: str, since: str, members: Optional[Sequence[str]] = Non
     """Render ``cso_project.yml`` text (identical in R and Python)."""
     lines = [
         "# cso_project.yml -- project-level cso-toolkit settings. Commit this file.",
-        "# Session modes (dw_mode: producer | reviewer) stay per person in",
+        "# Session modes (dw_mode: producer | reviewer | publisher) stay per person in",
         "# ~/.config/user_config.yml; this file says how many people may produce.",
         "# Change it with dw_set_collaboration() in one reviewed pull request.",
         f"schema: {_PROJECT_SCHEMA}",
@@ -728,7 +729,9 @@ def dw_set_collaboration(
             f"{model!r}.\n"
             "  Fix: pass 'single-producer' or 'multi-producer'."
         )
-    if _state._get("dw_mode") == "reviewer":
+    from ._deprecation import not_publisher
+    not_publisher("dw_set_collaboration", "does not change the project's collaboration model")
+    if _state._mode("dw_set_collaboration") == "reviewer":
         from .dw_warnings import _stop
         raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change "

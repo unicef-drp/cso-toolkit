@@ -1,0 +1,107 @@
+{
+  "id": "publish_report",
+  "title": "A publisher's checks of three files give the same report, and the same record of each check, in every language",
+  "surface": [
+    "dw_publish"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "steps": [
+      "ok",
+      "PUBLISH_RECORD_MISSING",
+      "ok"
+    ],
+    "record": {
+      "format": "dw_publish.record/1",
+      "file": "b.csv",
+      "folder": "s1",
+      "decision": "stopped",
+      "codes": [
+        "PUBLISH_RECORD_MISSING",
+        "PUBLISH_COPIES_DIFFER"
+      ],
+      "indicator": "IND_X",
+      "vintage": "2026-01",
+      "sector": "s1",
+      "endpoint": "helix",
+      "dry_run": true,
+      "submitted": false,
+      "sha256": "380516bf8d970b2ee22ae520d70a60aef4cd1597b87dc1f2acc80d90a7bee9e3",
+      "record_describes_file": "yes",
+      "produced_by": "ben",
+      "produced_at": "2026-12-28T12:30:00Z",
+      "produced_with": "Python 1.2, cso-toolkit 0.22.0",
+      "review": "no review found",
+      "reviewed_by": null,
+      "teams": {
+        "file": "found",
+        "record": "found"
+      },
+      "z": {
+        "file": "found",
+        "record": "missing"
+      },
+      "same": "no",
+      "problems": [
+        {
+          "code": "PUBLISH_RECORD_MISSING",
+          "text": "the record of s1/b.csv is not on Z:",
+          "who": "a reviewer's run, or the producer"
+        },
+        {
+          "code": "PUBLISH_COPIES_DIFFER",
+          "text": "the deposit and Z: hold different versions of s1/b.csv",
+          "who": "the producer"
+        }
+      ]
+    },
+    "report": [
+      "# Publisher's report: s1",
+      "",
+      "> - **Produced by:** ana, ben, 2026-12-28T12:30:00Z, Python 1.2, cso-toolkit 0.22.0, R 1.2, cso-toolkit 0.22.0",
+      "> - **Reviewed by:** carla, dan",
+      "> - **Checked by:** (who and when)",
+      "> - **Mode:** publisher",
+      "",
+      "**Decision:** stopped: PUBLISH_RECORD_MISSING, PUBLISH_COPIES_DIFFER",
+      "",
+      "**Script rerun:** no (the check reads the two places)",
+      "",
+      "| File | Checksum | File on Teams | Record on Teams | File on Z: | Record on Z: | Same |",
+      "|---|---|---|---|---|---|---|",
+      "| a.csv | dd6f9e5bebcd | found | found | found | found | yes |",
+      "| b.csv | 380516bf8d97 | found | found | found | missing | no |",
+      "| sub/c.csv | a408075034be | found | found | found | found | yes |",
+      "",
+      "## Review",
+      "",
+      "- a.csv: same rows, by carla",
+      "- b.csv: no review found",
+      "- sub/c.csv: of another version, by dan",
+      "",
+      "## Records that do not describe their file",
+      "",
+      "- sub/c.csv: its record has another SHA-256, so the file was changed after it was saved.",
+      "",
+      "## Submitted",
+      "",
+      "- a.csv: not submitted (dry run); indicator IND_X, vintage 2026-01, sector s1, endpoint helix",
+      "- b.csv: not submitted (stopped); indicator IND_X, vintage 2026-01, sector s1, endpoint helix",
+      "- sub/c.csv: not submitted (dry run); indicator IND_X, vintage 2026-01, sector s1, endpoint helix",
+      "",
+      "## What stops it, and who can settle it",
+      "",
+      "- PUBLISH_RECORD_MISSING: the record of s1/b.csv is not on Z:. Who can settle it: a reviewer's run, or the producer.",
+      "- PUBLISH_COPIES_DIFFER: the deposit and Z: hold different versions of s1/b.csv. Who can settle it: the producer."
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The files, their records and the review file have fixed bytes. a.csv is ready, and its record on Z: has the mark of a copy that a review added. b.csv has another version on Z: and no record there. c.csv has the same bytes in both places, but its record describes another file, and its review is of another version. record is the kept check of b.csv without who checked it, when and with what, which vary, as does the line Checked by of the report.",
+  "gaps": {},
+  "divergences": {}
+}

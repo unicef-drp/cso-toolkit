@@ -70,6 +70,7 @@ program define   dw_api_fetch, rclass
         FETCHEDat(string) IDvars(string) METAdata(string asis) TAKEover CACHEkey(string) REFRESH ]
     if `"`cachekey'"' != "" _dw_args renamed dw_api_fetch cachekey() fetchkey()
     if "`refresh'" != "" _dw_args renamed dw_api_fetch refresh overwrite
+    _dw_mode, fn(dw_api_fetch)
     if `"`fetchkey'"' == "" {
         noi di as error "{phang}[cso_toolkit.dw_api_fetch] Pass the key of the frozen fetch: dw_api_fetch <api>, fetchkey().{p_end}"
         error 198
@@ -228,7 +229,7 @@ program define   dw_api_fetch, rclass
         if `debug' noi di as txt `"{pstd}dw_api_fetch: copy=`hit'{p_end}"'
         * dw_use's own order applies: a reviewer reads the deposit's copy
         * first, as in R and Python. r(path) is the file read.
-        if "$dw_mode" == "reviewer" & "`earlier'" == "" {
+        if inlist("$dw_mode", "reviewer", "publisher") & "`earlier'" == "" {
             _dw_api_cache_path `"`api'"' `"`fetchkey'"' `"`hit_ext'"'
             capture confirm file `"`r(path)'"'
             if !_rc local hit `"`r(path)'"'
@@ -266,13 +267,8 @@ program define   dw_api_fetch, rclass
     local cache_path = subinstr(`"$teamsRawData/_apis/`api'/`fetchkey'.`ext'"', "\", "/", .)
     _dw_api_cache_path `"`api'"' `"`fetchkey'"' `"`ext'"'
     local canon_path `"`r(path)'"'
-    if !inlist("$dw_mode", "", "producer", "reviewer") {
-        noi di as error `"{phang}[cso_toolkit.dw_api] Unknown dw_mode "$dw_mode".{p_end}"'
-        noi di as error "{phang}  Fix: set dw_mode to producer or reviewer.{p_end}"
-        error 198
-    }
     local refusal ""
-    if "$dw_mode" == "reviewer" local refusal "Reviewer mode"
+    if inlist("$dw_mode", "reviewer", "publisher") local refusal "`=strproper("$dw_mode")' mode"
     else if "$dw_mode" == "" local refusal "A session without dw_mode"
     else if !inlist(lower("$dw_apis_allowed"), "true", "1", "yes") local refusal "A session where dw_apis_allowed is not true"
     if "`refusal'" != "" {
@@ -700,12 +696,12 @@ program define _dwaf_earlier, rclass
     _dw_api_cache_path `"`api'"' `"`key'"' x
     local canon = substr(`"`r(path)'"', 1, strrpos(`"`r(path)'"', "/") - 1)
     local sandbox = subinstr(`"$teamsRawData/_apis/`api'"', "\", "/", .)
-    local places = cond("$dw_mode" == "reviewer", "canon sandbox", "sandbox canon")
+    local places = cond(inlist("$dw_mode", "reviewer", "publisher"), "canon sandbox", "sandbox canon")
     if `"`canon'"' == `"`sandbox'"' local places "sandbox"
     local n 0
     local known ""
     foreach place of local places {
-        if "$dw_mode" == "reviewer" & "`place'" == "sandbox" & `n' continue
+        if inlist("$dw_mode", "reviewer", "publisher") & "`place'" == "sandbox" & `n' continue
         quietly _dw_api_versions `"``place''"', key(`"`key'"')
         forvalues i = 1/`r(n)' {
             if !inlist("`only'", "", lower("`r(ext_`i')'")) continue

@@ -11,7 +11,10 @@
       "submission_id",
       "status",
       "response_body",
-      "idempotent"
+      "idempotent",
+      "decision",
+      "codes",
+      "report"
     ],
     "status": "dry_run",
     "submission_id": null,
@@ -78,6 +81,6 @@
     "stata"
   ],
   "gaps": {},
-  "notes": "The artifact is the 8 bytes a,b\\n1,2\\n. built_at is checked for its UTC format and toolkit against dw_toolkit_version(), since both vary; built_by is the session user and is not checked. Live submission is not implemented (#15), so dry_run = FALSE stops with the envelope. In Python the payload is a dict and the missing values (submission_id, idempotent) are None, written as null like R's NA. Stata returns the result in r(): submission_id and idempotent are missing scalars (null), the payload is r(response_body), one line of JSON, and live (dry_run = FALSE) stops with 498.",
+  "notes": "The artifact is the 8 bytes a,b\\n1,2\\n. built_at is checked for its UTC format and toolkit against dw_toolkit_version(), since both vary; built_by is the session user and is not checked. Live submission is not implemented (#15), so dry_run = FALSE stops with the envelope, and outside a publisher's session it is refused before that (#604). The artifact has no place in a deposit, which warns (PUBLISH_NOT_CHECKED); publish_check has the check. In Python the payload is a dict and the missing values (submission_id, idempotent) are None, written as null like R's NA. Stata returns the result in r(): submission_id and idempotent are missing scalars (null), the payload is r(response_body), one line of JSON, and live (dry_run = FALSE) stops with 498.",
   "divergences": {}
 }

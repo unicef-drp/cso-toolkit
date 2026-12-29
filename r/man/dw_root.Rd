@@ -20,7 +20,7 @@ Character. Absolute path to the resolved root.
 \description{
 Public wrapper around the internal `.dw_root_for()`. Sector scripts use
 this to build paths like `file.path(dw_root("wrk"), "<sector>", "<vintage>")`
-without needing to know whether the session is producer or reviewer mode.
+without needing to know the session's mode.
 }
 \examples{
 teamsWrkData <- file.path(tempdir(), "wrk")

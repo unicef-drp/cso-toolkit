@@ -233,21 +233,22 @@ NULL
 	                 paste(sprintf("`%s =` in place of `%s =`", used, names(used)), collapse = " and ")))
 }
 
-#' Stop when a reviewer session asks to replace data
+#' Stop when a reviewer or publisher session asks to replace data
 #'
-#' Only a producer replaces data; `overwrite = TRUE` in a reviewer session is
-#' code meant for the producer (#307, #615).
+#' Only a producer replaces data; `overwrite = TRUE` in another session is
+#' code meant for the producer (#307, #604, #615).
 #' @param fn Character. The calling function, for the message.
 #' @param what Character. What would be replaced.
 #' @param overwrite Logical. Whether the call asks to replace it.
-#' @return Invisibly `NULL`; stops in a reviewer session.
+#' @return Invisibly `NULL`; stops in a reviewer or publisher session.
 #' @keywords internal
 #' @noRd
 .dw_reviewer_no_overwrite <- function(fn, what, overwrite = TRUE) {
-	if (!isTRUE(overwrite) || !isTRUE(.try_get("dw_mode") == "reviewer")) return(invisible(NULL))
+	mode <- .dw_mode(fn)
+	if (!isTRUE(overwrite) || !mode %in% c("reviewer", "publisher")) return(invisible(NULL))
 	.dw_stop("WRITE_NOT_ALLOWED", sprintf(
-		"[cso_toolkit.%s] A reviewer session does not replace %s.\n  Why: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n  Fix: call without `overwrite`, or ask the producer to replace it.",
-		fn, what))
+		"[cso_toolkit.%s] A %s session does not replace %s.\n  Why: `overwrite` is for the producer; a %s works from what the producer deposited.\n  Fix: call without `overwrite`, or ask the producer to replace it.",
+		fn, mode, what, mode))
 }
 
 #' Stop: a function's old name was removed in v0.20.0
@@ -424,7 +425,7 @@ dw_verbosity <- function(verbose = NULL, debug = NULL) {
 #'
 #' Public wrapper around the internal `.dw_root_for()`. Sector scripts use
 #' this to build paths like `file.path(dw_root("wrk"), "<sector>", "<vintage>")`
-#' without needing to know whether the session is producer or reviewer mode.
+#' without needing to know the session's mode.
 #'
 #' @param kind One of "wrk", "raw", "meta" -- selects which of the three
 #'   vendored data roots to return.
@@ -1375,6 +1376,7 @@ dw_save <- function(x,
 	dialect <- match.arg(dialect)
 	dots <- list(...)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	.dw_not_publisher("dw_save", "saves no data")
 
 	# v0.4.0 deprecation: `mirror_to_z` is no longer a per-call flag.
 	# Producer-mode mirroring to BOTH Z: and Teams is now automatic,
@@ -1415,8 +1417,8 @@ dw_save <- function(x,
 	z_mirror <- mirrors$z
 
 	is_canon <- dw_is_canonical(path)
-	is_reviewer <- isTRUE(.try_get("dw_mode") == "reviewer")
-	is_producer <- isTRUE(.try_get("dw_mode") == "producer")
+	is_reviewer <- identical(.dw_mode("dw_save"), "reviewer")
+	is_producer <- identical(.dw_mode("dw_save"), "producer")
 	.dw_msg("dw_save", "writing ", basename(path), v = v)
 	.dw_dbg("dw_save", "path=", path, " | fmt=", fmt, d = d)
 	.dw_dbg("dw_save", "mode=", .try_get("dw_mode"), " | canonical=", is_canon, " | teams=", teams_mirror, " | z=", z_mirror, d = d)
@@ -2097,7 +2099,7 @@ dw_use <- function(path = NULL,
 	# into the sandbox with a hash-guard and read the verified sandbox
 	# copy. Default OFF -> existing read-in-place behaviour is unchanged.
 	stage_on <- if (!is.null(stage)) isTRUE(stage) else isTRUE(.try_get("dw_autostage"))
-	if (stage_on && isTRUE(.try_get("dw_mode") == "reviewer") &&
+	if (stage_on && identical(.dw_mode("dw_use"), "reviewer") &&
 	 !is.null(path) && !grepl("^https?://", path)) {
 		resolved <- dw_stage(path, overwrite = overwrite, verbose = v, debug = d)
 	} else {
@@ -2289,7 +2291,7 @@ dw_use <- function(path = NULL,
 #' }
 #' @export
 dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
-	if (!isTRUE(.try_get("dw_mode") == "reviewer")) return(path)  # no-op outside reviewer
+	if (!identical(.dw_mode("dw_stage"), "reviewer")) return(path)  # no-op outside reviewer
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.require("digest")
 	.require("jsonlite")
@@ -3073,8 +3075,8 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		 sub(resolved$path, "<dw_frozen_root>", frozen_path, fixed = TRUE))
 		return(frozen_path)
 	}
-	is_reviewer <- isTRUE(.try_get("dw_mode") == "reviewer")
-	if (is_reviewer) {
+	mode <- .dw_mode("dw_use")
+	if (mode %in% c("reviewer", "publisher")) {
 		# v0.4.4+: surface the frozen-root resolution tier in the error
 		# envelope so consumers can diagnose path mismatches without
 		# grepping the toolkit source.
@@ -3084,8 +3086,8 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 			getwd          = "fallback via `<getwd()>/_frozen` (least reliable)"
 		)
 		.dw_stop("NETWORK_NOT_ALLOWED", sprintf(
-			"[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching from the network.\n Missing frozen copy: %s\n URL: %s\n Frozen-root resolution: %s (%s)\n Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_use('%s') once and commit the frozen file + sidecar before the reviewer pipeline can read it.",
-			frozen_path, url, resolved$path, root_hint, url
+			"[cso_toolkit.dw_use:remote] %s mode forbids fetching from the network.\n Missing frozen copy: %s\n URL: %s\n Frozen-root resolution: %s (%s)\n Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_use('%s') once and commit the frozen file + sidecar before the reviewer pipeline can read it.",
+			if (identical(mode, "publisher")) "Publisher" else "Reviewer", frozen_path, url, resolved$path, root_hint, url
 		))
 	}
 	.download_and_freeze(url, frozen_path)
@@ -3103,8 +3105,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	}
 
 	# v0.4.0: branch by mode.
-	is_reviewer <- isTRUE(.try_get("dw_mode") == "reviewer")
-	if (is_reviewer) {
+	if (.dw_reads_deposit("dw_use")) {
 		return(.resolve_for_read_reviewer(path, fallback_canonical))
 	}
 	.resolve_for_read_producer(path, fallback_canonical)
@@ -3500,8 +3501,8 @@ dw_compare <- function(current, reference,
 			stop(sprintf(
 				"[cso_toolkit.dw_compare] `current` and `reference` resolve to the same file, so the comparison would report no change whatever the data:\n current:   %s\n reference: %s\n resolved:  %s\n Why: %s\n Fix: read the new data yourself and pass it as a data frame, e.g. dw_compare(current = data.table::fread(\"%s\"), reference = \"%s\", ...).",
 				current, reference, rc,
-				if (identical(.try_get("dw_mode"), "reviewer"))
-					"in reviewer mode dw_use() reads a sandbox path network-first from the canonical deposit, so the new output was replaced by the deposited one."
+				if (.dw_reads_deposit("dw_compare"))
+					sprintf("in %s mode dw_use() reads a sandbox path network-first from the canonical deposit, so the new output was replaced by the deposited one.", .dw_mode("dw_compare"))
 				else "both arguments point at one file.",
 				current, reference), call. = FALSE)
 		}
@@ -4199,7 +4200,7 @@ dw_merge <- function(x, using, by, ..., how = c("m:1", "1:1", "1:m", "m:m"), ver
 #
 # source("00_functions/dw_io.R") # auto-sourced by profile
 #
-# # WRITE -- path resolution honours session mode (producer or reviewer)
+# # WRITE -- path resolution honours session mode (producer, reviewer or publisher)
 # dw_save(edu_sdg_uis,
 # name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
 # isid = c("DATAFLOW","REF_AREA","INDICATOR","SEX",
@@ -4238,7 +4239,7 @@ dw_merge <- function(x, using, by, ..., how = c("m:1", "1:1", "1:m", "m:m"), ver
 # Collaboration model (cso_project.yml) -- read side + dw_save() guards
 # ============================================================================
 #
-# Session MODES stay per person: `dw_mode` (producer | reviewer) comes from
+# Session MODES stay per person: `dw_mode` (producer | reviewer | publisher) comes from
 # each user's ~/.config/user_config.yml. How many people may PRODUCE is a
 # property of the PROJECT, committed in the repository as `cso_project.yml`:
 #
@@ -4412,12 +4413,49 @@ dw_current_user <- function() .dw_current_user()
 	mode <- .dw_str1(.try_get("dw_mode"))
 	c(paste("> - **Produced by:**", produced),
 	  if (identical(mode, "reviewer")) paste0("> - **Reviewed by:** ", .dw_current_user(), ", ", .dw_now_iso()),
+	  if (identical(mode, "publisher")) paste0("> - **Checked by:** ", .dw_current_user(), ", ", .dw_now_iso()),
 	  paste("> - **Mode:**", if (is.na(mode)) "not set" else mode))
 }
 
 # ============================================================================
 # The network gate (#607)
 # ============================================================================
+
+#' The session's mode: `"producer"`, `"reviewer"`, `"publisher"`, or `NA`
+#'
+#' Every function that asks for the mode asks here, so that a mode that is
+#' none of the three stops, and is not taken for one that is allowed more
+#' (#604). `NA` is a session that sets no mode.
+#' @param fn Character. The calling function, for the message.
+#' @keywords internal
+#' @noRd
+.dw_mode <- function(fn) {
+	mode <- .dw_str1(.try_get("dw_mode"))
+	if (is.na(mode) || mode %in% c("producer", "reviewer", "publisher")) return(mode)
+	stop(sprintf(
+		"[cso_toolkit.%s] Unknown dw_mode \"%s\".\n  Why: the mode decides what a session may read and write, so another word is not guessed at.\n  Fix: set dw_mode to producer, reviewer or publisher.",
+		fn, mode), call. = FALSE)
+}
+
+#' Whether this session reads the deposit first and never the network
+#' @keywords internal
+#' @noRd
+.dw_reads_deposit <- function(fn) .dw_mode(fn) %in% c("reviewer", "publisher")
+
+#' Stop in a publisher's session (#604)
+#'
+#' A publisher checks what was deposited and writes the record of the
+#' publication, nothing else.
+#' @param fn Character. The calling function.
+#' @param what Character. What the function does, as in "saves no data".
+#' @keywords internal
+#' @noRd
+.dw_not_publisher <- function(fn, what) {
+	if (!identical(.dw_mode(fn), "publisher")) return(invisible(NULL))
+	.dw_stop("WRITE_NOT_ALLOWED", sprintf(
+		"[cso_toolkit.%s] A publisher session %s.\n  Why: publishing checks what the producer deposited and a reviewer confirmed; the one thing it writes is the record of the publication (dw_publish()).\n  Fix: run this in a producer or a reviewer session (set dw_mode).",
+		fn, what))
+}
 
 #' Why this session may not call an API, or `NULL` when it may
 #'
@@ -4427,11 +4465,9 @@ dw_current_user <- function() .dw_current_user()
 #' @keywords internal
 #' @noRd
 .dw_live_refusal <- function() {
-	mode <- .dw_str1(.try_get("dw_mode"))
-	if (!is.na(mode) && !mode %in% c("producer", "reviewer")) {
-		stop(sprintf("[cso_toolkit.dw_api] Unknown dw_mode \"%s\".\n  Fix: set dw_mode to producer or reviewer.", mode), call. = FALSE)
-	}
+	mode <- .dw_mode("dw_api")
 	if (identical(mode, "reviewer")) return("Reviewer mode")
+	if (identical(mode, "publisher")) return("Publisher mode")
 	if (is.na(mode)) return("A session without dw_mode")
 	if (!isTRUE(.try_get("dw_apis_allowed"))) return("A session where dw_apis_allowed is not TRUE")
 	NULL
@@ -4570,6 +4606,10 @@ dw_current_user <- function() .dw_current_user()
 	NETWORK_NOT_ALLOWED         = list(producer = "stop",    reviewer = "stop",    file = FALSE),
 	PROJECT_RECORD_NOT_UPDATED  = list(producer = "warning", reviewer = "warning", file = TRUE),
 	PROVENANCE_OUTPUT_CHANGED   = list(producer = "warning", reviewer = "warning", file = FALSE),
+	PUBLISH_COPIES_DIFFER       = list(producer = "warning", reviewer = "stop",    file = TRUE),
+	PUBLISH_FILE_MISSING        = list(producer = "warning", reviewer = "stop",    file = TRUE),
+	PUBLISH_NOT_CHECKED         = list(producer = "warning", reviewer = "stop",    file = TRUE),
+	PUBLISH_RECORD_MISSING      = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	RECORD_NOT_READABLE         = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	REGISTER_FINDINGS           = list(producer = "warning", reviewer = "warning", file = FALSE),
 	REPORT_COLUMN_NOT_FOUND     = list(producer = "warning", reviewer = "warning", file = FALSE),
@@ -4743,7 +4783,8 @@ if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(paren
 	def <- .dw_warning_codes[[code]]
 	if (is.null(def)) stop(sprintf("[cso_toolkit.%s] Unknown warning code %s.", fn, code), call. = FALSE)
 	mode <- .dw_str1(.try_get("dw_mode"))
-	level <- if (identical(mode, "reviewer")) def$reviewer else def$producer
+	# A publisher's level is the reviewer's.
+	level <- if (mode %in% c("reviewer", "publisher")) def$reviewer else def$producer
 	if (isTRUE(.dw_warn_state$quiet) && level != "stop") return(invisible(NULL))   # .dw_quiet()
 	rec <- .dw_warn_keep(code, level, fn, message, why, fix, path)
 
@@ -4905,7 +4946,7 @@ dw_warnings <- function(clear = FALSE) {
 #' Returns whether the project is `"single-producer"` or `"multi-producer"`.
 #' The model is a **project** property, committed in `cso_project.yml` at
 #' the repository root, the same for every collaborator; the session
-#' **mode** (`dw_mode`: producer or reviewer) stays per person. An absent
+#' **mode** (`dw_mode`: producer, reviewer or publisher) stays per person. An absent
 #' file means `"single-producer"`, the toolkit's behaviour before the file
 #' existed.
 #'

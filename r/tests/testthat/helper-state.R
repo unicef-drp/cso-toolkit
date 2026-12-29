@@ -125,3 +125,20 @@ mock_content_value <- function(body, as = NULL) {
   }
   body
 }
+
+#' A project with a file and its record in the deposit and on Z:
+publish_project <- function(env = parent.frame()) {
+	d <- normalizePath(withr::local_tempdir(.local_envir = env), winslash = "/")
+	wrk <- "teams/01/wrk"
+	for (f in c(file.path(wrk, "s1/sub"), "z/01/wrk", "sand/wrk/s1/sub", "teams/01/raw")) dir.create(file.path(d, f), recursive = TRUE)
+	local_state(dw_mode = "producer", teamsFolder = file.path(d, "teams"), teamsFolderCanonical = file.path(d, "teams"),
+	            teamsWrkData = file.path(d, wrk), teamsWrkDataCanonical = file.path(d, wrk),
+	            teamsRawData = file.path(d, "teams/01/raw"), teamsRawDataCanonical = file.path(d, "teams/01/raw"),
+	            dwZDrive = file.path(d, "z"), dw_z_available = TRUE, .frame = env)
+	assign("dw_records_dir", file.path(d, "records"), envir = .GlobalEnv)
+	withr::defer(rm("dw_records_dir", envir = .GlobalEnv), envir = env)
+	x <- file.path(d, wrk, "s1/sub/x.csv")
+	suppressMessages(dw_save(data.frame(v = 1L), x))
+	list(dir = d, teams = x, z = file.path(d, "z/01/wrk/s1/sub/x.csv"),
+	     record = file.path(d, "records/s1/publish/sub/x.csv.json"), report = file.path(d, "records/s1/report_publisher.md"))
+}

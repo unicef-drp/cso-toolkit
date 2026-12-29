@@ -51,9 +51,11 @@ f src/_dw_git.ado
 f src/_dw_iso_ms.ado
 f src/_dw_json.ado
 f src/_dw_mirror.ado
+f src/_dw_mode.ado
 f src/_dw_normpath.ado
 f src/_dw_places.ado
 f src/_dw_preflight.ado
+f src/_dw_publish_check.ado
 f src/_dw_report_header.ado
 f src/_dw_review.ado
 f src/_dw_same_record.ado

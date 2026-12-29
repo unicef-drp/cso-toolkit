@@ -66,6 +66,7 @@ program define   dw_use, rclass
           VERIFY_z(string)    ///
           CASE(string)        ///
           noFALLBACK_canonical ]
+    _dw_mode, fn(dw_use)
 
     *---------------------------------------------------------------
     * 1. Defaults + flag normalisation
@@ -132,7 +133,7 @@ program define   dw_use, rclass
         local resolved `"`r(path)'"'
         local resolution "frozen_url"
     }
-    else if "$dw_mode" == "reviewer" {
+    else if inlist("$dw_mode", "reviewer", "publisher") {
         * Network-first: Teams canonical -> Z: drive -> repo-local.
         * If the caller passed a path that is ALREADY canonical or Z:,
         * skip the prefix-swap and accept the literal first so a

@@ -581,7 +581,7 @@
 .dw_fetch_read <- function(path, api, args, d = FALSE) {
 	ext <- tolower(tools::file_ext(path))
 	if (!.dw_fetch_is_text(api, ext)) return(dw_use(path, verbose = FALSE, debug = d))
-	stage <- isTRUE(.try_get("dw_autostage")) && identical(.try_get("dw_mode"), "reviewer")
+	stage <- isTRUE(.try_get("dw_autostage")) && identical(.dw_mode("dw_api_fetch"), "reviewer")
 	path <- if (stage) dw_stage(path, verbose = FALSE, debug = d) else .resolve_for_read(path, fallback_canonical = TRUE)
 	text <- rawToChar(readBin(path, "raw", n = file.size(path)))
 	Encoding(text) <- "UTF-8"
@@ -695,7 +695,7 @@
 	rec <- .dw_fetch_check(api, fetch_key, path, args, ignore = ignore, text = old_text)
 	x <- dw_use(old, verbose = FALSE, debug = d)
 	what <- sprintf("The frozen copy of %s/%s is an .rds, the format used before v0.21.0", api, fetch_key)
-	if (!identical(.try_get("dw_mode"), "producer")) {
+	if (!identical(.dw_mode("dw_api_fetch"), "producer")) {
 		.dw_warn("FETCH_OLD_FORMAT", "dw_api_fetch", paste0(what, "; it is read as it is."),
 		         why = "only R can read it.",
 		         fix = "ask the producer to call dw_api_fetch() for it once in R, which writes the copy in an open format.",
@@ -867,7 +867,7 @@
 	deposit <- .dw_api_canonical_cache_path(api, fetch_key)
 	if (identical(.normalize_for_comparison(here), .normalize_for_comparison(deposit))) return(at(here))
 	theirs <- at(deposit)
-	if (identical(.try_get("dw_mode"), "reviewer") && length(theirs)) return(theirs)
+	if (.dw_reads_deposit("dw_api_fetch") && length(theirs)) return(theirs)
 	every <- c(at(here), theirs)
 	# A staged file has no record, and its time is not a fetch time: it counts
 	# only when no copy with a record has the same bytes.

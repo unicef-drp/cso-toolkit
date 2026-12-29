@@ -37,7 +37,7 @@
 #' @export
 dw_require_no_api <- function(context = NULL) {
 	refusal <- .dw_live_refusal()
-	mode <- .dw_str1(.try_get("dw_mode"))
+	mode <- .dw_mode("dw_require_no_api")
 	if (!is.null(refusal)) {
 		ctx <- if (!is.null(context) && nzchar(context)) paste0(" (context: ", context, ")") else ""
 		.dw_stop("NETWORK_NOT_ALLOWED", paste0(

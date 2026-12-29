@@ -56,7 +56,9 @@
 | `project_scaffold_guards` | json | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | checked | checked | checked |
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | checked |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
+| `publish_check` | json | In a publisher's session dw_publish stops when the deposit and Z: do not hold the same file and the same record, and keeps the check; a producer's session gets the same as warnings; an unknown mode and a reviewer are refused | checked | checked | checked |
 | `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | checked | checked |
+| `publish_report` | json | A publisher's checks of three files give the same report, and the same record of each check, in every language | checked | checked | checked |
 | `recorded_identity` | json | The recorded name: the identity when one is set, else the login; a changed name needs one takeover save | checked | checked | checked |
 | `region_fetch_commit_check` | json | dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused | checked | checked | gap |
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | checked | checked |
@@ -105,7 +107,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-102 cases: 293 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+104 cases: 299 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
