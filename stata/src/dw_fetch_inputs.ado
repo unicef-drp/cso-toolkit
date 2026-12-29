@@ -53,7 +53,15 @@ program define   dw_fetch_inputs, rclass
         local `s'_rel ""
         if `"`dir'"' != "" {
             quietly _dw_files list `"`dir'"', pattern(`"`pattern'"')
-            local `s'_rel `"`r(files)'"'
+            local `s'_rel ""
+            local found `"`r(files)'"'
+            foreach f of local found {
+                * The earlier copies of a frozen fetch (dw_api_fetch, overwrite)
+                * are never inputs.
+                if strpos(`"/`f'"', "/_superseded/") continue
+                if strpos(`"`f'"', " ") local `s'_rel `"``s'_rel' "`f'""'
+                else local `s'_rel `"``s'_rel' `f'"'
+            }
         }
     }
     if `"`local_rel'`teams_rel'`z_rel'"' == "" {
@@ -145,6 +153,7 @@ program define   dw_fetch_inputs, rclass
         local subs : list uniq subs
         local nkeep 0
         foreach s in "" `subs' {
+            if strpos(`"/`s'/"', "/_superseded/") continue
             local fd = cond(`"`s'"' == "", `"`root'"', `"`root'/`s'"')
             quietly _dw_files mkdir `"`fd'"'
             capture confirm file `"`fd'/.gitkeep"'

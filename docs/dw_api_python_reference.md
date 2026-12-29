@@ -25,10 +25,19 @@ and key.
 `takeover=True` on `dw_api_fetch` matters only in a multi-producer
 project (`cso_project.yml`). It is passed on to `dw_save`, so that
 `overwrite=True` can replace a copy that was changed outside `dw_save` or
-written by another user after this session started. A copy is only
-ever replaced through `overwrite=True`; in a multi-producer project the
-new sidecar keeps the previous fetch in `metadata["previous_fetch"]`
-(`sha256`, `user`, `fetched_at`).
+written by another user after this session started.
+
+## The copy an overwrite replaces
+
+`overwrite=True` keeps the copy it replaces, with its record, in
+`_superseded/` beside it, in the deposit too, and never deletes it. The new
+record names it in `metadata["previous_fetch"]` (`sha256`, `user`,
+`fetched_at`, `kept_as`), and the note `FETCH_REPLACED` says so. When the
+answer is the same as before, only the record is kept.
+`dw_api_fetch(api, key, fetched_at="2026-12-01")` reads an earlier copy, in
+any mode, and never calls the API; a reviewer reads the deposit's copies when
+it has any. Two copies of the same second are told apart by the start of their
+SHA-256: `"2026-12-01T05:31:00Z__4a7f58ea"`.
 
 ## What is checked before a copy is read
 
@@ -156,6 +165,7 @@ from cso_toolkit import dw_api_inventory, dw_api_fetch
 # What is frozen?
 inv = dw_api_inventory()
 # DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at
+# history=True also lists the earlier copies, with fetched_by / sha256 / current
 
 # Fetch one again and replace the copy (producer only)
 new = dw_api_fetch(

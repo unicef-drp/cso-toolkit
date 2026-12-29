@@ -451,7 +451,7 @@ test_that("multi-producer: overwrite over another user's cache keeps the previou
   expect_equal(hit$a, 1)
   msgs <- withr::with_envvar(c(USERNAME = "jp"), testthat::capture_messages(
     dw_api_fetch("csv", fetch_key = "k", url = src, overwrite = TRUE)))
-  expect_true(any(grepl("overwrite replaces csv/k fetched by karen", msgs)))
+  expect_match(paste(msgs, collapse = ""), "replaces the copy fetched at [^ ]+ by karen")
   prov <- jsonlite::read_json(paste0(cache, ".provenance.json"))
   expect_identical(prov$metadata$previous_fetch$sha256, karen$sha256)
   expect_identical(prov$metadata$previous_fetch$user, "karen")

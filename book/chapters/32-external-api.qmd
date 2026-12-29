@@ -85,9 +85,52 @@ dw_api_inventory wb
 
 The lookup has two tiers. On a call without `overwrite`, the wrapper looks in the producer sandbox (`teamsRawData`) first and then in the canonical deposit (`teamsRawDataCanonical`), so a reviewer reads the frozen deposit even when no sandbox copy exists. [The IO contract](31-io.qmd) introduces both roots.
 
-`overwrite = TRUE` is the producer's way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing copy; the wrapper passes the overwrite confirmation to `dw_save` for you. In a reviewer session the same call stops, whether or not there is a copy. In a multi-producer project, a call that replaces another user's fetch says so and keeps that fetch's `sha256`, `user` and `fetched_at` as `metadata.previous_fetch` in the new sidecar ([Appendix B](../appendices/b-provenance-schema.qmd)).
+`overwrite = TRUE` is the producer's way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing copy; the wrapper passes the overwrite confirmation to `dw_save` for you. In a reviewer session the same call stops, whether or not there is a copy. The copy it replaces is [kept](#sec-kept-copies), and a note with the code `FETCH_REPLACED` says when that copy was fetched, who fetched it, and whether the data differ.
 
 The lockout message names the call, the path it expected and two ways forward: check that the Database Manager has frozen the answer in the deposit, or, if you are the producer, switch the session to producer mode. A script that reaches a remote *outside* the wrapper should call the reviewer gate `dw_require_no_api()` first; it is described in [Profiles and the mode switch](profiles-and-modes.qmd).
+
+## Earlier copies {#sec-kept-copies}
+
+An API answers with today's data, so an overwrite can change a published number. The numbers made before it must stay reproducible. So `dw_api_fetch(overwrite = TRUE)` first copies the frozen copy and its record to a folder beside it:
+
+```text
+_apis/wb/wb_lp.csv
+_apis/wb/wb_lp.csv.provenance.json
+_apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv
+_apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv.provenance.json
+```
+
+The name has the key, the fetch time in UTC and the start of the file's SHA-256. This happens in every place the overwrite writes to: the sandbox, the deposit and the Z: copy. (Stata writes to the sandbox only, so it keeps the copies there, the deposit's too. When you deposit the new file, deposit the `_superseded` folder with it, or the deposit loses its earlier copy.) If the copy cannot be kept, the call stops and nothing is replaced. The new record names the kept copy in `metadata.previous_fetch`, so the records form a chain back to the first fetch.
+
+To read an earlier copy, give its fetch time, in full or the part of it that names one copy:
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+dw_api_inventory("wb", history = TRUE)          # every copy in the deposit, with its time and who fetched it
+dw_api_fetch("wb", "wb_lp", fetched_at = "2026-12-01")
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+dw_api_inventory("wb", history=True)            # every copy in the deposit, with its time and who fetched it
+dw_api_fetch("wb", "wb_lp", fetched_at="2026-12-01")
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_api_inventory wb, history                    // every copy in the deposit, with its time and who fetched it
+dw_api_fetch wb, fetchkey(wb_lp) fetchedat(2026-12-01)
+```
+:::
+
+This works in any mode and never calls the API. The copy is checked against its own record, as any other. A time with no copy, or with more than one, stops with the list of the times there are. Two copies of the same second are told apart by the start of their SHA-256, after two underscores as in the file name: `2026-12-01T05:31:00Z__4a7f58ea`.
+
+A producer reads the sandbox's copies and the deposit's. A reviewer reads the deposit's when it has any, so that a copy only the producer's sandbox holds never stands in for it. If one of two files of the same fetch is damaged, the good one is read.
+
+When the source answers with the same bytes as before, a second copy of the data is not kept, only the record of the earlier fetch. Its fetch time still reads the data, from the copy that holds the same bytes.
+
+The toolkit never deletes an earlier copy. `dw_api_inventory()` says how many there are and how much space they take; removing one is the Database Manager's decision, made by hand. Before you delete one, check with `history` that no fetch of size 0 has the same SHA-256: its record points to that file. Copies replaced before v0.21.0 are gone.
 
 ## What is checked before a copy is read {#sec-frozen-checks}
 
@@ -358,7 +401,7 @@ The toolkit's other warnings have no code yet.
 
 ## Auditing what is frozen
 
-`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per frozen copy with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime` and `fetched_at`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), so old copies stand out. It lists the canonical root only, and returns an empty frame when nothing is frozen there.
+`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per frozen copy with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime` and `fetched_at`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), so old copies stand out. It lists the canonical root only, and returns an empty frame when nothing is frozen there. With `history = TRUE` (Stata: `history`) it also lists the [earlier copies](#sec-kept-copies), and adds the columns `fetched_by`, `sha256` and `current`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}

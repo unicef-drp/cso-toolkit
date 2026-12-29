@@ -262,7 +262,7 @@ Only `dw_save()` behaves differently, and only for an output that already exists
 
 Either stop can be overridden with `takeover = TRUE` once you have checked what happened, and the override is recorded in the new sidecar. Every sidecar written in a multi-producer project also records its lineage (the previous writer's hash, user and time, and the git branch and commit); the fields are in [Appendix B](../appendices/b-provenance-schema.qmd). Single-producer sidecars are unchanged.
 
-A frozen API fetch follows the same rule. An existing frozen copy is read, never replaced, unless the producer passes `overwrite = TRUE`; in a multi-producer project a call that replaces another user's fetch says so and keeps the previous fetch (`metadata.previous_fetch`) in the new provenance.
+A frozen API fetch follows the same rule. An existing frozen copy is read, never replaced, unless the producer passes `overwrite = TRUE`. The call then says whose fetch it replaces, and [keeps that copy](32-external-api.qmd#sec-kept-copies) and its record.
 
 #### What the guards cannot see
 

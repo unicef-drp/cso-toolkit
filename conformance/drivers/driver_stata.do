@@ -2332,6 +2332,82 @@ program define case_fetch_frozen
     global CERT_FROZEN ""
 end
 
+* An overwrite keeps the copy it replaces (#601): see the case's notes.
+program define _cert_kept_step, rclass
+    quietly dw_warnings, clear
+    capture noisily dw_api_fetch csv, fetchkey(k) `0'
+    if _rc {
+        return local value `""refused""'
+        return local code "refused"
+        exit
+    }
+    return local value = v[1]
+    return local code = cond(0$DW_WARN_N > 0, "${DW_WARN${DW_WARN_N}_code}", "silent")
+end
+program define case_fetch_kept
+    local id fetch_kept
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'/_apis/csv"
+    local src "`d'/src.csv"
+    local f "`d'/_apis/csv/k.csv"
+    local kept "`d'/_apis/csv/_superseded"
+    local at "2026-12-01T05:31:00Z"
+    local nl = char(10)
+    mata: _cert_put("`src'", "id,v`nl'a,9`nl'")
+    mata: _cert_put("`f'", "id,v`nl'a,1`nl'")
+    quietly _dw_sha256 using "`f'"
+    local sha "`r(sha256)'"
+    mata: _cert_put("`f'.provenance.json", subinstr("{'sha256': '`sha'', 'user': 'ana', 'metadata': {'fetched_at': '`at'', 'request': {'url': '`src''}}}", "'", char(34)))
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    global dw_mode "producer"
+    global dw_apis_allowed "true"
+    _cert_kept_step url("`src'") overwrite
+    local code "`r(code)'"
+    local current `"`r(value)'"'
+    local names : dir "`kept'" files "*", respectcase
+    local names : list sort names
+    local first : word 1 of `names'
+    local nj ""
+    foreach n of local names {
+        local nj `"`nj', "`n'""'
+    }
+    local nj = substr(`"`nj'"', 3, .)
+    quietly _dw_sha256 using "`kept'/`first'"
+    local bytes = "`r(sha256)'" == "`sha'"
+    quietly _dw_json using "`f'.provenance.json", keys(metadata.previous_fetch.sha256 metadata.previous_fetch.user metadata.previous_fetch.fetched_at metadata.previous_fetch.kept_as)
+    local prev = "`r(v1)'" == "`sha'" & "`r(v2)'" == "ana" & "`r(v3)'" == "`at'" & "`r(v4)'" == "_superseded/`first'"
+    local i 0
+    foreach o in "fetchedat(`at')" "fetchedat(2026-12-01)" "fetchedat(2025-01-01)" "fetchedat(yesterday)" "fetchedat(`at') overwrite" {
+        local ++i
+        _cert_kept_step `o'
+        local v`i' `"`r(value)'"'
+    }
+    sleep 1100
+    _cert_kept_step url("`src'") overwrite
+    local again "`r(code)'"
+    local data : dir "`kept'" files "*.csv", respectcase
+    local recs : dir "`kept'" files "*.json", respectcase
+    quietly dw_api_inventory
+    local listed = r(N)
+    quietly dw_api_inventory, history
+    local history = r(N)
+    local cur ""
+    forvalues i = 1/`history' {
+        local cur = "`cur', " + cond(current[`i'], "true", "false")
+    }
+    local cur = substr("`cur'", 3, .)
+    local h_at = fetched_at[1]
+    local h_by = fetched_by[1]
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
+    _cert_flags same_bytes `bytes' previous_names_it `prev'
+    local flags `"`r(s)'"'
+    _cert_json, id(`id') body(`"{"code": "`code'", "kept": [`nj'], `flags', "current": `current', "earlier": `v1', "earlier_by_day": `v2', "wrong_time": `v3', "not_a_time": `v4', "with_overwrite": `v5', "same_answer_code": "`again'", "data_files": `: word count `data'', "records": `: word count `recs'', "listed": `listed', "history": `history', "history_current": [`cur'], "history_first_at": "`h_at'", "history_first_by": "`h_by'"}"')
+end
+
 * Warnings with a code (#602): see the case's notes.
 program define case_warning_codes
     local id warning_codes

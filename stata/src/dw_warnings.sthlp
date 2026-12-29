@@ -69,6 +69,10 @@ before v0.21.0 that one language alone reads. In Stata such a copy stops the
 command, without a code.{p_end}
 
 {phang}
+{cmd:FETCH_REPLACED} {hline 2} A producer's {cmd:overwrite} called the API again
+and replaced the frozen copy; the copy it replaced is kept. A note.{p_end}
+
+{phang}
 {cmd:FETCH_REQUEST_DIFFERS} {hline 2} The call asks the source for something
 other than what is frozen under this key. A stop.{p_end}
 

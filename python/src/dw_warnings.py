@@ -28,6 +28,7 @@ _CODES = {
     "FETCH_NEW": ("note", "warning", True),
     "FETCH_NO_RECORD": ("warning", "warning", True),
     "FETCH_OLD_FORMAT": ("note", "warning", True),
+    "FETCH_REPLACED": ("note", "note", True),
     "FETCH_REQUEST_DIFFERS": ("stop", "stop", True),
     "FETCH_REQUEST_NOT_COMPARED": ("note", "warning", True),
 }

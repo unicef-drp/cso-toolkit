@@ -107,8 +107,11 @@ def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
     Batch Stata opens a window, and each -shell- it runs (the hasher, the
     clock, git) flashes a console window; on their own desktop none of them
     reaches the user's screen or takes the focus. Child processes inherit the
-    desktop. Returns the exit code, 124 on timeout, or None when the desktop
-    or the process cannot be created (the caller then runs cmd as before).
+    desktop. cmd runs in a job object, which ends whatever it started and left
+    behind: where Windows Terminal is the default terminal, each -shell- left
+    its console host running, over a thousand of them in a full run. Returns
+    the exit code, 124 on timeout, or None when the desktop or the process
+    cannot be created (the caller then runs cmd as before).
     """
     import ctypes
     import msvcrt
@@ -145,6 +148,11 @@ def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
     k32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
     k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
     k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    k32.ResumeThread.argtypes = [wintypes.HANDLE]
 
     name = f"cso_certify_{os.getpid()}"
     hdesk = u32.CreateDesktopW(name, None, None, 0, 0x10000000, None)  # GENERIC_ALL
@@ -162,10 +170,16 @@ def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
         block = "".join(f"{k}={v}\0" for k, v in sorted(env.items(), key=lambda kv: kv[0].upper())) + "\0"
         envbuf = ctypes.create_unicode_buffer(block, len(block))
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(c) for c in cmd]))
-        flags = 0x00004000 | 0x00000400  # BELOW_NORMAL_PRIORITY_CLASS | CREATE_UNICODE_ENVIRONMENT
+        # BELOW_NORMAL_PRIORITY_CLASS | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED:
+        # suspended, so that it starts nothing before it is in the job.
+        flags = 0x00004000 | 0x00000400 | 0x00000004
         if not k32.CreateProcessW(None, line, None, None, True, flags, envbuf, str(cwd),
                                   ctypes.byref(si), ctypes.byref(pi)):
             return None
+        job = k32.CreateJobObjectW(None, None)
+        if job:
+            k32.AssignProcessToJobObject(job, pi.hProcess)
+        k32.ResumeThread(pi.hThread)
         try:
             if k32.WaitForSingleObject(pi.hProcess, timeout * 1000) != 0:  # not WAIT_OBJECT_0
                 k32.TerminateProcess(pi.hProcess, 124)
@@ -175,6 +189,9 @@ def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
             k32.GetExitCodeProcess(pi.hProcess, ctypes.byref(code))
             return int(code.value)
         finally:
+            if job:
+                k32.TerminateJobObject(job, 0)
+                k32.CloseHandle(job)
             k32.CloseHandle(pi.hProcess)
             k32.CloseHandle(pi.hThread)
     finally:

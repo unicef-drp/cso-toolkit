@@ -63,7 +63,7 @@ def test_a_new_fetch_is_a_note_and_an_overwrite_is_not_new(raw, monkeypatch, cap
         ["FETCH_NEW", "note", "Data team", "Python"]
     dw_api_fetch("csv", "fresh", url="u")
     dw_api_fetch("csv", "fresh", url="u", overwrite=True)
-    assert len(dw_warnings()) == 0
+    assert list(dw_warnings()["code"]) == ["FETCH_REPLACED"]
 
 
 def test_a_run_folder_gets_one_line_each(raw, monkeypatch):

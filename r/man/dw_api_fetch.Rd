@@ -11,6 +11,7 @@ dw_api_fetch(
   overwrite = FALSE,
   ext = NULL,
   ignore_args = NULL,
+  fetched_at = NULL,
   metadata = NULL,
   takeover = FALSE,
   verbose = NULL,
@@ -49,6 +50,13 @@ the comparison with the record, for a value that changes from run to run,
 such as `ignore_args = "end_date"`. A default the fetcher works out from
 today's date never needs this.}
 
+\item{fetched_at}{Read the copy fetched at this time (UTC): text as in the
+record, such as `"2026-12-29T05:31:00Z"`, or the start of it that names
+one copy, such as `"2026-12-29"`; or a `Date` or `POSIXct`. Two copies of
+the same second are told apart by the start of their SHA-256, after two
+underscores: `"2026-12-29T05:31:00Z__4a7f58ea"`.
+`dw_api_inventory(history = TRUE)` lists the times.}
+
 \item{metadata}{Named list merged into the copy's
 `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
 `fetch_key`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
@@ -59,8 +67,7 @@ today's date never needs this.}
 [dw_save()] to replace a copy that was changed outside `dw_save()` or
 fetched by another user after this session started. Default `FALSE`.
 In a multi-producer project a copy fetched by another user is only
-ever replaced through `overwrite = TRUE`; the new provenance keeps the
-previous fetch (`metadata$previous_fetch`: sha256, user, fetched_at).}
+ever replaced through `overwrite = TRUE`.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -90,7 +97,13 @@ What the call may do follows from the session's mode:
   \item **No copy, reviewer**: stops. A live call needs `dw_mode` to be
         `producer` and `dw_apis_allowed` to be `TRUE`.
   \item **`overwrite = TRUE`**: a producer calls the API and replaces the
-        copy; a reviewer's session stops.
+        copy; a reviewer's session stops. The copy it replaces is kept, with
+        its record, in the folder `_superseded` beside it, in the deposit
+        too, and the toolkit never deletes it. When the answer is the same
+        as before, only the record is kept.
+  \item **`fetched_at =`**: the copy of that fetch time is read, the current
+        one or an earlier one, in any mode. The API is never called. A
+        reviewer's session reads the deposit's copies when it has any.
 }
 }
 \section{What is checked on every read}{
@@ -124,7 +137,10 @@ with a single value in a list stays as it is: it does not say whether the
 source sent the value or a list of one.
 
 Layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a sibling
-`.provenance.json`.
+`.provenance.json`. An earlier copy is
+`_superseded/<fetch_key>__<fetch time>__<start of its SHA-256>.<ext>` in the
+same folder, and the record of the copy that replaced it names it
+(`metadata$previous_fetch`: sha256, user, fetched_at, kept_as).
 }
 
 \examples{

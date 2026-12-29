@@ -2570,6 +2570,51 @@ cases <- list(
 			                         digest::digest(enc2utf8(paste0("url\t", src, "\n")), "sha256", serialize = FALSE)))), id)
 	},
 
+	# An overwrite keeps the copy it replaces (#601): see the case's notes.
+	fetch_kept = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(file.path(d, "_apis", "csv"), recursive = TRUE)
+		src <- file.path(d, "src.csv")
+		writeBin(charToRaw("id,v\na,9\n"), src)
+		body <- charToRaw("id,v\na,1\n"); at <- "2026-12-01T05:31:00Z"
+		sha <- digest::digest(body, "sha256", serialize = FALSE)
+		f <- file.path(d, "_apis", "csv", "k.csv")
+		rec <- paste0(f, ".provenance.json")
+		writeBin(body, f)
+		jsonlite::write_json(list(sha256 = sha, user = "ana", metadata = list(fetched_at = at, request = list(url = src))),
+		                     rec, auto_unbox = TRUE)
+		kept <- file.path(d, "_apis", "csv", "_superseded")
+		step <- function(...) {
+			dw_warnings(clear = TRUE)
+			x <- tryCatch(suppressWarnings(suppressMessages(dw_api_fetch("csv", "k", ...))), error = function(e) NULL)
+			got <- dw_warnings(clear = TRUE)$code
+			if (is.null(x)) return(list(value = "refused", code = "refused"))
+			list(value = as.integer(x$v[[1]]), code = if (length(got)) got[length(got)] else "silent")
+		}
+		plain()
+		on.exit({set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		one <- step(url = src, overwrite = TRUE)
+		names <- sort(list.files(kept), method = "radix")
+		prev <- jsonlite::read_json(rec)$metadata$previous_fetch
+		res <- list(
+			code = one$code, kept = I(names), same_bytes = identical(readBin(file.path(kept, names[[1]]), "raw", 1000), body),
+			previous_names_it = identical(prev[c("sha256", "user", "fetched_at", "kept_as")],
+				list(sha256 = sha, user = "ana", fetched_at = at, kept_as = paste0("_superseded/", names[[1]]))),
+			current = one$value, earlier = step(fetched_at = at)$value, earlier_by_day = step(fetched_at = "2026-12-01")$value,
+			wrong_time = step(fetched_at = "2025-01-01")$value, not_a_time = step(fetched_at = "yesterday")$value,
+			with_overwrite = step(fetched_at = at, overwrite = TRUE)$value)
+		Sys.sleep(1.1)                     # the next fetch has a time of its own
+		res$same_answer_code <- step(url = src, overwrite = TRUE)$code
+		names <- list.files(kept)
+		hist <- dw_api_inventory(history = TRUE, verbose = FALSE)
+		out_json(c(res, list(
+			data_files = sum(endsWith(names, ".csv")), records = sum(endsWith(names, ".json")),
+			listed = nrow(dw_api_inventory(verbose = FALSE)), history = nrow(hist), history_current = I(hist$current),
+			history_first_at = hist$fetched_at[[1]], history_first_by = hist$fetched_by[[1]])), id)
+	},
+
 	# Text answers, kept as they were sent (#307).
 	fetch_text_copy = function(id) {
 		d <- file.path(work, id)

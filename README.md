@@ -320,7 +320,7 @@ project (see [Three roles, one contract](#three-roles-one-contract)).
 ### Frozen API fetches — other agencies' data as input
 
 Other agencies' APIs are a main input to the warehouse. A mode-aware
-wrapper covers 11 external data sources, the same in R and Python.
+wrapper covers 10 external data sources, the same in R and Python.
 A producer calls the live API and freezes the answer under `_apis/<api>/<fetch_key>.<ext>`;
 a reviewer reads only the frozen copy. Secrets in caller kwargs are
 redacted before they reach the provenance sidecar. Stata reads any
@@ -330,7 +330,7 @@ sources itself; the others are fetched with R or Python.
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
-| `dw_api_fetch` | Fetch from one of the sources below: a producer's first call fetches and freezes, every later call and every reviewer reads the frozen copy | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
+| `dw_api_fetch` | Fetch from one of the sources below: a producer's first call fetches and freezes, every later call and every reviewer reads the frozen copy; an overwrite keeps the copy it replaces | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
 | `dw_api_inventory` | List every frozen fetch under the canonical root | ✅ | ✅ | ✅ |
 | `dw_require_no_api` | Stop a reviewer session before a live API call | ✅ | ✅ | ✅ |
 | `dw_publish` | Submit a deposit to the Helix data platform: a dry-run stub until live submission lands ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | ✅ |

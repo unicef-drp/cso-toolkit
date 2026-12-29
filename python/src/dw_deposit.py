@@ -34,7 +34,9 @@ from .dw_io import _sha256_file
 
 __all__ = ["dw_check_deposit", "dw_fetch_inputs"]
 
-_IGNORED = re.compile(r"(^|/)\.gitkeep$|\.dw_fetch\.tmp$")
+# A folder placeholder, an interrupted fetch, and the earlier copies of a frozen
+# fetch (dw_api_fetch(overwrite=True)) are never inputs.
+_IGNORED = re.compile(r"(^|/)\.gitkeep$|\.dw_fetch\.tmp$|(^|/)_superseded/")
 _STATUS_COLS = ["file", "path", "sha256", "origin", "teams", "z"]
 
 
@@ -78,6 +80,7 @@ def _subdirs(folder: Optional[str]) -> List[str]:
         return []
     out = []
     for base, dirs, _files in os.walk(folder):
+        dirs[:] = [d for d in dirs if d != "_superseded"]
         for d in dirs:
             out.append(os.path.relpath(os.path.join(base, d), folder).replace(os.sep, "/"))
     return out

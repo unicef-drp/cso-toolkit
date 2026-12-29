@@ -19,12 +19,14 @@ Layout in the deposit::
 
     teamsRawData/_apis/<api>/<fetch_key>.<ext>
     teamsRawData/_apis/<api>/<fetch_key>.<ext>.provenance.json
+    teamsRawData/_apis/<api>/_superseded/<fetch_key>__<fetch time>__<sha>.<ext>
 
 ``<ext>`` is a format R, Python and Stata share: ``.csv`` or ``.tsv`` for a
 table; ``.json`` or ``.txt``, the text as the source sent it, for the rest.
 
 A frozen fetch never expires.  Only a producer's ``overwrite=True`` replaces
-one; the Database Manager decides when.
+one; the Database Manager decides when.  The copy it replaces is kept in
+``_superseded/``, and ``fetched_at=`` reads it again.
 
 Supported ``api`` values:
 
@@ -54,6 +56,7 @@ import math
 import numbers
 import os
 import re
+import shutil
 import time
 import warnings
 from pathlib import Path
@@ -65,10 +68,10 @@ import pandas as pd
 
 from . import _state
 from ._deprecation import args_renamed, reviewer_no_overwrite
-from .dw_io import (_commit, _FrozenText, _resolve_for_read, _write_csv, _write_provenance,
+from .dw_io import (_commit, _dw_remote_mirrors, _FrozenText, _normalize, _resolve_for_read, _write_csv, _write_provenance,
                     dw_save, dw_stage, dw_use)
-from .dw_project import (_current_user, _iso, _now_iso, _sha256_eol_variants, _sha256_file,
-                         _str1, dw_collaboration)
+from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _sha256_eol_variants,
+                         _sha256_file, _str1)
 from .dw_warnings import _warn
 
 _log = logging.getLogger(__name__)
@@ -444,17 +447,21 @@ def _read_record(path: str) -> Optional[Dict[str, Any]]:
 
 
 def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
-                 ignore: Sequence[str] = (), text: bool = False) -> Optional[Dict[str, Any]]:
+                 ignore: Sequence[str] = (), text: bool = False,
+                 earlier: Optional[Mapping[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Compare a call with the record of the frozen copy it reads.
+
+    ``earlier`` is the copy ``fetched_at`` chose (:func:`_fetch_versions`):
+    its record is used, whichever file holds the bytes.
 
     Stops when the copy is not the file its record describes, or when the
     call asks for something other than what was frozen.  Returns the record,
     or ``None`` without one.
     """
     what = f"{api}/{fetch_key}"
-    rec = _read_record(path)
+    rec = _read_record(path) if earlier is None else earlier["rec"]
     if rec is None:
-        there = Path(f"{path}.provenance.json").exists()
+        there = Path(f"{path if earlier is None else earlier['path']}.provenance.json").exists()
         _warn("FETCH_NO_RECORD", "dw_api_fetch",
               f"The frozen copy of {what} has no provenance record{' that can be read' if there else ''}.",
               why="nothing says who fetched it, when, or whether it has changed since.",
@@ -466,7 +473,9 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
         _warn("FETCH_COPY_CHANGED", "dw_api_fetch",
               f"The frozen copy of {what} is not the file its record describes: the SHA-256 differs.",
               why="the file was edited by hand, damaged, or written only in part, so it is no longer what the source sent.",
-              fix="put the original file back, or, as the producer, fetch it again with overwrite=True.",
+              fix=("put the original file back, or, as the producer, fetch it again with overwrite=True."
+                   if earlier is None or earlier["current"] else
+                   "put the original file back; the deposit or a mirror of it can hold one."),
               path=path)
 
     known = _FETCH_ARGS.get(api, {})
@@ -745,6 +754,226 @@ def _fetch_old(old: str, api: str, fetch_key: str, exts: Tuple[str, ...],
 
 
 # ---------------------------------------------------------------------------
+# Earlier copies: an overwrite keeps the copy it replaces (#601)
+# ---------------------------------------------------------------------------
+
+#: The folder beside the frozen copies that holds the ones they replaced. The
+#: toolkit never deletes from it.
+_KEPT_DIR = "_superseded"
+_KEPT_RE = re.compile(r"(.+)__(\d{8}T\d{6}Z)__([0-9a-f]{8})\.([A-Za-z0-9]+)")
+
+
+def _record_time(rec: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """When the copy of a record was fetched."""
+    meta = (rec or {}).get("metadata")
+    return (_str1(meta.get("fetched_at")) if isinstance(meta, dict) else None) or _str1((rec or {}).get("written_at"))
+
+
+def _fetch_stamp(rec: Optional[Mapping[str, Any]], path: str) -> str:
+    """The fetch time as ``20261229T053100Z``: from the record, and without
+    one, from the time of the file."""
+    digits = re.sub(r"\D", "", _record_time(rec) or "")
+    if len(digits) < 14:
+        digits = _dt.datetime.fromtimestamp(Path(path).stat().st_mtime, _dt.timezone.utc).strftime("%Y%m%d%H%M%S")
+    return f"{digits[:8]}T{digits[8:14]}Z"
+
+
+def _fetch_places(path: str, canonical: str) -> List[str]:
+    """Every place an overwrite writes to that has a copy now, the deposit's
+    first."""
+    mirrors = _dw_remote_mirrors(path)
+    places = {_normalize(p): None for p in (canonical, path, mirrors["teams"], mirrors["z"]) if p}
+    return [p for p in places if Path(p).exists()]
+
+
+def _keep_failed(path: str, exc: Exception) -> OSError:
+    return OSError(
+        f"[cso_toolkit.dw_api_fetch] The copy that overwrite would replace could not be kept: {path}\n"
+        f"  Underlying error: {exc}\n"
+        "  Why: an overwrite never drops the data a result was made from, so nothing was replaced.\n"
+        f"  Fix: check that you can write to the {_KEPT_DIR} folder beside it, and run the call again.")
+
+
+def _keep_folder(path: str) -> None:
+    """Make the folder of the kept copies, before the API is called."""
+    try:
+        (Path(path).parent / _KEPT_DIR).mkdir(exist_ok=True)
+    except OSError as exc:
+        raise _keep_failed(path, exc) from exc
+
+
+def _keep_copy(path: str) -> Dict[str, Any]:
+    """Copy a frozen copy and its record to ``_superseded/``.
+
+    A copy, not a move: until the new file takes its place, the current one is
+    where it was.  The name carries the fetch time and the start of the
+    SHA-256, so keeping the same copy twice changes nothing.
+    """
+    try:
+        rec = _read_record(path)
+        sha = _sha256_file(path).lower()
+        # The file's own name: a key with a slash in it is a folder and a name.
+        name = f"{Path(path).stem}__{_fetch_stamp(rec, path)}__{sha[:8]}{Path(path).suffix}"
+        dest = Path(path).parent / _KEPT_DIR / name
+        made = not (dest.exists() and _sha256_file(str(dest)).lower() == sha)
+        for src, to in ((f"{path}.provenance.json", f"{dest}.provenance.json"), (path, str(dest))):
+            if not Path(src).exists() or (Path(to).exists() and not made):
+                continue
+            shutil.copy2(src, f"{to}.tmp")
+            os.replace(f"{to}.tmp", to)
+        if _sha256_file(str(dest)).lower() != sha:
+            raise OSError(f"{dest} is not the same as the original")
+    except OSError as exc:
+        raise _keep_failed(path, exc) from exc
+    return {"path": path, "kept": str(dest), "made": made, "sha256": sha,
+            "user": _str1((rec or {}).get("user")), "fetched_at": _record_time(rec)}
+
+
+def _same_answer(kept: Iterable[Mapping[str, Any]]) -> None:
+    """Drop the second copy when the new answer has the same bytes.  Its
+    record stays, so every fetch is on file; without a record, the copy
+    itself does."""
+    for k in kept:
+        if k["made"] and Path(f"{k['kept']}.provenance.json").exists() and Path(k["path"]).exists() and _sha256_file(k["path"]).lower() == k["sha256"]:
+            Path(k["kept"]).unlink(missing_ok=True)
+
+
+def _fetch_versions(folder: Path, stem: Optional[str] = None) -> List[Dict[str, Any]]:
+    """The copies in one source's folder, current and earlier; with ``stem``,
+    those of that file name without its extension.  ``path`` is
+    where the file is or, for a fetch that brought the same bytes as the next
+    one, where it would be: only its record was kept, and ``there`` is False.
+    """
+    out = []
+    for sub, current in ((folder, True), (folder / _KEPT_DIR, False)):
+        if not sub.is_dir():
+            continue
+        names = {p.name.removesuffix(".provenance.json") for p in sub.iterdir()
+                 if p.is_file() and not p.name.startswith(".") and not p.name.endswith(".tmp")}
+        for name in sorted(names):
+            path = sub / name
+            m = _KEPT_RE.fullmatch(name)
+            key = path.stem if current else (m.group(1) if m else None)
+            there = path.exists()
+            if key is None or (
+                    stem is not None and os.path.normcase(key) != os.path.normcase(stem)) or (current and not there):
+                continue
+            rec = _read_record(str(path))
+            out.append({"path": str(path).replace("\\", "/"), "fetch_key": key, "ext": path.suffix.lstrip("."),
+                        "current": current, "there": there, "rec": rec,
+                        "stamp": m.group(2) if m and not current else _fetch_stamp(rec, str(path)),
+                        "fetched_at": _record_time(rec), "user": _str1((rec or {}).get("user")),
+                        "sha256": (_str1((rec or {}).get("sha256")) or "").lower()})
+    return out
+
+
+def _fetched_at_parts(x: Any) -> Tuple[str, str]:
+    """A fetch time as digits, the start of a stamp (``2026-12-29`` gives
+    ``20261229``), and the start of a SHA-256 when one follows it.  Times are
+    UTC."""
+    asked = x
+    if isinstance(x, _dt.datetime):
+        if x.tzinfo is not None:
+            x = x.astimezone(_dt.timezone.utc)
+        x = x.strftime("%Y-%m-%dT%H:%M:%SZ")
+    elif isinstance(x, _dt.date):
+        x = x.isoformat()
+    m = re.fullmatch(r"(\d{4}-?\d\d-?\d\d(?:[T ]\d\d(?::?\d\d(?::?\d\d)?)?)?)(?:Z|\+00:?00)?(?:__([0-9a-f]{4,64}))?",
+                     x) if isinstance(x, str) else None
+    if m is None:
+        raise ValueError(
+            f"[cso_toolkit.dw_api_fetch] fetched_at = {asked!r} is not a fetch time.\n"
+            '  Fix: write it as in the record, such as "2026-12-29T05:31:00Z", or its start, such as "2026-12-29". '
+            "Times are UTC.")
+    return re.sub(r"\D", "", m.group(1)), m.group(2) or ""
+
+
+def _version_sha(v: Mapping[str, Any]) -> str:
+    """The SHA-256 that tells a copy from another of the same second: the one
+    its record gives (the old file's, for a converted copy), else the file's."""
+    meta = (v["rec"] or {}).get("metadata")
+    old = meta.get("converted_from") if isinstance(meta, dict) else None
+    sha = _str1(old.get("sha256")) if isinstance(old, dict) else None
+    return (sha or v["sha256"] or (_sha256_file(v["path"]) if v["there"] else "")).lower()
+
+
+def _version_intact(v: Mapping[str, Any]) -> bool:
+    """Is the file there, and the one its record describes?"""
+    return v["there"] and (not v["sha256"] or _sha256_file(v["path"]).lower() == v["sha256"]
+                           or v["sha256"] in _sha256_eol_variants(v["path"]))
+
+
+def _fetch_all_versions(api: str, fetch_key: str) -> List[Dict[str, Any]]:
+    """The copies of one key that a session reads: the sandbox's and the
+    deposit's or, for a reviewer, the deposit's alone when it has any."""
+    def at(p: str) -> List[Dict[str, Any]]:
+        return _fetch_versions(Path(p).parent, Path(p).stem)
+
+    here, deposit = _dw_api_cache_path(api, fetch_key), _dw_api_canonical_cache_path(api, fetch_key)
+    if _normalize(here) == _normalize(deposit):
+        return at(here)
+    theirs = at(deposit)
+    if _state._get("dw_mode") == "reviewer" and theirs:
+        return theirs
+    every = at(here) + theirs
+    # A staged file has no record, and its time is not a fetch time: it counts
+    # only when no copy with a record has the same bytes.
+    known = {v["sha256"] for v in every if v["sha256"]}
+    return [v for v in every if v["rec"] or not v["there"] or _sha256_file(v["path"]).lower() not in known]
+
+
+def _fetch_earlier(api: str, fetch_key: str, fetched_at: Any, args: Mapping[str, Any],
+                   ignore: Sequence[str], ext: Optional[str] = None) -> Any:
+    """Read the copy of a given fetch time, the current one or an earlier one.
+    Never calls the API."""
+    digits, part = _fetched_at_parts(fetched_at)
+    every = [v for v in _fetch_all_versions(api, fetch_key) if ext is None or v["ext"].lower() == ext]
+    for v in every:
+        v["id"] = _version_sha(v)
+    found = [v for v in every if re.sub(r"\D", "", v["stamp"]).startswith(digits) and v["id"].startswith(part)]
+    which = {(v["stamp"], v["id"]) for v in found}
+    if len(which) != 1:
+        have: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        for v in every:
+            old = have.setdefault((v["stamp"], v["id"]), dict(v))
+            old["current"] = old["current"] or v["current"]
+        times = [s for s, _ in have]
+        listed = "".join(
+            f"\n    {s[:4]}-{s[4:6]}-{s[6:11]}:{s[11:13]}:{s[13:]}" + (f"__{i[:8]}" if times.count(s) > 1 else "")
+            + (f" by {v['user']}" if v["user"] else "") + (" (current)" if v["current"] else "")
+            for (s, i), v in sorted(have.items()))
+        what = "more than one frozen copy" if which else "no frozen copy"
+        raise (ValueError if which else FileNotFoundError)(
+            f"[cso_toolkit.dw_api_fetch] {api}/{fetch_key} has {what} fetched at {fetched_at}.\n"
+            + (f"  Copies:{listed}\n  Fix: pass one of these times as fetched_at, as it is written here."
+               if every else "  There is no copy under this key.\n  Fix: check api and fetch_key."))
+    # The same fetch can be in two places, in an old format beside the open
+    # one, or damaged in one of them: the first good file is read.
+    v = min(found, key=lambda v: (not _version_intact(v), not v["there"], v["ext"] in ("pkl", "rds")))
+    path = v["path"]
+    if not v["there"]:
+        # A fetch that brought the same bytes as another: read that one's file.
+        same = [w for w in every if v["sha256"] and w["sha256"] == v["sha256"] and _version_intact(w)]
+        if not same:
+            raise FileNotFoundError(
+                f"[cso_toolkit.dw_api_fetch] The copy of {api}/{fetch_key} fetched at {fetched_at} is not on file, "
+                f"only its record: {path}.provenance.json\n"
+                "  Fix: ask who keeps the deposit whether a file was removed from it.")
+        path = same[0]["path"]
+    if _ext_of(path) == "rds":
+        raise ValueError(
+            f"[cso_toolkit.dw_api_fetch] That copy of {api}/{fetch_key} is an .rds, the format R used before "
+            f"v0.21.0, and Python cannot read it.\n  File: {path}\n  Fix: read it in R.")
+    _log.info("[dw_api/%s/%s] the copy fetched at %s: %s", api, fetch_key, v["fetched_at"] or v["stamp"], path)
+    exts = _fetch_exts(api, args)
+    old_format = _ext_of(path) == "pkl"
+    text = _fetch_is_text(api, exts[0] if old_format and len(exts) == 1 else _ext_of(path))
+    # The file the session reads for that path, against the chosen record.
+    _fetch_check(api, fetch_key, _fetch_resolved(path), args, ignore, text, earlier=v)
+    return dw_use(path) if old_format else _fetch_read(path, api, args)
+
+
+# ---------------------------------------------------------------------------
 # dw_api_fetch — main entry point
 # ---------------------------------------------------------------------------
 
@@ -847,6 +1076,7 @@ def dw_api_fetch(
     overwrite: bool = False,
     ext: Optional[str] = None,
     ignore_args: Union[str, Sequence[str], None] = None,
+    fetched_at: Union[str, _dt.date, None] = None,
     metadata: Optional[Mapping[str, Any]] = None,
     takeover: bool = False,
     **kwargs: Any,
@@ -869,7 +1099,13 @@ def dw_api_fetch(
       needs ``dw_mode`` to be ``"producer"`` and ``dw_apis_allowed`` to be
       ``True``.
     * **overwrite=True**: a producer calls the API and replaces the copy; a
-      reviewer's session stops.
+      reviewer's session stops.  The copy it replaces is kept, with its
+      record, in the folder ``_superseded`` beside it, in the deposit too,
+      and the toolkit never deletes it.  When the answer is the same as
+      before, only the record is kept.
+    * **fetched_at=**: the copy of that fetch time is read, the current one
+      or an earlier one, in any mode.  The API is never called.  A reviewer's
+      session reads the deposit's copies when it has any.
 
     What is checked on every read:
 
@@ -915,6 +1151,13 @@ def dw_api_fetch(
         with the record, for a value that changes from run to run, such as
         ``ignore_args="end_date"``.  A default the fetcher works out from
         today's date never needs this.
+    fetched_at
+        Read the copy fetched at this time (UTC): text as in the record, such
+        as ``"2026-12-29T05:31:00Z"``, or the start of it that names one copy,
+        such as ``"2026-12-29"``; or a ``date`` or ``datetime``.  Two copies of
+        the same second are told apart by the start of their SHA-256, after two
+        underscores: ``"2026-12-29T05:31:00Z__4a7f58ea"``.
+        ``dw_api_inventory(history=True)`` lists the times.
     metadata
         Mapping merged into the copy's ``.provenance.json`` sidecar.  A
         key the toolkit sets itself (``api``, ``fetch_key``,
@@ -927,8 +1170,7 @@ def dw_api_fetch(
         replace a copy that was changed outside ``dw_save`` or fetched by
         another user after this session started.  In a multi-producer
         project a copy fetched by another user is only ever replaced
-        through ``overwrite=True``; the new provenance keeps the previous
-        fetch (``metadata["previous_fetch"]``: sha256, user, fetched_at).
+        through ``overwrite=True``.
     **kwargs
         API-specific arguments — see the per-API helpers below.
         ``cache_key`` and ``refresh``, the names of ``fetch_key`` and
@@ -953,6 +1195,8 @@ def dw_api_fetch(
         When ``api`` is not a source, ``ext`` or ``ignore_args`` is not one
         the source has, ``dw_mode`` is unknown, or one of the roots
         (``teamsRawData``, ``teamsRawDataCanonical``) is unset.
+    FileNotFoundError
+        When there is no copy of the time ``fetched_at`` gives.
     TypeError
         When the call passes an argument the source does not take.
     ImportError
@@ -1004,6 +1248,13 @@ def dw_api_fetch(
 
     exts = _fetch_ext(api, ext, kwargs)
     _check_fetcher_args(api, exts, kwargs)
+    if fetched_at is not None:
+        if overwrite:
+            raise ValueError(
+                "[cso_toolkit.dw_api_fetch] fetched_at and overwrite do not go together.\n"
+                "  Why: fetched_at reads a copy that is on file; overwrite brings today's data.\n"
+                "  Fix: drop one of them.")
+        return _fetch_earlier(api, fetch_key, fetched_at, kwargs, ignore, None if ext is None else exts[0])
     hit = _fetch_find(api, fetch_key, exts)
     if hit is None and api == "github_raw" and ext is None and len(exts) == 1:
         # The key of a file of another type is taken: the check below then
@@ -1057,6 +1308,14 @@ def dw_api_fetch(
             "new entry to the _DISPATCH table in dw_api.py."
         )
 
+    # What can refuse the overwrite does so before the API is called: the
+    # guards of a multi-producer project, and a folder that cannot be written.
+    if overwrite:
+        if Path(cache_path).exists():
+            _collab_preflight(cache_path, takeover=takeover)
+        for p in _fetch_places(cache_path, canonical_cache_path):
+            _keep_folder(p)
+
     _log.info("[dw_api/%s/%s] fetching live...", api, fetch_key)
     t0 = time.time()
     try:
@@ -1084,29 +1343,22 @@ def dw_api_fetch(
     # documented replacement.  Without it an existing copy is read (above)
     # and is never replaced.
     # The copy can be in the deposit only, and dw_save asks there too.
-    current = next((p for p in (cache_path, canonical_cache_path) if Path(p).exists()), None)
-    replacing = bool(overwrite) and current is not None
-
-    # Multi-producer projects (cso_project.yml): replacing a copy only ever
-    # happens through that explicit ``overwrite``.  When the copy was fetched by
-    # another user, say so and keep the previous fetch in the new provenance
-    # (``metadata["previous_fetch"]``; dw_save adds ``previous_sha256`` too).
-    # dw_save's out-of-band / concurrent guards still apply (``takeover``).
-    previous_fetch = None
-    if replacing and dw_collaboration() == "multi-producer":
-        prev = _read_record(str(current))
-        if prev is not None:
-            prev_meta = prev.get("metadata") if isinstance(prev.get("metadata"), dict) else {}
-            previous_fetch = {
-                "sha256": _str1(prev.get("sha256")),
-                "user": _str1(prev.get("user")),
-                "fetched_at": _str1(prev_meta.get("fetched_at") or prev.get("written_at")),
-            }
-            if previous_fetch["user"] and previous_fetch["user"] != _current_user():
-                _log.info("[dw_api/%s/%s] overwrite replaces the fetch by %s at %s; "
-                          "its sha256 is kept as previous_fetch in the new "
-                          "provenance", api, fetch_key, previous_fetch["user"],
-                          previous_fetch["fetched_at"])
+    # Each copy that is about to be replaced is kept first, where it is (#601),
+    # and the new record names the deposit's (``previous_fetch``).  dw_save's
+    # guards for multi-producer projects still apply (``takeover``).
+    kept = [_keep_copy(p) for p in _fetch_places(cache_path, canonical_cache_path)] if overwrite else []
+    replacing = bool(kept)
+    previous = None
+    if kept:
+        previous = {**{k: kept[0][k] for k in ("sha256", "user", "fetched_at")},
+                    "kept_as": f"{_KEPT_DIR}/{Path(kept[0]['kept']).name}"}
+    elif overwrite:
+        # A copy of before v0.21.0 is not replaced: it stays where it is.
+        old = hit_old or _fetch_find(api, fetch_key, ("rds",))
+        if old is not None:
+            rec = _read_record(old)
+            previous = {"sha256": _sha256_file(old), "user": _str1((rec or {}).get("user")),
+                        "fetched_at": _record_time(rec), "kept_as": Path(old).name}
 
     api_metadata = {
         "api": api,
@@ -1119,14 +1371,32 @@ def dw_api_fetch(
         "fetch_args": _redact_sensitive(dict(kwargs)),
         **_request_fields(_fetch_request(api, kwargs, _fetch_is_text(api, ext_new))),
     }
-    if previous_fetch is not None:
-        api_metadata["previous_fetch"] = previous_fetch
+    if previous is not None:
+        api_metadata["previous_fetch"] = previous
     if metadata is not None:
         api_metadata.update(_caller_metadata(metadata))
 
     dw_save(result, path=cache_path, metadata=api_metadata,
             overwrite=replacing, force=replacing, takeover=takeover)
-    if not overwrite:
+    _same_answer(kept)
+    if previous is not None:
+        same = _sha256_file(cache_path).lower() == previous["sha256"]
+        when = f" at {previous['fetched_at']}" if previous["fetched_at"] else ""
+        who = f" by {previous['user']}" if previous["user"] else ""
+        # Without a record of the earlier fetch, the copy itself was kept.
+        only_record = same and bool(kept) and not Path(kept[0]["kept"]).exists()
+        others = [k for k in kept if k["sha256"] != previous["sha256"]]
+        _warn("FETCH_REPLACED", "dw_api_fetch",
+              f"{api}/{fetch_key} was fetched again, and replaces the copy fetched{when}{who}; "
+              + ("the data are the same, byte for byte." if same else "the data differ.")
+              + "".join(f" The copy in {Path(k['path']).parent.as_posix()} was another one; it is kept there too."
+                        for k in others),
+              why="overwrite asks the API again, and what it answers can change from one day to the next.",
+              fix=("nothing; the record of the earlier fetch is kept." if only_record else
+                   "nothing, if you meant to bring today's data. The earlier copy is kept as "
+                   f"{previous['kept_as']}; fetched_at reads it."),
+              path=str(cache_path))
+    else:
         _warn("FETCH_NEW", "dw_api_fetch",
               f"{api}/{fetch_key} had no frozen copy, so the API was called and the answer frozen.",
               why="a new source, a new key and a mistyped key all look the same here.",
@@ -1141,7 +1411,7 @@ def dw_api_fetch(
 # dw_api_inventory — list the frozen fetches
 # ---------------------------------------------------------------------------
 
-def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
+def dw_api_inventory(api: Optional[str] = None, history: bool = False) -> pd.DataFrame:
     """List the frozen API fetches under the canonical root.
 
     Walks ``teamsRawDataCanonical/_apis/<api>/`` and returns a row per
@@ -1153,12 +1423,20 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
     ----------
     api
         Optional API filter.
+    history
+        Also list the earlier copies, which an ``overwrite`` replaced and
+        ``_superseded/`` keeps.  Default ``False``: the current ones, with a
+        message that says how many earlier ones there are and their size.
 
     Returns
     -------
     pd.DataFrame
         Columns ``api``, ``fetch_key``, ``ext``, ``size_bytes``,
-        ``mtime``, ``fetched_at``.  Empty when there are none.
+        ``mtime``, ``fetched_at``.  Empty when there are none.  With
+        ``history=True`` also ``fetched_by``, ``sha256`` (both from the
+        record) and ``current``, in the order of the fetch times.  A fetch
+        that brought the same data as the one after it has a row with size 0:
+        only its record is kept, and ``fetched_at=`` still reads its data.
 
     Examples
     --------
@@ -1188,40 +1466,32 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
     apis = [api] if api else sorted(p.name for p in root.iterdir() if p.is_dir())
 
     rows = []
+    n_kept = kept_bytes = 0
     for a in apis:
-        dirp = root / a
-        if not dirp.is_dir():
-            continue
-        for f in sorted(dirp.iterdir()):
-            # Records are not listed, nor are dotfiles (.gitkeep): R's
-            # list.files() skips those too.
-            if f.name.endswith(".provenance.json") or f.name.startswith("."):
-                continue
-            fetched_at: Optional[str] = None
-            prov_path = f.with_name(f.name + ".provenance.json")
-            if prov_path.exists():
-                try:
-                    with open(prov_path, encoding="utf-8") as fh:
-                        prov = json.load(fh)
-                    fetched_at = (
-                        prov.get("metadata", {}).get("fetched_at")
-                        or prov.get("written_at")
-                    )
-                except (OSError, json.JSONDecodeError):
-                    fetched_at = None
-            st = f.stat()
-            rows.append({
-                "api": a,
-                # <fetch_key>.<ext>: the name without its last extension,
-                # so the key reads back with dw_api_fetch(api, key, ext=ext).
-                "fetch_key": f.stem,
-                "ext": f.suffix.lstrip("."),
-                "size_bytes": st.st_size,
-                "mtime": _dt.datetime.fromtimestamp(st.st_mtime).strftime(
-                    "%Y-%m-%d %H:%M:%S"
-                ),
-                "fetched_at": fetched_at,
-            })
+        # Records are not listed, nor are dotfiles (.gitkeep).
+        versions = _fetch_versions(root / a)
+        for v in sorted(versions, key=lambda v: (v["fetch_key"], v["stamp"], v["current"])) if history else versions:
+            # <fetch_key>.<ext>: the name without its last extension, so the
+            # key reads back with dw_api_fetch(api, key, ext=ext).
+            f = v["path"] if v["there"] else f"{v['path']}.provenance.json"
+            st = Path(f).stat()
+            size = st.st_size if v["there"] else 0
+            if not v["current"]:
+                n_kept += 1
+                kept_bytes += size
+                if not history:
+                    continue
+            row = {
+                "api": a, "fetch_key": v["fetch_key"], "ext": v["ext"], "size_bytes": size,
+                "mtime": _dt.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
+                "fetched_at": v["fetched_at"],
+            }
+            if history:
+                row.update(fetched_by=v["user"], sha256=v["sha256"] or None, current=v["current"])
+            rows.append(row)
+    if n_kept:
+        _log.info("[dw_api_inventory] %d earlier cop%s, %.1f MB%s", n_kept, "y" if n_kept == 1 else "ies",
+                  kept_bytes / 1e6, "" if history else "; history=True lists them")
 
     return pd.DataFrame(rows) if rows else pd.DataFrame()
 

@@ -4225,6 +4225,7 @@ dw_current_user <- function() .dw_current_user()
 	FETCH_NEW                  = list(producer = "note",    reviewer = "warning", file = TRUE),
 	FETCH_NO_RECORD            = list(producer = "warning", reviewer = "warning", file = TRUE),
 	FETCH_OLD_FORMAT           = list(producer = "note",    reviewer = "warning", file = TRUE),
+	FETCH_REPLACED             = list(producer = "note",    reviewer = "note",    file = TRUE),
 	FETCH_REQUEST_DIFFERS      = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	FETCH_REQUEST_NOT_COMPARED = list(producer = "note",    reviewer = "warning", file = TRUE)
 )

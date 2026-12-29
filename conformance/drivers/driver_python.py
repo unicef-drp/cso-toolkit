@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import tempfile
 import traceback
 import warnings
@@ -1535,6 +1536,57 @@ def fetch_frozen(cid: str) -> None:
         plain()
 
 
+def fetch_kept(cid: str) -> None:
+    """An overwrite keeps the copy it replaces (#601): see the case's notes."""
+    d = _fresh(cid)
+    src = d / "src.csv"
+    src.write_bytes(b"id,v\na,9\n")
+    url = str(src).replace("\\", "/")
+    body, at = b"id,v\na,1\n", "2026-12-01T05:31:00Z"
+    sha = hashlib.sha256(body).hexdigest()
+    f = d / "_apis" / "csv" / "k.csv"
+    f.parent.mkdir(parents=True)
+    f.write_bytes(body)
+    rec = Path(f"{f}.provenance.json")
+    rec.write_text(json.dumps({"sha256": sha, "user": "ana",
+                               "metadata": {"fetched_at": at, "request": {"url": url}}}), encoding="utf-8")
+    kept = f.parent / "_superseded"
+
+    def step(**kw):
+        m.dw_warnings(clear=True)
+        try:
+            x = m.dw_api_fetch("csv", "k", **kw)
+        except Exception:  # noqa: BLE001
+            return "refused", "refused"
+        got = list(m.dw_warnings(clear=True)["code"])
+        return int(x["v"].iloc[0]), got[-1] if got else "silent"
+
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        value, code = step(url=url, overwrite=True)
+        names = sorted(p.name for p in kept.iterdir())
+        prev = json.loads(rec.read_text(encoding="utf-8"))["metadata"]["previous_fetch"]
+        res = {"code": code, "kept": names, "same_bytes": (kept / names[0]).read_bytes() == body,
+               "previous_names_it": prev == {"sha256": sha, "user": "ana", "fetched_at": at,
+                                             "kept_as": f"_superseded/{names[0]}"},
+               "current": value, "earlier": step(fetched_at=at)[0], "earlier_by_day": step(fetched_at="2026-12-01")[0],
+               "wrong_time": step(fetched_at="2025-01-01")[0], "not_a_time": step(fetched_at="yesterday")[0],
+               "with_overwrite": step(fetched_at=at, overwrite=True)[0]}
+        time.sleep(1.1)                    # the next fetch has a time of its own
+        res["same_answer_code"] = step(url=url, overwrite=True)[1]
+        names = [p.name for p in kept.iterdir()]
+        hist = m.dw_api_inventory(history=True)
+        res.update(data_files=sum(n.endswith(".csv") for n in names), records=sum(n.endswith(".json") for n in names),
+                   listed=len(m.dw_api_inventory()), history=len(hist),
+                   history_current=[bool(v) for v in hist["current"]],
+                   history_first_at=hist["fetched_at"].iloc[0], history_first_by=hist["fetched_by"].iloc[0])
+        out_json(res, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
 def fetch_text_copy(cid: str) -> None:
     """Text answers, kept as they were sent (#307)."""
     d = _fresh(cid)
@@ -2772,6 +2824,7 @@ CASES = {
     "recorded_identity": recorded_identity,
     "warning_codes": warning_codes,
     "fetch_frozen": fetch_frozen,
+    "fetch_kept": fetch_kept,
     "fetch_text_copy": fetch_text_copy,
     "stage_lifecycle": stage_lifecycle,
     "stage_canonical_target": stage_canonical_target,

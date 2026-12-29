@@ -4,7 +4,7 @@
 \alias{dw_api_inventory}
 \title{List all frozen API fetches under the canonical root}
 \usage{
-dw_api_inventory(api = NULL, verbose = NULL, debug = NULL)
+dw_api_inventory(api = NULL, verbose = NULL, debug = NULL, history = FALSE)
 }
 \arguments{
 \item{api}{Character. Optional API filter; default `NULL` lists all.}
@@ -16,10 +16,18 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{history}{Logical. Also list the earlier copies, which an `overwrite`
+replaced and `_superseded/` keeps. Default `FALSE`: the current ones, with
+a message that says how many earlier ones there are and their size.}
 }
 \value{
 A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
-  `mtime`, `fetched_at`. Empty data frame when there are none.
+  `mtime`, `fetched_at`. Empty data frame when there are none. With
+  `history = TRUE` also `fetched_by`, `sha256` (both from the record) and
+  `current`, in the order of the fetch times. A fetch that brought the same
+  data as the one after it has a row with size 0: only its record is kept,
+  and `fetched_at =` still reads its data.
 }
 \description{
 Walks `teamsRawDataCanonical/_apis/<api>/` and returns a row per frozen

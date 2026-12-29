@@ -172,6 +172,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **An overwrite keeps the frozen copy it replaces** (R, Python and Stata;
+  #601). `dw_api_fetch(overwrite = TRUE)` first copies it, with its record,
+  to `_superseded/` beside it, in the sandbox, the deposit and the Z: copy
+  (Stata: in the sandbox, where it writes, the deposit's copy too; deposit
+  the folder with the new file). Before, the data were gone. If the copy
+  cannot be kept, nothing is replaced. The toolkit never deletes one.
+  - **`dw_api_fetch(..., fetched_at = "2026-12-01")`** (Stata: `fetchedat()`)
+    reads the copy of that fetch time, in any mode, and never calls the API.
+    A reviewer reads the deposit's copies when it has any. Two copies of the
+    same second are told apart by the start of their SHA-256:
+    `"2026-12-01T05:31:00Z__4a7f58ea"`.
+  - **`dw_api_inventory(history = TRUE)`** lists every copy in the deposit
+    with its fetch time, who fetched it and its size.
+  - The new record names the kept copy in `metadata.previous_fetch`, which
+    was written in multi-producer projects only, and has the new field
+    `kept_as`.
+  - When the source answers the same as before, only the earlier record is
+    kept. Copies replaced before this version cannot be brought back.
+  - `dw_fetch_inputs()` leaves the kept copies out: they are never inputs.
+  - `dw_pop(overwrite = TRUE)` fetches the same way, so it keeps its copy too.
 - **`dw_use()` reads `.xlsm`**, an Excel workbook with macros (R, Python and
   Stata; #358), as it reads `.xlsx`. The macros are ignored. `dw_save()`
   refuses the extension in R and Python, because the writer would drop them.
@@ -188,6 +208,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     `overwrite` writes the record.
   - `FETCH_NEW`, a note for a producer: there was no frozen copy, so the API
     was called.
+  - `FETCH_REPLACED`, a note: an overwrite replaced a copy; it says when that
+    copy was fetched, by whom, and whether the data differ.
   - `FETCH_COPY_CHANGED` and `FETCH_REQUEST_DIFFERS`, which stop the call
     (see above). In R the error has the class of its code and `dw_error`; in
     Python it is a `DwError`, with `.code` and `.dw`; in Stata the return
@@ -281,6 +303,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the header and but for the date and the user. R wrote longer separator
   rows, `NA` for a missing key and Windows line endings; Python wrote
   `nan`, and years as `2020.0` in a column with a missing year.
+- **A parity certificate no longer leaves consoles running** (Windows). Where
+  Windows Terminal is the default terminal, each `shell` of a Stata suite left
+  its console host behind, over a thousand in a full run, until Terminal
+  crashed. `tools/certify` now ends what a run started when the run ends.
 
 ## v0.20.2 (2026-12-29)
 
