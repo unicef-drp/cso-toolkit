@@ -64,7 +64,7 @@ assert r(n_added) == 2 & r(n_removed) == 1 & r(n_common) == 3
 assert r(n_changed) == 2 & r(n_changed_rows) == 2
 assert `"`r(col_changed)'"' == " v(1) s(1)"
 assert `"`r(col_identical)'"' == " w"
-_log_has "`lf'" "dw_compare [dw_compare]"
+_log_has "`lf'" "dw_compare [compare]"
 assert "`r(found)'" == "1"
 
 * DET-02. tol(): 0.5 within tol(1); 1e-10 counted with tol(1e-12)
