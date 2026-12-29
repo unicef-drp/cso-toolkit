@@ -241,7 +241,7 @@
 #'
 #' A file that is already there with the same content is kept, and the
 #' download is added to its record. One with a different content stops the
-#' call, unless `replace = TRUE`.
+#' call, unless `overwrite = TRUE`. Only a producer may ask for that.
 #'
 #' In a producer session the file is saved in the deposit and copied to the
 #' Z: drive when it is available. Each place gets the file and then, at
@@ -270,7 +270,9 @@
 #'   and inside it: no `..`, drive or root. The name ends in `.gz`, `.zip`
 #'   or `.xlsx`, the types that can be checked.
 #' @param vintage Character or `NULL`. The edition, such as `"2024"`.
-#' @param replace Logical. Replace a file whose content is different.
+#' @param overwrite Logical. Replace a file whose content is different. A
+#'   reviewer session stops.
+#' @param replace Renamed `overwrite` in v0.21.0; a call that uses it stops.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].
@@ -303,8 +305,9 @@
 #'   reference files frozen from a web address.
 #' @family io
 #' @export
-dw_download_raw <- function(url, rel_path, vintage = NULL, replace = FALSE, verbose = NULL, debug = NULL) {
+dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, verbose = NULL, debug = NULL, replace) {
 	fn <- "dw_download_raw"
+	.dw_args_renamed(fn, c(replace = "overwrite"), !missing(replace))
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
 	if (!one(url) || !grepl("^(https?|file)://", url)) {
@@ -320,11 +323,12 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, replace = FALSE, verb
 		.dw_download_stop(fn, "`vintage` must be one string, or NULL.", why = "it names the edition in the file's record.",
 											fix = "pass the edition, such as vintage = \"2024\", or leave it out.")
 	}
-	if (!is.logical(replace) || length(replace) != 1L || is.na(replace)) {
-		.dw_download_stop(fn, "`replace` must be TRUE or FALSE.",
+	if (!is.logical(overwrite) || length(overwrite) != 1L || is.na(overwrite)) {
+		.dw_download_stop(fn, "`overwrite` must be TRUE or FALSE.",
 											why = "it says whether a file with a different content may be replaced.",
-											fix = "pass replace = TRUE only after finding out what changed.")
+											fix = "pass overwrite = TRUE only after finding out what changed.")
 	}
+	.dw_reviewer_no_overwrite(fn, "a downloaded file", overwrite)
 	rel <- gsub("\\\\", "/", rel_path)
 	if (grepl("^([A-Za-z]:|/|~)", rel) || any(strsplit(rel, "/", fixed = TRUE)[[1]] == "..")) {
 		.dw_download_stop(fn, sprintf("The place must be inside the raw data folder: %s", rel_path),
@@ -394,12 +398,13 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, replace = FALSE, verb
 	has <- !is.na(was)
 	same <- has & was == sha
 	different <- has & !same
-	if (any(different) && !isTRUE(replace)) {
+	if (any(different) && !isTRUE(overwrite)) {
 		.dw_download_stop(fn, sprintf("%s is different from the file already in %s. Nothing was saved.\n  %s", name,
 																	paste(names(places)[different], collapse = " and "),
 																	paste(places[different], collapse = "\n  ")),
 											why = "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one.",
-											fix = "find out what changed; then call again with replace = TRUE.")
+											fix = if (reviewer) "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
+											else "find out what changed; then call again with overwrite = TRUE.")
 	}
 	status <- if (any(different)) "replaced" else if (!has[[1]]) "new" else "same"
 
@@ -528,8 +533,9 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, replace = FALSE, verb
 #'   goes to its folder of the records.
 #' @param vintage Character or `NULL`. The edition, written to each file's
 #'   record and to the manifest.
-#' @param replace Character. The `key` of each file that may replace a file
-#'   with a different content. None by default.
+#' @param overwrite Character. The `key` of each file that may replace a file
+#'   with a different content. None by default; a reviewer session stops.
+#' @param replace Renamed `overwrite` in v0.21.0; a call that uses it stops.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].
@@ -563,8 +569,9 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, replace = FALSE, verb
 #'   the runs.
 #' @family io
 #' @export
-dw_download_files <- function(files, sector, vintage = NULL, replace = character(0), verbose = NULL, debug = NULL) {
+dw_download_files <- function(files, sector, vintage = NULL, overwrite = character(0), verbose = NULL, debug = NULL, replace) {
 	fn <- "dw_download_files"
+	.dw_args_renamed(fn, c(replace = "overwrite"), !missing(replace))
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
 	cols <- c("key", "url", "rel_path")
@@ -588,10 +595,11 @@ dw_download_files <- function(files, sector, vintage = NULL, replace = character
 		.dw_download_stop(fn, "`vintage` must be one string, or NULL.", why = "it names the edition in the records.",
 											fix = "pass the edition, such as vintage = \"2024\", or leave it out.")
 	}
-	replace <- as.character(replace)
-	unknown <- setdiff(replace, files$key)
+	overwrite <- as.character(overwrite)
+	.dw_reviewer_no_overwrite(fn, "a downloaded file", length(overwrite) > 0L)
+	unknown <- setdiff(overwrite, files$key)
 	if (length(unknown)) {
-		.dw_download_stop(fn, sprintf("`replace` names a file that is not in the list: %s", paste(unknown, collapse = ", ")),
+		.dw_download_stop(fn, sprintf("`overwrite` names a file that is not in the list: %s", paste(unknown, collapse = ", ")),
 											why = sprintf("it takes the keys of the files that may replace a different file (the keys are: %s).",
 																		paste(files$key, collapse = ", ")),
 											fix = "name the files by their key.")
@@ -625,7 +633,7 @@ dw_download_files <- function(files, sector, vintage = NULL, replace = character
 	for (i in seq_len(nrow(files))) {
 		entry <- list(key = files$key[i], file = gsub("\\\\", "/", files$rel_path[i]), url = files$url[i])
 		tryCatch({
-			r <- dw_download_raw(files$url[i], files$rel_path[i], vintage = vintage, replace = files$key[i] %in% replace,
+			r <- dw_download_raw(files$url[i], files$rel_path[i], vintage = vintage, overwrite = files$key[i] %in% overwrite,
 													 verbose = v, debug = d)
 			done[[i]] <- cbind(key = files$key[i], r, stringsAsFactors = FALSE)
 			listed[[i]] <- c(entry, as.list(r[1, setdiff(names(r), "file"), drop = FALSE]))

@@ -18,7 +18,7 @@ def test_the_rename_tables_are_found_in_both_languages():
     assert r.pop("dw_regions") == "dw_aggregate_groupings"  # R only
     assert r == py
     assert r["dw_read_provenance"] == "dw_provenance_read"
-    assert len(r) == 14
+    assert len(r) == 15
 
 
 def test_the_tables_follow_the_removed_names_list():
@@ -29,6 +29,15 @@ def test_the_tables_follow_the_removed_names_list():
     assert len(out) == 2
     assert out[0].startswith("r: the old names do not follow") and "not listed: ['b']" in out[0]
     assert "other replacement: ['a']" in out[1]
+
+
+def test_a_command_removed_from_stata_needs_its_stub(tmp_path):
+    assert cn.removed_list()["stata"] == {"dw_api_cached": "dw_api_fetch"}
+    listed = {"stata": {"dw_old": "dw_new"}}
+    (tmp_path / "stata" / "src").mkdir(parents=True)
+    assert len(cn.stata_stub_problems(listed, tmp_path)) == 1
+    (tmp_path / "stata" / "src" / "dw_old.ado").write_text("* dw_old was removed; use dw_new.\n")
+    assert cn.stata_stub_problems(listed, tmp_path) == []
 
 
 def test_a_name_outside_the_scheme_is_reported():

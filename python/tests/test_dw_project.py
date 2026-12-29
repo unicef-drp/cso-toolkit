@@ -84,7 +84,7 @@ def test_walk_up_and_cache(tmp_path):
     assert _state.dw_collaboration_model == "multi-producer"
     write_project(tmp_path, "single-producer")
     assert m.dw_collaboration() == "multi-producer"          # cached
-    assert m.dw_collaboration(root=sub, refresh=True) == "single-producer"
+    assert m.dw_collaboration(root=sub, reload=True) == "single-producer"
 
 
 def test_walk_stops_at_repository_root(tmp_path):
@@ -305,7 +305,7 @@ def test_r_and_python_write_the_same_project_file(tmp_path, monkeypatch):
 
 # --- API cache ---------------------------------------------------------------
 
-def test_refresh_over_other_users_cache_keeps_previous_fetch(tmp_path, monkeypatch, caplog):
+def test_overwrite_over_other_users_cache_keeps_previous_fetch(tmp_path, monkeypatch, caplog):
     raw = tmp_path / "raw"
     raw.mkdir()
     multi(monkeypatch, start=FUTURE, mode="producer")
@@ -322,14 +322,14 @@ def test_refresh_over_other_users_cache_keeps_previous_fetch(tmp_path, monkeypat
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
         monkeypatch.setenv("USERNAME", "karen")
-        m.dw_api_fetch("fake", cache_key="k")
+        m.dw_api_fetch("fake", fetch_key="k")
         cache = raw / "_apis" / "fake" / "k.csv"
         karen = sidecar(cache)
         monkeypatch.setenv("USERNAME", "jp")
-        assert m.dw_api_fetch("fake", cache_key="k")["a"].tolist() == [1]  # hit
+        assert m.dw_api_fetch("fake", fetch_key="k")["a"].tolist() == [1]  # hit
         with caplog.at_level(logging.INFO, logger="cso_toolkit.dw_api"):
-            m.dw_api_fetch("fake", cache_key="k", refresh=True)
-    assert "refresh replaces the fetch by karen" in caplog.text
+            m.dw_api_fetch("fake", fetch_key="k", overwrite=True)
+    assert "overwrite replaces the fetch by karen" in caplog.text
     prov = sidecar(cache)
     assert prov["metadata"]["previous_fetch"]["sha256"] == karen["sha256"]
     assert prov["metadata"]["previous_fetch"]["user"] == "karen"

@@ -1,12 +1,12 @@
-*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_api_cache_path -- the canonical cache file of an API fetch.
 *
-* Internal (dw_api_cached, dw_pop). R's .dw_api_canonical_cache_path():
+* Internal (dw_api_fetch). R's .dw_api_canonical_cache_path():
 *
-*   _dw_api_cache_path <api> <cache_key> <ext>
-*       r(path): $teamsRawDataCanonical/_apis/<api>/<cache_key>.<ext>
+*   _dw_api_cache_path <api> <fetch_key> <ext>
+*       r(path): $teamsRawDataCanonical/_apis/<api>/<fetch_key>.<ext>
 *
 * Stops with the [cso_toolkit.dw_api] envelope (198) when
 * $teamsRawDataCanonical is not set.

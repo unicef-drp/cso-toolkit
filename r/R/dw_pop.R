@@ -36,11 +36,13 @@
 #' @param countries Character or `NULL`.  ISO3 / M49 country codes to
 #'   keep.  Default `NULL` returns every country in the World Bank
 #'   response.
-#' @param refresh Logical.  When `TRUE` and the session is in producer
+#' @param overwrite Logical.  When `TRUE` and the session is in producer
 #'   mode, force a live fetch and overwrite the cache.  Default
 #'   `FALSE` (cache-first).
-#' @param cache_key Character.  Cache filename basename forwarded to
+#' @param fetch_key Character.  Cache filename basename forwarded to
 #'   [dw_api_fetch()].  Default `"wb_population_sp_pop_totl"`.
+#' @param refresh,cache_key Renamed `overwrite` and `fetch_key` in v0.21.0;
+#'   a call that uses them stops.
 #'
 #' @return A tibble with columns `REF_AREA`, `TIME_PERIOD`,
 #'   `OBS_VALUE`.  Sorted by `REF_AREA`, `TIME_PERIOD` (ascending).
@@ -80,11 +82,15 @@
 dw_pop <- function(year      = NULL,
                    indicator = "SP.POP.TOTL",
                    countries = NULL,
-                   refresh   = FALSE,
-                   cache_key = "wb_population_sp_pop_totl",
+                   overwrite = FALSE,
+                   fetch_key = "wb_population_sp_pop_totl",
                    verbose   = NULL,
-                   debug     = NULL) {
+                   debug     = NULL,
+                   refresh, cache_key) {
 
+	.dw_args_renamed("dw_pop", c(refresh = "overwrite", cache_key = "fetch_key"),
+	                 c(!missing(refresh), !missing(cache_key)))
+	.dw_reviewer_no_overwrite("dw_pop", "a frozen fetch", overwrite)
 	.cso_require("dplyr", where = "dw_pop")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.dw_msg("dw_pop", "population: indicator=", indicator, if (is.null(year)) " (latest/country)" else paste0(" year=", paste(year, collapse = ",")), v = v)
@@ -92,8 +98,8 @@ dw_pop <- function(year      = NULL,
 	# Resolve via the standard API cache layer.
 	raw <- dw_api_fetch(
 		api       = "wb",
-		cache_key = cache_key,
-		refresh   = refresh,
+		fetch_key = fetch_key,
+		overwrite = overwrite,
 		indicator = indicator,
 		verbose   = v,
 		debug     = d
@@ -108,7 +114,7 @@ dw_pop <- function(year      = NULL,
 	col_val  <- intersect(c("value", "OBS_VALUE", indicator), names(raw))[1]
 	if (any(is.na(c(col_iso, col_date, col_val)))) {
 		stop(sprintf(
-			"[cso_toolkit.dw_pop] Unexpected wbstats response shape: missing one of (iso, date, value) columns.\n  Got columns: %s\n  Fix: re-run with `refresh = TRUE` to repopulate the cache, or inspect the cache file directly.",
+			"[cso_toolkit.dw_pop] Unexpected wbstats response shape: missing one of (iso, date, value) columns.\n  Got columns: %s\n  Fix: re-run with `overwrite = TRUE` to repopulate the cache, or inspect the cache file directly.",
 			paste(names(raw), collapse = ", ")
 		), call. = FALSE)
 	}

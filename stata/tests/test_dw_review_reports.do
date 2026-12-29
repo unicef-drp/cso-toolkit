@@ -62,7 +62,7 @@ string scalar _t_get(string scalar f)
 end
 
 *------------------------------------------------------------------
-* DET-01. dw_profile_create: the file, its refusal, replace, the sentinel
+* DET-01. dw_profile_create: the file, its refusal, overwrite, the sentinel
 *------------------------------------------------------------------
 dw_profile_create certproj, outputpath("`d'/repo")
 local p "`r(path)'"
@@ -72,9 +72,13 @@ _run "`lf'" dw_profile_create certproj, outputpath("`d'/repo")
 assert r(rc) == 602
 _log_has "`lf'" "[cso_toolkit.dw_profile_create] File already exists"
 assert "`r(found)'" == "1"
-dw_profile_create certproj, outputpath("`d'/repo") title("Cert Project") author("someone") replace
+dw_profile_create certproj, outputpath("`d'/repo") title("Cert Project") author("someone") overwrite
 mata: st_local("ok", strofreal(strpos(_t_get(st_local("p")), "* Project: Cert Project") & strpos(_t_get(st_local("p")), "* Author : someone")))
 assert `ok'
+_run "`lf'" dw_profile_create certproj, outputpath("`d'/repo") replace
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_profile_create] The option replace was renamed overwrite in v0.21.0."
+assert "`r(found)'" == "1"
 dw_profile_create My-Sector.Proj, outputpath("`d'/new/deep") nodwmode zdrivecheck
 local p2 "`r(path)'"
 mata: st_local("ok", strofreal(strpos(_t_get(st_local("p2")), "global profile_My_Sector_Proj 1") > 0))

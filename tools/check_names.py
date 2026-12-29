@@ -12,7 +12,7 @@ Fails when:
 2. R and Python disagree on which names were renamed and removed, or with
    conformance/removed_names.json; an old name is not exported in R (its
    stub), or is still exported in Python, where it was removed; or its new
-   name is not exported. The tables are R's stubs
+   name is not exported; or a command removed from Stata has no stub. The tables are R's stubs
    (`old <- function(...) .dw_defunct("old", "new"...)`) and
    python/src/_deprecation.py RENAMED;
 3. a name is defined in more than one file: any top-level name in r/R/ (R
@@ -130,7 +130,18 @@ def removed_list(root: Path = ROOT) -> dict:
     import json
     rows = json.loads((root / REMOVED).read_text(encoding="utf-8"))["removed"]
     return {lang: {r["name"]: r["replacement"] for r in rows if lang in r["languages"]}
-            for lang in ("r", "python")}
+            for lang in ("r", "python", "stata")}
+
+
+def stata_stub_problems(listed: dict, root: Path = ROOT) -> list:
+    """A command removed from Stata stays as a stub that names the new one."""
+    out = []
+    for old, new in sorted(listed["stata"].items()):
+        ado = root / "stata" / "src" / f"{old}.ado"
+        if not ado.is_file() or f"use {new}." not in ado.read_text(encoding="utf-8"):
+            out.append(f"stata: `{old}` was removed ({REMOVED}); keep stata/src/{old}.ado as a stub "
+                       f"that stops and says `use {new}.`")
+    return out
 
 
 def removed_list_problems(r_table: dict, py_table: dict, listed: dict) -> list:
@@ -202,7 +213,8 @@ def readme_problems(names: set, root: Path = ROOT) -> list:
 def problems(root: Path = ROOT) -> list:
     exports = {"r": r_exports(root), "python": python_exports(root), "stata": stata_exports(root)}
     r_table, py_table = r_renamed(root), python_renamed(root)
-    listed = removed_list_problems(r_table, py_table, removed_list(root))
+    listed = (removed_list_problems(r_table, py_table, removed_list(root))
+              + stata_stub_problems(removed_list(root), root))
     r_table.update({k: None for k, (lang, _) in ONE_LANGUAGE_OLD_NAMES.items() if lang == "r"})
     old_names = set(r_table) | set(py_table)
     r_table = {k: v for k, v in r_table.items() if v is not None}

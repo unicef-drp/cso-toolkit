@@ -146,18 +146,17 @@ the same behaviour, checked by the parity certificate:
 - [`dw_publish.ado`](dw_publish.ado) — the Helix dry run: the checks R and
   Python make and the payload in `r()`; `live` stops until live submission
   lands (#15). Companion help: [`dw_publish.sthlp`](dw_publish.sthlp).
-- [`dw_api_cached.ado`](dw_api_cached.ado) — read
-  `$teamsRawDataCanonical/_apis/<api>/<cache_key>.<ext>` with `dw_use`, in
-  any mode; it never touches the network.
-  [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per cache file
-  (api, cache key, extension, size, time, `fetched_at` from the sidecar).
-  Companion help: [`dw_api_cached.sthlp`](dw_api_cached.sthlp),
-  [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+- [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per cache file
+  (api, fetch key, extension, size, time, `fetched_at` from the sidecar).
+  Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+  [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
+  and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).
 - [`dw_pop.ado`](dw_pop.ado) — population by country and year from the
   cached World Bank fetch; a producer writes the cache with R or Python.
   Companion help: [`dw_pop.sthlp`](dw_pop.sthlp).
 - Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the cache
-  file's path).
+  file's path) and [`_dw_args.ado`](_dw_args.ado) (an option's old name
+  stops; so does `overwrite` in a reviewer session).
 
 ### Vendoring and updates (Unreleased)
 

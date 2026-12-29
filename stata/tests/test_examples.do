@@ -440,8 +440,8 @@ global rootFolder ""
 global dw_collaboration_model ""
 global dw_project_file ""
 
-* DOC-31. dw_api_cached, dw_api_inventory and dw_pop: the cache is read, listed and filtered
-* dw_api_cached, dw_api_inventory, dw_pop: a cache written here, as a
+* DOC-31. dw_api_fetch, dw_api_inventory and dw_pop: the cache is read, listed and filtered
+* dw_api_fetch, dw_api_inventory, dw_pop: a cache written here, as a
 * producer's dw_api_fetch would
 _dw_files mkdir "$teamsRawDataCanonical/_apis/wb"
 _dw_files mkdir "$teamsRawDataCanonical/_apis/un"
@@ -456,15 +456,15 @@ quietly set obs 1
 gen str3 REF_AREA = "AFG"
 gen double rate = 0.5
 quietly export delimited using "$teamsRawDataCanonical/_apis/un/rates.tsv", delimiter(tab) replace
-dw_api_cached wb wb_population_sp_pop_totl
+dw_api_fetch wb, fetchkey(wb_population_sp_pop_totl)
 assert r(N) == 8
-dw_api_cached un rates, ext(tsv)
+dw_api_fetch un, fetchkey(rates) ext(tsv)
 assert r(N) == 1 & rate == 0.5
 dw_api_inventory
 * bootstrap/seed (dw_save, above), un/rates and the wb cache
 assert r(N) == 3
 dw_api_inventory wb
-assert r(N) == 1 & cache_key == "wb_population_sp_pop_totl"
+assert r(N) == 1 & fetch_key == "wb_population_sp_pop_totl"
 dw_pop
 assert _N == 2 & TIME_PERIOD == 2022
 dw_pop, year(2019 2022)
@@ -474,14 +474,14 @@ assert _N == 2 & OBS_VALUE[2] == 6000
 
 * DOC-32. dw_api_fetch, dw_publish and dw_default_unicef_allowlist: a cache hit, a fetch, a dry run and an added pattern
 * dw_api_fetch, dw_publish, dw_default_unicef_allowlist
-dw_api_fetch wb, cachekey(wb_population_sp_pop_totl)
+dw_api_fetch wb, fetchkey(wb_population_sp_pop_totl)
 assert "`r(status)'" == "cache" & r(N) == 8
 clear
 quietly set obs 2
 gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
 gen double target = _n
 quietly export delimited using "$teamsWrkData/targets.csv", replace
-dw_api_fetch csv, cachekey(targets) url("$teamsWrkData/targets.csv")
+dw_api_fetch csv, fetchkey(targets) url("$teamsWrkData/targets.csv")
 assert "`r(status)'" == "fetched" & r(N) == 2
 _dw_files mkdir "$teamsWrkData/hva"
 quietly export delimited using "$teamsWrkData/hva/dw_hva_u5mr.csv", replace
@@ -565,7 +565,7 @@ _dw_files mkdir "$tempdir/review/data"
 _dw_files mkdir "$tempdir/review/scripts"
 dw_profile_create My-Sector-Project, title("My Sector Project") outputpath("$tempdir/review")
 confirm file "$tempdir/review/profile_My-Sector-Project.do"
-dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") replace
+dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") overwrite
 dw_profile_review "$tempdir/review/profile_My-Sector-Project.do"
 assert r(nfail) == 0
 dw_profile_review "$tempdir/review/profile_My-Sector-Project.do", norequiredwmode requirezdrive

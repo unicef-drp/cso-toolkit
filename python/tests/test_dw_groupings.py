@@ -175,9 +175,9 @@ def test_a_file_with_no_current_membership_is_refused_with_the_envelope(tmp_path
 
 
 @pytest.mark.parametrize("bad", [1, "yes", None, [True, False]])
-def test_derive_and_refresh_must_be_true_or_false(tmp_path, bad):
+def test_derive_and_overwrite_must_be_true_or_false(tmp_path, bad):
     write_region_release(tmp_path, region_release_frame(REF_AREA="KEN", GROUP="A"))
-    for arg in ("derive", "refresh"):
+    for arg in ("derive", "overwrite"):
         with pytest.raises(ValueError, match=f"`{arg}` must be True or False") as e:
             q(**{arg: bad})
         assert_envelope(e.value, "dw_groupings")
@@ -368,7 +368,8 @@ def test_reviewer_mode_reads_a_frozen_release_and_never_fetches_a_missing_one(tm
     monkeypatch.setattr(mod, "_download", no_network)
     monkeypatch.setattr(mod, "_remote_blob", no_network)
     assert q()["GROUP"].tolist() == ["A"]
-    assert q(refresh=True)["GROUP"].tolist() == ["A"]                       # refresh is ignored
+    with pytest.raises(PermissionError, match="A reviewer session does not replace the frozen region release"):
+        q(overwrite=True)
     with pytest.raises(PermissionError, match="Reviewer mode forbids fetching from the network") as e:
         q(ref=grouping_ref("0"))
     assert f"{grouping_ref('0')}/country_region.csv" in assert_envelope(e.value, "dw_groupings")
@@ -396,10 +397,10 @@ def test_producer_mode_fetches_a_missing_release_once_freezes_it_and_writes_prov
                            f"{grouping_ref('f')}/country_region.csv")
     assert prov["sha256"] == sha(path)
     assert prov["git_blob"] == mod._git_blob_id(path)
-    # A second call reads the frozen file; refresh=True fetches again.
+    # A second call reads the frozen file; overwrite=True fetches again.
     assert q()["GROUP"].tolist() == ["FETCH1"] and len(calls) == 1
-    assert q(refresh=True)["GROUP"].tolist() == ["FETCH2"] and len(calls) == 2
-    # The refresh rewrote the record, so the new file reads against it.
+    assert q(overwrite=True)["GROUP"].tolist() == ["FETCH2"] and len(calls) == 2
+    # The second fetch rewrote the record, so the new file reads against it.
     prov = json.loads((path.parent / (path.name + ".provenance.json")).read_text(encoding="utf-8"))
     assert prov["sha256"] == sha(path)
     assert q()["GROUP"].tolist() == ["FETCH2"] and len(calls) == 2
@@ -539,7 +540,7 @@ def test_with_no_blob_id_from_github_a_recorded_release_is_checked_and_another_c
     # ... and refused when its bytes are not the recorded ones.
     monkeypatch.setitem(mod._RELEASES, recorded, {"date": "2026-01-01", "sha256": "0" * 64})
     with pytest.raises(ValueError, match="The fetched file is not the release of 2026-01-01") as e:
-        q(ref=recorded, refresh=True)
+        q(ref=recorded, overwrite=True)
     assert_envelope(e.value, "dw_groupings")
 
 

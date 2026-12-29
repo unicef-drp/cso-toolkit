@@ -58,22 +58,22 @@ def test_timeout_passes_through_dw_api_fetch(tmp_path, monkeypatch):
          dw_mode="producer", dw_apis_allowed=True, dw_z_available=False, dwZDrive=None)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
-        m.dw_api_fetch("json_get", cache_key="k", url="https://example.org/a.json", timeout=30)
+        m.dw_api_fetch("json_get", fetch_key="k", url="https://example.org/a.json", timeout=30)
     assert seen == [30]
 
 
 # ---- 2. the reviewer stop says why ---------------------------------------
 
-def test_reviewer_refresh_with_a_cache_says_refresh(tmp_path, monkeypatch):
+def test_overwrite_with_a_cache_and_apis_off_says_overwrite(tmp_path, monkeypatch):
     cache = tmp_path / "_apis" / "csv"
     cache.mkdir(parents=True)
     (cache / "k.csv").write_text("a\n1\n", encoding="utf-8")
     _set(monkeypatch, teamsRawData=str(tmp_path), teamsRawDataCanonical=str(tmp_path),
-         dw_mode="reviewer", dw_apis_allowed=False)
-    with pytest.raises(PermissionError, match="refresh requested"):
-        m.dw_api_fetch("csv", cache_key="k", url="x.csv", refresh=True)
+         dw_mode="producer", dw_apis_allowed=False)
+    with pytest.raises(PermissionError, match="overwrite requested"):
+        m.dw_api_fetch("csv", fetch_key="k", url="x.csv", overwrite=True)
     with pytest.raises(PermissionError, match="cache missing"):
-        m.dw_api_fetch("csv", cache_key="other", url="x.csv")
+        m.dw_api_fetch("csv", fetch_key="other", url="x.csv")
 
 
 # ---- 3. sdmx version is not dropped silently -----------------------------

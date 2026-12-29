@@ -255,7 +255,7 @@ program define case_reviewer_refuses_api
     global dw_apis_allowed "FALSE"
     global teamsRawData "`d'"
     global teamsRawDataCanonical "`d'"
-    _cert_try, id(`id') cmd(dw_api_fetch csv, cachekey(never_cached) url("https://example.org/x.csv"))
+    _cert_try, id(`id') cmd(dw_api_fetch csv, fetchkey(never_cached) url("https://example.org/x.csv"))
     local refused = r(rc) != 0
     local env = r(rc) != 0 & r(envelope)
     _cert_unset dw_mode dw_apis_allowed teamsRawData teamsRawDataCanonical
@@ -1897,11 +1897,11 @@ program define case_api_cached_read
     local nl = char(10)
     mata: _cert_put("`d'/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,1`nl'BBB,2`nl'")
     _cert_unset dw_mode teamsRawDataCanonical dw_apis_allowed
-    _cert_try, id(`id'_unset) cmd(dw_api_cached wb pop)
+    _cert_try, id(`id'_unset) cmd(dw_api_fetch wb, fetchkey(pop))
     local un_r = r(rc) != 0
     local un_e = r(rc) != 0 & r(envelope)
     global teamsRawDataCanonical "`d'"
-    dw_api_cached wb pop
+    dw_api_fetch wb, fetchkey(pop)
     local rows = _N
     quietly ds
     local cols ""
@@ -1912,15 +1912,15 @@ program define case_api_cached_read
     forvalues i = 1/`=_N' {
         local vals = cond("`vals'" == "", "`=value[`i']'", "`vals', `=value[`i']'")
     }
-    _cert_try, id(`id'_missing) cmd(dw_api_cached wb absent)
+    _cert_try, id(`id'_missing) cmd(dw_api_fetch wb, fetchkey(absent))
     local mi_r = r(rc) != 0
     local mi_e = r(rc) != 0 & r(envelope)
-    _cert_try, id(`id'_ext) cmd(dw_api_cached wb pop, ext(parquet))
+    _cert_try, id(`id'_ext) cmd(dw_api_fetch wb, fetchkey(pop) ext(parquet))
     local we_r = r(rc) != 0
     global dw_mode "reviewer"
     global dw_apis_allowed "FALSE"
     clear
-    dw_api_cached wb pop
+    dw_api_fetch wb, fetchkey(pop)
     local rv = _N == 2
     _cert_unset dw_mode teamsRawDataCanonical dw_apis_allowed
     _cert_flags reviewer_reads `rv' missing_refused `mi_r' missing_envelope `mi_e' wrong_ext_refused `we_r' ///
@@ -1959,20 +1959,20 @@ program define case_api_inventory
     forvalues i = 1/`n' {
         use `inv' in `i', clear
         local a = api[1]
-        local k = cache_key[1]
+        local k = fetch_key[1]
         local e = ext[1]
         local s = size_bytes[1]
         local f = fetched_at[1]
         local fj = cond(`"`f'"' == "", "null", `""`f'""')
-        quietly dw_api_cached `a' `k', ext(`e')
+        quietly dw_api_fetch `a', fetchkey(`k') ext(`e')
         local rb = cond(_N == 1, "true", "false")
-        local row `"{"api": "`a'", "cache_key": "`k'", "ext": "`e'", "size_bytes": `s', "fetched_at": `fj', "reads_back": `rb'}"'
+        local row `"{"api": "`a'", "fetch_key": "`k'", "ext": "`e'", "size_bytes": `s', "fetched_at": `fj', "reads_back": `rb'}"'
         local all = cond(`"`all'"' == "", `"`row'"', `"`all', `row'"')
     }
     dw_api_inventory wb
     local wb ""
     forvalues i = 1/`=_N' {
-        local wb = cond(`"`wb'"' == "", `""`=cache_key[`i']'""', `"`wb', "`=cache_key[`i']'""')
+        local wb = cond(`"`wb'"' == "", `""`=fetch_key[`i']'""', `"`wb', "`=fetch_key[`i']'""')
     }
     dw_api_inventory absent
     local unk = _N
@@ -3663,7 +3663,7 @@ program define case_download_raw
     local nl = char(10)
     mata: _cert_put("`d'/list.csv", "key,url,rel_path`nl'population,`site'/population_corrected.csv.gz,`rel'`nl'codes,`site'/codes.zip,census/2024/codes.zip`nl'")
     capture frame drop _certgot
-    quietly dw_download_files using "`d'/list.csv", sector(census) vintage(2024) replace(population) frame(_certgot)
+    quietly dw_download_files using "`d'/list.csv", sector(census) vintage(2024) overwrite(population) frame(_certgot)
     frame _certgot: local ng = _N
     forvalues i = 1/`ng' {
         frame _certgot {

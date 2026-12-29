@@ -547,7 +547,7 @@ def main() -> int:
             dw_collaboration_model=None, dw_project_file=None,
             dw_session_start=None, rootFolder=tdir,
         )
-        assert cso_toolkit.dw_collaboration(refresh=True) == "single-producer"
+        assert cso_toolkit.dw_collaboration(reload=True) == "single-producer"
         out = root / "x.csv"
         cso_toolkit.dw_save(pd.DataFrame({"a": [1]}), path=str(out), overwrite=True)
         single = json.loads(Path(f"{out}.provenance.json").read_text(encoding="utf-8"))

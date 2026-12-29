@@ -79,12 +79,14 @@
 #' @param by Character vector.  Columns of `data` that survive the
 #'   aggregate inside each group (typically `INDICATOR` and
 #'   `TIME_PERIOD`).  Default `c("INDICATOR", "TIME_PERIOD")`.
-#' @param refresh_metadata Logical.  When `TRUE` and the session is
+#' @param overwrite Logical.  When `TRUE` and the session is
 #'   in producer mode, fetch the release file again and overwrite
 #'   the frozen copy.  Default `FALSE` (read the frozen copy).
 #' @param ref Character.  Full commit hash of the release to read.
 #'   `NULL` (default) reads the toolkit's default release.  See
 #'   [dw_groupings()].
+#' @param refresh_metadata Renamed `overwrite` in v0.21.0; a call that uses
+#'   it stops.
 #'
 #' @return A tibble containing the original country-level rows of
 #'   `data` plus one row per group per `by` tuple.  Group rows carry
@@ -145,11 +147,13 @@ dw_aggregate_groupings <- function(data,
                                    method           = "weighted_mean",
                                    groupings        = NULL,
                                    by               = c("INDICATOR", "TIME_PERIOD"),
-                                   refresh_metadata = FALSE,
+                                   overwrite        = FALSE,
                                    verbose          = NULL,
                                    debug            = NULL,
-                                   ref              = NULL) {
+                                   ref              = NULL,
+                                   refresh_metadata) {
 
+	.dw_args_renamed("dw_aggregate_groupings", c(refresh_metadata = "overwrite"), !missing(refresh_metadata))
 	.cso_require(c("dplyr"), where = "dw_aggregate_groupings")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!is.null(groupings) &&
@@ -157,7 +161,8 @@ dw_aggregate_groupings <- function(data,
 		stop("[cso_toolkit.dw_aggregate_groupings] `groupings` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, groupings = \"WB_INCOME\", or leave it out for every grouping.",
 		     call. = FALSE)
 	}
-	refresh_metadata <- .dw_grouping_flag(refresh_metadata, "refresh_metadata", fn = "dw_aggregate_groupings")
+	overwrite <- .dw_grouping_flag(overwrite, "overwrite", fn = "dw_aggregate_groupings")
+	.dw_reviewer_no_overwrite("dw_aggregate_groupings", "the frozen region release", overwrite)
 	scope <- if (is.null(groupings)) "every grouping" else paste(groupings, collapse = ", ")
 	scope_any <- if (is.null(groupings)) "any grouping" else paste("grouping(s)", scope)
 	.dw_msg("dw_aggregate_groupings", "aggregating value=", value, " | groupings=", scope, " | method=", method, v = v)
@@ -207,7 +212,7 @@ dw_aggregate_groupings <- function(data,
 	region_map <- dw_groupings(
 		groupings = groupings,
 		ref       = ref,
-		refresh   = refresh_metadata,
+		overwrite = overwrite,
 		verbose   = v,
 		debug     = d
 	)
@@ -354,12 +359,12 @@ dw_aggregate_groupings <- function(data,
 # dw_io.R or another such file was loaded first, these lines change
 # nothing. A test checks that the copies match dw_io.R.
 if (!exists(".dw_defunct", mode = "function", inherits = FALSE)) {
-	.dw_defunct <- function(old, new, fix = NULL) {
+	.dw_defunct <- function(old, new, fix = NULL, since = "v0.20.0", same = TRUE) {
 		if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
 		stop(structure(class = c("defunctError", "error", "condition"), list(
-			message = sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.
+			message = sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.
   Fix: %s",
-			                  old, old, new, fix),
+			                  old, old, since, new, if (same) ", the same function under its new name" else "", fix),
 			call = NULL)))
 	}
 }

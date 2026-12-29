@@ -108,7 +108,7 @@ capture mkdir "`root'"
 local d "`root'/single"
 _proj "`d'" ""
 cd "`d'"
-dw_collaboration, refresh
+dw_collaboration, reload
 assert "`r(model)'" == "single-producer"
 _data 3
 dw_save, filename(x) path("`d'") idvars(id) overwrite
@@ -123,7 +123,7 @@ assert ustrregexm("`t'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}
 local d "`root'/oob"
 _proj "`d'" "multi-producer"
 cd "`d'"
-dw_collaboration, refresh
+dw_collaboration, reload
 assert "`r(model)'" == "multi-producer"
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
@@ -177,7 +177,7 @@ global dw_mode ""
 local d "`root'/conc"
 _proj "`d'" "multi-producer"
 cd "`d'"
-dw_collaboration, refresh
+dw_collaboration, reload
 global dw_session_start "2000-01-01T00:00:00+0000"
 _data 2
 dw_save, filename(x) path("`d'") idvars(id) overwrite
@@ -216,7 +216,7 @@ _proj "`d'" "multi-producer"
 capture rmdir "`d'/.git"
 cd "`d'"
 python: import subprocess, sfi; d = sfi.Macro.getLocal("d"); [subprocess.run(["git", "-C", d] + a, check=True, capture_output=True) for a in (["init", "-q"], ["config", "user.email", "t@example.org"], ["config", "user.name", "t"])]
-dw_collaboration, refresh
+dw_collaboration, reload
 global dw_session_start "2000-01-01T00:00:00+0000"
 _data 2
 dw_save, filename(x) path("`d'") idvars(id) overwrite
@@ -254,7 +254,7 @@ assert "`gb'" != ""                                  // git ran in the repositor
 local d "`root'/rev"
 _proj "`d'" "multi-producer"
 cd "`d'"
-dw_collaboration, refresh
+dw_collaboration, reload
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
 dw_save, filename(x) path("`d'") idvars(id) overwrite
@@ -304,11 +304,17 @@ global DW_TEST_FAILHASH ""
 local d "`root'/bad"
 _proj "`d'" "two-producer"
 cd "`d'"
-_logged "`root'/bad.log" dw_collaboration, refresh
+_logged "`root'/bad.log" dw_collaboration, reload
 assert r(rc) == 459
 _log_has "`root'/bad.log" "sets -collaboration: two-producer-; it must be 'single-producer' or 'multi-producer'."
 assert "`r(found)'" == "1"
 _log_has "`root'/bad.log" "Fix: correct the value"
+assert "`r(found)'" == "1"
+
+* ERR-05. The option refresh stops and names reload.
+_logged "`root'/old.log" dw_collaboration, refresh
+assert r(rc) == 198
+_log_has "`root'/old.log" "The option refresh was renamed reload in v0.21.0."
 assert "`r(found)'" == "1"
 
 * EDGE-01. The shipped template reads: its comments hold backticks and quotes,
@@ -317,9 +323,9 @@ local d "`root'/tpl"
 _proj "`d'" ""
 copy "`repo'/templates/cso_project.yml" "`d'/cso_project.yml", replace
 cd "`d'"
-_logged "`root'/tpl.log" dw_collaboration, refresh
+_logged "`root'/tpl.log" dw_collaboration, reload
 assert r(rc) == 0
-dw_collaboration, refresh
+dw_collaboration, reload
 assert "`r(model)'" == "single-producer"
 
 * ERR-04. Without -shell- a multi-producer write cannot be guarded: it stops,
@@ -328,7 +334,7 @@ assert "`r(model)'" == "single-producer"
 local d "`root'/nopy"
 _proj "`d'" "multi-producer"
 cd "`d'"
-dw_collaboration, refresh
+dw_collaboration, reload
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
 dw_save, filename(x) path("`d'") idvars(id) overwrite
@@ -363,7 +369,7 @@ assert _N == 3
 local d "`root'/noclock"
 _proj "`d'" "multi-producer"
 cd "`d'"
-dw_collaboration, refresh
+dw_collaboration, reload
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
 dw_save, filename(x) path("`d'") idvars(id) overwrite
@@ -379,7 +385,7 @@ use "`d'/x.dta", clear
 assert _N == 2                                       // untouched
 * The session start is empty when dw_collaboration could not read the clock.
 macro drop dw_session_start
-quietly dw_collaboration, refresh
+quietly dw_collaboration, reload
 assert "$dw_session_start" == ""
 _data 3
 _logged "`root'/noclock2.log" dw_save, filename(x) path("`d'") idvars(id) overwrite takeover
@@ -401,7 +407,7 @@ assert _N == 3
 local d "`root'/nohash"
 _proj "`d'" "multi-producer"
 cd "`d'"
-dw_collaboration, refresh
+dw_collaboration, reload
 global dw_session_start "2999-01-01T00:00:00+0000"
 global DW_OSHASH_OK ""
 global DW_TEST_FAILHASH "_dw_sha256.ado"           // the file the hasher is tried on
@@ -422,7 +428,7 @@ assert "`r(overrode)'" == "unguarded"
 local d "`root'/nohash_after"
 _proj "`d'" "multi-producer"
 cd "`d'"
-dw_collaboration, refresh
+dw_collaboration, reload
 global DW_TEST_FAILHASH "nohash_after/x.dta"
 _data 2
 _logged "`root'/nohash3.log" dw_save, filename(x) path("`d'") idvars(id) overwrite

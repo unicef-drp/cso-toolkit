@@ -48,7 +48,7 @@ test_that("each old name is a stub that takes only ... and names an export (#363
 	}
 	new <- vapply(names(s), stub_of, "")
 	new <- new[!is.na(new)]
-	expect_length(new, 15)
+	expect_length(new, 16)
 	for (n in names(new)) {
 		expect_identical(s[[n]], "...", info = n)
 		expect_true(new[[n]] %in% names(s) && !identical(s[[new[[n]]]], "..."), info = n)

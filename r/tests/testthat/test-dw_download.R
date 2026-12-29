@@ -116,12 +116,23 @@ test_that("a different file stops, and is replaced only when asked", {
 	e <- expect_error(dw_download_raw(URL, REL), "is different from the file already in")
 	expect_envelope(e, "dw_download_raw")
 	expect_identical(sha(file.path(s$raw, REL)), was)
-	r <- dw_download_raw(URL, REL, replace = TRUE)
+	r <- dw_download_raw(URL, REL, overwrite = TRUE)
 	expect_identical(r$status, "replaced")
 	expect_identical(sha(file.path(s$raw, REL)), sha_of("a,2"))
 	last <- downloads(s$raw)
 	expect_identical(last[[length(last)]]$replaced_sha256, was)
 	expect_identical(sha(file.path(s$z, REL)), sha_of("a,2"))
+})
+
+test_that("a reviewer is told to delete the sandbox copy, not to overwrite", {
+	s <- local_download_session("reviewer")
+	local_fetch(fake("a,1"))
+	dw_download_raw(URL, REL)
+	local_fetch(fake("a,2"))
+	e <- expect_error(dw_download_raw(URL, REL), "is different from the file already in")
+	expect_match(conditionMessage(e), "delete the sandbox copy, then call again", fixed = TRUE)
+	expect_no_match(conditionMessage(e), "overwrite = TRUE", fixed = TRUE)
+	expect_error(dw_download_raw(URL, REL, overwrite = TRUE), "A reviewer session does not replace a downloaded file")
 })
 
 test_that("the checksum of a replaced file is kept, also for a file placed by hand", {
@@ -130,7 +141,7 @@ test_that("the checksum of a replaced file is kept, also for a file placed by ha
 	fake("by hand")("", file.path(s$raw, REL))
 	was <- sha(file.path(s$raw, REL))
 	local_fetch(fake("a,1"))
-	dw_download_raw(URL, REL, replace = TRUE)
+	dw_download_raw(URL, REL, overwrite = TRUE)
 	expect_identical(downloads(s$raw)[[1]]$replaced_sha256, was)
 	dw_download_raw(URL, REL)
 	expect_null(downloads(s$raw)[[2]]$replaced_sha256)
@@ -201,7 +212,7 @@ test_that("a gzip file of several members is saved, and refused when it is cut s
 	rows <- length(readLines(con)); close(con)
 	expect_identical(rows, 12000L)
 	local_fetch(function(url, path) { writeBin(c(whole, member(character(0))), path); list(bytes = NA_real_) })
-	expect_identical(dw_download_raw(URL, REL, replace = TRUE)$status, "replaced")
+	expect_identical(dw_download_raw(URL, REL, overwrite = TRUE)$status, "replaced")
 })
 
 test_that("a local address (file://) is downloaded as a web address is, with its size and date", {
@@ -367,7 +378,7 @@ test_that("a type of file that cannot be checked, and a call that is not complet
 	expect_envelope(expect_error(dw_download_raw("ftp://example.org/a.csv.gz", REL), "`url` must be one address"))
 	expect_envelope(expect_error(dw_download_raw(URL, c(REL, REL)), "`rel_path` must be one path"))
 	expect_envelope(expect_error(dw_download_raw(URL, REL, vintage = 2024), "`vintage`"))
-	expect_envelope(expect_error(dw_download_raw(URL, REL, replace = NA), "`replace`"))
+	expect_envelope(expect_error(dw_download_raw(URL, REL, overwrite = NA), "`overwrite`"))
 	local_state(teamsRawData = NA_character_)
 	expect_envelope(expect_error(dw_download_raw(URL, REL), "profile is not loaded"))
 })
@@ -400,12 +411,12 @@ test_that("the permission to replace is given file by file", {
 	local_fetch(by_address)
 	dw_download_files(FILES, sector = "src")
 	local_fetch(function(url, path) fake(paste(url, "corrected"))(url, path))
-	e <- expect_error(dw_download_files(FILES, sector = "src", replace = "b"), "2 of 3 files failed")
+	e <- expect_error(dw_download_files(FILES, sector = "src", overwrite = "b"), "2 of 3 files failed")
 	expect_envelope(e, "dw_download_files")
 	expect_match(conditionMessage(e), "a: .*is different")
 	expect_identical(sha(file.path(s$raw, FILES$rel_path[2])), sha_of("https://example.org/b.csv.gz corrected"))
 	expect_identical(sha(file.path(s$raw, FILES$rel_path[1])), sha_of("https://example.org/a.csv.gz"))
-	expect_envelope(expect_error(dw_download_files(FILES, sector = "src", replace = "z"), "not in the list"))
+	expect_envelope(expect_error(dw_download_files(FILES, sector = "src", overwrite = "z"), "not in the list"))
 })
 
 test_that("a download leaves a manifest with every file of the list", {

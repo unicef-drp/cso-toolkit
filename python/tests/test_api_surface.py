@@ -48,7 +48,7 @@ def test_the_old_names_are_not_exported_and_their_new_names_are():
     # `...` (r/tests/testthat/test-api_surface.R checks it).
     from cso_toolkit._deprecation import RENAMED
     s = surface_file()["python"]
-    assert len(RENAMED) == 14
+    assert len(RENAMED) == 15
     for old, new in RENAMED.items():
         assert old not in s, old
         assert new in s, new

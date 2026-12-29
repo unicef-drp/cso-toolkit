@@ -152,10 +152,21 @@ def test_a_different_file_stops_and_is_replaced_only_when_asked(session):
         m.dw_download_raw(URL, REL)
     assert_envelope(e.value, "dw_download_raw")
     assert sha(s.raw / REL) == was
-    assert one(m.dw_download_raw(URL, REL, replace=True))["status"] == "replaced"
+    assert one(m.dw_download_raw(URL, REL, overwrite=True))["status"] == "replaced"
     assert sha(s.raw / REL) == sha_of("a,2")
     assert downloads(s.raw)[-1]["replaced_sha256"] == was
     assert sha(s.z / REL) == sha_of("a,2")
+
+
+def test_a_reviewer_is_told_to_delete_the_sandbox_copy_not_to_overwrite(session):
+    s = session("reviewer", fetch=fake("a,1"))
+    m.dw_download_raw(URL, REL)
+    s.fetch(fake("a,2"))
+    with pytest.raises(FileExistsError, match="is different from the file already in") as e:
+        m.dw_download_raw(URL, REL)
+    assert "delete the sandbox copy, then call again" in str(e.value) and "overwrite=True" not in str(e.value)
+    with pytest.raises(PermissionError, match="A reviewer session does not replace a downloaded file"):
+        m.dw_download_raw(URL, REL, overwrite=True)
 
 
 def test_the_checksum_of_a_replaced_file_is_kept_also_for_a_file_placed_by_hand(session):
@@ -163,7 +174,7 @@ def test_the_checksum_of_a_replaced_file_is_kept_also_for_a_file_placed_by_hand(
     (s.raw / REL).parent.mkdir(parents=True)
     (s.raw / REL).write_bytes(gz_bytes("by hand"))
     was = sha(s.raw / REL)
-    m.dw_download_raw(URL, REL, replace=True)
+    m.dw_download_raw(URL, REL, overwrite=True)
     assert downloads(s.raw)[0]["replaced_sha256"] == was
     m.dw_download_raw(URL, REL)
     assert downloads(s.raw)[1]["replaced_sha256"] is None
@@ -240,7 +251,7 @@ def test_a_gzip_file_of_several_members_is_saved_and_refused_when_it_is_cut_shor
     with gzip.open(s.raw / REL, "rt") as f:
         assert sum(1 for _ in f) == 12000
     s.fetch(lambda url, path: (Path(path).write_bytes(whole + gzip.compress(b"", mtime=0)), {"bytes": None})[1])
-    assert one(m.dw_download_raw(URL, REL, replace=True))["status"] == "replaced"
+    assert one(m.dw_download_raw(URL, REL, overwrite=True))["status"] == "replaced"
 
 
 def test_a_local_address_is_downloaded_as_a_web_address_is_with_its_size_and_date(session, tmp_path):
@@ -409,7 +420,7 @@ def test_a_type_of_file_that_cannot_be_checked_and_a_call_that_is_not_complete_a
             (("ftp://example.org/a.csv.gz", REL), {}, "`url` must be one address"),
             ((URL, [REL, REL]), {}, "`rel_path` must be one path"),
             ((URL, REL), {"vintage": 2024}, "`vintage`"),
-            ((URL, REL), {"replace": None}, "`replace`")):
+            ((URL, REL), {"overwrite": None}, "`overwrite`")):
         with pytest.raises(ValueError, match=message) as e:
             m.dw_download_raw(*args, **kwargs)
         assert_envelope(e.value, "dw_download_raw")
@@ -456,13 +467,13 @@ def test_the_permission_to_replace_is_given_file_by_file(session):
     m.dw_download_files(FILES, sector="src")
     s.fetch(lambda url, path: fake(url + " corrected")(url, path))
     with pytest.raises(RuntimeError, match="2 of 3 files failed") as e:
-        m.dw_download_files(FILES, sector="src", replace=["b"])
+        m.dw_download_files(FILES, sector="src", overwrite=["b"])
     msg = assert_envelope(e.value, "dw_download_files")
     assert re.search(r"a: .*is different", msg)
     assert sha(s.raw / "src/X/b.csv.gz") == sha_of("https://example.org/b.csv.gz corrected")
     assert sha(s.raw / "src/X/a.csv.gz") == sha_of("https://example.org/a.csv.gz")
     with pytest.raises(ValueError, match="not in the list") as e:
-        m.dw_download_files(FILES, sector="src", replace=["z"])
+        m.dw_download_files(FILES, sector="src", overwrite=["z"])
     assert_envelope(e.value, "dw_download_files")
 
 

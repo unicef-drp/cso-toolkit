@@ -133,7 +133,7 @@
 .dw_dbg <- function(fn, ..., d = FALSE)
 	if (isTRUE(d)) message("[cso_toolkit.", fn, ":debug] ", ...)
 
-#' Old names of renamed functions, removed in v0.20.0
+#' Old names of functions, removed in v0.20.0 and v0.21.0
 #'
 #' Up to v0.15.0 these functions had other names, and up to v0.14.0
 #' \code{dw_aggregate_groupings()} was \code{dw_regions()}. They were renamed so that
@@ -146,6 +146,10 @@
 #' does. Rename the call: the new name takes the same arguments, except that
 #' \code{dw_aggregate_groupings()} takes \code{groupings} where
 #' \code{dw_regions()} took \code{taxonomy}.
+#'
+#' \code{dw_api_cached()} was removed in v0.21.0. \code{\link[=dw_api_fetch]{dw_api_fetch()}} reads the
+#' frozen copy with the same api and key, and in a reviewer session it never
+#' calls the API.
 #'
 #' \tabular{ll}{
 #'    Old name \tab New name \cr
@@ -164,6 +168,7 @@
 #'    \code{dw_review_profile()} \tab \code{\link[=dw_profile_review]{dw_profile_review()}} \cr
 #'    \code{dw_read_provenance()} \tab \code{\link[=dw_provenance_read]{dw_provenance_read()}} \cr
 #'    \code{dw_diff_profile()} \tab \code{\link[=dw_profile_diff]{dw_profile_diff()}} \cr
+#'    \code{dw_api_cached()} \tab \code{\link[=dw_api_fetch]{dw_api_fetch()}} \cr
 #' }
 #'
 #' @name csotoolkit-defunct
@@ -207,6 +212,45 @@ NULL
 	), call. = FALSE)
 }
 
+#' Stop when a call uses an argument's old name (renamed in v0.21.0)
+#'
+#' The old names stay at the end of the argument list, without a default, so
+#' that a call that uses one stops with the new name and not with R's
+#' "unused argument" (#307, #615).
+#'
+#' @param fn Character. The calling function, for the message.
+#' @param renamed Named character vector: the new name, named by the old one.
+#' @param given Logical vector, one per name: whether the call used it.
+#' @return Invisibly `NULL`; stops when an old name was used.
+#' @keywords internal
+#' @noRd
+.dw_args_renamed <- function(fn, renamed, given) {
+	if (!any(given)) return(invisible(NULL))
+	used <- renamed[given]
+	stop(structure(class = c("defunctError", "error", "condition"), list(
+		message = sprintf("[cso_toolkit.%s] %s in v0.21.0.\n  Fix: write %s.", fn,
+		                  paste(sprintf("`%s` was renamed `%s`", names(used), used), collapse = " and "),
+		                  paste(sprintf("`%s =` in place of `%s =`", used, names(used)), collapse = " and ")),
+		call = NULL)))
+}
+
+#' Stop when a reviewer session asks to replace data
+#'
+#' Only a producer replaces data; `overwrite = TRUE` in a reviewer session is
+#' code meant for the producer (#307, #615).
+#' @param fn Character. The calling function, for the message.
+#' @param what Character. What would be replaced.
+#' @param overwrite Logical. Whether the call asks to replace it.
+#' @return Invisibly `NULL`; stops in a reviewer session.
+#' @keywords internal
+#' @noRd
+.dw_reviewer_no_overwrite <- function(fn, what, overwrite = TRUE) {
+	if (!isTRUE(overwrite) || !isTRUE(.try_get("dw_mode") == "reviewer")) return(invisible(NULL))
+	stop(sprintf(
+		"[cso_toolkit.%s] A reviewer session does not replace %s.\n  Reason: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n  Fix: call without `overwrite`, or ask the producer to replace it.",
+		fn, what), call. = FALSE)
+}
+
 #' Stop: a function's old name was removed in v0.20.0
 #'
 #' Each removed old name is a stub, \code{function(...)}, that calls this, so a
@@ -219,14 +263,16 @@ NULL
 #' @param old,new The old and the new name, without parentheses.
 #' @param fix The text after "Fix:", or \code{NULL} for "rename the call to
 #'   <new>()".
+#' @param since The release that removed it.
+#' @param same Whether the new name is the same function.
 #' @return Does not return: signals an error of class \code{defunctError}.
 #' @keywords internal
 #' @noRd
-.dw_defunct <- function(old, new, fix = NULL) {
+.dw_defunct <- function(old, new, fix = NULL, since = "v0.20.0", same = TRUE) {
 	if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
 	stop(structure(class = c("defunctError", "error", "condition"), list(
-		message = sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.\n  Fix: %s",
-		                  old, old, new, fix),
+		message = sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.\n  Fix: %s",
+		                  old, old, since, new, if (same) ", the same function under its new name" else "", fix),
 		call = NULL)))
 }
 
@@ -4061,9 +4107,10 @@ dw_merge <- function(x, using, by, ..., how = c("m:1", "1:1", "1:m", "m:m"), ver
 #' holding `.git`).
 #'
 #' @param root Character or `NULL`. Folder to start the search from.
-#'   Passing it (or `refresh = TRUE`) re-resolves and re-caches the model.
-#' @param refresh Logical. Ignore the cached value and read the file again.
+#'   Passing it (or `reload = TRUE`) re-resolves and re-caches the model.
+#' @param reload Logical. Ignore the cached value and read the file again.
 #'   Default `FALSE`.
+#' @param refresh Renamed `reload` in v0.21.0; a call that uses it stops.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].
@@ -4088,10 +4135,11 @@ dw_merge <- function(x, using, by, ..., how = c("m:1", "1:1", "1:m", "m:m"), ver
 #' \dontrun{
 #' dw_collaboration(root = rootFolder)    # what a generated profile calls
 #' }
-dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug = NULL) {
+dw_collaboration <- function(root = NULL, reload = FALSE, verbose = NULL, debug = NULL, refresh) {
+	.dw_args_renamed("dw_collaboration", c(refresh = "reload"), !missing(refresh))
 	vd <- .dw_vd(verbose, debug); d <- vd$d
 	cached <- .try_get("dw_collaboration_model")
-	if (is.null(root) && !isTRUE(refresh) && is.character(cached) &&
+	if (is.null(root) && !isTRUE(reload) && is.character(cached) &&
 	    length(cached) == 1 && cached %in% .DW_COLLAB_MODELS) {
 		return(cached)
 	}

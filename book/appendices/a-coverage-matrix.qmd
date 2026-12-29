@@ -85,7 +85,7 @@ Note the surface difference in how metadata is passed: R and Python accept a sin
 
 {{< include ../_generated/functions-api.md >}}
 
-For a source that Stata does not fetch, an R or Python producer writes the deposit cache (`teamsRawData/_apis/<api>/<cache_key>.<ext>`, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with `dw_api_fetch` or `dw_api_cached`.
+For a source that Stata does not fetch, an R or Python producer writes the deposit cache (`teamsRawData/_apis/<api>/<fetch_key>.<ext>`, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with `dw_api_fetch`.
 
 In a reviewer session, Stata's `dw_api_fetch` refuses a live call with error 459, as R and Python do. `dw_require_no_api` is the preflight gate for a `.do` script that would reach a live API by other means: in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its `context()` option.
 
@@ -98,18 +98,18 @@ The eleven `api =` keys, and the languages that fetch each, are listed in the ex
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-df <- dw_api_fetch(api = "wb", cache_key = "wb_SI.POV.DDAY",
+df <- dw_api_fetch(api = "wb", fetch_key = "wb_SI.POV.DDAY",
                    indicator = "SI.POV.DDAY")
 ```
 #### Python {.unnumbered .unlisted}
 ```python
-df = dw_api_fetch(api="wb", cache_key="wb_SI.POV.DDAY",
+df = dw_api_fetch(api="wb", fetch_key="wb_SI.POV.DDAY",
                   indicator="SI.POV.DDAY")
 ```
 #### Stata {.unnumbered .unlisted}
 ```stata
 * Stata does not fetch from the World Bank. Pull in R/Python, then:
-dw_api_fetch wb, cachekey(wb_SI.POV.DDAY)
+dw_api_fetch wb, fetchkey(wb_SI.POV.DDAY)
 ```
 :::
 

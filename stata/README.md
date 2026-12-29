@@ -27,8 +27,7 @@ Python), and has no Parquet or RDS formats.
   - Provenance and the deposit: `dw_provenance_read`,
     `dw_provenance_diff`, `dw_profile_diff`, `dw_fetch_inputs`,
     `dw_check_deposit`, `dw_stage`.
-  - API caches, fetches and publishing: `dw_api_cached`,
-    `dw_api_inventory`, `dw_api_fetch`, `dw_default_unicef_allowlist`,
+  - API caches, fetches and publishing: `dw_api_inventory`, `dw_api_fetch`, `dw_default_unicef_allowlist`,
     `dw_publish` (dry run).
   - Aggregation and groupings: `dw_aggregate_data_v2`,
     `dw_aggregate_data`, `dw_apply_time_window`,

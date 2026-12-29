@@ -48,10 +48,10 @@ A single indicator moves through the relay like this:
 
 ```
 External APIs                 (UIS · SDMX · WB · ILO · UNSD)
-  │  PRODUCER: dw_api_fetch(refresh = TRUE)
+  │  PRODUCER: dw_api_fetch(overwrite = TRUE)
   ▼
 API cache  ── 011_rawdata/_apis ───────────────────────────┐
-  │                                                          │ REVIEWER: dw_api_cached
+  │                                                          │ REVIEWER: dw_api_fetch
   ▼                                                          │ (cache reads only, no live calls)
 Sector pipeline  ◄─────────────────────────────────────────┘
   │  PRODUCER: dw_save(isid = ...)            REVIEWER: writes routed to sandbox
@@ -136,7 +136,7 @@ In R and Python the same guard also runs a *producer-side* pre-flight: in produc
 
 The second guard sits at every entry point that would reach the network. There are two of them:
 
-- **`dw_api_fetch`** reads the cache first. Only when there is no cache (or the producer passed `refresh = TRUE`) does it check `dw_apis_allowed`, before any HTTP request; in reviewer mode it stops with the `[cso_toolkit.dw_api]` envelope. A reviewer reads the frozen cache with `dw_api_cached` instead.
+- **`dw_api_fetch`** reads the cache first. Only when there is no cache (or the producer passed `overwrite = TRUE`) does it check `dw_apis_allowed`, before any HTTP request; in reviewer mode it stops with the `[cso_toolkit.dw_api]` envelope. A reviewer makes the same call as the producer and gets the frozen copy; `overwrite = TRUE` in a reviewer session stops, because only a producer replaces it.
 - **`dw_require_no_api`** is the explicit assertion for any script that reaches a remote without going through `dw_api_fetch`. Call it at the top of such a script.
 
 ::: {.panel-tabset}
@@ -148,16 +148,15 @@ dw_require_no_api(context = "ed/06_pull_uis")
 #> Error: [X] External API access is forbidden in reviewer mode. Context: ed/06_pull_uis
 
 # dw_api_fetch with no cache, in reviewer mode:
-dw_api_fetch("uis", cache_key = "uis_entrance_age_primary")
+dw_api_fetch("uis", fetch_key = "uis_entrance_age_primary")
 #> Error: [cso_toolkit.dw_api] Reviewer mode forbids live API calls.
-#>   Call:   dw_api_fetch('uis', cache_key='uis_entrance_age_primary')
+#>   Call:   dw_api_fetch('uis', fetch_key='uis_entrance_age_primary')
 #>   Reason: cache missing at .../_apis/uis/uis_entrance_age_primary.csv
 #>   Fix:
 #>     1. The expected workflow is that a Database Manager has already populated the cache under teamsRawDataCanonical/_apis/. Verify the cache file exists at the path above.
 #>     2. If you ARE the producer, switch modes: set dw_mode: producer in user_config.yml and re-source the profile.
 
-# Read the frozen cache instead:
-dw_api_cached("uis", cache_key = "uis_entrance_age_primary")
+# With the frozen copy in the deposit, the same call reads it.
 ```
 
 #### Python {.unnumbered .unlisted}
@@ -167,7 +166,7 @@ dw_require_no_api(context="ed/06_pull_uis")   # defined by the generated profile
 
 # dw_api_fetch with no cache raises PermissionError with the same envelope
 # as R; only fix 2 differs: _state.configure(dw_mode="producer", dw_apis_allowed=True)
-dw_api_cached("uis", cache_key="uis_entrance_age_primary")
+dw_api_fetch("uis", fetch_key="uis_entrance_age_primary")
 ```
 
 #### Stata {.unnumbered .unlisted}
@@ -245,7 +244,7 @@ members:          # optional, informational
 
 The toolkit finds it by walking up from a starting folder and stops at the repository root, so a repository without the file never picks up a parent folder's. In R and Python the starting folder is the `root` you pass, else the profile's `rootFolder`, else the working directory. Stata's `dw_collaboration` does not read `rootFolder`: it starts from `root()`, else the working directory (`c(pwd)`), so a Stata profile should pass `root()`. A new repository chooses its model when it is created ([Starting a repository](40-new-repository.qmd)).
 
-The model is resolved once per session and cached: `dw_collaboration()` returns the cached value (`dw_collaboration_model`, with the file it came from in `dw_project_file`) until you pass `root` or `refresh = TRUE` (Stata: `root()` or `refresh`). The generated profiles call `dw_collaboration(root = rootFolder, refresh = TRUE)` when they load, so re-sourcing the profile re-reads the file.
+The model is resolved once per session and cached: `dw_collaboration()` returns the cached value (`dw_collaboration_model`, with the file it came from in `dw_project_file`) until you pass `root` or `reload = TRUE` (Stata: `root()` or `reload`). The generated profiles call `dw_collaboration(root = rootFolder, reload = TRUE)` when they load, so re-sourcing the profile re-reads the file.
 
 The same first call records the **session start**, `dw_session_start`: the time, in UTC and in the sidecar's `written_at` format, when this session first asked for the model (in practice, when the profile loaded). It is set once and never moves while the session lives (Stata: the global `$dw_session_start`). The concurrent-write guard below compares sidecars against it, so a session left open for days treats every write by someone else in those days as concurrent unless it arrived through git. Re-sourcing the profile does not reset it; a new R, Python or Stata session does.
 
@@ -263,7 +262,7 @@ Only `dw_save()` behaves differently, and only for an output that already exists
 
 Either stop can be overridden with `takeover = TRUE` once you have checked what happened, and the override is recorded in the new sidecar. Every sidecar written in a multi-producer project also records its lineage (the previous writer's hash, user and time, and the git branch and commit); the fields are in [Appendix B](../appendices/b-provenance-schema.qmd). Single-producer sidecars are unchanged.
 
-The API cache follows the same rule. An existing cache is read, never replaced, unless the producer passes `refresh = TRUE`; in a multi-producer project a refresh over another user's fetch says so and keeps the previous fetch (`metadata.previous_fetch`) in the new provenance.
+The API cache follows the same rule. An existing cache is read, never replaced, unless the producer passes `overwrite = TRUE`; in a multi-producer project a call that replaces another user's fetch says so and keeps the previous fetch (`metadata.previous_fetch`) in the new provenance.
 
 #### What the guards cannot see
 
@@ -364,7 +363,7 @@ Its other arguments:
 
 The switch is a non-event for three reasons:
 
-- **No mixed rules.** The setting is in the repository, so every collaborator moves to the new rules at the same commit. A session that was already open when they pulled keeps the model it cached until they re-source the profile (or call `dw_collaboration(refresh = TRUE)`), so re-source after pulling the switch.
+- **No mixed rules.** The setting is in the repository, so every collaborator moves to the new rules at the same commit. A session that was already open when they pulled keeps the model it cached until they re-source the profile (or call `dw_collaboration(reload = TRUE)`), so re-source after pulling the switch.
 - **No flood of alarms.** The baseline marks artefacts produced before the switch as project-owned, so the first multi-producer write over each is quiet instead of reporting a change of producer.
 - **No lineage gap.** The baseline leaves `sha256` untouched, so the first multi-producer write records it as `previous_sha256`, and the chain starts from the last single-producer state of each file.
 

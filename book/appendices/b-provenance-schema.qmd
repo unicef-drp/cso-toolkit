@@ -156,7 +156,7 @@ In a project whose `cso_project.yml` sets `collaboration: multi-producer` (see t
 
 `previous_sha256` chains the sidecars: each one names the bytes its write replaced, so the history of an output can be walked back without the earlier files. The guards in `dw_save()` read the same sidecar: a file whose bytes no longer match its sidecar's `sha256` was changed outside `dw_save()`, and a sidecar whose `written_at` is later than the session start and whose `user` is someone else records a concurrent write.
 
-An API-cache write made with `refresh = TRUE` over a cache fetched by another user also records `metadata.previous_fetch` (`sha256`, `user`, `fetched_at` of the replaced fetch).
+An API-cache write made with `overwrite = TRUE` over a cache fetched by another user also records `metadata.previous_fetch` (`sha256`, `user`, `fetched_at` of the replaced fetch).
 
 ### The `baseline` object
 

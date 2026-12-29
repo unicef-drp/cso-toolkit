@@ -172,7 +172,7 @@ if (is.null(cso_toolkit_version)) cso_toolkit_version <- "not vendored"
 # dw_mode above is per person; how many people may PRODUCE results is the
 # project's, the same for everyone.
 if (exists("dw_collaboration", mode = "function")) {
-  dw_collaboration_model <- dw_collaboration(root = rootFolder, refresh = TRUE)
+  dw_collaboration_model <- dw_collaboration(root = rootFolder, reload = TRUE)
 } else {
   dw_collaboration_model <- tryCatch(
     yaml::read_yaml(file.path(rootFolder, "cso_project.yml"))$collaboration,  # cso-allow: io-yaml

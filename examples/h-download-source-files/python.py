@@ -67,7 +67,7 @@ try:
 except RuntimeError as e:
     stopped = "is different from the file already in" in str(e)
 kept = saved.read_bytes() == (fixtures / "download" / "population.csv.gz").read_bytes()
-again = dw_download_files(edition, sector="census", vintage="2024", replace=["population"])
+again = dw_download_files(edition, sector="census", vintage="2024", overwrite=["population"])
 last = dw_provenance_read(saved)["metadata"]["downloads"].iloc[-1]
 
 # 5. A reviewer checks the deposit against the source: the files go to the

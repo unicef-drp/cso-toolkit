@@ -109,7 +109,7 @@ Stata write stops unless `takeover`.
 dw_save(df, path = out_csv, overwrite = TRUE, force = TRUE, takeover = TRUE)
 ```
 
-## `dw_collaboration(root = NULL, refresh = FALSE)` and `dw_set_collaboration(model, root = NULL, members = NULL, baseline = TRUE)` (since v0.10.0; R, Python and Stata)
+## `dw_collaboration(root = NULL, reload = FALSE)` and `dw_set_collaboration(model, root = NULL, members = NULL, baseline = TRUE)` (since v0.10.0; R, Python and Stata)
 
 The number of producers is a **project** property, committed in
 `cso_project.yml` at the repository root; session modes (`dw_mode`) stay per
@@ -137,7 +137,7 @@ declares another `schema`, or sets an unknown model. A template is in
 `templates/cso_project.yml`. `dw_collaboration()` and the `dw_save()` guards
 live in `dw_io.R`; `dw_set_collaboration()` lives in `dw_project.R` (vendor
 it to switch a project). Python: `cso_toolkit.dw_collaboration`,
-`cso_toolkit.dw_set_collaboration`. Stata: `dw_collaboration, root() refresh`
+`cso_toolkit.dw_set_collaboration`. Stata: `dw_collaboration, root() reload`
 and `dw_set_collaboration model, root() members() nobaseline`.
 
 ## `dw_use(...)`

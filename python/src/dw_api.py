@@ -15,11 +15,11 @@ Pipeline scripts call :func:`dw_api_fetch` instead of ``requests.get`` /
 
 Cache layout in the deposit::
 
-    teamsRawData/_apis/<api>/<cache_key>.<ext>
-    teamsRawData/_apis/<api>/<cache_key>.<ext>.provenance.json
+    teamsRawData/_apis/<api>/<fetch_key>.<ext>
+    teamsRawData/_apis/<api>/<fetch_key>.<ext>.provenance.json
 
-Cache freshness: never expires automatically.  Refresh is explicit
-(``refresh=True``).  The DBM owns refresh cadence per cache.
+Cache freshness: never expires.  Only a producer's ``overwrite=True``
+replaces a cache; the Database Manager decides when.
 
 Supported ``api`` values:
 
@@ -50,6 +50,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 import pandas as pd
 
 from . import _state
+from ._deprecation import args_renamed, reviewer_no_overwrite
 from .dw_io import dw_save, dw_use
 from .dw_project import _current_user, _str1, dw_collaboration
 
@@ -95,7 +96,7 @@ def _redact_sensitive(d: Any) -> Any:
 # Cache path resolution
 # ---------------------------------------------------------------------------
 
-def _dw_api_cache_path(api: str, cache_key: str, ext: str = "csv") -> str:
+def _dw_api_cache_path(api: str, fetch_key: str, ext: str = "csv") -> str:
     """Sandbox cache path for an API fetch."""
     root = _state._get("teamsRawData")
     if not root:
@@ -108,7 +109,7 @@ def _dw_api_cache_path(api: str, cache_key: str, ext: str = "csv") -> str:
             "    from cso_toolkit import _state\n"
             "    _state.configure(teamsRawData=\"/path/to/raw\")"
         )
-    return str(Path(root) / "_apis" / api / f"{cache_key}.{ext}").replace("\\", "/")
+    return str(Path(root) / "_apis" / api / f"{fetch_key}.{ext}").replace("\\", "/")
 
 
 def _dw_api_default_ext(api: str) -> str:
@@ -125,7 +126,7 @@ def _dw_api_default_ext(api: str) -> str:
     return "csv"
 
 
-def _dw_api_canonical_cache_path(api: str, cache_key: str, ext: str = "csv") -> str:
+def _dw_api_canonical_cache_path(api: str, fetch_key: str, ext: str = "csv") -> str:
     """Canonical (read-fallback) cache path for an API fetch."""
     root = _state._get("teamsRawDataCanonical")
     if not root:
@@ -136,7 +137,7 @@ def _dw_api_canonical_cache_path(api: str, cache_key: str, ext: str = "csv") -> 
             "  Fix: set _state.teamsRawDataCanonical to the read-only "
             "Teams root that holds the deposit's _apis/ folder."
         )
-    return str(Path(root) / "_apis" / api / f"{cache_key}.{ext}").replace("\\", "/")
+    return str(Path(root) / "_apis" / api / f"{fetch_key}.{ext}").replace("\\", "/")
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +167,8 @@ def _dw_require_no_api(api_name: str, reason: str) -> None:
 
 # The metadata keys dw_api_fetch sets itself; a caller's metadata= cannot
 # replace them (step 4, decision 4, docs/qa-audit-2026-12-05/decisions.md).
-_RESERVED_METADATA_KEYS = ("api", "cache_key", "fetched_at", "elapsed_secs",
+# `cache_key` is the name of `fetch_key` in a record written before v0.21.0.
+_RESERVED_METADATA_KEYS = ("api", "fetch_key", "cache_key", "fetched_at", "elapsed_secs",
                            "refresh_flag", "fetch_args", "previous_fetch")
 
 
@@ -199,9 +201,9 @@ def _caller_metadata(metadata: Mapping[str, Any]) -> dict:
 
 def dw_api_fetch(
     api: str,
-    cache_key: str,
+    fetch_key: Optional[str] = None,
     *,
-    refresh: bool = False,
+    overwrite: bool = False,
     ext: Optional[str] = None,
     metadata: Optional[Mapping[str, Any]] = None,
     takeover: bool = False,
@@ -211,21 +213,22 @@ def dw_api_fetch(
 
     Behaviour by session mode:
 
-    * **Producer**, cache present, ``refresh=False`` — reads the cache.
-    * **Producer**, ``refresh=True`` OR cache missing — hits the live
+    * **Producer**, cache present, ``overwrite=False`` — reads the cache.
+    * **Producer**, ``overwrite=True`` OR cache missing — hits the live
       API, writes the cache via :func:`cso_toolkit.dw_save` (which
       mirrors to Z: when mapped and emits a ``.provenance.json``
       sidecar), and returns the result.
     * **Reviewer** — reads the cache from the canonical deposit; if
-      missing, raises :class:`PermissionError`.
+      missing, raises :class:`PermissionError`.  ``overwrite=True`` raises
+      it too: only a producer replaces a cache.
 
     Parameters
     ----------
     api
         API identifier (see module docstring for supported values).
-    cache_key
+    fetch_key
         Short snake_case identifier used as the cache filename basename.
-    refresh
+    overwrite
         Hit the API even when a cache exists and replace that cache
         (producer only).  Default ``False``: an existing cache is read
         and never replaced.
@@ -233,18 +236,20 @@ def dw_api_fetch(
         Cache file extension.  Defaults to the per-API default.
     metadata
         Mapping merged into the cache's ``.provenance.json`` sidecar.  A
-        key the toolkit sets itself (``api``, ``cache_key``,
-        ``fetched_at``, ``elapsed_secs``, ``refresh_flag``, ``fetch_args``,
+        key the toolkit sets itself (``api``, ``fetch_key``,
+        ``cache_key``, ``fetched_at``, ``elapsed_secs``, ``refresh_flag``, ``fetch_args``,
         ``previous_fetch``) keeps the toolkit's value, with a warning.
     takeover
         Multi-producer projects only: forwarded to :func:`dw_save` to
         replace a cache that was changed outside ``dw_save`` or fetched by
         another user after this session started.  In a multi-producer
         project a cache fetched by another user is only ever replaced
-        through ``refresh=True``; the new provenance keeps the previous
+        through ``overwrite=True``; the new provenance keeps the previous
         fetch (``metadata["previous_fetch"]``: sha256, user, fetched_at).
     **kwargs
         API-specific arguments — see the per-API helpers below.
+        ``cache_key`` and ``refresh``, the names of ``fetch_key`` and
+        ``overwrite`` before v0.21.0, raise an error with the new name.
 
     Returns
     -------
@@ -254,8 +259,9 @@ def dw_api_fetch(
     Raises
     ------
     PermissionError
-        When ``dw_apis_allowed`` is ``False`` (reviewer mode) and no
-        cache exists for the requested ``api`` / ``cache_key`` / ``ext``.
+        With ``overwrite=True`` in a reviewer session, or when
+        ``dw_apis_allowed`` is ``False`` (reviewer mode) and no
+        cache exists for the requested ``api`` / ``fetch_key`` / ``ext``.
     ValueError
         When ``api`` is not in the dispatch table, or when one of the
         underlying state globals (``teamsRawData``,
@@ -285,7 +291,7 @@ def dw_api_fetch(
     ...     root / "_apis" / "wb" / "wb_population.csv", index=False)
     >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root),
     ...                  dw_apis_allowed=False)
-    >>> print(dw_api_fetch(api="wb", cache_key="wb_population").to_string(index=False))
+    >>> print(dw_api_fetch(api="wb", fetch_key="wb_population").to_string(index=False))
     iso3c  date      value
       BFA  2022 22000000.0
 
@@ -294,35 +300,39 @@ def dw_api_fetch(
     >>> codebook = dw_api_fetch(                      # doctest: +SKIP
     ...     api="sdmx_codelist",
     ...     agency="UNICEF", codelist="CL_RESIDENCE", version="1.0",
-    ...     cache_key="sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
+    ...     fetch_key="sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
     ... )
     """
+    args_renamed("dw_api_fetch", {"cache_key": "fetch_key", "refresh": "overwrite"}, kwargs)
+    if fetch_key is None:
+        raise TypeError("dw_api_fetch() missing 1 required argument: 'fetch_key'")
+    reviewer_no_overwrite("dw_api_fetch", "a frozen fetch", overwrite)
     if ext is None:
         ext = _dw_api_default_ext(api)
 
-    cache_path = _dw_api_cache_path(api, cache_key, ext)
-    canonical_cache_path = _dw_api_canonical_cache_path(api, cache_key, ext)
+    cache_path = _dw_api_cache_path(api, fetch_key, ext)
+    canonical_cache_path = _dw_api_canonical_cache_path(api, fetch_key, ext)
 
-    if not refresh:
+    if not overwrite:
         hit = None
         if Path(cache_path).exists():
             hit = cache_path
         elif Path(canonical_cache_path).exists():
             hit = canonical_cache_path
         if hit is not None:
-            _log.info("[dw_api/%s/%s] cache hit: %s", api, cache_key, hit)
+            _log.info("[dw_api/%s/%s] cache hit: %s", api, fetch_key, hit)
             return dw_use(hit)
 
     if not _state._get("dw_apis_allowed"):
         cached = Path(cache_path).exists() or Path(canonical_cache_path).exists()
         _dw_require_no_api(
-            api_name=f"dw_api_fetch({api!r}, cache_key={cache_key!r})",
-            reason=(f"refresh requested; the cache at {canonical_cache_path} "
-                    "is read without refresh" if refresh and cached
+            api_name=f"dw_api_fetch({api!r}, fetch_key={fetch_key!r})",
+            reason=(f"overwrite requested; the cache at {canonical_cache_path} "
+                    "is read without it" if overwrite and cached
                     else f"cache missing at {canonical_cache_path}"),
         )
 
-    _log.info("[dw_api/%s/%s] fetching live...", api, cache_key)
+    _log.info("[dw_api/%s/%s] fetching live...", api, fetch_key)
     t0 = time.time()
 
     fetcher = _DISPATCH.get(api)
@@ -339,7 +349,7 @@ def dw_api_fetch(
         raise RuntimeError(
             f"[cso_toolkit.dw_api_fetch] Fetcher for api={api!r} raised "
             f"{type(exc).__name__}: {exc}\n"
-            f"  Cache key: {cache_key}\n"
+            f"  Cache key: {fetch_key}\n"
             f"  Fetch args: {_redact_sensitive(dict(kwargs))}\n"
             "  Fix: this usually means the upstream API changed its "
             "response shape, or the kwargs passed to dw_api_fetch don't "
@@ -348,15 +358,15 @@ def dw_api_fetch(
         ) from exc
     elapsed = time.time() - t0
 
-    # ``refresh=True`` over an existing cache is the explicit confirmation
+    # ``overwrite=True`` over an existing cache is the explicit confirmation
     # to replace it: pass ``overwrite=True`` so dw_save's overwrite gate
     # (closed by default outside a reviewer's sandbox) does not refuse the
-    # documented refresh.  Without
-    # refresh an existing cache is a hit (above) and is never replaced.
-    replacing = bool(refresh) and Path(cache_path).exists()
+    # documented replacement.  Without it an existing cache is a hit (above)
+    # and is never replaced.
+    replacing = bool(overwrite) and Path(cache_path).exists()
 
     # Multi-producer projects (cso_project.yml): replacing a cache only ever
-    # happens through that explicit refresh.  When the cache was fetched by
+    # happens through that explicit ``overwrite``.  When the cache was fetched by
     # another user, say so and keep the previous fetch in the new provenance
     # (``metadata["previous_fetch"]``; dw_save adds ``previous_sha256`` too).
     # dw_save's out-of-band / concurrent guards still apply (``takeover``).
@@ -375,19 +385,19 @@ def dw_api_fetch(
                 "fetched_at": _str1(prev_meta.get("fetched_at") or prev.get("written_at")),
             }
             if previous_fetch["user"] and previous_fetch["user"] != _current_user():
-                _log.info("[dw_api/%s/%s] refresh replaces the fetch by %s at %s; "
+                _log.info("[dw_api/%s/%s] overwrite replaces the fetch by %s at %s; "
                           "its sha256 is kept as previous_fetch in the new "
-                          "provenance", api, cache_key, previous_fetch["user"],
+                          "provenance", api, fetch_key, previous_fetch["user"],
                           previous_fetch["fetched_at"])
 
     api_metadata = {
         "api": api,
-        "cache_key": cache_key,
+        "fetch_key": fetch_key,
         "fetched_at": _dt.datetime.now(_dt.timezone.utc).strftime(
             "%Y-%m-%dT%H:%M:%S%z"
         ),
         "elapsed_secs": round(elapsed, 3),
-        "refresh_flag": bool(refresh),
+        "refresh_flag": bool(overwrite),
         # Redact known sensitive keys so credentials passed via kwargs
         # (token=..., headers={"Authorization": ...}) never land on disk.
         "fetch_args": _redact_sensitive(dict(kwargs)),
@@ -400,74 +410,6 @@ def dw_api_fetch(
     dw_save(result, path=cache_path, metadata=api_metadata,
             overwrite=replacing, takeover=takeover)
     return result
-
-
-# ---------------------------------------------------------------------------
-# dw_api_cached — explicit cache-only read
-# ---------------------------------------------------------------------------
-
-def dw_api_cached(api: str, cache_key: str, ext: str = "csv") -> Any:
-    """Read an API cache without fetching.
-
-    Cache-only counterpart to :func:`dw_api_fetch`.  Always reads from
-    the canonical cache root and raises :class:`FileNotFoundError` if
-    no cache exists — useful in analysis scripts that must remain
-    reproducible without network access.
-
-    Parameters
-    ----------
-    api
-        API identifier.
-    cache_key
-        Cache filename basename.
-    ext
-        File extension.
-
-    Returns
-    -------
-    object
-        The cached object.
-
-    Raises
-    ------
-    FileNotFoundError
-        When no cache exists at the canonical path for the requested
-        ``api`` / ``cache_key`` / ``ext``.
-    ValueError
-        When ``_state.teamsRawDataCanonical`` is not set.
-
-    Examples
-    --------
-    Read a cache that an earlier ``dw_api_fetch`` stored; this never touches
-    the network. Here the cache is written by hand in a temporary root:
-
-    >>> import tempfile
-    >>> import pandas as pd
-    >>> from pathlib import Path
-    >>> from cso_toolkit import _state
-    >>> root = Path(tempfile.mkdtemp())
-    >>> _ = (root / "_apis" / "wb").mkdir(parents=True)
-    >>> pd.DataFrame({"iso3c": ["AAA"], "date": [2020], "value": [1.0]}).to_csv(
-    ...     root / "_apis" / "wb" / "wb_population.csv", index=False)
-    >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root))
-    >>> print(dw_api_cached("wb", cache_key="wb_population").to_string(index=False))
-    iso3c  date  value
-      AAA  2020    1.0
-    """
-    cache_path = _dw_api_canonical_cache_path(api, cache_key, ext)
-    if not Path(cache_path).exists():
-        raise FileNotFoundError(
-            f"[cso_toolkit.dw_api_cached] No cache at {cache_path}\n"
-            "  Reason: the cached fetch has not been produced yet (or the "
-            "wrong api / cache_key / ext was passed).\n"
-            "  Fix:\n"
-            "    1. Ask the Database Manager to run dw_api_fetch("
-            f"api={api!r}, cache_key={cache_key!r}, ...) in producer mode, "
-            "or\n"
-            "    2. Verify api/cache_key/ext spelling: an `ext` mismatch "
-            "is a common cause."
-        )
-    return dw_use(cache_path)
 
 
 # ---------------------------------------------------------------------------
@@ -490,7 +432,7 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
     Returns
     -------
     pd.DataFrame
-        Columns ``api``, ``cache_key``, ``ext``, ``size_bytes``,
+        Columns ``api``, ``fetch_key``, ``ext``, ``size_bytes``,
         ``mtime``, ``fetched_at``.  Empty if no caches exist.
 
     Examples
@@ -506,7 +448,7 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
     >>> pd.DataFrame({"iso3c": ["AAA"], "value": [1.0]}).to_csv(
     ...     root / "_apis" / "wb" / "wb_population.csv", index=False)
     >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root))
-    >>> dw_api_inventory()[["api", "cache_key", "ext"]].values.tolist()
+    >>> dw_api_inventory()[["api", "fetch_key", "ext"]].values.tolist()
     [['wb', 'wb_population', 'csv']]
     >>> len(dw_api_inventory(api="unsd_sdg"))
     0
@@ -545,9 +487,9 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
             st = f.stat()
             rows.append({
                 "api": a,
-                # <cache_key>.<ext>: the name without its last extension,
-                # so the key reads back with dw_api_cached(api, key, ext).
-                "cache_key": f.stem,
+                # <fetch_key>.<ext>: the name without its last extension,
+                # so the key reads back with dw_api_fetch(api, key, ext=ext).
+                "fetch_key": f.stem,
                 "ext": f.suffix.lstrip("."),
                 "size_bytes": st.st_size,
                 "mtime": _dt.datetime.fromtimestamp(st.st_mtime).strftime(
@@ -618,7 +560,7 @@ def _http_call(method: str, url: str, **kwargs: Any) -> Any:
             f"  Body (truncated): {body_snippet!r}\n"
             "  Fix: check the API's docs for that status code; common "
             "causes are bad query parameters (400), missing auth (401/403), "
-            "missing cache_key (404), or rate limiting (429)."
+            "missing fetch_key (404), or rate limiting (429)."
         ) from exc
 
 

@@ -51,7 +51,7 @@ for (side in c(teamsFolder, dwZDrive)) {
   file.copy(file.path(fixtures, "compare_current.csv"),
             file.path(side, "raw", "_apis", "wb", "wb_example.csv"))
 }
-obs <- dw_api_cached("wb", cache_key = "wb_example")
+obs <- dw_api_fetch("wb", fetch_key = "wb_example")
 names_tbl <- read.csv(file.path(fixtures, "merge_right.csv"))
 
 # 4. Check the keys, then join (one name per country)
@@ -111,7 +111,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from cso_toolkit import (_state, dw_api_cached, dw_compare, dw_is_canonical, dw_isid,
+from cso_toolkit import (_state, dw_api_fetch, dw_compare, dw_is_canonical, dw_isid,
                          dw_map_drive, dw_merge, dw_mkdir, dw_resolve_path, dw_root, dw_save,
                          dw_use, dw_verbosity, dw_verify_z)
 
@@ -143,7 +143,7 @@ for side in (teams, z_drive):
     side.mkdir()
     dw_mkdir(side, "raw/_apis/wb")
     shutil.copy(fixtures / "compare_current.csv", side / "raw" / "_apis" / "wb" / "wb_example.csv")
-obs = dw_api_cached("wb", cache_key="wb_example")
+obs = dw_api_fetch("wb", fetch_key="wb_example")
 names_tbl = pd.read_csv(fixtures / "merge_right.csv")
 
 # 4. Check the keys, then join (one name per country)

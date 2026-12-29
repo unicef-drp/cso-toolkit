@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 13DEC2026}{...}
+{* *! version 1.0 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_pop##syntax"}{...}
 {viewerjumpto "Description" "dw_pop##description"}{...}
 {viewerjumpto "Examples" "dw_pop##examples"}{...}
@@ -18,7 +18,7 @@
 {cmd:dw_pop} [{cmd:,} {cmd:year(}{it:numlist}{cmd:)}
 {cmdab:count:ries(}{it:codes}{cmd:)}
 {cmdab:ind:icator(}{it:string}{cmd:)}
-{cmdab:cache:key(}{it:string}{cmd:)}]
+{cmdab:fetch:key(}{it:string}{cmd:)}]
 
 {marker description}{...}
 {title:Description}
@@ -26,8 +26,8 @@
 {pstd}
 {cmd:dw_pop} replaces the data in memory with the variables
 {cmd:REF_AREA}, {cmd:TIME_PERIOD} and {cmd:OBS_VALUE}, read from the cached
-World Bank fetch {cmd:$teamsRawDataCanonical}{bf:/_apis/wb/}{it:cachekey}{bf:.csv}
-with {helpb dw_api_cached}. Stata reads the cache only: it never fetches.
+World Bank fetch {cmd:$teamsRawDataCanonical}{bf:/_apis/wb/}{it:fetchkey}{bf:.csv}
+with {helpb dw_api_fetch}. Stata reads the cache only: it never fetches.
 A producer writes the cache with {bf:dw_pop()} or {bf:dw_api_fetch()} in R
 or Python.{p_end}
 
@@ -39,7 +39,7 @@ latest year is kept. Rows are sorted by {cmd:REF_AREA} and
 {cmd:TIME_PERIOD}.{p_end}
 
 {pstd}
-{cmd:indicator()} defaults to {bf:SP.POP.TOTL} and {cmd:cachekey()} to
+{cmd:indicator()} defaults to {bf:SP.POP.TOTL} and {cmd:fetchkey()} to
 {bf:wb_population_sp_pop_totl}, the key R and Python write.{p_end}
 
 {pstd}
@@ -60,8 +60,8 @@ variable in {helpb dw_aggregate_groupings}'s {cmd:weight()}.{p_end}
 {synopt:{cmd:r(N)}}the number of rows kept{p_end}
 
 {pstd}
-Stops with the envelope when there is no cache (601, from
-{cmd:dw_api_cached}) and when the cache has no country, year or value
+Stops with the envelope when there is no cache (from {cmd:dw_api_fetch}: 459
+in a reviewer session, 198 in a producer session) and when the cache has no country, year or value
 column it recognises (459).{p_end}
 
 {marker author}{...}

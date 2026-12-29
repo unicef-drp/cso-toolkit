@@ -260,7 +260,7 @@ A quick way to get the files you will copy: run the matching scaffolder into an 
 
 Before copying anything, settle two questions.
 
-**Which helpers does the pipeline need?** The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (`dw_save()`, `dw_use()`, `dw_compare()`) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (`dw_api_fetch()`, `dw_api_cached()`, `dw_api_inventory()`). Vendor only what the code calls; the manifest's `vendored:` list says what you took.
+**Which helpers does the pipeline need?** The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (`dw_save()`, `dw_use()`, `dw_compare()`) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (`dw_api_fetch()`, `dw_api_inventory()`). Vendor only what the code calls; the manifest's `vendored:` list says what you took.
 
 **Which languages?** The three implementations do not cover the same functions. The coverage line under each function in this handbook says where it exists, and the [coverage matrix](../appendices/a-coverage-matrix.qmd) has them all. Check the functions your pipeline would use now, before the migration starts. In particular, if the Stata code needs a remote source and the API wrapper is not available there, keep the fetching in R or Python, let it cache the source in the deposit, and have the Stata code read the cache with `dw_use`.
 
@@ -353,7 +353,7 @@ Calls to an external API go through `dw_api_fetch()`, which caches the response 
 ```r
 wb <- dw_api_fetch(
   api        = "wb",
-  cache_key  = "wb_lp_primary_2000_2024",
+  fetch_key  = "wb_lp_primary_2000_2024",
   indicator  = "SE.LPV.PRIM",
   start_date = 2000,
   end_date   = 2024)
@@ -371,7 +371,7 @@ wb = dw_api_fetch(
 
 The arguments of each wrapper, the cross-language differences in their options, and the full list of supported APIs are in [The IO contract](31-io.qmd) and [External APIs](32-external-api.qmd). A line that legitimately reads a file raw, such as the profile's own read of `user_config.yml`, is marked `# cso-allow: <rule>` ([Checks and CI](checks-and-ci.qmd)).
 
-**The first producer run.** Switch your `user_config.yml` to `dw_mode: "producer"`, confirm that the banner says PRODUCER, and run the pipeline. Two things happen on this run that never happen again, because the run fills state that later runs reuse. Each API source is fetched live and cached, so later runs hit the cache; caches never expire on their own, and the Database Manager decides when to refresh them (`refresh = TRUE`). And each output is written to the deposit where no earlier vintage exists, with its sidecar, and mirrored to Z: when the profile finds it.
+**The first producer run.** Switch your `user_config.yml` to `dw_mode: "producer"`, confirm that the banner says PRODUCER, and run the pipeline. Two things happen on this run that never happen again, because the run fills state that later runs reuse. Each API source is fetched live and cached, so later runs hit the cache; caches never expire on their own, and the Database Manager decides when to replace them (`overwrite = TRUE`). And each output is written to the deposit where no earlier vintage exists, with its sidecar, and mirrored to Z: when the profile finds it.
 
 Then list what you cached, for the deposit checklist:
 

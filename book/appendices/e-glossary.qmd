@@ -14,7 +14,7 @@ The capability family that turns country-level observations into regional and gl
 
 ## Cache key
 
-The short snake_case name under which `dw_api_fetch()` stores a response, chosen to encode what makes it distinct; it becomes the file name `<cache_key>.<ext>` in the frozen cache, so a reviewer can find the exact response a producer fetched. See [The external-API contract](../chapters/32-external-api.qmd).
+The short snake_case name under which `dw_api_fetch()` stores a response, chosen to encode what makes it distinct; it becomes the file name `<fetch_key>.<ext>` in the frozen cache, so a reviewer can find the exact response a producer fetched. See [The external-API contract](../chapters/32-external-api.qmd).
 
 ## Canonical deposit
 
@@ -78,7 +78,7 @@ The capability family that puts external data sources behind one mode-aware func
 
 ## Frozen cache
 
-The store of upstream API responses, `<rawdata>/_apis/<api>/<cache_key>.<ext>` with a sidecar each, that a reviewer re-runs against without the network; a missing response stops a reviewer's call. "Frozen" means the response does not change under the reviewer, so a published figure can be reproduced later. See [The external-API contract](../chapters/32-external-api.qmd).
+The store of upstream API responses, `<rawdata>/_apis/<api>/<fetch_key>.<ext>` with a sidecar each, that a reviewer re-runs against without the network; a missing response stops a reviewer's call. "Frozen" means the response does not change under the reviewer, so a published figure can be reproduced later. See [The external-API contract](../chapters/32-external-api.qmd).
 
 ## HTTPS-URL freeze
 

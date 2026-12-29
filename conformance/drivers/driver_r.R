@@ -165,11 +165,11 @@ cases <- list(
 		put("wb/old.csv.provenance.json", '{"written_at": "2025-06-07T08:09:10+0000"}')
 		rows <- function(x) {
 			if (!nrow(x)) return(list())
-			x <- x[order(x$api, x$cache_key), , drop = FALSE]
+			x <- x[order(x$api, x$fetch_key), , drop = FALSE]
 			lapply(seq_len(nrow(x)), function(i) list(
-				api = x$api[i], cache_key = x$cache_key[i], ext = x$ext[i],
+				api = x$api[i], fetch_key = x$fetch_key[i], ext = x$ext[i],
 				size_bytes = x$size_bytes[i], fetched_at = x$fetched_at[i],
-				reads_back = nrow(dw_api_cached(x$api[i], x$cache_key[i], ext = x$ext[i])) == 1))
+				reads_back = nrow(dw_api_fetch(x$api[i], x$fetch_key[i], ext = x$ext[i])) == 1))
 		}
 		plain()
 		on.exit({set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL); plain()})
@@ -178,7 +178,7 @@ cases <- list(
 		set_state(teamsRawDataCanonical = d, teamsRawData = d)
 		all <- dw_api_inventory()
 		out_json(list(all = rows(all), columns = I(names(all)),
-		              wb_only = I(sort(dw_api_inventory("wb")$cache_key)),
+		              wb_only = I(sort(dw_api_inventory("wb")$fetch_key)),
 		              unknown_api_rows = nrow(dw_api_inventory("absent")),
 		              unset_root_rows = nrow(unset)), id)
 	},
@@ -1274,7 +1274,7 @@ cases <- list(
 		dir.create(d, showWarnings = FALSE)
 		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE,
 		          teamsRawData = d, teamsRawDataCanonical = d)
-		e <- tryCatch({dw_api_fetch("csv", cache_key = "never_cached",
+		e <- tryCatch({dw_api_fetch("csv", fetch_key = "never_cached",
 		                            url = "https://example.org/x.csv"); NULL},
 		              error = identity)
 		plain()
@@ -2324,13 +2324,13 @@ cases <- list(
 		}
 		plain()
 		on.exit({set_state(teamsRawDataCanonical = NULL); plain()})
-		unset <- refused(dw_api_cached("wb", "pop"))
+		unset <- refused(dw_api_fetch("wb", "pop"))
 		set_state(teamsRawDataCanonical = d)
-		x <- as.data.frame(dw_api_cached("wb", "pop"))
-		missing <- refused(dw_api_cached("wb", "absent"))
-		wrong_ext <- refused(dw_api_cached("wb", "pop", ext = "parquet"))
+		x <- as.data.frame(dw_api_fetch("wb", "pop"))
+		missing <- refused(dw_api_fetch("wb", "absent"))
+		wrong_ext <- refused(dw_api_fetch("wb", "pop", ext = "parquet"))
 		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
-		rv <- as.data.frame(dw_api_cached("wb", "pop"))
+		rv <- as.data.frame(dw_api_fetch("wb", "pop"))
 		out_json(list(rows = nrow(x), columns = I(names(x)), value = I(x$value),
 		              reviewer_reads = nrow(rv) == 2,
 		              missing_refused = missing$refused, missing_envelope = missing$envelope,
@@ -2391,7 +2391,7 @@ cases <- list(
 		files <- data.frame(key = c("population", "codes"),
 		                    url = paste0(site, c("/population_corrected.csv.gz", "/codes.zip")),
 		                    rel_path = c(rel, "census/2024/codes.zip"), stringsAsFactors = FALSE)
-		got <- dw_download_files(files, sector = "census", vintage = "2024", replace = "population")
+		got <- dw_download_files(files, sector = "census", vintage = "2024", overwrite = "population")
 		for (i in seq_len(nrow(got))) add(paste0("list_", got$key[i]), got[i, ], got$file[i])
 		set_state(dw_mode = "reviewer", teamsRawData = file.path(sb, "raw"))
 		add("reviewer", dw_download_raw(paste0(site, "/population.csv.gz"), rel), rel)

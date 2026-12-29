@@ -231,7 +231,7 @@ state.configure(dw_apis_allowed=True, teamsRawData="/tmp/raw",
 expect(
     "dw_api_fetch unsupported api",
     ValueError,
-    lambda: cso_toolkit.dw_api_fetch(api="bogus_api", cache_key="x"),
+    lambda: cso_toolkit.dw_api_fetch(api="bogus_api", fetch_key="x"),
 )
 
 # --- dw_api_fetch: reviewer mode lockout ---
@@ -239,14 +239,7 @@ state.configure(dw_apis_allowed=False)
 expect(
     "dw_api_fetch reviewer lockout",
     PermissionError,
-    lambda: cso_toolkit.dw_api_fetch(api="uis", cache_key="never_cached_anything"),
-)
-
-# --- dw_api_cached: missing cache ---
-expect(
-    "dw_api_cached missing cache",
-    FileNotFoundError,
-    lambda: cso_toolkit.dw_api_cached(api="uis", cache_key="never_cached_anything"),
+    lambda: cso_toolkit.dw_api_fetch(api="uis", fetch_key="never_cached_anything"),
 )
 
 # --- dw_aggregate_data: bad method ---
@@ -376,7 +369,7 @@ with tempfile.TemporaryDirectory() as tdir:
     expect(
         "dw_collaboration unknown model",
         ValueError,
-        lambda: cso_toolkit.dw_collaboration(root=tdir, refresh=True),
+        lambda: cso_toolkit.dw_collaboration(root=tdir, reload=True),
     )
 
 state.configure(dw_mode="reviewer")

@@ -18,7 +18,7 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
 }
 \value{
-A data frame with columns `api`, `cache_key`, `ext`, `size_bytes`,
+A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
   `mtime`, `fetched_at`. Empty data frame when no caches exist.
 }
 \description{
@@ -33,16 +33,15 @@ dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
 write.csv(data.frame(iso3c = "AAA", value = 1),
           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
 teamsRawData <- root; teamsRawDataCanonical <- root
-dw_api_inventory(verbose = FALSE)[, c("api", "cache_key", "ext")]
+dw_api_inventory(verbose = FALSE)[, c("api", "fetch_key", "ext")]
 nrow(dw_api_inventory(api = "unsd_sdg", verbose = FALSE))
 rm(teamsRawData, teamsRawDataCanonical)
 }
 \seealso{
-[dw_api_fetch()] (populates caches); [dw_api_cached()] (reads
-  a single cache).
+[dw_api_fetch()] (writes a cache and
+  reads one).
 
 Other api: 
-\code{\link{dw_api_cached}()},
 \code{\link{dw_api_fetch}()},
 \code{\link{dw_publish}()}
 }

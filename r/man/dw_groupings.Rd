@@ -8,9 +8,10 @@ dw_groupings(
   groupings = NULL,
   ref = NULL,
   derive = TRUE,
-  refresh = FALSE,
+  overwrite = FALSE,
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  refresh
 )
 }
 \arguments{
@@ -26,9 +27,8 @@ toolkit's default release.}
 \item{derive}{Logical.  Fill the three gaps described above.  Default
 `TRUE`.}
 
-\item{refresh}{Logical.  In producer mode, fetch the file again even
-when a frozen copy exists.  Default `FALSE`.  Ignored in reviewer
-mode.}
+\item{overwrite}{Logical.  In producer mode, fetch the file again and
+replace the frozen copy.  Default `FALSE`.  A reviewer session stops.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -37,6 +37,8 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{refresh}{Renamed `overwrite` in v0.21.0; a call that uses it stops.}
 }
 \value{
 A tibble with one row per group and member country, sorted by

@@ -203,9 +203,9 @@ assert `ok'
 * EDGE-01. dw_collaboration reads the project file the scaffold writes, backticks in its comments included
 * Stata reads the project file it writes: the template's comments hold
 * backticks, which once stopped dw_collaboration (and so dw_save) with r(198).
-dw_collaboration, root("`rs'") refresh
+dw_collaboration, root("`rs'") reload
 assert "`r(model)'" == "multi-producer"
-dw_collaboration, root("`os'") refresh
+dw_collaboration, root("`os'") reload
 assert "`r(model)'" == "single-producer"
 * DET-05. with workflows: the lintr job runs the local lint check (#571)
 local wfp "`d'/paper_wf"

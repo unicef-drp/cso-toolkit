@@ -29,7 +29,7 @@
 folder, or one file) for direct calls to the raw file-IO and network
 commands that cso-toolkit wraps. A script should read and write files with
 {help dw_use} and {help dw_save}, and reach external data with
-{help dw_api_fetch} or {help dw_api_cached}; each raw call it makes is a
+{help dw_api_fetch}; each raw call it makes is a
 violation, reported with its file, line, rule, family, message, suggested
 replacement and the line itself.{p_end}
 

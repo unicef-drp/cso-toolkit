@@ -100,7 +100,7 @@ dw_pop, countries(BFA MLI NER TCD)
 ```
 :::
 
-The arguments are `year` (a year or several; `NULL`/`None` returns the latest year per country), `indicator` (default `"SP.POP.TOTL"`), `countries` (a filter on ISO3 or M49 codes; `NULL`/`None` keeps all), `refresh` (force a live fetch and replace the cache, producer only) and `cache_key` (default `"wb_population_sp_pop_totl"`). R and Python use the same names, defaults and cache key. Stata takes `year()`, `countries()` (codes separated by spaces), `indicator()` and `cachekey()`, with the same defaults, and has no `refresh` because it never fetches; a missing cache stops with error 601. The function looks for the country, year and value columns under several names (`iso3c` or `iso2c`; `date` or `TIME_PERIOD`; `value`, `OBS_VALUE` or the indicator code), because World Bank client packages have changed their columns over time, and stops with a fix if any of the three cannot be found. It drops rows missing any of the three, so sparse World Bank aggregate rows do not leak through.
+The arguments are `year` (a year or several; `NULL`/`None` returns the latest year per country), `indicator` (default `"SP.POP.TOTL"`), `countries` (a filter on ISO3 or M49 codes; `NULL`/`None` keeps all), `overwrite` (force a live fetch and replace the cache, producer only) and `fetch_key` (default `"wb_population_sp_pop_totl"`). R and Python use the same names, defaults and cache key. Stata takes `year()`, `countries()` (codes separated by spaces), `indicator()` and `fetchkey()`, with the same defaults, and has no `overwrite` because it never fetches; a missing cache stops (error 459 in a reviewer session, 198 in a producer session). The function looks for the country, year and value columns under several names (`iso3c` or `iso2c`; `date` or `TIME_PERIOD`; `value`, `OBS_VALUE` or the indicator code), because World Bank client packages have changed their columns over time, and stops with a fix if any of the three cannot be found. It drops rows missing any of the three, so sparse World Bank aggregate rows do not leak through.
 
 ### `dw_groupings`: the one map of groups and countries
 
@@ -344,7 +344,7 @@ dw_aggregate_groupings, value(OBS_VALUE) weight(births_under5)
 
 It runs five steps:
 
-1. **Resolve the map.** It calls `dw_groupings(groupings = groupings, ref = ref)`, with the three derived groups. `groupings = NULL` (the default) keeps every grouping; `refresh_metadata = TRUE` fetches the release again in producer mode. A group code that sits in two groupings of a release is refused until you name one grouping.
+1. **Resolve the map.** It calls `dw_groupings(groupings = groupings, ref = ref)`, with the three derived groups. `groupings = NULL` (the default) keeps every grouping; `overwrite = TRUE` fetches the release again in producer mode; a reviewer session stops. A group code that sits in two groupings of a release is refused until you name one grouping.
 2. **Attach the weight.** With `weight = "population"` (the default), `dw_pop()` supplies World Bank denominators, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. Where the World Bank has not yet published a year, the country's latest population fills in. Any other string names a weight column that must already be in `data`. Stata does the same with `weight(population)`, its default too, reading the population with `dw_pop`; the cache must be there, since Stata does not fetch it (a missing cache stops, with a fix).
 3. **Join the data to the map.** A country counts once in each group it belongs to. Country codes that are in no group are excluded with a warning that names them, not dropped silently.
 4. **Aggregate per group** with `dw_aggregate_data_v2(by = c("GROUP", by), global = FALSE, validate = FALSE, method = method)`. The aggregator adds no global row of its own; with every grouping, the world rows come from the map (`WORLD_UNICEF`, `UNICEF_REPORTING_REGIONS`). There is no `coverage_threshold`: every group value is returned, so check `Pop_Covered` before you publish one.
@@ -360,7 +360,7 @@ It runs five steps:
 | Aggregation method, passed to `dw_aggregate_data_v2()` | `method` | `method()` | `"weighted_mean"` |
 | Grouping codes to aggregate to | `groupings` | `groupings()` | every grouping |
 | Columns kept within each group | `by` | `by()` | `INDICATOR` and `TIME_PERIOD` |
-| Fetch the release again (producer mode) | `refresh_metadata` | — (Stata never fetches) | `FALSE` / `False` |
+| Fetch the release again (producer mode) | `overwrite` | — (Stata never fetches) | `FALSE` / `False` |
 | Release commit, a full 40-character hash | `ref` | `ref()` | the toolkit's default release |
 
 R and Python also take `verbose` and `debug`, which follow the session settings when left `NULL`/`None` (see `dw_verbosity()`); Stata follows `$dw_verbose` and `$dw_debug`. Python raises `TypeError` for a `data` that is not a data frame and `ValueError` for the other refusals; the release fetch refused in reviewer mode is a `PermissionError`.

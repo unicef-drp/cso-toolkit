@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_api_fetch -- read an API fetch from the cache, or fetch it once (producer).
@@ -6,13 +6,14 @@
 * Stata sibling of R/Python dw_api_fetch(), with the same cache and the same
 * mode contract:
 *
-*   1. Without refresh, a cache hit is read with dw_use: the sandbox cache
-*      $teamsRawData/_apis/<api>/<cachekey>.<ext> first, then the canonical
+*   1. Without overwrite, a cache hit is read with dw_use: the sandbox cache
+*      $teamsRawData/_apis/<api>/<fetchkey>.<ext> first, then the canonical
 *      $teamsRawDataCanonical/_apis/... . Any api's CSV cache reads here,
 *      whichever language wrote it.
-*   2. On a miss (or with refresh) a live fetch needs a producer session:
+*   2. On a miss (or with overwrite) a live fetch needs a producer session:
 *      $dw_apis_allowed TRUE, or, when it is not set, $dw_mode producer.
 *      Otherwise it stops with the [cso_toolkit.dw_api] envelope (459).
+*      overwrite always stops in a reviewer session (459).
 *   3. Stata fetches two sources itself, with Stata's copy (no shell):
 *        csv         url(): a CSV at a URL (SDMX REST-CSV, Data360 files,
 *                    ILOSTAT format=.csv)
@@ -22,11 +23,11 @@
 *      sdmx_codelist, wb, wb_indicators, ilo, unsd_sdg, http, json_get)
 *      stops with 198: fetch it with R or Python, then read the cache here.
 *   4. The result is written with dw_save to the sandbox cache, with the
-*      metadata R and Python record (api, cache_key, fetched_at,
+*      metadata R and Python record (api, fetch_key, fetched_at,
 *      elapsed_secs, refresh_flag, fetch_args; Stata writes them as text).
-*      refresh replaces an existing cache (dw_save, overwrite).
+*      overwrite replaces an existing cache (dw_save, overwrite).
 *
-*   dw_api_fetch api, cachekey(string) [ext(string) refresh
+*   dw_api_fetch api, fetchkey(string) [ext(string) overwrite
 *       url(string) ownerrepo(string) ref(string) path(string)
 *       idvars(varlist) metadata(string) takeover]
 *
@@ -34,22 +35,32 @@
 * names the cache's key for dw_save's isid check; by default every
 * variable, so only an exact duplicate row stops the save.
 *
+* cachekey() and refresh, the names of fetchkey() and overwrite before
+* v0.21.0, stop with a message.
+*
 * Returns r(status) (cache, fetched), r(path) (the file read or written),
-* r(api), r(cache_key), r(N).
+* r(api), r(fetch_key), r(N).
 
 cap program drop dw_api_fetch
 program define   dw_api_fetch, rclass
     version 16
-    syntax anything(name=api id="api") , CACHEkey(string) [ EXT(string) REFRESH ///
+    syntax anything(name=api id="api") , [ FETCHkey(string) EXT(string) OVERWRITE ///
         URL(string) OWNERrepo(string) REF(string) PATH(string) ///
-        IDvars(string) METAdata(string asis) TAKEover ]
+        IDvars(string) METAdata(string asis) TAKEover CACHEkey(string) REFRESH ]
+    if `"`cachekey'"' != "" _dw_args renamed dw_api_fetch cachekey() fetchkey()
+    if "`refresh'" != "" _dw_args renamed dw_api_fetch refresh overwrite
+    if `"`fetchkey'"' == "" {
+        noi di as error "{phang}[cso_toolkit.dw_api_fetch] Pass the key of the frozen fetch: dw_api_fetch <api>, fetchkey().{p_end}"
+        error 198
+    }
+    if "`overwrite'" != "" _dw_args producer dw_api_fetch "a frozen fetch"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local debug = ("$dw_debug" == "1")
     local api `api'
     local known "uis sdmx sdmx_codelist wb wb_indicators ilo unsd_sdg github_raw http json_get csv"
     local own "csv github_raw"
     if `: word count `api'' != 1 {
-        noi di as error "{phang}[cso_toolkit.dw_api_fetch] Pass one api: dw_api_fetch <api>, cachekey().{p_end}"
+        noi di as error "{phang}[cso_toolkit.dw_api_fetch] Pass one api: dw_api_fetch <api>, fetchkey().{p_end}"
         error 198
     }
     if "`ext'" == "" {
@@ -64,12 +75,12 @@ program define   dw_api_fetch, rclass
         noi di as error "{phang}  Fix: run the profile first, OR set the global directly (global teamsRawData /path/to/raw).{p_end}"
         error 198
     }
-    local cache_path "$teamsRawData/_apis/`api'/`cachekey'.`ext'"
-    _dw_api_cache_path `"`api'"' `"`cachekey'"' `"`ext'"'
+    local cache_path "$teamsRawData/_apis/`api'/`fetchkey'.`ext'"
+    _dw_api_cache_path `"`api'"' `"`fetchkey'"' `"`ext'"'
     local canon_path `"`r(path)'"'
     local cache_path = subinstr(`"`cache_path'"', "\", "/", .)
 
-    if "`refresh'" == "" {
+    if "`overwrite'" == "" {
         local hit ""
         capture confirm file `"`cache_path'"'
         if !_rc local hit `"`cache_path'"'
@@ -78,14 +89,14 @@ program define   dw_api_fetch, rclass
             if !_rc local hit `"`canon_path'"'
         }
         if `"`hit'"' != "" {
-            if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`cachekey': cache hit{p_end}"'
+            if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`fetchkey': cache hit{p_end}"'
             if `debug' noi di as txt `"{pstd}dw_api_fetch: cache_path=`hit'{p_end}"'
             * dw_use's own order applies: a reviewer reads the canonical
             * copy first, as in R and Python. r(path) is the file read.
             _dwaf_read `"`hit'"'
             local hit `"`r(resolved)'"'
             return scalar N = _N
-            return local cache_key "`cachekey'"
+            return local fetch_key "`fetchkey'"
             return local api "`api'"
             return local path `"`hit'"'
             return local status "cache"
@@ -101,10 +112,10 @@ program define   dw_api_fetch, rclass
         if !_rc local cached 1
         capture confirm file `"`canon_path'"'
         if !_rc local cached 1
-        if "`refresh'" != "" & `cached' local reason "refresh requested; the cache at `canon_path' is read without refresh"
+        if "`overwrite'" != "" & `cached' local reason "overwrite requested; the cache at `canon_path' is read without it"
         else local reason "cache missing at `canon_path'"
         noi di as error "{phang}[cso_toolkit.dw_api] Reviewer mode forbids live API calls.{p_end}"
-        noi di as error `"{phang}  Call:   dw_api_fetch `api', cachekey(`cachekey'){p_end}"'
+        noi di as error `"{phang}  Call:   dw_api_fetch `api', fetchkey(`fetchkey'){p_end}"'
         noi di as error `"{phang}  Reason: `reason'{p_end}"'
         noi di as error "{phang}  Fix:{p_end}"
         noi di as error "{phang2}1. The expected workflow is that a Database Manager has already populated the cache under teamsRawDataCanonical/_apis/. Verify the cache file exists at the path above.{p_end}"
@@ -115,7 +126,7 @@ program define   dw_api_fetch, rclass
     if !`: list api in own' {
         if `: list api in known' {
             noi di as error "{phang}[cso_toolkit.dw_api_fetch] Stata fetches from csv and github_raw only; api `api' is fetched with R or Python.{p_end}"
-            noi di as error `"{phang}  Fix: run dw_api_fetch for `api' (cache key `cachekey') in an R or Python producer session; the cache it writes then reads here with dw_api_fetch or dw_api_cached.{p_end}"'
+            noi di as error `"{phang}  Fix: run dw_api_fetch for `api' (cache key `fetchkey') in an R or Python producer session; the cache it writes then reads here with the same call.{p_end}"'
         }
         else {
             noi di as error "{phang}[cso_toolkit.dw_api_fetch] Unsupported api '`api''.{p_end}"
@@ -147,7 +158,7 @@ program define   dw_api_fetch, rclass
         local fargs `"owner_repo=`ownerrepo', ref=`ref', path=`path'"'
     }
 
-    if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`cachekey': fetching live{p_end}"'
+    if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`fetchkey': fetching live{p_end}"'
     local t0 = clock("`c(current_date)' `c(current_time)'", "DMYhms")
     tempfile raw
     local tmp `"`raw'.`ext'"'
@@ -172,20 +183,20 @@ program define   dw_api_fetch, rclass
     quietly _dw_utc
     local now "`r(now)'"
     local replacing 0
-    if "`refresh'" != "" {
+    if "`overwrite'" != "" {
         capture confirm file `"`cache_path'"'
         if !_rc local replacing 1
     }
     if "`idvars'" == "" local idvars "_all"
-    local meta `"api `api'; cache_key `cachekey'; fetched_at `now'; elapsed_secs `elapsed'; refresh_flag `=cond("`refresh'" == "", "false", "true")'; fetch_args `=subinstr(`"`fargs'"', ";", ",", .)'"'
+    local meta `"api `api'; fetch_key `fetchkey'; fetched_at `now'; elapsed_secs `elapsed'; refresh_flag `=cond("`overwrite'" == "", "false", "true")'; fetch_args `=subinstr(`"`fargs'"', ";", ",", .)'"'
     if `"`metadata'"' != "" local meta `"`meta'; `metadata'"'
     local dir = substr(`"`cache_path'"', 1, strrpos(`"`cache_path'"', "/") - 1)
     quietly _dw_files mkdir `"`dir'"'
     local ow = cond(`replacing', "overwrite", "")
-    quietly dw_save, filename("`cachekey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
+    quietly dw_save, filename("`fetchkey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
         metadata(`"`meta'"') `ow' `takeover'
     return scalar N = _N
-    return local cache_key "`cachekey'"
+    return local fetch_key "`fetchkey'"
     return local api "`api'"
     return local path `"`cache_path'"'
     return local status "fetched"

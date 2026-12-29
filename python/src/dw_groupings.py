@@ -53,6 +53,7 @@ from typing import Dict, List, Optional, Sequence, Union
 import pandas as pd
 
 from . import _state
+from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .aggregate_data import dw_aggregate_data_v2
 from .dw_io import _url_to_frozen_path, _write_remote_provenance
 from .dw_pop import dw_pop
@@ -196,7 +197,7 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
             "is checked against the `sha256` in its .provenance.json, which is missing or cannot be "
             "read.\n"
             "  Fix: copy the file together with its .provenance.json from the deposit, or fetch it "
-            "again in producer mode with refresh=True."
+            "again in producer mode with overwrite=True."
         )
     if recorded.lower() != got:
         raise ValueError(
@@ -376,13 +377,13 @@ def _check_commit(path: Union[str, Path], ref: str, remote: Optional[str], froze
     return got
 
 
-def _file(ref: str, refresh: bool = False, v: bool = True, d: bool = False) -> str:
+def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) -> str:
     """Path of the frozen release file, fetching it once in producer mode."""
     url = _url(ref)
     frozen = _url_to_frozen_path(url)
     is_reviewer = _state._get("dw_mode") == "reviewer"
     _dbg("dw_groupings", d, f"frozen file: {frozen}")
-    if Path(frozen).is_file() and (is_reviewer or not refresh):
+    if Path(frozen).is_file() and not overwrite:
         _verify(frozen, ref)
         return frozen
     if is_reviewer:
@@ -526,9 +527,11 @@ def dw_groupings(
     groupings: Optional[Union[str, Sequence[str]]] = None,
     ref: Optional[str] = None,
     derive: bool = True,
-    refresh: bool = False,
+    overwrite: bool = False,
     verbose: Optional[bool] = None,
     debug: Optional[bool] = None,
+    *,
+    refresh: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
     """The groups of countries of the Country and Region Metadata release.
 
@@ -582,12 +585,14 @@ def dw_groupings(
         toolkit's default release.
     derive
         Fill the three gaps described above.  Default ``True``.
-    refresh
-        In producer mode, fetch the file again even when a frozen copy
-        exists.  Default ``False``.  Ignored in reviewer mode.
+    overwrite
+        In producer mode, fetch the file again and replace the frozen copy.
+        Default ``False``.  A reviewer session stops.
     verbose, debug
         Progress and troubleshooting messages; ``None`` follows
         :func:`dw_verbosity`.
+    refresh
+        Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
     Returns
     -------
@@ -641,12 +646,14 @@ def dw_groupings(
 
     >>> _state.configure(dw_grouping_ref=nov)                  # doctest: +SKIP
     """
+    args_renamed("dw_groupings", {"refresh": "overwrite"}, {"refresh": refresh})
     v, d = _state._vd(verbose, debug)
     groupings = _groupings_arg(groupings, "dw_groupings")
     derive = _flag(derive, "derive")
-    refresh = _flag(refresh, "refresh")
+    overwrite = _flag(overwrite, "overwrite")
+    reviewer_no_overwrite("dw_groupings", "the frozen region release", overwrite)
     ref = _grouping_ref(ref)
-    path = _file(ref, refresh=refresh, v=v, d=d)
+    path = _file(ref, overwrite=overwrite, v=v, d=d)
 
     raw = pd.read_csv(path, dtype=str, keep_default_na=False, na_filter=False, encoding="utf-8")
     lacking = [c for c in _COLUMNS if c not in raw.columns]
@@ -747,10 +754,12 @@ def dw_aggregate_groupings(
     method: str = "weighted_mean",
     groupings: Optional[Union[str, Sequence[str]]] = None,
     by: Union[str, Sequence[str]] = ("INDICATOR", "TIME_PERIOD"),
-    refresh_metadata: bool = False,
+    overwrite: bool = False,
     verbose: Optional[bool] = None,
     debug: Optional[bool] = None,
     ref: Optional[str] = None,
+    *,
+    refresh_metadata: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
     """Group aggregates appended to a country-level table.
 
@@ -791,14 +800,17 @@ def dw_aggregate_groupings(
     by
         Columns that survive the aggregate inside each group.  Default
         ``("INDICATOR", "TIME_PERIOD")``.
-    refresh_metadata
-        In producer mode, fetch the release file again.  Default ``False``.
+    overwrite
+        In producer mode, fetch the release file again and replace the frozen
+        copy.  Default ``False``.  A reviewer session stops.
     verbose, debug
         Progress and troubleshooting messages; ``None`` follows
         :func:`dw_verbosity`.
     ref
         Full commit hash of the release to read; ``None`` (default) as in
         :func:`dw_groupings`.
+    refresh_metadata
+        Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
     Returns
     -------
@@ -847,9 +859,11 @@ def dw_aggregate_groupings(
     ...                                 groupings="WB_INCOME")              # doctest: +SKIP
     """
     fn = "dw_aggregate_groupings"
+    args_renamed(fn, {"refresh_metadata": "overwrite"}, {"refresh_metadata": refresh_metadata})
     v, d = _state._vd(verbose, debug)
     groupings = _groupings_arg(groupings, fn)
-    refresh_metadata = _flag(refresh_metadata, "refresh_metadata", fn=fn)
+    overwrite = _flag(overwrite, "overwrite", fn=fn)
+    reviewer_no_overwrite(fn, "the frozen region release", overwrite)
     by = [by] if isinstance(by, str) else list(by)
     scope = "every grouping" if groupings is None else ", ".join(groupings)
     scope_any = "any grouping" if groupings is None else f"grouping(s) {scope}"
@@ -879,7 +893,7 @@ def dw_aggregate_groupings(
         )
 
     # 1. Map of groups and countries: the pinned release, the same for every sector.
-    region_map = dw_groupings(groupings=groupings, ref=ref, refresh=refresh_metadata,
+    region_map = dw_groupings(groupings=groupings, ref=ref, overwrite=overwrite,
                               verbose=v, debug=d)
     n_groupings = region_map.groupby("GROUP")["GROUPING"].nunique()
     shared = list(n_groupings.index[n_groupings > 1])

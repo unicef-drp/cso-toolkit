@@ -86,7 +86,7 @@ One way to read, write, compare and join data. `dw_save()` and `dw_use()` choose
 
 ### External API
 
-One mode-aware wrapper around a set of named external sources (UIS, SDMX, the World Bank, ILO, the UNSD SDG API, pinned GitHub files, plain HTTP and CSV at a URL). A producer fetches live and caches the response under `_apis/<api>/<cache_key>.<ext>` in the deposit, with its own sidecar; a reviewer reads only from that cache. [The external-API contract](32-external-api.qmd) lists the sources, generated from the code, and the arguments each takes.
+One mode-aware wrapper around a set of named external sources (UIS, SDMX, the World Bank, ILO, the UNSD SDG API, pinned GitHub files, plain HTTP and CSV at a URL). A producer fetches live and caches the response under `_apis/<api>/<fetch_key>.<ext>` in the deposit, with its own sidecar; a reviewer reads only from that cache. [The external-API contract](32-external-api.qmd) lists the sources, generated from the code, and the arguments each takes.
 
 ### Vintage sync
 

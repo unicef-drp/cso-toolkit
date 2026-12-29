@@ -8,9 +8,10 @@ dw_download_files(
   files,
   sector,
   vintage = NULL,
-  replace = character(0),
+  overwrite = character(0),
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  replace
 )
 }
 \arguments{
@@ -24,8 +25,8 @@ goes to its folder of the records.}
 \item{vintage}{Character or `NULL`. The edition, written to each file's
 record and to the manifest.}
 
-\item{replace}{Character. The `key` of each file that may replace a file
-with a different content. None by default.}
+\item{overwrite}{Character. The `key` of each file that may replace a file
+with a different content. None by default; a reviewer session stops.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -34,6 +35,8 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{replace}{Renamed `overwrite` in v0.21.0; a call that uses it stops.}
 }
 \value{
 A data frame with one row per file that was downloaded, as

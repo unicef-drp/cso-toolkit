@@ -63,7 +63,7 @@ calls a raw file-IO or external-API function that `dw_io.R` or
 \details{
 - File IO must go through `dw_save()` / `dw_use()` / `dw_compare()` /
   `dw_merge()` -- never `read_csv()`, `write_xlsx()`, `saveRDS()`, etc.
-- External APIs must go through `dw_api_fetch()` / `dw_api_cached()` --
+- External APIs must go through `dw_api_fetch()` --
   never `httr::GET()`, `rsdmx::readSDMX()`, `wbstats::wb_data()`, etc.
 
 Per-line escape hatch: add a trailing `# cso-allow: <rule-id>` comment

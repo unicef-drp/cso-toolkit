@@ -44,7 +44,7 @@ for (side in c(teamsFolder, dwZDrive)) {
   file.copy(file.path(fixtures, "compare_current.csv"),
             file.path(side, "raw", "_apis", "wb", "wb_example.csv"))
 }
-obs <- dw_api_cached("wb", cache_key = "wb_example")
+obs <- dw_api_fetch("wb", fetch_key = "wb_example")
 names_tbl <- read.csv(file.path(fixtures, "merge_right.csv"))
 
 # 4. Check the keys, then join (one name per country)
