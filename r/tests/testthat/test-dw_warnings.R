@@ -46,7 +46,7 @@ test_that("a new fetch is a note, which names who fetched it; an overwrite is no
   expect_identical(c(seen$code, seen$level, seen$fetched_by), c("FETCH_NEW", "note", "Data team"))
   suppressMessages(dw_api_fetch("csv", "fresh", url = "u", verbose = FALSE))
   suppressMessages(dw_api_fetch("csv", "fresh", url = "u", overwrite = TRUE, verbose = FALSE))
-  expect_identical(nrow(dw_warnings()), 0L)
+  expect_identical(dw_warnings()$code, "FETCH_REPLACED")
 })
 
 test_that("a warning is shown when it happens, and a session's own choice about warnings stands", {
