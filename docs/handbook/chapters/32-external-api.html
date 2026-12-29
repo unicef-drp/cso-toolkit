@@ -586,7 +586,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>The lookup has two tiers. On a call without <code>overwrite</code>, the wrapper looks in the producer sandbox (<code>teamsRawData</code>) first and then in the canonical deposit (<code>teamsRawDataCanonical</code>), so a reviewer reads the frozen deposit even when no sandbox copy exists. <a href="../chapters/31-io.html">The IO contract</a> introduces both roots.</p>
 <p><code>overwrite = TRUE</code> is the producer’s way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing copy; the wrapper passes the overwrite confirmation to <code>dw_save</code> for you. In a reviewer session the same call stops, whether or not there is a copy. The copy it replaces is <a href="#sec-kept-copies">kept</a>, and a note with the code <code>FETCH_REPLACED</code> says when that copy was fetched, who fetched it, and whether the data differ.</p>
-<p>The lockout message names the call, the path it expected and two ways forward: check that the Database Manager has frozen the answer in the deposit, or, if you are the producer, switch the session to producer mode. A script that reaches a remote <em>outside</em> the wrapper should call the reviewer gate <code>dw_require_no_api()</code> first; it is described in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
+<p>The lockout message names the call, the path it expected and two ways forward: check that the Database Manager has frozen the answer in the deposit, or, if you are the producer, switch the session to producer mode. A script that reaches a remote <em>outside</em> the wrapper should call <code>dw_require_no_api()</code> first, which follows the same rule; it is described in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
 <section id="sec-kept-copies" class="level2" data-number="6.4">
 <h2 data-number="6.4" class="anchored" data-anchor-id="sec-kept-copies"><span class="header-section-number">6.4</span> Earlier copies</h2>
@@ -643,6 +643,7 @@ _apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv.provenance.json</code
 </div>
 </div>
 <p>A call that gives only the <code>api</code> and the <code>fetch_key</code> asks for nothing in particular, so nothing is compared. A default that the fetcher works out from today’s date (the <code>end_date</code> of <code>wb</code>) is never compared either. Passwords, tokens and keys are left out of the request, and so are <code>timeout</code>, <code>config</code> and <code>headers</code>: a new token is not a new request.</p>
+<p><strong>The deposit has it too.</strong> A producer’s session reads its own raw data folder first. If the deposit has no copy, or another one, a reviewer gets no data or other data, and nobody else can check the result. The call then goes on with the warning <code>FETCH_NOT_DEPOSITED</code>, on each read until somebody deposits the file and its record. It appears when the write to the deposit failed, and after every fetch in Stata, which writes to the session’s folder only. A reviewer sees it when the only copy is in their own folder. When the two folders are one, as in the project template, there is nothing to compare.</p>
 <p><strong>The record can be compared.</strong> A record written before v0.21.0 holds the arguments, not the request, and an option of R’s own reader means nothing to Python. Nor can an argument that is an object with no text, such as R’s <code>col_types = cols(...)</code> or a function. What cannot be compared is said with <code>FETCH_REQUEST_NOT_COMPARED</code>, and the copy is read.</p>
 <section id="sec-old-copies" class="level3" data-number="6.5.1">
 <h3 data-number="6.5.1" class="anchored" data-anchor-id="sec-old-copies"><span class="header-section-number">6.5.1</span> Copies from before v0.21.0</h3>
@@ -968,30 +969,36 @@ _apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv.provenance.json</code
 <td>warning</td>
 </tr>
 <tr class="odd">
+<td><code>FETCH_NOT_DEPOSITED</code></td>
+<td>The session read a copy from its own raw data folder that the deposit does not have, or has in another version, so a reviewer gets other data or none.</td>
+<td>warning</td>
+<td>warning</td>
+</tr>
+<tr class="even">
 <td><code>FETCH_NO_RECORD</code></td>
 <td>The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since.</td>
 <td>warning</td>
 <td>warning</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_OLD_FORMAT</code></td>
 <td>The frozen copy is in a format of before v0.21.0 that only one language reads (.rds or .pkl). A producer’s read converts it; Stata stops without a code, because it reads neither.</td>
 <td>note</td>
 <td>warning</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_REPLACED</code></td>
 <td>A producer’s overwrite called the API again and replaced the frozen copy; the copy it replaced is kept.</td>
 <td>note</td>
 <td>note</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_REQUEST_DIFFERS</code></td>
 <td>The call asks the source for something other than what is frozen under this key.</td>
 <td>stop</td>
 <td>stop</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_REQUEST_NOT_COMPARED</code></td>
 <td>Some or all of the request in the record could not be compared with the call, so the copy is read without that check.</td>
 <td>note</td>
