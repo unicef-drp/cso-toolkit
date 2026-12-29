@@ -548,7 +548,9 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 		parent <- dirname(parent)
 	}
 	parent_n <- normalizePath(parent, winslash = "/", mustWork = FALSE)
-	file.path(parent_n, tail)
+	# The root ends in a slash already. With a second one, `/none/a.csv` would
+	# read `//none/a.csv`, a network share.
+	paste0(sub("/$", "", parent_n), "/", tail)
 }
 
 #' A path in one form, for comparing paths and building new ones
