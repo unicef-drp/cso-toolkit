@@ -34,4 +34,4 @@ def test_b_state_set_by_an_earlier_test_is_gone():
     assert _state.dw_mode is None
     assert _state.teamsWrkData is None
     assert _state.dw_apis_allowed is False
-    assert _state.dw_z_available is False
+    assert _state.dw_z_available is None
