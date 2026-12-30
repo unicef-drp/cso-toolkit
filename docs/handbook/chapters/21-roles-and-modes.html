@@ -814,12 +814,18 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <td>n/a</td>
 </tr>
 <tr class="odd">
+<td><code>dw_unzip</code></td>
+<td>extracts a source’s zip into the deposit, with a copy on Z:</td>
+<td>extracts into the sandbox, and says whether the deposit has the same files</td>
+<td>refused</td>
+</tr>
+<tr class="even">
 <td><code>dw_provenance_read</code> / <code>dw_provenance_diff</code></td>
 <td>check each run against the previous one</td>
 <td>confirm a reproduction is byte-identical</td>
 <td>read the sidecars as lineage evidence</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_publish</code></td>
 <td>dry run only; what would stop a publisher is a warning</td>
 <td>refused</td>
