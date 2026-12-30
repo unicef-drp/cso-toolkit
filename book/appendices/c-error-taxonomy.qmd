@@ -251,7 +251,7 @@ dw_api_inventory("wb")    # what's frozen for the World Bank source?
 #### Python {.unnumbered .unlisted}
 
 ```python
-dw_api_inventory("wb")    # DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at
+dw_api_inventory("wb")    # DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days / path
 ```
 
 #### Stata {.unnumbered .unlisted}
