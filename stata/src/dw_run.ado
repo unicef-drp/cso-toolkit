@@ -421,6 +421,17 @@ program define _dw_run_main, rclass
     * The verdict, the record of the run, and what is returned
     *------------------------------------------------------------------
     mata: _dwrun_verdict()
+    if `"`run_dir'"' != "" {
+        quietly _dw_fetch_age summary `"`run_dir'"'
+        local n_fetches = r(n)
+        forvalues i = 1/`n_fetches' {
+            local fetch`i' `"`r(line`i')'"'
+        }
+        if `n_fetches' mata: _dwrun_say("Frozen fetches read: " + st_local("n_fetches"), 0, 1)
+        forvalues i = 1/`n_fetches' {
+            mata: _dwrun_say("   " + st_local("fetch`i'"), 0, 1)
+        }
+    }
     if `"`logfile'"' != "" mata: _dwrun_say(_dwrun_icon("log") + " Log saved to: " + st_local("logfile"), 1, 1)
     if `"`run_dir'"' != "" {
         capture noisily mata: _dwrun_records(1)
@@ -3192,6 +3203,16 @@ void _dwrun_records(real scalar finished)
             obj = obj \ ("    }" + (i < N ? "," : ""))
             L = L \ obj
         }
+        L = L \ "  ],"
+    }
+    // The frozen fetches the run read, a line of JSON each (_dw_fetch_age).
+    obj = J(0, 1, "")
+    if (fileexists(dir + "/fetches.jsonl")) obj = cat(dir + "/fetches.jsonl")
+    if (rows(obj)) obj = select(obj, strtrim(obj) :!= "")
+    if (rows(obj) == 0) L = L \ ("  " + _dwrun_js("fetches") + ": [],")
+    else {
+        L = L \ ("  " + _dwrun_js("fetches") + ": [")
+        for (i = 1; i <= rows(obj); i++) L = L \ ("    " + obj[i] + (i < rows(obj) ? "," : ""))
         L = L \ "  ],"
     }
     files = _dwrun_walk(dir, "")

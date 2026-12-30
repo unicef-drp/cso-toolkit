@@ -121,6 +121,18 @@ names(codebook_sheets) <- codelist_manifest$sheet
 `"wb_indicators"` was removed in v0.21.0: read the list with
 `wbstats::wb_indicators()` and keep it with `dw_save()`.
 
+### A source of your own: `fetch` and `request`
+
+```r
+dw_api_fetch("my_source", "births_2025",
+             fetch   = function() my_download(year = 2025),
+             request = list(year = 2025))
+```
+
+The function returns a data frame and is called only where a live call is
+allowed. `request` says what it asks for; a later call with another request
+stops with `FETCH_REQUEST_DIFFERS`.
+
 ## `dw_api_cached()`: removed in v0.21.0
 
 Use `dw_api_fetch()` with the same api and key: it reads the frozen copy, and
@@ -130,14 +142,14 @@ in a reviewer session it never calls the API.
 
 Lists every frozen API fetch, optionally filtered to one `api`. Reads the
 provenance sidecars and returns a data frame with `api`, `fetch_key`, `ext`,
-`size_bytes`, `mtime`, `fetched_at`. Useful for the Database Manager to
+`size_bytes`, `mtime`, `fetched_at`, `age_days`. Useful for the Database Manager to
 see how old each copy is. `history = TRUE` also lists the earlier copies, with
 `fetched_by`, `sha256` and `current`:
 
 ```r
 dw_api_inventory("wb")
-#   api  fetch_key                     ext  size_bytes  mtime               fetched_at
-# 1 wb   wb_learning_poverty_primary   csv  142136      2026-05-23 16:42    2026-05-23T16:42:31Z
+#   api  fetch_key                     ext  size_bytes  mtime               fetched_at            age_days
+# 1 wb   wb_learning_poverty_primary   csv  142136      2026-05-23 16:42    2026-05-23T16:42:31Z       221
 ```
 
 ## Migration checklist for a sector script

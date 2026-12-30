@@ -3564,6 +3564,262 @@ program define case_fetch_kept
     _cert_json, id(`id') body(`"{"code": "`code'", "kept": [`nj'], `flags', "current": `current', "earlier": `v1', "earlier_by_day": `v2', "wrong_time": `v3', "not_a_time": `v4', "with_overwrite": `v5', "same_answer_code": "`again'", "data_files": `: word count `data'', "records": `: word count `recs'', "listed": `listed', "history": `history', "history_current": [`cur'], "history_first_at": "`h_at'", "history_first_by": "`h_by'"}"')
 end
 
+* A source of the caller's own (#608): see the case's notes.
+program define _cert_own
+    global CERT_CALLS = $CERT_CALLS + 1
+    clear
+    quietly set obs 2
+    gen iso = cond(_n == 1, "AAA", "BBB")
+    gen double v = cond(_n == 1, 1, 2.5)
+end
+program define _cert_own_step
+    gettoken name 0 : 0
+    gettoken api 0 : 0
+    gettoken key 0 : 0
+    quietly dw_warnings, clear
+    capture noisily dw_api_fetch `api', fetchkey(`key') `0'
+    local rc = _rc
+    local s = cond(0$DW_WARN_N > 0, "${DW_WARN${DW_WARN_N}_code}", "refused")
+    if !`rc' & 0$DW_WARN_N == 0 {
+        if _N == 2 & iso[1] == "AAA" & iso[2] == "BBB" & v[1] == 1 & v[2] == 2.5 local s "silent"
+    }
+    global CERT_OWN `"$CERT_OWN, "`name'": "`s'""'
+end
+program define case_fetch_own_source
+    local id fetch_own_source
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    global CERT_CALLS 0
+    global CERT_OWN ""
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    global dw_mode "producer"
+    global dw_apis_allowed "true"
+    local s "_cert_own_step"
+    local ask "request(year=2025 token=abc geo=A geo=B)"
+    local f "`d'/_apis/my_source"
+    `s' defaults my_source plain fetch(_cert_own)
+    `s' defaults_again my_source plain fetch(_cert_own)
+    quietly _dw_json using "`f'/plain.csv.provenance.json", keys(metadata.request) under(metadata.request)
+    local empty = cond("`r(t1)'" == "object" & `"`r(under)'"' == "", "{}", "null")
+    `s' first my_source k fetch(_cert_own) `ask'
+    `s' again my_source k fetch(_cert_own) `ask'
+    local calls1 $CERT_CALLS
+    quietly _dw_json using "`f'/k.csv.provenance.json", keys(metadata.request.year metadata.request.geo[1] metadata.request.geo[2] metadata.fetch_args.token metadata.request_sha256) under(metadata.request)
+    local req `""request": {"geo": ["`r(v2)'", "`r(v3)'"], "year": "`r(v1)'"}, "token": "`r(v4)'", "request_sha256": "`r(v5)'""'
+    if `"`r(under)'"' != `""geo" "year""' local req `""request": "`r(under)'""'
+    mata: st_local("bytes", subinstr(_cert_text("`f'/k.csv"), char(10), char(92) + "n"))
+    `s' other_year my_source k fetch(_cert_own) request(year=2024 geo=A geo=B)
+    `s' no_list my_source k fetch(_cert_own) request(year=2025)
+    `s' no_list_ignored my_source k fetch(_cert_own) request(year=2025) ignoreargs(geo)
+    `s' no_request my_source k fetch(_cert_own)
+    `s' request_only my_source k `ask'
+    `s' overwrite my_source k fetch(_cert_own) `ask' overwrite
+    local calls2 $CERT_CALLS
+    `s' builtin uis k fetch(_cert_own)
+    `s' bad_name a.b k fetch(_cert_own)
+    `s' other_argument my_source n fetch(_cert_own) url(x)
+    `s' no_table my_source n fetch(clear)
+    capture confirm file "`f'/n.csv"
+    local none = _rc != 0
+    global dw_mode "reviewer"
+    global dw_apis_allowed "false"
+    `s' reviewer my_source k fetch(_cert_own) `ask'
+    `s' reviewer_no_copy my_source n fetch(_cert_own)
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
+    _cert_flags nothing_frozen `none'
+    _cert_json, id(`id') body(`"{"defaults_request": `empty', "calls_1": `calls1', "calls_2": `calls2', "calls_3": $CERT_CALLS, `req', "bytes": "`bytes'", `r(s)'$CERT_OWN}"')
+    _cert_unset CERT_CALLS CERT_OWN
+end
+
+* Four copies of the source csv: old (400 days), new (100), near (40), bare (no time).
+program define _cert_aged, rclass
+    args raw
+    _cert_mkdirs "`raw'/_apis/csv"
+    local nl = char(10)
+    quietly _dw_utc
+    quietly _dw_iso_ms "`r(now)'"
+    local now = r(ms)
+    local i 0
+    foreach k in old new near bare {
+        local ++i
+        local days : word `i' of 400 100 40 .
+        local f "`raw'/_apis/csv/`k'.csv"
+        mata: _cert_put("`f'", "id,v`nl'a,`i'`nl'")
+        quietly _dw_sha256 using "`f'"
+        local sha "`r(sha256)'"
+        local meta ""
+        if "`k'" != "bare" {
+            local at = string(`now' - `days' * 86400000 - 300000, "%tcCCYY-NN-DD!THH:MM:SS") + "Z"
+            local meta `""fetched_at": "`at'""'
+            return local at_`k' "`at'"
+        }
+        local t `"{"sha256": "`sha'", "user": "ana", "metadata": {`meta'}}"'
+        mata: _cert_put(st_local("f") + ".provenance.json", st_local("t"))
+        return local sha_`k' "`sha'"
+    }
+end
+
+* How old a frozen fetch is (#603): see the case's notes.
+program define _cert_age_step, rclass
+    args key mode age spread opts
+    global dw_mode "`mode'"
+    global dw_apis_allowed = cond("`mode'" == "producer", "true", "false")
+    global dw_fetch_max_age "`age'"
+    global dw_fetch_max_spread "`spread'"
+    quietly dw_warnings, clear
+    capture noisily dw_api_fetch csv, fetchkey(`key') `opts'
+    if _rc {
+        return local s "refused"
+        exit
+    }
+    local s ""
+    forvalues i = 1/0$DW_WARN_N {
+        local s "`s' ${DW_WARN`i'_code} ${DW_WARN`i'_level}"
+    }
+    return local s = cond("`s'" == "", "silent", strtrim("`s'"))
+end
+program define case_fetch_age
+    local id fetch_age
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_aged "`d'"
+    local at "`r(at_old)'"
+    _cert_unset CSO_RUN_DIR
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    quietly dw_api_inventory
+    local keys ""
+    local ages ""
+    forvalues i = 1/`=_N' {
+        local keys `"`keys', "`=fetch_key[`i']'""'
+        local ages "`ages', `=cond(missing(age_days[`i']), "null", string(age_days[`i']))'"
+    }
+    local body `""keys": [`=substr(`"`keys'"', 3, .)'], "ages": [`=substr("`ages'", 3, .)']"'
+    foreach s in defaults limit limit_reviewer limit_new one_number other_source chosen no_time bad_age bad_spread {
+        local key = cond("`s'" == "limit_new", "new", cond("`s'" == "no_time", "bare", "old"))
+        local mode = cond("`s'" == "limit_reviewer", "reviewer", "producer")
+        local age "csv 365"
+        if inlist("`s'", "defaults", "bad_spread") local age ""
+        if "`s'" == "one_number" local age "365"
+        if "`s'" == "other_source" local age "uis 1"
+        if "`s'" == "no_time" local age "1"
+        if "`s'" == "bad_age" local age "csv x"
+        _cert_age_step `key' `mode' "`age'" "`=cond("`s'" == "bad_spread", "x", "")'" "`=cond("`s'" == "chosen", "fetchedat(`at')", "")'"
+        local body `"`body', "`s'": "`r(s)'""'
+    }
+    foreach r in run run_spread run_reviewer {
+        _cert_mkdirs "`d'/`r'"
+        global CSO_RUN_DIR "`d'/`r'"
+        local got ""
+        foreach k in `=cond("`r'" == "run", "new near old old", "new old")' {
+            _cert_age_step `k' `=cond("`r'" == "run_reviewer", "reviewer", "producer")' "" "`=cond("`r'" == "run_spread", "400", "")'"
+            local got `"`got', "`r(s)'""'
+        }
+        local body `"`body', "`r'": [`=substr(`"`got'"', 3, .)']"'
+    }
+    mata: st_local("n", strofreal(rows(cat("`d'/run/fetches.jsonl"))))
+    mata: st_local("fields", _cert_keys(cat("`d'/run/fetches.jsonl")[1]))
+    local got ""
+    forvalues i = 1/`n' {
+        tempfile one
+        mata: _cert_put(st_local("one"), cat("`d'/run/fetches.jsonl")[`i'])
+        quietly _dw_json using "`one'", keys(api fetch_key age_days fetched_by)
+        local got `"`got', "`r(v1)'/`r(v2)' `r(v3)' `r(v4)'""'
+    }
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed CSO_RUN_DIR dw_fetch_max_age dw_fetch_max_spread
+    _cert_json, id(`id') body(`"{`body', "run_listed": [`=substr(`"`got'"', 3, .)'], "run_fields": [`fields']}"')
+end
+
+* The age of the frozen fetches behind a file to publish (#603): see the case's notes.
+program define case_publish_fetch_age
+    local id publish_fetch_age
+    _cert_fresh `id'
+    local w "`r(d)'"
+    mata: _cert_rmtree("`w'")
+    _cert_aged "`w'/teams/raw"
+    local old "`r(sha_old)'"
+    local new "`r(sha_new)'"
+    local a "`w'/teams/wrk/s1"
+    _cert_mkdirs "`a'"
+    local nl = char(10)
+    local zeros = substr("0" * 64, 1, 64)
+    local hand `"{"file": "hand.xlsx", "sha256": "`zeros'"}"'
+    foreach f in a b c {
+        mata: _cert_put("`a'/`f'.csv", "id,v`nl'`f',1`nl'")
+        quietly _dw_sha256 using "`a'/`f'.csv"
+        local meta ""
+        if "`f'" == "a" local meta `""inputs": [{"file": "old.csv", "sha256": "`old'"}, {"file": "new.csv", "sha256": "`new'"}, `hand']"'
+        if "`f'" == "b" local meta `""inputs": [`hand']"'
+        local t `"{"user": "ana", "sha256": "`r(sha256)'", "metadata": {`meta'}}"'
+        mata: _cert_put("`a'/`f'.csv.provenance.json", st_local("t"))
+    }
+    global teamsWrkData "`w'/teams/wrk"
+    global teamsWrkDataCanonical "`w'/teams/wrk"
+    global teamsRawData "`w'/teams/raw"
+    global teamsRawDataCanonical "`w'/teams/raw"
+    global teamsFolderCanonical "`w'/teams"
+    global dw_records_dir "`w'/records"
+    _cert_unset dwZDrive dw_z_available
+    local body ""
+    foreach s in defaults limit accept_one accept_other accept_both none_among no_inputs {
+        if "`s'" == "limit" global dw_fetch_max_age "csv 365"
+        local f = cond("`s'" == "none_among", "b", cond("`s'" == "no_inputs", "c", "a"))
+        local o ""
+        if "`s'" == "accept_one" local o "acknowledge(FETCH_OLD)"
+        if "`s'" == "accept_other" local o "acknowledge(PUBLISH_FILE_MISSING)"
+        if "`s'" == "accept_both" local o "acknowledge(FETCH_OLD FETCH_DATES_MIXED)"
+        foreach m in publisher producer {
+            _cert_pub_step "`a'/`f'.csv" `m' "`o'"
+            local `m' "`r(codes)'"
+        }
+        local body `"`body'"`s'": ["`publisher'", "`producer'"], "'
+    }
+    quietly _dw_json using "`w'/records/s1/publish/a.csv.json", keys(decision inputs_named fetches acknowledged ///
+        fetches[1].api fetches[1].fetch_key fetches[1].age_days fetches[2].api fetches[2].fetch_key fetches[2].age_days ///
+        acknowledged[1].code acknowledged[2].code)
+    local rec `"{"decision": "`r(v1)'", "inputs_named": `r(v2)', "fetches": ["`r(v5)'/`r(v6)' `r(v7)'", "`r(v8)'/`r(v9)' `r(v10)'"], "acknowledged": ["`r(v11)'", "`r(v12)'"]}"'
+    if "`r(v3)' `r(v4)'" != "2 2" local rec `""`r(v3)' `r(v4)'""'
+    mata: st_local("lines", _cert_age_lines("`w'/records/s1/report_publisher.md"))
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsRawData teamsRawDataCanonical teamsFolderCanonical dw_records_dir dw_fetch_max_age
+    _cert_json, id(`id') body(`"{`body'"record": `rec', "report": [`lines']}"')
+end
+mata:
+string scalar _cert_age_lines(string scalar f)
+{
+    string colvector L
+    string scalar out, t
+    real scalar i, on
+    L = cat(f)
+    out = ""
+    on = 0
+    for (i = 1; i <= rows(L); i++) {
+        if (L[i] == "## Frozen fetches behind the files") on = 1
+        if (L[i] == "## Submitted") on = 0
+        if (!on) continue
+        t = ustrregexra(L[i], "[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:]+Z)?", "DATE")
+        t = ustrregexra(t, "Accepted by .*, DATE", "Accepted by (who), DATE")
+        out = out + (out == "" ? "" : ", ") + char(34) + t + char(34)
+    }
+    return(out)
+}
+string scalar _cert_text(string scalar f)
+{
+    real scalar fh
+    string scalar s
+    fh = fopen(f, "r")
+    s = fread(fh, 10000)
+    fclose(fh)
+    return(s)
+}
+end
+
 * Warnings with a code (#602): see the case's notes.
 program define case_warning_codes
     local id warning_codes
@@ -3888,7 +4144,7 @@ string scalar _cert_keys(string scalar line)
     q = char(34)
     s = line
     out = ""
-    while (ustrregexm(s, "[{,]" + q + "([a-z0-9_]+)" + q + ":(null|" + q + "([^" + q + "\\\\]|\\\\.)*" + q + ")")) {
+    while (ustrregexm(s, "[{,]" + q + "([a-z0-9_]+)" + q + ":(null|true|false|[0-9]+|" + q + "([^" + q + "\\\\]|\\\\.)*" + q + ")")) {
         out = out + (out == "" ? "" : ", ") + q + ustrregexs(1) + q
         s = usubstr(s, ustrpos(s, ustrregexs(0)) + ustrlen(ustrregexs(0)), .)
     }

@@ -14,6 +14,7 @@
 *     mtime       the modification time, YYYY-MM-DD HH:MM:SS, local time
 *     fetched_at  the sidecar's metadata.fetched_at, else its written_at,
 *                 else empty
+*     age_days    the whole days since then; missing when it is not known
 *
 * Provenance sidecars (*.provenance.json) and dotfiles (.gitkeep) are not
 * frozen copies. Sorted by api and fetch_key.
@@ -90,6 +91,16 @@ program define   dw_api_inventory, rclass
         }
     }
 
+    forvalues i = 1/`n' {
+        local times `"`times' `"`fetched_at`i''"'"'
+    }
+    if `n' {
+        _dw_fetch_age days `times'
+        forvalues i = 1/`n' {
+            local age`i' "`r(days`i')'"
+        }
+    }
+
     clear
     quietly set obs `n'
     quietly {
@@ -99,6 +110,7 @@ program define   dw_api_inventory, rclass
         gen double size_bytes = .
         gen strL mtime = ""
         gen strL fetched_at = ""
+        gen long age_days = .
         gen strL fetched_by = ""
         gen strL sha256 = ""
         gen byte current = .
@@ -110,6 +122,7 @@ program define   dw_api_inventory, rclass
             replace size_bytes = `size`i'' in `i'
             replace mtime = `"`mtime`i''"' in `i'
             replace fetched_at = `"`fetched_at`i''"' in `i'
+            replace age_days = real("`age`i''") in `i'
             replace fetched_by = `"`user`i''"' in `i'
             replace sha256 = "`sha256`i''" in `i'
             replace current = `current`i'' in `i'

@@ -6,6 +6,38 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fetch from a source of your own, and see how old a frozen fetch is
+
+- **`dw_api_fetch()` takes a function of yours (R, Python, Stata; issue
+  608).** `fetch` gets the data and `request` says what it asks for, for a
+  source the toolkit does not know. The toolkit calls the function only for a
+  producer who has no copy, or with `overwrite`; the frozen copy then has the
+  same record, the same checks and the same earlier copies as any other. In
+  Stata, `fetch()` takes a command or a program that leaves the data in
+  memory. The name of a source the toolkit fetches itself is refused.
+- **The age of a frozen fetch is shown (R, Python, Stata; issue 603).**
+  `dw_api_inventory()` has a new last column, `age_days` (with `history`, before
+  `fetched_by`). A run that keeps records lists the copies it read with their
+  dates: at the end of the log, in `run.json` (`fetches`) and in
+  `fetches.jsonl`. **Check before you update:** code that reads the columns of
+  `dw_api_inventory()` by position, or compares all of them, finds one more.
+- **Two new codes say when the dates are a problem.** `FETCH_OLD`: the copy is
+  older than the project's limit for its source, which the profile sets in
+  `dw_fetch_max_age`; without the setting nothing is said. `FETCH_DATES_MIXED`:
+  the copies of one source that one run read were fetched more than
+  `dw_fetch_max_spread` days apart, 90 when not set. Both are warnings for a
+  producer and notes for a reviewer.
+- **`dw_publish()` checks the dates of the frozen fetches behind a file, and a
+  publisher can accept them with `acknowledge` (R, Python, Stata; issues 603
+  and 604).** It looks at the fetches among the inputs the file's record names.
+  Either code stops a publisher unless `acknowledge` names it; no other code
+  can be accepted. The kept check and the report say what was accepted and by
+  whom, and the report lists the fetches behind each file. **Check before you
+  update:** the 90 days hold without any setting, so a publisher's
+  `dw_publish()` can stop on a file that passed before.
+- **A warning in Stata gives the time a copy was fetched.** `Fetched:` showed
+  when the record was written; the two differ for a converted copy.
+
 ### A producer's Stata session now writes to the shared stores
 
 - **`dw_save` in Stata copies a producer's file and its record to the

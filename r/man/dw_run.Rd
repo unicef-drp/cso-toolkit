@@ -240,7 +240,9 @@ With \code{dw_records_dir} set in the project profile, the folder of a run
 holds \code{log.txt} (the run log), \verb{compare/} (the reports of its
 comparisons), and, written when the run ends, \code{run.json}: the run's
 name, when it began and ended (UTC), the call, the nodes, the mode, the
-user, the branch and commit, the toolkit version, the verdict
+user, the branch and commit, the toolkit version, the frozen fetches it
+read, with when each was fetched and how old it was (\code{fetches}, also in
+\code{fetches.jsonl} and at the end of the log), the verdict
 (\code{STOPPED} for a run an error ended), the steps with their status and
 time, and every other file of the folder with its SHA-256. The run's
 folder also gets \verb{records/<folder>/manifest.yml} and

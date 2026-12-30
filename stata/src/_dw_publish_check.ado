@@ -1,4 +1,4 @@
-*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_publish_check -- may this file be published? (#604)
@@ -21,7 +21,7 @@
 *       r(wrk), 1 for the working data; r(deposit), 1 when the deposit's
 *       folder is on this machine; r(z_state): none when the profile names no
 *       Z:, unreachable, or here.
-*   _dw_publish_check check "<path>", indicator() vintage() sector() endpoint() dryrun(0|1)
+*   _dw_publish_check check "<path>", indicator() vintage() sector() endpoint() dryrun(0|1) [acknowledge()]
 *       makes the check. A publisher's session keeps it and stops (459) on a
 *       problem; another session gets a warning for each code. Returns
 *       r(decision) (ready or stopped), r(codes) and r(report).
@@ -35,7 +35,7 @@ program define   _dw_publish_check, rclass
         return add
         exit
     }
-    syntax anything(name=path id="path"), INDicator(string) VINTage(string) SECtor(string) ENDpoint(string) DRYrun(integer)
+    syntax anything(name=path id="path"), INDicator(string) VINTage(string) SECtor(string) ENDpoint(string) DRYrun(integer) [ACKnowledge(string)]
     local path `path'
     local publisher = ("$dw_mode" == "publisher")
 
@@ -167,6 +167,60 @@ program define   _dw_publish_check, rclass
         local p`np' `"PUBLISH_RECORD_DIFFERS|`file' is not the file its record describes: the record has another SHA-256|`producer'"'
     }
 
+    * How old the frozen fetches are that the record names as inputs (#603).
+    * What acknowledge() accepts: a<i>, code|text.
+    local na 0
+    local nf 0
+    local named 0
+    local judge "the producer (with a new fetch) or whoever publishes (with acknowledge)"
+    if "`teams_record'" == "found" {
+        _dw_fetch_age behind `"`teams'.provenance.json"'
+        local named = r(named)
+        local nf = r(n)
+        forvalues i = 1/`nf' {
+            foreach k in api key at age {
+                local f`i'_`k' `"`r(`k'`i')'"'
+            }
+        }
+    }
+    local sources ""
+    forvalues i = 1/`nf' {
+        local a `"`f`i'_api'"'
+        local sources : list sources | a
+        _dw_fetch_age limits `a', fn(dw_publish)
+        local limit "`r(max_age)'"
+        local spread "`r(spread)'"
+        if "`limit'" == "" | "`f`i'_age'" == "" continue
+        if `f`i'_age' <= `limit' continue
+        local t `"FETCH_OLD|the frozen fetch `a'/`f`i'_key' behind `file' is `f`i'_age' days old, and the project's limit for `a' is `limit'"'
+        if `: list posof "FETCH_OLD" in acknowledge' {
+            local ++na
+            local a`na' `"`t'|"'
+        }
+        else {
+            local ++np
+            local p`np' `"`t'|`judge'"'
+        }
+    }
+    foreach a of local sources {
+        local times ""
+        forvalues i = 1/`nf' {
+            if `"`f`i'_api'"' == `"`a'"' local times `"`times' `"`f`i'_key'|`f`i'_at'"'"'
+        }
+        _dw_fetch_age apart `times'
+        if missing(r(days)) continue
+        if r(days) <= `spread' continue
+        local t `"FETCH_DATES_MIXED|the frozen fetches of `a' behind `file' were made `r(days)' days apart (`r(text)')"'
+        if `: list posof "FETCH_DATES_MIXED" in acknowledge' {
+            local ++na
+            local a`na' `"`t'|"'
+        }
+        else {
+            local ++np
+            local p`np' `"`t'|`judge'"'
+        }
+    }
+
     local rdir = strtrim(`"$dw_records_dir"')
     if `"`rdir'"' != "" {
         if !ustrregexm(`"`rdir'"', "^([A-Za-z]:|[/\\~])") {
@@ -186,7 +240,8 @@ program define   _dw_publish_check, rclass
 
     * The codes, in the order they stop: each once.
     local codes ""
-    foreach c in PUBLISH_NOT_CHECKED PUBLISH_FILE_MISSING PUBLISH_RECORD_MISSING PUBLISH_COPIES_DIFFER PUBLISH_RECORD_DIFFERS {
+    foreach c in PUBLISH_NOT_CHECKED PUBLISH_FILE_MISSING PUBLISH_RECORD_MISSING PUBLISH_COPIES_DIFFER PUBLISH_RECORD_DIFFERS ///
+        FETCH_OLD FETCH_DATES_MIXED {
         forvalues i = 1/`np' {
             if strpos(`"`p`i''"', "`c'|") == 1 & !`: list c in codes' local codes "`codes' `c'"
         }
@@ -207,16 +262,28 @@ program define   _dw_publish_check, rclass
         mata: _dwpc_record(st_local("out"))
         quietly _dw_files list `"`base'/publish"', pattern("[.]json$")
         local kept `"`r(files)'"'
-        mata: _dwpc_R = J(0, 25, "")
-        mata: _dwpc_P = J(0, 1, "")
+        mata: _dwpc_R = J(0, 26, "")
+        mata: _dwpc_P = _dwpc_F = _dwpc_A = J(0, 1, "")
         foreach f of local kept {
             quietly _dw_json using `"`base'/publish/`f'"', keys(format file decision indicator vintage sector ///
                 endpoint submitted checked_by checked_at sha256 record_describes_file produced_by produced_at ///
-                produced_with review reviewed_by teams.file teams.record z.file z.record same codes problems ok)
+                produced_with review reviewed_by teams.file teams.record z.file z.record same codes problems ok ///
+                inputs_named fetches acknowledged)
             if !r(ok) continue
             if `"`r(v1)'"' != "dw_publish.record/1" continue
             local nprob = cond("`r(t24)'" == "array", real("0`r(v24)'"), 0)
-            mata: _dwpc_R = _dwpc_R \ _dwpc_row(25)
+            local nfetch = cond("`r(t27)'" == "array", real("0`r(v27)'"), 0)
+            local nack = cond("`r(t28)'" == "array", real("0`r(v28)'"), 0)
+            mata: _dwpc_R = _dwpc_R \ _dwpc_row(26)
+            if !`nfetch' mata: _dwpc_F = _dwpc_F \ ("- " + st_global("r(v2)") + ": " + (st_global("r(t26)") == "true" ? "none among the inputs its record names." : "not known, its record names no inputs."))
+            forvalues i = 1/`nfetch' {
+                quietly _dw_json using `"`base'/publish/`f'"', keys(fetches[`i'].api fetches[`i'].fetch_key fetches[`i'].fetched_at fetches[`i'].age_days)
+                mata: _dwpc_F = _dwpc_F \ ("- " + _dwpc_R[rows(_dwpc_R), 2] + ": " + st_global("r(v1)") + "/" + st_global("r(v2)") + ", " + (st_global("r(v4)") == "" ? "fetch time not known" : "fetched at " + st_global("r(v3)") + ", " + st_global("r(v4)") + " days old") + ".")
+            }
+            forvalues i = 1/`nack' {
+                quietly _dw_json using `"`base'/publish/`f'"', keys(acknowledged[`i'].code acknowledged[`i'].text)
+                mata: _dwpc_A = _dwpc_A \ ("- " + st_global("r(v1)") + ": " + st_global("r(v2)") + ". Accepted by " + _dwpc_R[rows(_dwpc_R), 9] + ", " + _dwpc_R[rows(_dwpc_R), 10] + ".")
+            }
             forvalues i = 1/`nprob' {
                 quietly _dw_json using `"`base'/publish/`f'"', keys(problems[`i'].code problems[`i'].text problems[`i'].who)
                 mata: _dwpc_P = _dwpc_P \ ("- " + st_global("r(v1)") + ": " + st_global("r(v2)") + ". Who can settle it: " + st_global("r(v3)") + ".")
@@ -224,8 +291,8 @@ program define   _dw_publish_check, rclass
             }
         }
         local report `"`base'/report_publisher.md"'
-        mata: _dwpc_report(st_local("report"), st_local("folder"), _dwpc_R, _dwpc_P)
-        mata: mata drop _dwpc_R _dwpc_P
+        mata: _dwpc_report(st_local("report"), st_local("folder"), _dwpc_R, _dwpc_P, _dwpc_F, _dwpc_A)
+        mata: mata drop _dwpc_R _dwpc_P _dwpc_F _dwpc_A
     }
 
     * Say it: a stop for a publisher, warnings for a producer.
@@ -241,9 +308,14 @@ program define   _dw_publish_check, rclass
         }
         local lead = cond(`publisher', "Not published:", "A publisher's session would stop here:")
         local tail ""
-        if `"`report'"' != "" local tail `" The report is `report'."'
+        local why "a file is published only when the deposit and Z: hold the same file and the same record, and the record is that file's."
+        if inlist("`c'", "FETCH_OLD", "FETCH_DATES_MIXED") {
+            local why "a frozen fetch never expires, so whether data of that age can go out is for a person to say."
+            if `publisher' local tail " To accept it: acknowledge(`codes')."
+        }
+        if `"`report'"' != "" local tail `"`tail' The report is `report'."'
         _dw_warn `c', fn(dw_publish) `=cond(`publisher', "rc(459)", "")' path(`"`path'"') message(`"`lead' `text'."') ///
-            why("a file is published only when the deposit and Z: hold the same file and the same record, and the record is that file's.") ///
+            why("`why'") ///
             fix(`"`who' can settle it.`tail'"')
     }
     return local report `"`report'"'
@@ -431,8 +503,8 @@ void _dwpc_record(string scalar file)
 {
     string colvector L, P
     string rowvector c
-    string scalar s, comma
-    real scalar i, np
+    string scalar s, comma, w
+    real scalar i, np, n
 
     c = tokens(st_local("codes"))
     s = ""
@@ -468,7 +540,27 @@ void _dwpc_record(string scalar file)
         (`"  "reviewed_by": "' + _dwpc_nq(st_local("reviewed_by")) + ",") \
         (`"  "teams": {"file": "' + _dwpc_q(st_local("teams_file")) + `", "record": "' + _dwpc_q(st_local("teams_record")) + "},") \
         (`"  "z": {"file": "' + _dwpc_q(st_local("z_file")) + `", "record": "' + _dwpc_q(st_local("z_record")) + "},") \
-        (`"  "same": "' + _dwpc_q(st_local("same")) + ",")
+        (`"  "same": "' + _dwpc_q(st_local("same")) + ",") \
+        (`"  "inputs_named": "' + (st_local("named") == "1" ? "true" : "false") + ",")
+    n = strtoreal(st_local("nf"))
+    if (n) L = L \ (`"  "fetches": ["')
+    else L = L \ (`"  "fetches": [],"')
+    for (i = 1; i <= n; i++) {
+        w = "f" + strofreal(i) + "_"
+        s = "    {" + _dwpc_q("api") + ": " + _dwpc_q(st_local(w + "api")) + ", " + _dwpc_q("fetch_key") + ": " + _dwpc_q(st_local(w + "key"))
+        if (st_local(w + "at") != "") s = s + ", " + _dwpc_q("fetched_at") + ": " + _dwpc_q(st_local(w + "at"))
+        if (st_local(w + "age") != "") s = s + ", " + _dwpc_q("age_days") + ": " + st_local(w + "age")
+        L = L \ (s + "}" + (i < n ? "," : ""))
+    }
+    if (n) L = L \ "  ],"
+    n = strtoreal(st_local("na"))
+    if (n) L = L \ (`"  "acknowledged": ["')
+    else L = L \ (`"  "acknowledged": [],"')
+    for (i = 1; i <= n; i++) {
+        _dwpc_part(st_local("a" + strofreal(i)))
+        L = L \ ("    {" + _dwpc_q("code") + ": " + _dwpc_q(st_local("part1")) + ", " + _dwpc_q("text") + ": " + _dwpc_q(st_local("part2")) + "}" + (i < n ? "," : ""))
+    }
+    if (n) L = L \ "  ],"
     if (np) L = L \ (`"  "problems": ["') \ P \ "  ]"
     else L = L \ (`"  "problems": []"')
     _dwpc_put(file, "{" \ L \ "}")
@@ -493,7 +585,7 @@ string scalar _dwpc_who(string colvector names, string colvector times, string s
 
 /* The publisher's report, from the publication records of a folder and
    nothing else. The columns of R are the keys asked of _dw_json, in order. */
-void _dwpc_report(string scalar file, string scalar folder, string matrix R, string colvector P)
+void _dwpc_report(string scalar file, string scalar folder, string matrix R, string colvector P, string colvector F, string colvector A)
 {
     string colvector out, w
     string rowvector order
@@ -501,7 +593,8 @@ void _dwpc_report(string scalar file, string scalar folder, string matrix R, str
     real scalar i, any
 
     all = invtokens(R[., 23]')
-    order = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER", "PUBLISH_RECORD_DIFFERS")
+    order = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER", "PUBLISH_RECORD_DIFFERS",
+             "FETCH_OLD", "FETCH_DATES_MIXED")
     stopped = ""
     for (i = 1; i <= cols(order); i++) {
         if (strpos(all, order[i])) stopped = stopped + (stopped == "" ? "" : ", ") + order[i]
@@ -533,6 +626,8 @@ void _dwpc_report(string scalar file, string scalar folder, string matrix R, str
             (ustrregexm(R[i, 2], "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) ?
              "; SharePoint changes an Office file on upload, so this does not stop it." : ", so the file was changed after it was saved."))
     }
+    out = out \ "" \ "## Frozen fetches behind the files" \ "" \ F
+    if (rows(A)) out = out \ "" \ "## Accepted by the publisher" \ "" \ A
     out = out \ "" \ "## Submitted" \ ""
     for (i = 1; i <= rows(R); i++) {
         t = (R[i, 8] == "true" ? "submitted" : (R[i, 3] == "ready" ? "not submitted (dry run)" : "not submitted (stopped)"))

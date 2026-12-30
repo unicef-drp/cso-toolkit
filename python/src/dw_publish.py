@@ -21,10 +21,10 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from . import _state
-from .dw_api import _read_record
+from .dw_api import _fetch_behind, _fetch_max_age, _fetch_max_spread, _fetch_spread, _read_record
 from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _normalize, _rel_under, _same_record, _swap_root, _two_places, _written_with,
                     dw_is_canonical)
 from .dw_project import _current_user, _iso, _now_iso, _parse_iso, _sha256_file, _str1
@@ -42,6 +42,7 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
                sector: Optional[str] = None,
                endpoint: str = "helix",
                dry_run: bool = True,
+               acknowledge: Union[str, Sequence[str], None] = None,
                verbose: Optional[bool] = None,
                debug: Optional[bool] = None,
                **kwargs: Any) -> Dict[str, Any]:
@@ -83,6 +84,13 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
         live submission will send, and return it without any network call.
         ``False`` raises the error envelope: live submission is not
         implemented yet (#15).
+    acknowledge
+        Codes the publisher accepts for this file: ``"FETCH_OLD"``,
+        ``"FETCH_DATES_MIXED"`` or both. Without it, a frozen fetch older than
+        the project's limit, or fetches of one source made far apart, among
+        the inputs the file's record names, stop a publisher's session. The
+        publication record and the report keep what was accepted, and by whom.
+        No other code can be accepted.
     verbose, debug
         Progress messages and troubleshooting detail. ``None`` follows the
         session switch set by :func:`dw_verbosity`; debug implies verbose.
@@ -182,8 +190,17 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
             "  Fix: pass dry_run=True (the default) here, or run this in a publisher session (set dw_mode to "
             "publisher in your user_config.yml).")
 
+    accept = ([] if acknowledge is None else [acknowledge] if isinstance(acknowledge, str)
+              else list(acknowledge) if isinstance(acknowledge, (list, tuple, set)) else ["(not text)"])
+    bad = [str(c) for c in accept if c not in _ACCEPT]
+    if bad:
+        raise ValueError(
+            f"[cso_toolkit.dw_publish] acknowledge cannot accept {', '.join(bad)}.\n"
+            "  Why: only the age of a frozen fetch is a matter of judgement; any other problem has to be settled.\n"
+            f"  Fix: use {', '.join(_ACCEPT)}.")
+
     # The deposit and Z: hold the same file and the same record
-    check = _look(path)
+    check = _look(path, accept)
     report = None
     if publisher:
         report = _keep_check(check, {"indicator": indicator, "vintage": vintage, "sector": sector,
@@ -239,7 +256,9 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
 
 #: The order of the codes: the one that stops the call is the first.
 _ORDER = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER",
-          "PUBLISH_RECORD_DIFFERS")
+          "PUBLISH_RECORD_DIFFERS", "FETCH_OLD", "FETCH_DATES_MIXED")
+#: The codes that ``acknowledge`` can accept.
+_ACCEPT = ("FETCH_OLD", "FETCH_DATES_MIXED")
 _FORMAT = "dw_publish.record/1"
 #: SharePoint changes an Office file when it is uploaded, with no change to its
 #: data, so another SHA-256 than the record's says nothing about such a file.
@@ -253,12 +272,13 @@ def _hash(path: str) -> Optional[str]:
         return None
 
 
-def _look(path: str) -> Dict[str, Any]:
+def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
     """Look at the two places of a file: the fields of the publication
     record, and ``problems``, each with ``code``, ``text`` and ``who`` (who
     can settle it)."""
     at = _two_places(path)
     problems: List[Dict[str, str]] = []
+    accepted: List[Dict[str, str]] = []
 
     def add(code: str, text: str, who: str) -> None:
         problems.append({"code": code, "text": text, "who": who})
@@ -330,6 +350,24 @@ def _look(path: str) -> Dict[str, Any]:
     if describes == "no" and not _OFFICE.search(at["key"]):
         add("PUBLISH_RECORD_DIFFERS",
             f"{file} is not the file its record describes: the record has another SHA-256", "the producer")
+    # How old the frozen fetches are that the record names as inputs (#603).
+    behind = _fetch_behind(rec)
+
+    def judge(code: str, text: str) -> None:
+        if code in accept:
+            accepted.append({"code": code, "text": text})
+        else:
+            add(code, text, "the producer (with a new fetch) or whoever publishes (with acknowledge)")
+
+    for f in behind or []:
+        limit = _fetch_max_age(f["api"], "dw_publish")
+        if f["age_days"] is not None and limit is not None and f["age_days"] > limit:
+            judge("FETCH_OLD", f"the frozen fetch {f['api']}/{f['fetch_key']} behind {file} is {f['age_days']} days old, "
+                               f"and the project's limit for {f['api']} is {limit:.15g}")
+    for a in dict.fromkeys(f["api"] for f in behind or []):
+        apart = _fetch_spread(f for f in behind or [] if f["api"] == a)
+        if apart is not None and apart[0] > _fetch_max_spread("dw_publish"):
+            judge("FETCH_DATES_MIXED", f"the frozen fetches of {a} behind {file} were made {apart[0]} days apart ({apart[1]})")
     found = {p["code"] for p in problems}
     review, reviewer = _review_of(at, sha)
     return {
@@ -340,7 +378,8 @@ def _look(path: str) -> Dict[str, Any]:
         "produced_at": _iso(written) if written else _str1(rec.get("written_at")),
         "produced_with": ", ".join(x for x in (language, f"cso-toolkit {kit}" if kit else "") if x) or None,
         "review": review, "reviewed_by": reviewer,
-        "teams": teams, "z": z, "same": same, "problems": problems}
+        "teams": teams, "z": z, "same": same, "inputs_named": behind is not None, "fetches": behind or [],
+        "acknowledged": accepted, "problems": problems}
 
 
 def _review_of(at: Dict[str, Any], sha: Optional[str]) -> Tuple[str, Optional[str]]:
@@ -369,7 +408,9 @@ def _keep_check(check: Dict[str, Any], call: Dict[str, Any]) -> Optional[str]:
     record.update({"submitted": False, "checked_by": _current_user(), "checked_at": _now_iso(),
                    "written_with": _written_with()})
     record.update({k: check[k] for k in ("sha256", "record_describes_file", "produced_by", "produced_at", "produced_with",
-                                         "review", "reviewed_by", "teams", "z", "same", "problems")})
+                                         "review", "reviewed_by", "teams", "z", "same", "inputs_named")})
+    record["fetches"] = [{k: v for k, v in f.items() if v is not None} for f in check["fetches"]]
+    record.update({k: check[k] for k in ("acknowledged", "problems")})
     base = Path(root) / check["folder"]
 
     def put(file: Path, text: str) -> None:
@@ -430,6 +471,19 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
                 + ("; SharePoint changes an Office file on upload, so this does not stop it."
                    if _OFFICE.search(s(r, "file")) else ", so the file was changed after it was saved.")
                 for r in odd]
+    out += ["", "## Frozen fetches behind the files", ""]
+    for r in records:
+        if not r.get("fetches"):
+            out.append(f"- {s(r, 'file')}: " + ("none among the inputs its record names." if r.get("inputs_named") is True
+                                                else "not known, its record names no inputs."))
+        for f in r.get("fetches") or []:
+            age = "fetch time not known" if f.get("age_days") is None else (
+                f"fetched at {s(f, 'fetched_at')}, {f['age_days']} days old")
+            out.append(f"- {s(r, 'file')}: {s(f, 'api')}/{s(f, 'fetch_key')}, {age}.")
+    if any(r.get("acknowledged") for r in records):
+        out += ["", "## Accepted by the publisher", ""]
+        out += [f"- {s(p, 'code')}: {s(p, 'text')}. Accepted by {s(r, 'checked_by')}, {s(r, 'checked_at')}."
+                for r in records for p in r.get("acknowledged") or []]
     out += ["", "## Submitted", ""]
     for r in records:
         state = ("submitted" if r.get("submitted") is True else
@@ -444,13 +498,17 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
 
 def _say_check(check: Dict[str, Any], path: str, publisher: bool, report: Optional[str]) -> None:
     """Say what the check found: a stop for a publisher, warnings for a producer."""
-    why = ("a file is published only when the deposit and Z: hold the same file and the same record, "
-           "and the record is that file's.")
     for code in check["codes"]:
+        why = ("a frozen fetch never expires, so whether data of that age can go out is for a person to say."
+               if code in _ACCEPT else
+               "a file is published only when the deposit and Z: hold the same file and the same record, "
+               "and the record is that file's.")
         # A publisher's stop names everything, so that one call is enough.
         problems = [p for p in check["problems"] if publisher or p["code"] == code]
         text = "; ".join(p["text"] for p in problems) + "."
         fix = "; ".join(dict.fromkeys(p["who"] for p in problems)) + " can settle it."
+        if publisher and code in _ACCEPT:
+            fix += f" To accept it: acknowledge={json.dumps(check['codes'])}."
         if report:
             fix += f" The report is {report}."
         if publisher:

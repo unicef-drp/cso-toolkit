@@ -1,0 +1,73 @@
+{
+  "id": "publish_fetch_age",
+  "title": "dw_publish stops a publisher on frozen fetches behind a file that are too old or were made far apart, unless the call accepts them by code, and the record and the report say so",
+  "surface": [
+    "dw_publish"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "defaults": [
+      "FETCH_DATES_MIXED",
+      "FETCH_DATES_MIXED"
+    ],
+    "limit": [
+      "FETCH_OLD",
+      "FETCH_DATES_MIXED FETCH_OLD"
+    ],
+    "accept_one": [
+      "FETCH_DATES_MIXED",
+      "FETCH_DATES_MIXED"
+    ],
+    "accept_other": [
+      "refused",
+      "refused"
+    ],
+    "accept_both": [
+      "ok",
+      "ok"
+    ],
+    "none_among": [
+      "ok",
+      "ok"
+    ],
+    "no_inputs": [
+      "ok",
+      "ok"
+    ],
+    "record": {
+      "decision": "ready",
+      "inputs_named": true,
+      "fetches": [
+        "csv/old 400",
+        "csv/new 100"
+      ],
+      "acknowledged": [
+        "FETCH_OLD",
+        "FETCH_DATES_MIXED"
+      ]
+    },
+    "report": [
+      "## Frozen fetches behind the files",
+      "",
+      "- a.csv: csv/old, fetched at DATE, 400 days old.",
+      "- a.csv: csv/new, fetched at DATE, 100 days old.",
+      "- b.csv: none among the inputs its record names.",
+      "- c.csv: not known, its record names no inputs.",
+      "",
+      "## Accepted by the publisher",
+      "",
+      "- FETCH_OLD: the frozen fetch csv/old behind s1/a.csv is 400 days old, and the project's limit for csv is 365. Accepted by (who), DATE.",
+      "- FETCH_DATES_MIXED: the frozen fetches of csv behind s1/a.csv were made 300 days apart (old on DATE, new on DATE). Accepted by (who), DATE.",
+      ""
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "a.csv was made from two frozen fetches of one source, 400 and 100 days old, and a file that is no fetch; b.csv from that file only; the record of c.csv names no inputs (#603). Each pair is the publisher's codes, then the producer's. defaults sets nothing: 300 days apart is more than the 90 of the default. limit also sets 365 days for the source. accept_one and accept_both name codes in acknowledge, accept_other one that cannot be accepted. record and report are what a publisher's accept_both and the checks of b.csv and c.csv leave, with DATE for each time and (who) for the user.",
+  "gaps": {},
+  "divergences": {}
+}

@@ -1,4 +1,5 @@
-*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.2 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! v1.2: acknowledge(), and the age of the frozen fetches behind a file (#603).
 *! v1.1: publisher mode, and the check of the deposit and Z: (#604).
 *! Author: João Pedro Azevedo
 
@@ -9,7 +10,12 @@
 * payload the live submission will send, and returns it in r() without any
 * network call.
 *
-*   dw_publish "path", indicator() vintage() sector() [endpoint(helix) live]
+*   dw_publish "path", indicator() vintage() sector() [endpoint(helix) live
+*       acknowledge(FETCH_OLD FETCH_DATES_MIXED)]
+*
+* acknowledge() names what the publisher accepts for this file: frozen fetches
+* behind it that are older than the project's limit, or were made far apart
+* (#603). No other code can be accepted.
 *
 * The checks run in R's and Python's order: reviewer mode (459); a missing
 * argument, one that is not a single word, an empty one (198); a path that
@@ -31,7 +37,7 @@ cap program drop dw_publish
 program define   dw_publish, rclass
     version 16
     syntax [anything(name=path id="path")] [, INDicator(string asis) VINTage(string asis) ///
-        SECtor(string asis) ENDpoint(string) LIVE ]
+        SECtor(string asis) ENDpoint(string) LIVE ACKnowledge(string) ]
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local debug = ("$dw_debug" == "1")
     if "`endpoint'" == "" local endpoint "helix"
@@ -111,9 +117,18 @@ program define   dw_publish, rclass
             fix("drop the live option here, or run this in a publisher session (set dw_mode to publisher in your user_config.yml).")
     }
 
+    local accept "FETCH_OLD FETCH_DATES_MIXED"
+    local bad : list acknowledge - accept
+    if `"`bad'"' != "" {
+        noi di as error `"{phang}[cso_toolkit.dw_publish] acknowledge() cannot accept `bad'.{p_end}"'
+        noi di as error "{phang}  Why: only the age of a frozen fetch is a matter of judgement; any other problem has to be settled.{p_end}"
+        noi di as error "{phang}  Fix: use FETCH_OLD, FETCH_DATES_MIXED.{p_end}"
+        error 198
+    }
+
     * The deposit and Z: hold the same file and the same record
     _dw_publish_check check `"`path'"', indicator(`"`indicator'"') vintage(`"`vintage'"') sector(`"`sector'"') ///
-        endpoint("`endpoint'") dryrun(`=("`live'" == "")')
+        endpoint("`endpoint'") dryrun(`=("`live'" == "")') acknowledge(`acknowledge')
     foreach k in decision codes report {
         local `k' `"`r(`k')'"'
     }

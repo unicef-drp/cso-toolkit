@@ -231,6 +231,8 @@ The script that made the file is not run again: the reviewer did that. Nothing i
 | `PUBLISH_RECORD_MISSING` | the file is there and its record is not | the producer |
 | `PUBLISH_COPIES_DIFFER` | the two places hold different versions of the file or of its record | the producer |
 | `PUBLISH_RECORD_DIFFERS` | the file is not the one its record describes: the record has another SHA-256 | the producer |
+| `FETCH_OLD` | a frozen fetch behind the file is older than the project's limit | the producer, with a new fetch; or whoever publishes, by accepting it |
+| `FETCH_DATES_MIXED` | the frozen fetches of one source behind the file were made far apart | the same |
 
 A project whose profile names no Z: is checked in the deposit only, and the report says so. A file that nobody reviewed can be published; the report then says "no review found".
 
@@ -239,6 +241,18 @@ What happens with a problem depends on the mode:
 - **A publisher's session stops.** The message names every problem at once.
 - **A producer's session, and one with no mode, gets the same problems as warnings**, so a producer can check a file before handing it over. Nothing is written, and only the dry run is allowed.
 - **A reviewer's session is refused** before anything else (`Reviewer mode forbids API submissions to 'helix'.`).
+
+### How old the data behind the file are {#sec-publish-age}
+
+A file can pass every rule above and still be made from old data. So the check also looks at the frozen API fetches among the inputs that the file's record names (`dw_save(..., metadata = list(inputs = ...))`). It finds them by their SHA-256 in the deposit's `_apis` folder, earlier copies included, and compares their dates with the project's two settings, `dw_fetch_max_age` and `dw_fetch_max_spread` ([How old a copy is](32-external-api.qmd#sec-fetch-age)).
+
+Old data can be the right data: the source may have published nothing since. That is for a person to say, so the publisher can accept these two codes, and no others, by name:
+
+```r
+dw_publish(f, "U5MR", "2025", "hva", acknowledge = "FETCH_OLD")
+```
+
+The check that is kept and the report then say what was accepted, by whom and when. For every file the report lists the fetches behind it with their age. When the record names no inputs it says "not known", and nothing stops: the toolkit cannot judge what it was not told.
 
 ### What is kept
 

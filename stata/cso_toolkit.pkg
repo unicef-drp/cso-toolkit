@@ -40,6 +40,7 @@ f src/_cso_vendor.ado
 f src/_cso_version_behind.ado
 f src/_dw_api_cache_path.ado
 f src/_dw_api_versions.ado
+f src/_dw_fetch_age.ado
 f src/_dw_args.ado
 f src/_dw_current_user.ado
 f src/_dw_csv_write.ado

@@ -333,6 +333,24 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	                                                         error = function(e) NA_character_)))
 }
 
+#' List the frozen fetches a run read, with their dates (#603)
+#' @param fetches The lines of the run's `fetches.jsonl`.
+#' @keywords internal
+#' @noRd
+.dw_run_say_fetches <- function(fetches) {
+	if (!length(fetches)) return(invisible())
+	s <- function(x) if (is.null(x) || is.na(x)) "" else as.character(x)
+	.dw_run_say(sprintf("Frozen fetches read: %d", length(fetches)))
+	id <- vapply(fetches, function(f) paste(s(f$api), s(f$fetch_key), sep = "/"), "")
+	for (i in order(id, method = "radix")) {
+		f <- fetches[[i]]
+		.dw_run_say(sprintf("   %s: %s%s", id[[i]],
+			if (nzchar(s(f$fetched_at))) sprintf("fetched at %s, %s days old", s(f$fetched_at), s(f$age_days)) else "fetch time not known",
+			if (nzchar(s(f$fetched_by))) paste0(", by ", s(f$fetched_by)) else ""))
+	}
+	invisible()
+}
+
 #' Close a run's folder: the current records, `run.json`, and the copies
 #'
 #' Called once the log is closed. Copies the `manifest.yml` and
@@ -371,6 +389,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		            verdict = if (is.null(rec$verdict)) "STOPPED" else rec$verdict,
 		            node_verdicts = rows(rec$node_verdicts, names(rec$node_verdicts)),
 		            steps = rows(rec$steps, c("order", "node", "kind", "step", "status", "duration_s")),
+		            fetches = .dw_run_fetches(dir),
 		            files = .dw_run_folder_files(dir))
 		.require("jsonlite")
 		con <- file(file.path(dir, "run.json"), open = "wb")
@@ -2048,6 +2067,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		               error = function(e) { .dw_run_say(paste(ic[["warn"]], "run-summary JSON failed for", ran, "--", conditionMessage(e)), always = TRUE); NULL })
 		if (!is.null(js)) .dw_run_say(paste(ic[["json"]], "Run summary JSON:", js))
 	}
+	if (!is.null(ctx$run_record)) .dw_run_say_fetches(.dw_run_fetches(ctx$run_record$dir))
 	if (!is.null(ctx$log_file)) .dw_run_say(paste(ic[["log"]], "Log saved to:", ctx$log_file), always = TRUE)
 	res <- list(call = call_txt, action = "export", nested = FALSE, steps = to_df(ctx$steps),
 	            nodes = vv$nodes, exempt = vv$exempt, records = recs,
@@ -2211,7 +2231,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' holds `log.txt` (the run log), `compare/` (the reports of its
 #' comparisons), and, written when the run ends, `run.json`: the run's
 #' name, when it began and ended (UTC), the call, the nodes, the mode, the
-#' user, the branch and commit, the toolkit version, the verdict
+#' user, the branch and commit, the toolkit version, the frozen fetches it
+#' read, with when each was fetched and how old it was (`fetches`, also in
+#' `fetches.jsonl` and at the end of the log), the verdict
 #' (`STOPPED` for a run an error ended), the steps with their status and
 #' time, and every other file of the folder with its SHA-256. The run's
 #' folder also gets `records/<folder>/manifest.yml` and

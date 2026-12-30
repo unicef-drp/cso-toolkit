@@ -20,7 +20,7 @@
 {cmdab:ind:icator(}{it:code}{cmd:)}
 {cmdab:vint:age(}{it:tag}{cmd:)}
 {cmdab:sec:tor(}{it:code}{cmd:)}
-[{cmdab:end:point(helix)} {cmd:live}]
+[{cmdab:end:point(helix)} {cmd:live} {cmdab:ack:nowledge(}{it:codes}{cmd:)}]
 
 {marker description}{...}
 {title:Description}
@@ -63,6 +63,17 @@ see {helpb dw_warnings}. SharePoint changes an Office file, such as an .xlsx,
 on upload: another SHA-256 does not stop such a file, and the report says
 so.{p_end}
 
+{pstd}
+When the record names inputs that are frozen fetches of {helpb dw_api_fetch},
+their dates are looked at too: {bf:FETCH_OLD} for one that is older than the
+project's limit for its source ({cmd:$dw_fetch_max_age}; not set, no limit), and
+{bf:FETCH_DATES_MIXED} when those of one source were fetched more than
+{cmd:$dw_fetch_max_spread} days apart (90 when not set). Whoever publishes can
+accept these two, and no other code, with {cmd:acknowledge()}, such as
+{cmd:acknowledge(FETCH_OLD)}; the record and the report keep what was accepted,
+and by whom. The report lists the fetches behind each file with their age, or
+says that the record names no inputs.{p_end}
+
 {phang2}- {bf:A publisher's session} ({bf:$dw_mode} is {bf:publisher}): a
 problem stops with error 459. When {cmd:$dw_records_dir} is set, each check is
 kept, also when it stops, in
@@ -92,7 +103,8 @@ R and Python use: {bf:path}, {bf:indicator}, {bf:vintage}, {bf:sector},
 {synopt:{cmd:r(path)} ... {cmd:r(toolkit)}}each payload field ({cmd:r(bytes)} a scalar){p_end}
 {synopt:{cmd:r(decision)}}{bf:ready}, or {bf:stopped} when a publisher's
 session would stop{p_end}
-{synopt:{cmd:r(codes)}}the codes of the problems found{p_end}
+{synopt:{cmd:r(codes)}}the codes of the problems found, without those
+{cmd:acknowledge()} accepted{p_end}
 {synopt:{cmd:r(report)}}the publisher's report; empty when none was written{p_end}
 
 {marker author}{...}

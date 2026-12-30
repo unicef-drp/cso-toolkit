@@ -1,0 +1,71 @@
+{
+  "id": "fetch_age",
+  "title": "dw_api_inventory gives the age of each frozen fetch, and dw_api_fetch says when a copy is older than the project's limit or when a run reads copies of one source fetched far apart",
+  "surface": [
+    "dw_api_inventory",
+    "dw_api_fetch"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "keys": [
+      "bare",
+      "near",
+      "new",
+      "old"
+    ],
+    "ages": [
+      null,
+      40,
+      100,
+      400
+    ],
+    "defaults": "silent",
+    "limit": "FETCH_OLD warning",
+    "limit_reviewer": "FETCH_OLD note",
+    "limit_new": "silent",
+    "one_number": "FETCH_OLD warning",
+    "other_source": "silent",
+    "chosen": "silent",
+    "no_time": "silent",
+    "bad_age": "refused",
+    "bad_spread": "refused",
+    "run": [
+      "silent",
+      "silent",
+      "FETCH_DATES_MIXED warning",
+      "silent"
+    ],
+    "run_listed": [
+      "csv/new 100 ana",
+      "csv/near 40 ana",
+      "csv/old 400 ana"
+    ],
+    "run_fields": [
+      "api",
+      "fetch_key",
+      "fetched_at",
+      "fetched_by",
+      "age_days",
+      "sha256",
+      "chosen",
+      "language"
+    ],
+    "run_spread": [
+      "silent",
+      "silent"
+    ],
+    "run_reviewer": [
+      "silent",
+      "FETCH_DATES_MIXED note"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Four copies of one source, fetched 400, 100 and 40 days ago and at a time that is not known (#603). Each step is one read: its code and level, or silent. defaults sets nothing, so nothing is said. limit sets 365 days for the source, one_number 365 for all, other_source a limit for another source; chosen reads the old copy by its fetch time. A word instead of a number stops. In a run (CSO_RUN_DIR) the copies 100, 40 and 400 days old are read with the defaults: the first two are 60 days apart, and the default limit is 90. The fourth read is of the old copy again, which is listed once. run_spread allows 400 days.",
+  "gaps": {},
+  "divergences": {}
+}
