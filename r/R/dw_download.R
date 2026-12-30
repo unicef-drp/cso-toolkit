@@ -219,6 +219,26 @@
 	if (at > 1L) substring(name, at + 1L) else tools::file_ext(name)
 }
 
+#' The SHA-256 of a file that is there; `sha` when only SharePoint changed it
+#'
+#' SharePoint changes the bytes of an Excel file on upload, so a workbook with
+#' the same content is the same file (issue 679).
+#' @param sha,content Of the file it is compared with; `content` is `NA` when
+#'   that is no workbook.
+#' @return `NA` when there is no file.
+#' @keywords internal
+#' @noRd
+.dw_sha_there <- function(f, sha, content = NA_character_) {
+	if (!file.exists(f)) return(NA_character_)
+	own <- tolower(.dw_sha256_file(f))
+	if (own != sha && !is.na(content) && identical(.dw_content_sha256(f), content)) sha else own
+}
+
+#' The place of the original, as the messages of a download name it
+#' @keywords internal
+#' @noRd
+.dw_home_label <- function(at) c(repo = "the repository", teams = "the deposit", z = "Z:")[[at$home]]
+
 #' Copy a file beside its target, then rename it
 #'
 #' So that a copy that stops half way never has the file's name.
@@ -399,9 +419,13 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fi
 	}
 	# The places: the raw data folder and, for a producer only, the copies
 	# that dw_save() also makes.
-	mirrors <- if (identical(mode, "producer")) .dw_remote_mirrors(dest) else list()
+	# In a project that sets `places`, the original's place first.
+	at <- if (identical(mode, "producer")) .dw_save_at(dest, compare = FALSE)
+	if (!is.null(at)) dest <- at$path
+	mirrors <- if (!is.null(at)) list(teams = at$teams_copy, z = at$z_copy) else if (identical(mode, "producer")) .dw_remote_mirrors(dest) else list()
 	places <- c("the raw data folder" = dest, "the deposit" = mirrors$teams %||% NA_character_,
 							"Z:" = mirrors$z %||% NA_character_)
+	if (!is.null(at)) names(places)[1] <- .dw_home_label(at)
 	places <- places[!is.na(places) & nzchar(places)]
 	sides <- stats::setNames(paste0(places, ".provenance.json"), names(places))
 	records <- lapply(sides, .dw_download_record)   # read before anything is written
@@ -427,7 +451,8 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fi
 	sha <- tolower(.dw_sha256_file(tmp))
 
 	# Every place is looked at before any of them is written to.
-	was <- vapply(places, function(f) if (file.exists(f)) tolower(.dw_sha256_file(f)) else NA_character_, "")
+	content <- if (.dw_is_workbook(tmp)) .dw_content_sha256(tmp) else NA_character_
+	was <- vapply(places, .dw_sha_there, "", sha = sha, content = content)
 	has <- !is.na(was)
 	same <- has & was == sha
 	different <- has & !same
@@ -440,7 +465,9 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fi
 											else "find out what changed; then call again with overwrite = TRUE.",
 											code = "FILE_DIFFERS", path = unname(places[different][1]))
 	}
-	status <- if (any(different)) "replaced" else if (!has[[1]]) "new" else "same"
+	# With `places`, a file that a colleague already saved is not new.
+	first_same <- if (is.null(at)) same[[1]] else any(same) && !any(different)
+	status <- if (any(different)) "replaced" else if (first_same) "same" else "new"
 
 	# Each file that is about to be replaced is kept first, where it is (#601).
 	# Where that cannot be done, the file is not replaced: in the raw data
@@ -475,15 +502,15 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fi
 	if (is.null(prov)) prov <- list()
 	# Who saved these bytes, and when. Not known for a file placed by hand.
 	known <- identical(tolower(text(prov$sha256)), sha)
-	saved <- if (!same[[1]]) list(now, user, mode)
+	saved <- if (!first_same) list(now, user, mode)
 		else if (known) lapply(prov[c("written_at", "user", "dw_mode")], text)
 		else list(NA_character_, NA_character_, NA_character_)
 	# What saved them; a record from before v0.21.0 does not say (#600).
-	with <- if (!same[[1]]) .dw_written_with() else if (known && is.list(prov$written_with)) prov$written_with else NA_character_
-	fields <- list(path = dest, format = type, written_at = saved[[1]], user = saved[[2]], dw_mode = saved[[3]],
+	with <- if (!first_same) .dw_written_with() else if (known && is.list(prov$written_with)) prov$written_with else NA_character_
+	fields <- list(path = if (is.null(at)) dest else at$name, format = type, written_at = saved[[1]], user = saved[[2]], dw_mode = saved[[3]],
 								 written_with = with, vintage = text(vintage), sha256 = sha)
 	prov[names(fields)] <- fields
-	prov$content_sha256 <- NULL   # of the earlier file
+	prov$content_sha256 <- if (!is.na(content)) content   # NULL also drops the earlier file's
 	prov$z_copy <- NULL   # the mark of a copy that a review put on Z: this is the producer's file
 	if (is.null(prov$metadata)) prov$metadata <- list()
 	prov$metadata$url <- url
@@ -494,10 +521,16 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fi
 		bytes = bytes, sha256 = sha, status = status,
 		replaced_sha256 = if (any(different)) unname(was[[first]]) else NA_character_,
 		kept_as = if (any(different) && is.list(kept[[first]])) kept_as(first) else NA_character_)))
-	prov <- c(prov[names(prov) != "metadata"], prov["metadata"])
+	prov$places <- NULL
+	prov <- c(prov[names(prov) != "metadata"], if (!is.null(at)) list(places = as.list(at$pending)), prov["metadata"])
 	side_tmp <- tempfile("dw_download_", fileext = ".json")
 	on.exit(unlink(side_tmp), add = TRUE)
-	jsonlite::write_json(prov, side_tmp, auto_unbox = TRUE, pretty = TRUE, na = "null", null = "null", digits = NA)
+	record <- function() {
+		txt <- jsonlite::toJSON(prov, auto_unbox = TRUE, pretty = TRUE, na = "null", null = "null", digits = NA)
+		if (is.null(at)) writeLines(txt, side_tmp, useBytes = TRUE)
+		else writeBin(charToRaw(paste0(enc2utf8(as.character(txt)), "\n")), side_tmp)   # LF: Git keeps it
+	}
+	record()
 
 	save_in <- function(place) {
 		if (is.character(kept[[place]])) stop("the file there could not be kept: ", kept[[place]], call. = FALSE)
@@ -520,22 +553,32 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fi
 			fix = sprintf("when %s can be reached, call again; the call completes the copy.", place))
 	})
 
+	if (!is.null(at)) {
+		made <- .dw_places_made(at, c("the deposit" = "teams", "Z:" = "z")[written])
+		prov$places <- as.list(made)
+		record()
+		for (f in c(sides[written], if (at$home != "repo") paste0(at$repo, ".provenance.json"))) .dw_download_put(side_tmp, f)
+	}
 	replaced <- intersect(names(places)[different], written)
 	if (length(replaced)) {
-		at <- vapply(replaced, kept_as, "")
-		where <- vapply(unique(at), function(x) paste(replaced[at == x], collapse = " and "), "")
+		as <- vapply(replaced, kept_as, "")
+		where <- vapply(unique(as), function(x) paste(replaced[as == x], collapse = " and "), "")
 		.dw_warn("DOWNLOAD_REPLACED", fn, path = places[[replaced[1]]],
 						 sprintf("%s was replaced in %s by a file that is different.", name, paste(replaced, collapse = " and ")),
 						 why = "overwrite was given, and what the address sends now is not the file that was there.",
 						 fix = sprintf("nothing, if you meant to bring the new file. The earlier one is kept beside it: %s.",
-													 paste(sprintf("%s (%.0f bytes)%s", unique(at),
-																				 vapply(unique(at), function(x) file.size(kept[[replaced[at == x][1]]]$kept), 0),
+													 paste(sprintf("%s (%.0f bytes)%s", unique(as),
+																				 vapply(unique(as), function(x) file.size(kept[[replaced[as == x][1]]]$kept), 0),
 																				 if (length(where) > 1L) paste0(" in ", where) else ""), collapse = ", ")))
 	}
 
 	.dw_msg(fn, name, ": ", status, if (length(replaced)) paste0(" (in ", paste(replaced, collapse = " and "), ")"),
 					v = v)
 	.dw_run_fetch(fn, dest, status, url = url, rec = prov)
+	if (!is.null(at)) {
+		.dw_places_say(at, made, fn, name)
+		.dw_base_set(at$root, at$name, .dw_base_key(at$path))
+	}
 	canonical <- .try_get("teamsRawDataCanonical")
 	deposit <- if (one(canonical)) file.path(canonical, rel) else NA_character_
 	as_deposit <- if (!is.na(deposit) && file.exists(deposit)) identical(tolower(.dw_sha256_file(deposit)), sha) else NA
@@ -970,7 +1013,7 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 											fix = "use the profile's reviewer mode, where teamsRawData is your sandbox.",
 											code = "WRITE_NOT_ALLOWED", path = dir)
 	}
-	zip <- .resolve_for_read(file.path(raw_root, rel), fallback_canonical = TRUE)
+	zip <- .dw_use_at(file.path(raw_root, rel), v = FALSE)$path %||% .resolve_for_read(file.path(raw_root, rel), fallback_canonical = TRUE)
 	.dw_dbg(fn, "zip=", zip, " folder=", dir, d = d)
 	.dw_run_input(zip, fn)
 	zip_sha <- .dw_sha_once(zip)
@@ -1027,13 +1070,24 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 	# The places of the folder: the raw data folder and, for a producer only,
 	# the copies that dw_save() also makes. All are looked at before any is
 	# written to.
-	mirrors <- if (identical(mode, "producer")) .dw_remote_mirrors(dir) else list()
+	# In a project that sets `places`, the original's place first: the folder's,
+	# for all of its files.
+	at <- if (identical(mode, "producer")) .dw_save_at(file.path(dir, want[1]), compare = FALSE)
+	if (is.null(at)) mirrors <- if (identical(mode, "producer")) .dw_remote_mirrors(dir) else list()
+	else {
+		folder <- function(f) if (is.na(f)) NA_character_ else substr(f, 1L, nchar(f) - nchar(want[1]) - 1L)
+		dir <- folder(at$path)
+		mirrors <- list(teams = folder(at$teams_copy), z = folder(at$z_copy))
+	}
 	places <- c("the raw data folder" = dir, "the deposit" = mirrors$teams %||% NA_character_, "Z:" = mirrors$z %||% NA_character_)
+	if (!is.null(at)) names(places)[1] <- .dw_home_label(at)
 	places <- places[!is.na(places) & nzchar(places)]
-	was <- lapply(places, function(p) vapply(file.path(p, want), function(f) if (file.exists(f)) tolower(.dw_sha256_file(f)) else NA_character_, "", USE.NAMES = FALSE))
+	content <- vapply(got, function(f) if (.dw_is_workbook(f)) .dw_content_sha256(f) else NA_character_, "", USE.NAMES = FALSE)
+	was <- lapply(places, function(p) mapply(.dw_sha_there, file.path(p, want), sha, content, USE.NAMES = FALSE))
 	different <- lapply(was, function(w) !is.na(w) & w != sha)
 	odd <- Reduce(`|`, different)
-	manifest <- tryCatch(jsonlite::read_json(file.path(dir, .DW_UNZIP_LIST)), error = function(e) NULL, warning = function(w) NULL)
+	lists <- file.path(places, .DW_UNZIP_LIST)
+	manifest <- tryCatch(jsonlite::read_json(if (is.null(at)) lists[1] else c(lists[file.exists(lists)], lists)[1]), error = function(e) NULL, warning = function(w) NULL)
 	old <- Filter(function(e) is.list(e) && !is.na(.dw_str1(e$file)), as.list(manifest$files))
 	names(old) <- vapply(old, function(e) .dw_str1(e$file), "")
 	if (any(odd) && !overwrite) {
@@ -1046,7 +1100,9 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 											else "find out what changed; then call again with overwrite = TRUE.",
 											code = "FILE_DIFFERS", path = file.path(places[[k]], want[different[[k]]][1]))
 	}
-	status <- ifelse(odd, "replaced", ifelse(is.na(was[[1]]), "new", "same"))
+	# With `places`, a file that a colleague already saved is not new.
+	nowhere <- if (is.null(at)) is.na(was[[1]]) else Reduce(`&`, lapply(was, is.na))
+	status <- ifelse(odd, "replaced", ifelse(nowhere, "new", "same"))
 
 	now <- .dw_now_iso()
 	user <- .dw_current_user()
@@ -1055,10 +1111,13 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 	side <- function(f) paste0(f, ".provenance.json")
 	text <- function(x) paste0(jsonlite::toJSON(x, auto_unbox = TRUE, pretty = 2, na = "null", null = "null", digits = NA), "\n")
 	records <- vapply(seq_along(want), function(i) {
-		there <- .dw_read_record(file.path(dir, want[i]))
+		has <- file.path(places, want[i])
+		if (!is.null(at)) has <- c(has[file.exists(side(has))], has)
+		there <- .dw_read_record(has[1])
 		# The same file of the same zip: its record stays as it was.
-		if (identical(status[i], "same") && identical(tolower(.dw_str1(there$sha256)), sha[i]) && identical(.dw_str1(there$metadata$zip_sha256), zip_sha)) {
-			f <- side(file.path(dir, want[i]))
+		if (identical(status[i], "same") && identical(tolower(.dw_str1(there$sha256)), sha[i]) && identical(.dw_str1(there$metadata$zip_sha256), zip_sha) &&
+		    is.null(at) == is.null(there$places)) {
+			f <- side(has[1])
 			return(enc2utf8(`Encoding<-`(rawToChar(readBin(f, "raw", n = file.size(f))), "UTF-8")))
 		}
 		# Who saved these bytes. Not known for a file that was placed by hand.
@@ -1066,9 +1125,11 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 		saved <- if (!identical(status[i], "same")) list(now, user, if (is.na(mode)) "unknown" else mode, .dw_written_with())
 			else if (known) list(.dw_str1(there$written_at), .dw_str1(there$user), .dw_str1(there$dw_mode), if (is.list(there$written_with)) there$written_with else NA)
 			else list(NA, NA, NA, NA)
-		text(list(path = .dw_place_name(file.path(dir, want[i])), format = tolower(tools::file_ext(sub("\\.gz$", "", want[i], ignore.case = TRUE))),
-			written_at = saved[[1]], user = saved[[2]], dw_mode = saved[[3]], written_with = saved[[4]], vintage = .dw_str1(rec$vintage), sha256 = sha[i],
-			metadata = list(zip = zip_rel, zip_sha256 = zip_sha, zip_member = want[i], bytes = size[i], url = .dw_str1(meta$url), fetched_at = .dw_str1(meta$fetched_at))))
+		text(c(list(path = .dw_place_name(file.path(dir, want[i])), format = tolower(tools::file_ext(sub("\\.gz$", "", want[i], ignore.case = TRUE))),
+			written_at = saved[[1]], user = saved[[2]], dw_mode = saved[[3]], written_with = saved[[4]], vintage = .dw_str1(rec$vintage), sha256 = sha[i]),
+			if (!is.na(content[i])) list(content_sha256 = content[i]),
+			if (!is.null(at)) list(places = as.list(at$pending)),
+			list(metadata = list(zip = zip_rel, zip_sha256 = zip_sha, zip_member = want[i], bytes = size[i], url = .dw_str1(meta$url), fetched_at = .dw_str1(meta$fetched_at)))))
 	}, "")
 	# Files of earlier calls stay in the list, each with the zip it came from.
 	entries <- old
@@ -1109,12 +1170,27 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 											why = "a file, its record or the copy of the file it replaces could not be written in the raw data folder.",
 											fix = "close the file if it is open, check the folder, then call again.")
 	})
-	for (place in names(places)[-1]) tryCatch(save_in(place), error = function(e) {
+	written <- names(places)[1]
+	for (place in names(places)[-1]) tryCatch({
+		save_in(place)
+		written <- c(written, place)
+	}, error = function(e) {
 		.dw_warn("DOWNLOAD_COPY_FAILED", fn, path = dir,
 			message = sprintf("The files of %s are saved in the raw data folder, but the copy to %s failed: %s", name, place, conditionMessage(e)),
 			why = sprintf("%s has earlier versions of the files, or not all of them.", place),
 			fix = sprintf("when %s can be reached, call again; the call completes the copy.", place))
 	})
+	if (!is.null(at)) {
+		made <- .dw_places_made(at, c("the deposit" = "teams", "Z:" = "z")[written])
+		records <- vapply(records, .dw_text_places, "", places = made)
+		repo_dir <- folder(at$repo)
+		for (i in seq_along(want)) {
+			for (p in unique(c(places[written], if (at$home != "repo") repo_dir))) put(side(file.path(p, want[i])), records[i])
+		}
+		.dw_places_say(at, made, fn, sprintf("the content of %s", name))
+		stem <- substr(at$name, 1L, nchar(at$name) - nchar(want[1]) - 1L)
+		for (i in seq_along(want)) .dw_base_set(at$root, paste0(stem, "/", want[i]), .dw_base_key(file.path(dir, want[i])))
+	}
 	left <- vapply(Filter(function(e) !identical(.dw_str1(e$zip_sha256), zip_sha), entries), function(e) .dw_str1(e$file), "")
 	if (length(left)) {
 		.dw_warn("UNZIP_FILES_OLD", fn, path = dir,

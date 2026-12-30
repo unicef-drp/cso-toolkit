@@ -1976,10 +1976,41 @@ dw_save <- function(x,
 .dw_record_places <- function(sidecar, places) {
 	txt <- rawToChar(readBin(sidecar, "raw", n = file.size(sidecar)))
 	Encoding(txt) <- "UTF-8"
-	new <- sprintf("\"places\": {\n    \"repo\": \"%s\",\n    \"teams\": \"%s\",\n    \"z\": \"%s\"\n  }", places[["repo"]], places[["teams"]], places[["z"]])
-	out <- sub("\"places\": \\{[^}]*\\}", new, txt)
+	out <- .dw_text_places(txt, places)
 	if (!identical(out, txt)) writeBin(charToRaw(enc2utf8(out)), sidecar)
 	invisible(NULL)
+}
+
+#' The text of a record, with another block `places`
+#' @keywords internal
+#' @noRd
+.dw_text_places <- function(txt, places) {
+	new <- sprintf("\"places\": {\n    \"repo\": \"%s\",\n    \"teams\": \"%s\",\n    \"z\": \"%s\"\n  }", places[["repo"]], places[["teams"]], places[["z"]])
+	sub("\"places\": \\{[^}]*\\}", new, txt)
+}
+
+#' What became of the copies of a download, and what to say about it
+#'
+#' Teams must have the file, as for [dw_save()]: without it the call stops,
+#' after the records say so.
+#' @param at From [.dw_save_at()].
+#' @param made Of `"teams"` and `"z"`, the copies that were made.
+#' @return The block `places`.
+#' @keywords internal
+#' @noRd
+.dw_places_made <- function(at, made) {
+	p <- at$pending
+	for (k in c("teams", "z")) if (p[[k]] == "pending") p[[k]] <- if (k %in% made) "copy" else "failed"
+	p
+}
+.dw_places_say <- function(at, places, fn, what) {
+	if (places[["teams"]] == "failed") .dw_stop("SAVE_COPY_FAILED", sprintf(
+		"[cso_toolkit.%s] %s was saved, but its copy on Teams could not be made: %s\n Why: colleagues and reviewers read the file there, and would get the earlier one or none.\n Fix: check that the Teams folder can be written to and that the file is not open, then call again.",
+		fn, what, at$teams), path = at$path)
+	if (places[["z"]] == "not connected") .dw_warn("SAVE_NO_Z_COPY", fn, path = at$path,
+		message = sprintf("Z: is not connected, so %s was saved without its copy there.", what),
+		why = "Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file that Z: lacks.",
+		fix = "connect Z: and load the profile again, then call again.")
 }
 
 #' Copy a file and its record to another place, and check the copy
@@ -3460,6 +3491,7 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' @noRd
 .read_csv <- function(path, sep, cols = NULL, ...) {
 	.require("data.table")
+	if (grepl("\\.gz$", path, ignore.case = TRUE)) .require("R.utils")   # data.table needs it for a .gz
 	dt <- data.table::fread(input = path, sep = sep,
 	 select = cols, showProgress = FALSE, ...)
 	dots <- list(...)
@@ -3953,12 +3985,13 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.download_and_freeze <- function(url, frozen_path) {
+.download_and_freeze <- function(url, frozen_path, at = NULL) {
 	dir.create(dirname(frozen_path), recursive = TRUE, showWarnings = FALSE)
 	message("[dw_use:remote] Downloading: ", url)
 	utils::download.file(url, destfile = frozen_path, mode = "wb", quiet = TRUE)
-	sidecar <- .write_remote_provenance(url, frozen_path)
+	sidecar <- .write_remote_provenance(url, frozen_path, if (!is.null(at)) list(places = as.list(at$pending)))
 	message("[dw_use:remote] Frozen to: ", frozen_path)
+	if (!is.null(at)) return(invisible(.dw_save_copies(at, v = FALSE)))
 	message("[dw_use:remote] COMMIT the frozen file + ", basename(sidecar),
 	 " so subsequent runs are deterministic.")
 	invisible(frozen_path)
@@ -4031,6 +4064,9 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	resolved <- .dw_frozen_root_resolved()
 	.dw_frozen_root_notify_once(resolved)
 	frozen_path <- file.path(resolved$path, sub("^https?://", "", url))
+	# A frozen folder inside the raw data follows `places`, for a producer.
+	at <- if (identical(.dw_mode("dw_use"), "producer")) .dw_where(frozen_path, fn = "dw_use")
+	if (!is.null(at) && any(file.exists(c(at$repo, at$teams, at$z)))) frozen_path <- .dw_use_at(frozen_path, v = FALSE)$path
 	if (file.exists(frozen_path)) {
 		message("[dw_use:remote] Reading frozen: ",
 		 sub(resolved$path, "<dw_frozen_root>", frozen_path, fixed = TRUE))
@@ -4052,7 +4088,11 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 			if (identical(mode, "publisher")) "Publisher" else "Reviewer", frozen_path, url, resolved$path, root_hint, url
 		))
 	}
-	.download_and_freeze(url, frozen_path)
+	if (!is.null(at)) {
+		at <- .dw_save_at(frozen_path)
+		frozen_path <- at$path
+	}
+	.download_and_freeze(url, frozen_path, at)
 	.dw_run_fetch("dw_use", frozen_path, "fetched", url = url)
 	frozen_path
 }
