@@ -12,8 +12,8 @@ name: Conformance
 # Not run for the rendered handbook (docs/, which is all the handbook bot's
 # pull requests touch) or for certificates alone. Source handbook changes
 # (book/) still run it: the compare job checks the generated tables and the
-# version stamps, which live there. No check is required by branch
-# protection, so a skipped run blocks nothing.
+# version stamps, which live there. Branch protection does not
+# require these checks, so a skipped run blocks nothing.
 on:
   push:
     branches: [main, develop]

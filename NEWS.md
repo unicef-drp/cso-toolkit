@@ -21,6 +21,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   The certificate has done so since v0.21.0. Without it a run was several times
   slower, and could hang Windows Terminal.
 
+### Releases
+
+- **A release has a test report.** `tools/release_report.py` makes it from the
+  parity certificate and the Stata QA run, and runs no test: the result, the
+  three languages side by side, every known gap with its reason, every Stata
+  suite and every shared case. It is an appendix of the handbook, and a file
+  attached to the GitHub release. A pull request into `main` fails when the
+  report is missing or is not the report of the release's own records.
+- **One version runs through a release.** The check on a pull request into
+  `main` now also fails when the version stamps disagree, and when the
+  toolkit's code has changed and its version is not higher than `main`'s. The
+  Stata QA run had to name the Stata package's version already, but changed
+  code under the old number passed.
+
 ### Handbook
 
 - **Every chapter names the three session modes.** The README, seven chapters,

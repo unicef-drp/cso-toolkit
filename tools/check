@@ -14,7 +14,8 @@
 # fixtures and the names of the Stata checks (tools/stata_qa.py), which read
 # the working tree; and the parity certificate and the Stata QA run, read from
 # git. A release needs both: a certificate, and a green run of
-# stata/qa/run_tests.do on exactly its Stata code.
+# stata/qa/run_tests.do on exactly its Stata code. It also needs the report
+# of the two (tools/release_report.py).
 # CI repeats the first six on pull requests (the name check through the
 # Python tests, tools/test_check_names.py). The pre-push hook passes the
 # pushed commits: --release-rev for main and v* tags, --rev for the rest.
@@ -124,6 +125,11 @@ for s in $shas $rshas; do
     *) echo "   (a warning here: a change to the Stata commands or their tests needs a run"
        echo "    before the pull request merges, and a release always does)" ;;
   esac
+done
+
+for s in $rshas; do
+  short=$(git rev-parse --short "$s")
+  step "test report ($short)" py_run tools/release_report.py --verify --rev "$s"
 done
 
 if [ "$full" = 1 ]; then

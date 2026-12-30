@@ -9,6 +9,13 @@ name: Parity certificate
 # It also verifies that the Stata QA (stata/qa/run_tests.do) ran green on
 # exactly this Stata code, from the history that run writes: GitHub's runners
 # have no Stata, and a release needs that run.
+#
+# And that one version runs through all of it: every stamp in the repository
+# and the QA run name the same one, it is higher than main's when the code has
+# changed, and the committed test report is the report of these records.
+#
+# `verify` is a required check on main (a repository setting): renaming this
+# job, or giving the workflow a paths filter, would block every release.
 
 on:
   pull_request:
@@ -35,4 +42,12 @@ jobs:
         run: python3 conformance/certify.py --verify
       - name: Verify the Stata QA run
         if: ${{ !cancelled() }}
-        run: python3 tools/stata_qa.py --verify
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}   # empty when run by hand
+        run: python3 tools/stata_qa.py --verify ${BASE:+--base "$BASE"}
+      - name: Verify that every version stamp agrees
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_versions.py
+      - name: Verify the test report
+        if: ${{ !cancelled() }}
+        run: python3 tools/release_report.py --verify

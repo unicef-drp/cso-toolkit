@@ -110,3 +110,25 @@ def test_the_last_run_of_the_code_decides(repo, bad, says):
 def test_a_run_of_an_unknown_commit_does_not_count(repo):
     repo.run(sha="0" * 40)
     assert "no full run" in qa.verify(repo.path)[0]
+
+
+def test_changed_code_needs_a_higher_version(repo):
+    old = repo.commit()
+    assert qa.newer(repo.path, "HEAD", old) == []                      # nothing changed
+    repo.put("README.md", "text")
+    repo.put("stata/tests/test_a.do", "* DET-01. asks more")
+    repo.commit()
+    assert qa.newer(repo.path, "HEAD", old) == []                      # only text and tests
+    repo.put("stata/src/a.ado", "two")
+    repo.commit()
+    repo.run()
+    assert qa.verify(repo.path) == []                                  # green, and still 1.0.0
+    assert "it must be higher" in qa.newer(repo.path, "HEAD", old)[0]
+    for version, ok in [("0.9.9", False), ("1.0.0-rc1", False), ("1.0.0.1", True), ("1.0.10", True), ("1.10.0", True)]:
+        repo.put(qa.PKG, f"d Version: {version}\n")
+        repo.commit()
+        assert (qa.newer(repo.path, "HEAD", old) == []) is ok, version
+
+
+def test_a_base_that_is_no_commit_is_an_error(repo):
+    assert "not a commit" in qa.newer(repo.path, "HEAD", "0" * 40)[0]

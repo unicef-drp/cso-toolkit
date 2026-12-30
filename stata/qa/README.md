@@ -50,7 +50,8 @@ repeats it.
 
 The two give the same verdict for a suite, because the runner here follows the
 certificate's rules. A release needs both: CI fails a pull request into `main`
-without a green, clean, full run of exactly its Stata code and version.
+without a green, clean, full run of exactly its Stata code and version. The
+version must be higher than the one on `main` when the toolkit's code has changed.
 
 ## Settings
 
