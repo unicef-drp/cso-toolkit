@@ -791,7 +791,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>PUBLISH_RECORD_DIFFERS</code></td>
 <td>warning; stop for a reviewer</td>
-<td>The file to publish is not the one its record describes: the record has another SHA-256, so the file was changed after it was saved. Not raised for an Office file, which SharePoint changes on upload.</td>
+<td>The file to publish is not the one its record describes: the record has another SHA-256, so the file was changed after it was saved. For an Office file, which SharePoint changes on upload, it is raised only when the record has the checksum of an Excel workbook’s content and the content differs.</td>
 <td>Find out who changed the file. The producer saves it again with <code>overwrite</code>, which writes the file and its record in both places.</td>
 </tr>
 <tr class="even">
