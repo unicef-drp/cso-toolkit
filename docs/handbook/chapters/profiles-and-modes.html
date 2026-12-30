@@ -1266,7 +1266,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Three alerts use plain characters instead of an icon or a colour, so that they read the same in RStudio, in a terminal and in the log file:</p>
 <ul>
 <li>A box of <code>!</code> rows that says <code>!!! PRODUCER MODE</code>: this session writes to the canonical deposit, not to a sandbox. The profile also raises an R warning, so the alert shows again when the profile finishes.</li>
-<li><code>[!] Network drive (Z:) not mounted — NON-BLOCKING</code>: the run goes on, without the Z: copy and the check against it.</li>
+<li><code>[!] Network drive (Z:) not mounted — NON-BLOCKING</code>: the run goes on, without the Z: copy and the check against it, and each producer’s save says so (<code>SAVE_NO_Z_COPY</code>).</li>
 <li>The end-of-run box of <code>!</code> rows around the verdicts above.</li>
 </ul>
 <p>RStudio adds some behaviour of its own:</p>
