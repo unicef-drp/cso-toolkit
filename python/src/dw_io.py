@@ -147,6 +147,35 @@ def _swap_root(path: Union[str, Path], from_root: Optional[Union[str, Path]],
     return None if rel is None else _join_under(_normalize(to_root), rel)
 
 
+def _content_sha256(path: Union[str, Path]) -> Optional[str]:
+    """SHA-256 of what an Excel workbook says, without its packaging (issue 679).
+
+    SharePoint rewrites a workbook that is uploaded: it adds properties of the
+    library and changes the lists of parts, so the file's SHA-256 changes and
+    its sheets do not.  This checksum is taken over the parts under ``xl/``
+    (sheets, shared texts, styles, the workbook) without the ``.rels`` files,
+    in the order of their names: for each, its name, its length and its bytes.
+    R (``.dw_content_sha256``) and Stata (``_dw_content_sha256``) agree.
+    ``None`` for a file that is not a workbook.
+    """
+    import hashlib
+    import zipfile
+    h = hashlib.sha256()
+    try:
+        with zipfile.ZipFile(path) as z:
+            parts = sorted((n for n in z.namelist() if n.startswith("xl/") and not n.endswith((".rels", "/"))),
+                           key=lambda n: n.encode("utf-8"))
+            if "xl/workbook.xml" not in parts:
+                return None
+            for n in parts:
+                b = z.read(n)
+                h.update(f"{n}\n{len(b)}\n".encode("utf-8"))
+                h.update(b)
+    except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError):
+        return None
+    return h.hexdigest()
+
+
 def _same_record(a: Union[str, Path], b: Union[str, Path]) -> bool:
     """Whether two records say the same, apart from the mark of a copy to Z:.
 

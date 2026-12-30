@@ -617,6 +617,38 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 	paste0(if (endsWith(t, "/")) t else paste0(t, "/"), rel)
 }
 
+#' SHA-256 of what an Excel workbook says, without its packaging (issue 679)
+#'
+#' SharePoint rewrites a workbook that is uploaded: it adds properties of the
+#' library and changes the lists of parts, so the file's SHA-256 changes and
+#' its sheets do not. This checksum is taken over the parts under `xl/`
+#' (sheets, shared texts, styles, the workbook) without the `.rels` files, in
+#' the order of their names: for each, its name, its length and its bytes.
+#' R, Python (`_content_sha256`) and Stata (`_dw_content_sha256`) agree.
+#'
+#' @param path Character. An `.xlsx` or `.xlsm` file, whatever its name.
+#' @return 64 lower-case hex digits, or `NA` for a file that is not a workbook.
+#' @keywords internal
+#' @noRd
+.dw_content_sha256 <- function(path) {
+	if (!requireNamespace("digest", quietly = TRUE)) return(NA_character_)
+	parts <- tryCatch(utils::unzip(path, list = TRUE)$Name, error = function(e) NULL, warning = function(w) NULL)
+	if (is.null(parts)) return(NA_character_)
+	parts <- sort(parts[startsWith(parts, "xl/") & !endsWith(parts, ".rels") & !endsWith(parts, "/")], method = "radix")
+	if (!"xl/workbook.xml" %in% parts) return(NA_character_)
+	tmp <- tempfile("dw_content_")
+	on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+	ok <- tryCatch({ utils::unzip(path, files = parts, exdir = tmp); TRUE },
+	               error = function(e) FALSE, warning = function(w) FALSE)
+	if (!ok) return(NA_character_)
+	bytes <- lapply(parts, function(p) {
+		f <- file.path(tmp, p)
+		b <- readBin(f, "raw", n = file.size(f))
+		c(charToRaw(sprintf("%s\n%d\n", p, length(b))), b)
+	})
+	digest::digest(unlist(bytes), algo = "sha256", serialize = FALSE)
+}
+
 #' Whether two records say the same, apart from the mark of a copy to Z:
 #'
 #' A copy that a review adds to Z: has one more block in its record
