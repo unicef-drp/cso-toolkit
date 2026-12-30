@@ -20,12 +20,13 @@
 *       all; empty without a limit), and r(spread), how many days apart the
 *       copies of one source may be fetched ($dw_fetch_max_spread; 90 without
 *       it). A setting that is not a number of days stops (198).
-*   _dw_fetch_age note, api() key() file() [record() earlier status()]
+*   _dw_fetch_age note, api() key() file() [record() earlier status() fn()]
 *       a copy was read: FETCH_OLD when it is older than the limit; in a run
 *       that keeps records the copy is added to fetches.jsonl (_dw_run_list),
 *       and FETCH_DATES_MIXED says when the source's copies in that file were
 *       fetched far apart. earlier: fetchedat() chose the copy, which is
 *       listed and not warned about. status(fetched): this call fetched it.
+*       fn(): the command that read it; dw_api_fetch when left out.
 *   _dw_fetch_age behind "<record>"
 *       the frozen fetches among the inputs a file's record names: r(named), 1
 *       when it names inputs, r(n), and r(api<i>), r(key<i>), r(at<i>),
@@ -98,8 +99,9 @@ end
 
 cap program drop _dwfa_note
 program define   _dwfa_note
-    syntax , API(string) KEY(string) FILE(string) [ RECORD(string) EARLIER STATUS(string) ]
+    syntax , API(string) KEY(string) FILE(string) [ RECORD(string) EARLIER STATUS(string) FN(string) ]
     if "`status'" == "" local status "frozen"
+    if "`fn'" == "" local fn "dw_api_fetch"
     _dwfa_limits `api', fn(dw_api_fetch)
     local limit "`r(max_age)'"
     local spread "`r(spread)'"
@@ -118,7 +120,7 @@ program define   _dwfa_note
             why("a frozen fetch never expires, so nothing else says that the source may have moved on.") ///
             fix("nothing, if this is the data the result should be made from; or, as the producer, fetch it again with overwrite.")
     }
-    _dw_run_list fetch `"`file'"', fn(dw_api_fetch) status(`status') api(`api') key(`"`key'"') record(`"`record'"') `earlier'
+    _dw_run_list fetch `"`file'"', fn(`fn') status(`status') api(`api') key(`"`key'"') record(`"`record'"') `earlier'
     if !r(on) | r(seen) | "`earlier'" != "" exit
     local was `"`r(was)'"'
     local now `"`was' `"`key'|`at'"'"'

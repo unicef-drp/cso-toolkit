@@ -7,13 +7,14 @@
 * .dw_record_places() and .dw_save_copies() in R, _save_at() and the others
 * in Python.
 *
-*   _dw_save_places at "<path>" [, original(teams|z) takeover]
+*   _dw_save_places at "<path>" [, original(teams|z) takeover nocompare]
 *       where the save goes, and whether it may: compares what this clone
 *       last had with the deposit, so that a colleague's file is never
 *       replaced without takeover. Nothing is written. r(set) is 0 when the
 *       project has no places, or the file is not one of its data files. Else
 *       what _dw_where returns, and r(path) (the original), r(deposit) (the
-*       shared file it was compared with), r(teams_copy) and r(z_copy) (empty:
+*       shared file it was compared with; nocompare, for the downloads, which
+*       compare the content of every place themselves), r(teams_copy) and r(z_copy) (empty:
 *       none), r(p_repo), r(p_teams) and r(p_z) (the block places while the
 *       copies are being made) and r(overrode) (what a takeover passed).
 *   _dw_save_places record "<record>" [, before(<file>) overrode(<words>)]
@@ -28,6 +29,11 @@
 *   _dw_save_places put "<from>" "<to>" <sha256> <1|0>
 *       one copy, for dw_use; the last is 1 when the record goes with it.
 *       r(done): 1, or 0 with everything as it was.
+*   _dw_save_places places "<record>", p_repo() p_teams() p_z()
+*       the block places of a record, and every other byte as it was.
+*   _dw_save_places say "<what>", fn() path() teams() p_teams() p_z()
+*       what a download says about its copies: it stops without the one on
+*       Teams, and warns when Z: is not connected.
 
 cap program drop _dw_save_places
 program define _dw_save_places, rclass
@@ -37,7 +43,7 @@ program define _dw_save_places, rclass
     local ext ".provenance.json"
 
     if "`what'" == "at" {
-        syntax anything(name=path) [, ORIGinal(string) TAKEover]
+        syntax anything(name=path) [, ORIGinal(string) TAKEover NOCOMPare]
         local path `path'
         return scalar set = 0
         if !inlist(`"`original'"', "", "teams", "z") {
@@ -78,16 +84,19 @@ program define _dw_save_places, rclass
                 why("the project keeps this folder's data out of Git; only the record of each file is committed.") ///
                 fix("add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git if it is there already: git rm --cached.")
         }
-        _dw_base get, root(`"`root'"') name(`"`name'"')
-        local base "`r(key)'"
-        local here ""
-        if "`home'" == "repo" {
-            _dw_base key using `"`repo'"'
-            local here "`r(key)'"
+        local do "save"
+        if "`nocompare'" == "" {
+            _dw_base get, root(`"`root'"') name(`"`name'"')
+            local base "`r(key)'"
+            local here ""
+            if "`home'" == "repo" {
+                _dw_base key using `"`repo'"'
+                local here "`r(key)'"
+            }
+            _dw_base key using `"`deposit'"'
+            _dw_base decide, base(`base') local(`here') deposit(`r(key)')
+            local do "`r(save)'"
         }
-        _dw_base key using `"`deposit'"'
-        _dw_base decide, base(`base') local(`here') deposit(`r(key)')
-        local do "`r(save)'"
         local overrode ""
         if "`do'" != "save" {
             if "`do'" == "stop_unread" local why "the deposit has a file with this name, and it was never read or saved from here."
@@ -191,6 +200,25 @@ program define _dw_save_places, rclass
         gettoken sha has_rec : 0
         _dwsp_copy `"`from'"' `"`to'"' "`sha'" `has_rec'
         return scalar done = `done'
+        exit
+    }
+    if "`what'" == "places" {
+        syntax anything(name=rec), P_repo(string) P_teams(string) P_z(string)
+        local rec `rec'
+        mata: _dwsp_places(st_local("rec"), st_local("p_repo"), st_local("p_teams"), st_local("p_z"))
+        exit
+    }
+    if "`what'" == "say" {
+        syntax anything(name=thing), FN(string) PATH(string) TEAMS(string) P_teams(string) P_z(string)
+        local thing `thing'
+        if "`p_teams'" == "failed" _dw_warn SAVE_COPY_FAILED, fn(`fn') path(`"`path'"') ///
+            message(`"`thing' was saved, but its copy on Teams could not be made: `teams'."') ///
+            why("colleagues and reviewers read the file there, and would get the earlier one or none.") ///
+            fix("check that the Teams folder can be written to and that the file is not open, then call again.")
+        if "`p_z'" == "not connected" _dw_warn SAVE_NO_Z_COPY, fn(`fn') path(`"`path'"') ///
+            message(`"Z: is not connected, so `thing' was saved without its copy there."') ///
+            why("Z: now has an earlier version of the file, or none, and dw_publish does not accept a file that Z: lacks.") ///
+            fix("connect Z: and load the profile again, then call again.")
         exit
     }
     di as error "_dw_save_places: unknown subcommand `what'"

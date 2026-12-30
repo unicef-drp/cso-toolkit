@@ -4320,6 +4320,226 @@ program define case_places_use
     _cert_json, id(`id') body(`"{`body'}"')
 end
 
+* Fetches, downloads and dw_unzip in a project that sets places: see the notes
+* of the case places_fetch. what: the answer is v[1], the second variable of
+* the data, r(status) or the statuses of the files of a zip.
+program define _cert_pf_source
+    global CERT_CALLS = 0$CERT_CALLS + 1
+    clear
+    quietly set obs 1
+    quietly gen id = 1
+    quietly gen v = $CERT_V
+end
+program define _cert_pf_ask
+    gettoken key 0 : 0
+    gettoken root 0 : 0
+    gettoken what 0 : 0
+    global rootFolder "`root'"
+    quietly dw_warnings, clear
+    capture noisily `0'
+    local rc = _rc
+    local v "stopped"
+    if !`rc' {
+        if "`what'" == "v" local v = strofreal(v[1])
+        if "`what'" == "status" local v "`r(status)'"
+        if "`what'" == "second" {
+            quietly ds
+            local x : word 2 of `r(varlist)'
+            local v = strofreal(`x'[1])
+        }
+        if "`what'" == "files" {
+            local v ""
+            forvalues i = 1/`r(n)' {
+                local v "`v' `r(status`i')'"
+            }
+        }
+    }
+    quietly dw_warnings, clear
+    local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    if "`key'" != "." global CERT_PS `"$CERT_PS"`key'": "`=strtrim(stritrim("`v' `codes'"))'", "'
+end
+* Which places have a file, and what their records say.
+program define _cert_pf_where
+    args key d path
+    local who ""
+    local n 0
+    local shas ""
+    foreach k in a b teams z {
+        local f = "`d'/`k'/" + cond(inlist("`k'", "a", "b"), "01/", "") + "raw/`path'"
+        capture confirm file "`f'"
+        if !_rc local who "`who' `k'"
+        capture confirm file "`f'.provenance.json"
+        if _rc continue
+        local ++n
+        quietly _dw_sha256 using "`f'.provenance.json"
+        local shas "`shas' `r(sha256)'"
+        quietly _dw_json using "`f'.provenance.json", keys(path places.repo places.teams places.z)
+        local s "`r(v1)'|`r(v2)', `r(v3)', `r(v4)'"
+    }
+    local shas : list uniq shas
+    global CERT_PS `"$CERT_PS"`key'": "`=strtrim("`who'")'|`n' records, `: word count `shas'' different|`s'", "'
+end
+program define case_places_fetch
+    local id places_fetch
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    local sv "$dw_verbose"
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    preserve
+    _cert_rr_session "`d'" producer
+    global dw_records_dir ""
+    global dw_verbose "0"
+    _cert_ps_clones "`d'"
+    foreach k in a b {
+        mata: _cert_put("`d'/`k'/cso_project.yml", _cert_wholefile("`d'/`k'/cso_project.yml") + "  raw/big: teams" + char(10) + "  raw/_apis/big: teams" + char(10))
+        mata: _cert_put("`d'/`k'/.gitignore", "01/**" + char(10) + "!01/**/" + char(10) + "!01/**/*.provenance.json" + char(10) + ".dw_base/" + char(10))
+    }
+    global CERT_PS ""
+    global CERT_CALLS 0
+    local fetch "fetch(_cert_pf_source) request(y=1)"
+    local f "raw/_apis/mine/a.csv"
+    local big "raw/_apis/big/a.csv"
+    _cert_pf_ask nothing "`d'/a" v dw_use_fetch mine, fetchkey(a) request(y=1) script(01_fetch)
+    global CERT_V 1
+    _cert_pf_ask first "`d'/a" v dw_api_fetch mine, fetchkey(a) `fetch'
+    _cert_ps_show first_repo "`d'/a/01/`f'"
+    _cert_ps_show first_teams "`d'/teams/`f'"
+    _cert_ps_show first_z "`d'/z/`f'"
+    _cert_pf_ask other_clone "`d'/b" v dw_use_fetch mine, fetchkey(a) request(y=1)
+    _cert_ps_show other_clone_repo "`d'/b/01/`f'"
+    global CERT_V 9
+    _cert_pf_ask not_called "`d'/b" v dw_api_fetch mine, fetchkey(a) `fetch'
+    _cert_pf_ask other_request "`d'/b" v dw_use_fetch mine, fetchkey(a) request(y=2)
+    global CERT_V 2
+    _cert_pf_ask replaced "`d'/a" v dw_api_fetch mine, fetchkey(a) `fetch' overwrite
+    _cert_pf_ask updated "`d'/b" v dw_use_fetch mine, fetchkey(a) request(y=1)
+    global CERT_V 3
+    _cert_pf_ask . "`d'/a" v dw_api_fetch mine, fetchkey(a) `fetch' overwrite
+    global CERT_CALLS 0
+    global CERT_V 4
+    _cert_pf_ask unread "`d'/b" v dw_api_fetch mine, fetchkey(a) `fetch' overwrite
+    global CERT_PS `"$CERT_PS"unread_calls": $CERT_CALLS, "'
+    _cert_pf_ask unread_takeover "`d'/b" v dw_api_fetch mine, fetchkey(a) `fetch' overwrite takeover
+    _cert_ps_show unread_takeover_teams "`d'/teams/`f'"
+    _cert_pf_ask back "`d'/a" v dw_use_fetch mine, fetchkey(a) request(y=1)
+    mata: _cert_put("`d'/one.csv", "id,v" + char(10) + "1,1" + char(10))
+    quietly _dw_sha256 using "`d'/one.csv"
+    local sha "`r(sha256)'"
+    clear
+    quietly dw_api_inventory mine, history
+    local rows = _N
+    local there 0
+    local when ""
+    forvalues i = 1/`rows' {
+        capture confirm file `"`=path[`i']'"'
+        if !_rc & path[`i'] != "" local ++there
+        if sha256[`i'] == "`sha'" local when = fetched_at[`i'] + "__" + substr("`sha'", 1, 8)
+    }
+    clear
+    global CERT_PS `"$CERT_PS"inventory": "`rows' rows, `there' files", "'
+    _cert_pf_ask earlier "`d'/a" v dw_use_fetch mine, fetchkey(a) request(y=1) fetchedat(`when')
+    erase "`d'/teams/`f'"
+    erase "`d'/teams/`f'.provenance.json"
+    _cert_pf_ask gone_from_the_deposit "`d'/a" v dw_use_fetch mine, fetchkey(a) request(y=1)
+    global CERT_V 9
+    _cert_pf_ask gone_not_called "`d'/a" v dw_api_fetch mine, fetchkey(a) `fetch'
+    global CERT_V 1
+    _cert_pf_ask teams_home "`d'/a" v dw_api_fetch big, fetchkey(a) `fetch'
+    _cert_ps_show teams_home_repo "`d'/a/01/`big'"
+    _cert_ps_show teams_home_teams "`d'/teams/`big'"
+    _cert_pf_ask teams_home_b "`d'/b" v dw_use_fetch big, fetchkey(a) request(y=1)
+    global dw_z_available "0"
+    _cert_pf_ask no_z "`d'/a" v dw_api_fetch mine, fetchkey(n) `fetch'
+    global dw_z_available "1"
+    global teamsRawData "`d'/gone/raw"
+    global teamsRawDataCanonical "`d'/gone/raw"
+    global CERT_CALLS 0
+    _cert_pf_ask no_teams "`d'/a" v dw_api_fetch mine, fetchkey(m) `fetch'
+    global CERT_PS `"$CERT_PS"no_teams_calls": $CERT_CALLS, "'
+    global teamsRawData "`d'/teams/raw"
+    global teamsRawDataCanonical "`d'/teams/raw"
+    _cert_mkdirs "`d'/run"
+    global CSO_RUN_DIR "`d'/run"
+    _cert_pf_ask in_a_run "`d'/b" v dw_use_fetch big, fetchkey(a) request(y=1)
+    global CSO_RUN_DIR ""
+    mata: st_local("n", strofreal(rows(cat("`d'/run/fetches.jsonl"))))
+    mata: _cert_put("`d'/line.json", cat("`d'/run/fetches.jsonl")[1])
+    quietly _dw_json using "`d'/line.json", keys(function status file)
+    local run "`r(v1)' `r(v2)' `r(v3)'`=cond(`n' == 1, "", ", `n' lines")'"
+    capture confirm file "`d'/run/inputs.jsonl"
+    if !_rc local run "`run', and inputs.jsonl"
+
+    global dw_url_allowlist `""^file://""'
+    local url = "file://" + cond(substr("`fix'", 1, 1) == "/", "", "/") + "`fix'/workbook/as_saved.xlsx"
+    local b "`d'/teams/raw/src/b.xlsx"
+    _cert_pf_ask download "`d'/a" status dw_download_raw "`url'", to(src/b.xlsx)
+    _cert_pf_where download_places "`d'" src/b.xlsx
+    quietly _dw_content_sha256 using "`fix'/workbook/as_saved.xlsx"
+    local sha "`r(sha256)'"
+    quietly _dw_json using "`b'.provenance.json", keys(content_sha256)
+    global CERT_PS `"$CERT_PS"download_content": `=cond("`sha'" != "" & "`r(v1)'" == "`sha'", "true", "false")', "'
+    quietly copy "`fix'/workbook/repackaged.xlsx" "`b'", replace
+    _cert_pf_ask download_repackaged "`d'/a" status dw_download_raw "`url'", to(src/b.xlsx)
+    _cert_pf_ask download_other_clone "`d'/b" status dw_download_raw "`url'", to(src/b.xlsx)
+    _cert_pf_where download_other_clone_places "`d'" src/b.xlsx
+    quietly copy "`fix'/workbook/one_cell.xlsx" "`b'", replace
+    _cert_pf_ask download_differs "`d'/a" status dw_download_raw "`url'", to(src/b.xlsx)
+    _cert_pf_ask download_replaced "`d'/a" status dw_download_raw "`url'", to(src/b.xlsx) overwrite
+    _cert_pf_ask download_teams_home "`d'/a" status dw_download_raw "`url'", to(big/b.xlsx)
+    _cert_pf_where download_teams_home_places "`d'" big/b.xlsx
+    _cert_pf_ask download_teams_home_b "`d'/b" status dw_download_raw "`url'", to(big/b.xlsx)
+
+    quietly copy "`fix'/download/tables.zip" "`d'/teams/raw/src/t.zip"
+    _cert_pf_ask unzip "`d'/a" files dw_unzip "src/t.zip"
+    capture confirm file "`d'/a/01/raw/src/t.zip"
+    global CERT_PS `"$CERT_PS"unzip_zip_here": `=cond(_rc, "false", "true")', "'
+    _cert_pf_where unzip_places "`d'" src/t/data/population.csv
+    _cert_pf_ask unzip_again "`d'/a" files dw_unzip "src/t.zip"
+    _cert_pf_ask unzip_other_clone "`d'/b" files dw_unzip "src/t.zip"
+    _cert_pf_where unzip_other_clone_places "`d'" src/t/notes.txt
+    _cert_pf_ask unzip_read "`d'/b" second dw_use, filename(population.csv) path("`d'/teams/raw/src/t/data")
+
+    quietly _dw_files list "`d'"
+    local all `"`r(files)'"'
+    local tmps 0
+    local crs 0
+    foreach k in a b teams z {
+        local kept_`k' 0
+    }
+    foreach x of local all {
+        if ustrregexm("`x'", "[.](tmp|part)$") local ++tmps
+        if ustrregexm("`x'", "^(a|b|teams|z)/.*raw/_apis/mine/_superseded/a__[^/]*[.]csv$") {
+            local k = ustrregexs(1)
+            local ++kept_`k'
+        }
+        if substr("`x'", -16, 16) != ".provenance.json" continue
+        mata: st_local("cr", strofreal(strpos(_cert_wholefile("`d'/`x'"), char(13)) > 0))
+        local crs = `crs' + `cr'
+    }
+    quietly _dw_shell, cmd(git -C "`d'/a" status --short -uall)
+    local lists ""
+    forvalues i = 1/`=r(n)' {
+        local x = substr("`r(out`i')'", 4, .)
+        if substr("`x'", -16, 16) != ".provenance.json" local lists "`lists' `x'"
+    }
+    local lists : list sort lists
+    local body `"$CERT_PS"_in_the_run": "`run'", "_kept": "`kept_a' `kept_b' `kept_teams' `kept_z'", "_tmp_left": `tmps', "_cr_in_records": `crs', "_git_lists_besides_records": "`lists'""'
+    restore
+    _cert_unset CERT_PS CERT_CALLS CERT_V dw_url_allowlist
+    quietly dw_warnings, clear
+    global rootFolder "`sroot'"
+    global dw_records_dir "`srec'"
+    global dw_verbose "`sv'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
 * A path in any of the three places is the same file: see the notes of the case
 * places_where.
 program define _cert_where, rclass

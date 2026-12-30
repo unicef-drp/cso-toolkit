@@ -2850,6 +2850,142 @@ def places_save(cid: str) -> None:
     out_json(res, cid)
 
 
+def places_fetch(cid: str) -> None:
+    """A producer's fetches, downloads and dw_unzip() in a project that sets
+    places, and dw_use_fetch(): see the case's notes."""
+    import subprocess
+    d, res, rec, save, show = _places_project(cid)
+    from cso_toolkit.dw_io import _content_sha256
+    from cso_toolkit.dw_project import _sha256_file
+    for k in ("a", "b"):
+        (d / k / "cso_project.yml").write_bytes(_PLACES + b"  raw/big: teams\n  raw/_apis/big: teams\n")
+        (d / k / ".gitignore").write_bytes(b"01/**\n!01/**/\n!01/**/*.provenance.json\n.dw_base/\n")
+    calls = [0]
+
+    def ask(key: str, clone: str, call) -> None:
+        state.configure(rootFolder=str(d / clone))
+        m.dw_warnings(clear=True)
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                v = " ".join(str(x) for x in call())
+        except Exception:  # noqa: BLE001 - every stop counts, its code tells which
+            v = "stopped"
+        res[key] = " ".join([v, *sorted(set(m.dw_warnings(clear=True)["code"]))])
+
+    def fetch(key: str, clone: str, v: int, api: str = "mine", k: str = "a", **kw) -> None:
+        def live():
+            calls[0] += 1
+            return pd.DataFrame({"id": [1], "v": [v]})
+        ask(key, clone, lambda: m.dw_api_fetch(api, k, fetch=live, request={"y": 1}, **kw)["v"])
+
+    def use(key: str, clone: str, api: str = "mine", y: int = 1, **kw) -> None:
+        ask(key, clone, lambda: m.dw_use_fetch(api, "a", request={"y": y}, **kw)["v"])
+    f = "raw/_apis/mine/a.csv"
+    use("nothing", "a", script="01_fetch")
+    fetch("first", "a", 1)
+    show("first_repo", "a/01/raw/_apis/mine/a.csv")
+    show("first_teams", f"teams/{f}")
+    show("first_z", f"z/{f}")
+    use("other_clone", "b")
+    show("other_clone_repo", "b/01/raw/_apis/mine/a.csv")
+    fetch("not_called", "b", 9)
+    use("other_request", "b", y=2)
+    fetch("replaced", "a", 2, overwrite=True)
+    use("updated", "b")
+    fetch(".", "a", 3, overwrite=True)
+    calls[0] = 0
+    fetch("unread", "b", 4, overwrite=True)
+    res["unread_calls"] = calls[0]
+    fetch("unread_takeover", "b", 4, overwrite=True, takeover=True)
+    show("unread_takeover_teams", f"teams/{f}")
+    use("back", "a")
+    (d / "one.csv").write_bytes(b"id,v\n1,1\n")
+    inv = m.dw_api_inventory("mine", history=True)
+    res["inventory"] = f"{len(inv)} rows, {sum(p is not None and Path(p).exists() for p in inv['path'])} files"
+    one = inv[inv["sha256"] == _sha256_file(str(d / "one.csv"))].iloc[0]
+    use("earlier", "a", fetched_at=f"{one['fetched_at']}__{one['sha256'][:8]}")
+    for x in ("", ".provenance.json"):
+        (d / f"teams/{f}{x}").unlink()
+    use("gone_from_the_deposit", "a")
+    fetch("gone_not_called", "a", 9)
+    fetch("teams_home", "a", 1, api="big")
+    show("teams_home_repo", "a/01/raw/_apis/big/a.csv")
+    show("teams_home_teams", "teams/raw/_apis/big/a.csv")
+    use("teams_home_b", "b", api="big")
+    state.configure(dw_z_available=False)
+    fetch("no_z", "a", 1, k="n")
+    state.configure(dw_z_available=True, teamsRawData=str(d / "gone/raw"), teamsRawDataCanonical=str(d / "gone/raw"))
+    calls[0] = 0
+    fetch("no_teams", "a", 1, k="m")
+    res["no_teams_calls"] = calls[0]
+    state.configure(teamsRawData=str(d / "teams/raw"), teamsRawDataCanonical=str(d / "teams/raw"))
+    (d / "run").mkdir()
+    os.environ["CSO_RUN_DIR"] = str(d / "run")
+    try:
+        use("in_a_run", "b", api="big")
+    finally:
+        del os.environ["CSO_RUN_DIR"]
+    got = [json.loads(x) for x in (d / "run/fetches.jsonl").read_text(encoding="utf-8").splitlines()]
+    res["_in_the_run"] = ", ".join([" ".join([x["function"], x["status"], x["file"]]) for x in got]
+                                   + (["and inputs.jsonl"] if (d / "run/inputs.jsonl").exists() else []))
+
+    def where(key: str, path: str) -> None:
+        """Which places have a file, and what their records say."""
+        at = {"a": "a/01/raw", "b": "b/01/raw", "teams": "teams/raw", "z": "z/raw"}
+        recs = [x for x in (rec(f"{p}/{path}") for p in at.values()) if x is not None]
+        x = json.loads(recs[-1])
+        res[key] = "|".join([" ".join(k for k, p in at.items() if (d / p / path).exists()),
+                             f"{len(recs)} records, {len(set(recs))} different", x["path"],
+                             ", ".join(x["places"][k] for k in ("repo", "teams", "z"))])
+
+    def book(n: str) -> str:
+        return fx(f"workbook/{n}.xlsx")
+
+    def get(key: str, clone: str, rel: str = "src/b.xlsx", **kw) -> None:
+        ask(key, clone, lambda: m.dw_download_raw(Path(book("as_saved")).resolve().as_uri(), rel, verbose=False, **kw)["status"])
+
+    def swap(n: str) -> None:
+        shutil.copy(book(n), d / "teams/raw/src/b.xlsx")
+    state.configure(dw_url_allowlist=["^file://"])
+    get("download", "a")
+    where("download_places", "src/b.xlsx")
+    res["download_content"] = json.loads(rec("teams/raw/src/b.xlsx")).get("content_sha256") == _content_sha256(book("as_saved"))
+    swap("repackaged")
+    get("download_repackaged", "a")
+    get("download_other_clone", "b")
+    where("download_other_clone_places", "src/b.xlsx")
+    swap("one_cell")
+    get("download_differs", "a")
+    get("download_replaced", "a", overwrite=True)
+    get("download_teams_home", "a", "big/b.xlsx")
+    where("download_teams_home_places", "big/b.xlsx")
+    get("download_teams_home_b", "b", "big/b.xlsx")
+
+    def unzip(key: str, clone: str) -> None:
+        ask(key, clone, lambda: m.dw_unzip("src/t.zip", verbose=False)["status"])
+    shutil.copy(fx("download/tables.zip"), d / "teams/raw/src/t.zip")
+    unzip("unzip", "a")
+    res["unzip_zip_here"] = (d / "a/01/raw/src/t.zip").exists()
+    where("unzip_places", "src/t/data/population.csv")
+    unzip("unzip_again", "a")
+    unzip("unzip_other_clone", "b")
+    where("unzip_other_clone_places", "src/t/notes.txt")
+    ask("unzip_read", "b", lambda: m.dw_use(str(d / "teams/raw/src/t/data/population.csv")).iloc[:, 1])
+
+    res.pop(".")
+    names = [p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()]
+    kept = [n for n in names if re.search(r"raw/_apis/mine/_superseded/a__[^/]*[.]csv$", n)]
+    res["_kept"] = " ".join(str(sum(n.startswith(k) for n in kept)) for k in ("a/", "b/", "teams/", "z/"))
+    res["_tmp_left"] = sum(n.endswith((".tmp", ".part")) for n in names)
+    res["_cr_in_records"] = sum(b"\r" in (d / n).read_bytes() for n in names if n.endswith(".provenance.json"))
+    seen = subprocess.run(["git", "-C", str(d / "a"), "status", "--short", "-uall"], capture_output=True, text=True, check=True).stdout
+    res["_git_lists_besides_records"] = " ".join(sorted(x[3:] for x in seen.splitlines() if not x.endswith(".provenance.json")))
+    state.configure(dw_url_allowlist=None, rootFolder=None)
+    plain()
+    out_json(res, cid)
+
+
 def places_use(cid: str) -> None:
     """A producer's reads in a project that sets places: see the case's notes."""
     d, res, _, save, show = _places_project(cid)
@@ -4723,6 +4859,7 @@ CASES = {
     "places_where": places_where,
     "places_save": places_save,
     "places_use": places_use,
+    "places_fetch": places_fetch,
     "places_setting": places_setting,
     "same_content": same_content,
     "read_records": read_records,

@@ -47,6 +47,7 @@ program define   dw_download_raw, rclass
     _dw_download `url' , to(`"`to'"') vintage(`"`vintage'"') fillz(`fillz') `overwrite'
     if !r(ok) {
         local rc = r(rc)
+        if r(said) exit `rc'
         noi di as error `"{phang}[cso_toolkit.dw_download_raw] `r(what)'{p_end}"'
         noi di as error `"{phang}  Why: `r(why)'{p_end}"'
         noi di as error `"{phang}  Fix: `r(fix)'{p_end}"'

@@ -1,4 +1,4 @@
-*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_download -- download one source file into the raw data folder.
@@ -15,11 +15,21 @@
 *   when 1: r(file) r(status) (new, same, replaced) r(bytes) r(sha256)
 *           r(last_modified) r(same_as_deposit) (1, 0 or empty) r(path)
 *           r(warning) (a copy to a shared store that failed)
-*   when 0: r(rc) r(what) r(why) r(fix), the parts of the error envelope.
+*   when 0: r(rc) r(what) r(why) r(fix), the parts of the error envelope;
+*           r(said) is 1 when they were shown already.
+*
+* In a project that sets places (from v0.23.0), the original's place comes
+* first and the copies are those that dw_save makes; the record has the block
+* places. An Excel workbook is compared by its content, since SharePoint
+* rewrites the rest of one that is uploaded.
 *
 *   _dw_download keep "<file>" "<sha256>"
 *       Keeps a file that is about to be replaced (dw_unzip): r(kept_as), or
 *       r(why) when it could not be kept.
+*   _dw_download there "<file>" "<sha256>" ["<content SHA-256>"]
+*       r(sha256) of a file that is there, for a comparison with another one:
+*       that one's, when both are workbooks with the same content. Empty: no
+*       file.
 *
 * The download, the server's size and checksum, and the reading of a gzip
 * or zip file use Java, which Stata has from version 17. In Stata 16 the
@@ -36,9 +46,15 @@ program define _dw_download, rclass
         return add
         exit
     }
+    if `"`sub'"' == "there" {
+        _dwdl_there `rest'
+        return add
+        exit
+    }
     global DWDL_WHAT ""
     global DWDL_WHY ""
     global DWDL_FIX ""
+    global DWDL_SAID ""
     capture noisily _dwdl_body `0'
     local rc = _rc
     if `rc' == 0 {
@@ -59,8 +75,10 @@ program define _dw_download, rclass
         return local why `"$DWDL_WHY"'
         return local fix `"$DWDL_FIX"'
         return scalar rc = `rc'
+        return scalar said = "$DWDL_SAID" == "1"
         return scalar ok = 0
     }
+    global DWDL_SAID ""
     global DWDL_WHAT ""
     global DWDL_WHY ""
     global DWDL_FIX ""
@@ -84,6 +102,40 @@ program define _dwdl_coded
     _dw_warn `code', fn(dw_download_raw) keeponly path(`"`path'"') ///
         message(`"`macval(what)'"') why(`"`macval(why)'"') fix(`"`macval(fix)'"')
     _dwdl_stop `rc' `"`code': `macval(what)'"' `"`macval(why)'"' `"`macval(fix)'"'
+end
+
+* The SHA-256 of a file that is there; sha when only SharePoint changed it.
+cap program drop _dwdl_there
+program define _dwdl_there, rclass
+    args file sha content
+    capture confirm file `"`file'"'
+    if _rc exit
+    quietly _dw_sha256 using `"`file'"'
+    local own = lower("`r(sha256)'")
+    if "`own'" != "`sha'" & "`content'" != "" {
+        quietly _dw_content_sha256 using `"`file'"'
+        if "`r(sha256)'" == "`content'" local own "`sha'"
+    }
+    return local sha256 = cond("`own'" == "", "unreadable", "`own'")
+end
+
+* Run a line of _dw_save_places, and pass its stop on in the three parts.
+cap program drop _dwdl_places
+program define _dwdl_places, rclass
+    local before = 0$DW_WARN_N
+    capture noisily _dw_save_places `0'
+    local rc = _rc
+    if !`rc' {
+        return add
+        exit
+    }
+    local n = 0$DW_WARN_N
+    if `rc' == 1 | `n' == `before' exit `rc'
+    global DWDL_SAID 1
+    global DWDL_WHAT `"${DW_WARN`n'_code}: ${DW_WARN`n'_message}"'
+    global DWDL_WHY `"${DW_WARN`n'_why}"'
+    global DWDL_FIX `"${DW_WARN`n'_fix}"'
+    exit `rc'
 end
 
 * Copy a file beside its target, then give it the target's name, so that a
@@ -211,10 +263,25 @@ program define _dwdl_body, rclass
     local np 1
     local place1 `"`dest'"'
     local label1 "the raw data folder"
+    local at 0
     if "`mode'" == "producer" {
-        _dw_places `"`dest'"'
-        local m_teams `"`r(teams)'"'
-        local m_z `"`r(z)'"'
+        _dwdl_places at `"`dest'"', nocompare
+        local at = r(set)
+        if `at' {
+            foreach k in name home root repo teams p_repo p_teams p_z {
+                local `k'_at `"`r(`k')'"'
+            }
+            local dest `"`r(path)'"'
+            local place1 `"`dest'"'
+            local label1 = cond("`home_at'" == "repo", "the repository", cond("`home_at'" == "teams", "the deposit", "Z:"))
+            local m_teams `"`r(teams_copy)'"'
+            local m_z `"`r(z_copy)'"'
+        }
+        else {
+            _dw_places `"`dest'"'
+            local m_teams `"`r(teams)'"'
+            local m_z `"`r(z)'"'
+        }
         if `"`m_teams'"' != "" {
             local ++np
             local place`np' `"`m_teams'"'
@@ -321,19 +388,21 @@ program define _dwdl_body, rclass
     }
 
     * Every place is looked at before any of them is written to.
+    local content ""
+    if "`type'" == "xlsx" {
+        quietly _dw_content_sha256 using `"`jtmp'"'
+        local content "`r(sha256)'"
+    }
+    local n_same 0
     local differ ""
     local differ_paths ""
     local replaced_sha ""
     local n_differ 0
     forvalues i = 1/`np' {
-        local was`i' ""
-        capture confirm file `"`place`i''"'
-        if !_rc {
-            quietly _dw_sha256 using `"`place`i''"'
-            local was`i' = lower("`r(sha256)'")
-            if "`was`i''" == "" local was`i' "unreadable"
-        }
+        _dwdl_there `"`place`i''"' "`sha'" "`content'"
+        local was`i' "`r(sha256)'"
         local same`i' = ("`was`i''" == "`sha'")
+        local n_same = `n_same' + `same`i''
         if "`was`i''" != "" & !`same`i'' {
             local ++n_differ
             local differ = cond(`n_differ' == 1, "`label`i''", "`differ' and `label`i''")
@@ -347,7 +416,9 @@ program define _dwdl_body, rclass
         if "$dw_mode" == "reviewer" local dofix "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
         _dwdl_coded FILE_DIFFERS 459 `"`name' is different from the file already in `differ'. Nothing was saved. (`=strtrim(`"`differ_paths'"')')"' "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one." "`dofix'" `"`dest'"'
     }
-    local status = cond(`n_differ', "replaced", cond("`was1'" == "", "new", "same"))
+    * With places, a file that a colleague already saved is not new.
+    local first_same = cond(`at', `n_same' > 0 & !`n_differ', `same1')
+    local status = cond(`n_differ', "replaced", cond(`first_same', "same", "new"))
 
     * Each file that is about to be replaced is kept first, where it is
     * (#601). Where that cannot be done, the file is not replaced: in the raw
@@ -404,6 +475,7 @@ program define _dwdl_body, rclass
             capture erase `"`jtmp'"'
             _dwdl_stop 603 `"`name': could not write `place1' or its record."' "the file or its record could not be written in the raw data folder." "close the file if it is open, check the folder, then call again."
         }
+        local ok`i' `ok'
         if !`ok' {
             local warning `"`name' is saved in the raw data folder, but the copy to `label`i'' failed (`place`i'')`reason'."'
             _dw_warn DOWNLOAD_COPY_FAILED, fn(`fn') path(`"`place1'"') message(`"`warning'"') ///
@@ -411,6 +483,18 @@ program define _dwdl_body, rclass
                 fix("when `label`i'' can be reached, call again; the call completes the copy.")
             local kept_as`i' ""
         }
+    }
+    if `at' {
+        * What became of the copies, in every record.
+        forvalues i = 2/`np' {
+            local k = cond("`label`i''" == "Z:", "z", "teams")
+            local p_`k'_at = cond(`ok`i'', "copy", "failed")
+        }
+        _dw_save_places places `"`side_tmp'"', p_repo(`p_repo_at') p_teams(`p_teams_at') p_z(`p_z_at')
+        forvalues i = 1/`np' {
+            if `ok`i'' _dwdl_put `"`side_tmp'"' `"`side`i''"'
+        }
+        if "`home_at'" != "repo" _dwdl_put `"`side_tmp'"' `"`repo_at'.provenance.json"'
     }
     capture erase `"`jtmp'"'
 
@@ -450,6 +534,11 @@ program define _dwdl_body, rclass
         noi di as txt `"{pstd}[cso_toolkit.`fn'] `name': `status'`where'{p_end}"'
     }
     _dw_run_list fetch `"`dest'"', fn(`fn') status(`status') url(`"`url'"')
+    if `at' {
+        _dwdl_places say `"`name'"', fn(`fn') path(`"`dest'"') teams(`"`teams_at'"') p_teams(`p_teams_at') p_z(`p_z_at')
+        _dw_base key using `"`dest'"'
+        _dw_base set, root(`"`root_at'"') name(`"`name_at'"') key(`r(key)')
+    }
     local same_as_deposit ""
     if strtrim(`"$teamsRawDataCanonical"') != "" {
         local canon = subinstr(strtrim(`"$teamsRawDataCanonical"'), "\", "/", .)
@@ -761,7 +850,7 @@ void _dwdl_write()
 
     // Who saved these bytes, and when. Not known for a file placed by hand.
     w_at = w_user = w_mode = w_with = ""
-    if (st_local("same1") != "1") {
+    if (st_local("first_same") != "1") {
         w_at = st_local("now")
         w_user = st_local("me")
         w_mode = st_local("mode")
@@ -775,10 +864,10 @@ void _dwdl_write()
     }
     // z_copy is the mark of a copy that a review put on Z:, and this is the
     // producer's file; content_sha256 is of the earlier file.
-    top = (rows(base) ? select(base, base[., 1] :!= "z_copy" :& base[., 1] :!= "content_sha256") : base)
-    top = _dwdl_set(top, "path", _dwdl_js(st_local("dest")))
+    top = (rows(base) ? select(base, base[., 1] :!= "z_copy" :& base[., 1] :!= "content_sha256" :& base[., 1] :!= "places") : base)
+    top = _dwdl_set(top, "path", _dwdl_js(st_local("at") == "1" ? st_local("name_at") : st_local("dest")))
     top = _dwdl_set(top, "format", _dwdl_js(st_local("type")))
-    if (st_local("same1") != "1") {
+    if (st_local("first_same") != "1") {
         top = _dwdl_set(top, "written_at", _dwdl_jn(w_at))
         top = _dwdl_set(top, "user", _dwdl_jn(w_user))
         top = _dwdl_set(top, "dw_mode", _dwdl_jn(w_mode))
@@ -793,6 +882,12 @@ void _dwdl_write()
     top = _dwdl_set(top, "written_with", (substr(w_with, 1, 1) == "{" ? w_with : "null"))
     top = _dwdl_set(top, "vintage", _dwdl_jn(st_local("vintage")))
     top = _dwdl_set(top, "sha256", _dwdl_js(sha))
+    if (st_local("content") != "") top = _dwdl_set(top, "content_sha256", _dwdl_js(st_local("content")))
+    if (st_local("at") == "1") {
+        nl = "," + char(10) + "    "
+        top = _dwdl_set(top, "places", "{" + substr(nl, 2, .) + _dwdl_js("repo") + ": " + _dwdl_js(st_local("p_repo_at")) +
+            nl + _dwdl_js("teams") + ": " + _dwdl_js(st_local("p_teams_at")) + nl + _dwdl_js("z") + ": " + _dwdl_js(st_local("p_z_at")) + char(10) + "  }")
+    }
 
     t = _dwdl_get(base, "metadata")
     meta = (substr(t, 1, 1) == "{" ? _dwdl_split(t) : J(0, 2, ""))
