@@ -6,6 +6,13 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Handbook
+
+- **Every chapter names the three session modes.** The README, seven chapters,
+  the glossary and the error appendix still spoke of producer and reviewer
+  only, and the chapter on starting a repository said that a profile must
+  refuse any other mode, although it accepts `publisher` since v0.22.0.
+
 ## v0.22.0 (2026-12-30)
 
 The release of the publisher. `dw_mode` can be `publisher`, and in that mode

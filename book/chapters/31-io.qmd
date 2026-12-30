@@ -451,7 +451,7 @@ Two provenance records (`.provenance.json`) match when they differ only by the b
 
 {{< include ../_generated/badges/dw_root.md >}}
 
-`dw_root("wrk" | "raw" | "meta")` returns one of the three data roots, already resolved for the current mode, so a sector script can build paths without knowing whether it runs as producer or reviewer:
+`dw_root("wrk" | "raw" | "meta")` returns one of the three data roots, already resolved for the current mode, so a sector script can build paths without knowing which mode it runs in:
 
 ```r
 final_path <- file.path(dw_root("wrk"), "nt", "2025", "dw_nut.csv")

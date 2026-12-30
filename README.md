@@ -41,8 +41,8 @@ handbook's [coverage matrix](https://unicef-drp.github.io/cso-toolkit/handbook/a
 - One way to **hit external APIs** — UIS, SDMX, World Bank, ILO,
   UNSD-SDG, GitHub-raw — with a frozen copy in the deposit and a reviewer-mode
   lockout that physically prevents network calls.
-- **Producer / reviewer** is a session-level mode, not a per-call
-  argument; the contract is enforced at every wrapped call site, not
+- **Producer / reviewer / publisher** is a session-level mode, not a
+  per-call argument; the contract is enforced at every wrapped call site, not
   by convention.
 - Same behaviour across **R**, **Python**, and **Stata**; vendored
   into consumer repos via a 1-line manifest pin, not installed over
@@ -82,7 +82,7 @@ three things:
 1. **Encodes a single IO + API contract.** One way to read, write,
    compare, and merge data; one way to hit external APIs. Every call
    routes through wrappers that enforce provenance sidecars, uniqueness
-   checks, and the producer / reviewer mode contract — so any analytics
+   checks, and the mode contract — so any analytics
    product can be rerun by someone other than its original author and
    yield the same numbers.
 
@@ -197,7 +197,7 @@ enforces at every wrapped call site:
 |---|---|---|---|
 | **PRODUCER** (DBM) | Runs the sector pipeline, pulls partner agencies' APIs, reads the microdata archive through datalib, deposits final `dw_<sector>.<ext>` into the warehouse, writes a submission template. | The canonical deposit (`060.DW-MASTER`). | **Yes** — `dw_apis_allowed = TRUE`. |
 | **REVIEWER** (DBR) | Re-runs the sector pipeline from pre-deposited inputs, compares against the canonical deposit, files issues. | A sandbox (`sandboxRoot`). Never touches canonical. | **No** — `dw_apis_allowed = FALSE`. Every API call site raises with a mode-lock message. |
-| **PUBLISHER** (DBP) | Pulls signed-off deposits into `data.unicef.org`, SDMX, and downstream products. | Internal infrastructure outside this repo. | N/A. |
+| **PUBLISHER** (DBP) | Pulls signed-off deposits into `data.unicef.org`, SDMX, and downstream products. | No data. `dw_publish()` checks the deposit and Z:, and keeps its record and report in the project; sending the file is still done outside the toolkit. | **No** — `dw_apis_allowed = FALSE`. |
 
 The mode is a **session property** read once at profile load time
 (`dw_mode` in `~/.config/user_config.yml`). It is not a per-call
@@ -404,7 +404,7 @@ is on the adopath, else `toolkitsource()` or `CSO_TOOLKIT_ROOT`), as
 
 `dw_profile_create()` scaffolds a `profile_<repo>.R` (or `.py`) with the
 standard CSO building blocks: cross-platform user identification, YAML
-config load, producer / reviewer `dw_mode` resolution, optional Z:
+config load, `dw_mode` resolution (three modes), optional Z:
 drive advisory, packages block, sentinel object. The sector-script
 templates add profile verification, logging, runtime tracking, and
 try/catch. Each language writes its own: `00_run_<code>.R`, `.py`, or in

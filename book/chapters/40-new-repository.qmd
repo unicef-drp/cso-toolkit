@@ -277,7 +277,7 @@ The routes for R, Python and Stata, every manifest field and the update function
 
 This is the load-bearing step. Which folder a `dw_save()` lands in, and whether an API fetch is allowed, both follow from `dw_mode` and the globals the profile derives from it.
 
-The profile must hard-fail when `dw_mode` is missing or is anything other than `producer` or `reviewer`. Defaulting to either side is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session's mode unmistakable.
+The profile must hard-fail when `dw_mode` is missing or is anything other than `producer`, `reviewer` or `publisher`. Any default is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session's mode unmistakable.
 
 You can take the generated `profile_<project>.R` from the scratch scaffold, generate one with `dw_profile_create()`, or keep your own and audit it with `dw_profile_review()`. In a pipeline with a conductor script, shadow the path globals once at the top of the conductor rather than editing every sector script. All of this is in [Profiles and the mode switch](profiles-and-modes.qmd).
 
