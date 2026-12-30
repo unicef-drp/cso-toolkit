@@ -25,7 +25,8 @@ A list with `status` and supporting fields. `status` is one of:
 `"no_z_mirror"`, `"z_missing"`, `"match_size"`, `"size_mismatch"`,
 `"match_sha256"`, `"sha256_mismatch"`, or `"verify_unavailable"`.
 A provenance record (`.provenance.json`) that differs only by the block
-`z_copy`, the mark of a copy that a review added to Z:, matches.
+`z_copy`, the mark of a copy that a review added to Z:, matches, and so does
+an Excel workbook with the same content.
 }
 \description{
 Compares the file at `path` against the corresponding Z: mirror via

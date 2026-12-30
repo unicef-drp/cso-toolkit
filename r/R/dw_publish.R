@@ -53,15 +53,17 @@
 #' @section The check of the two places:
 #' A file is ready to be published when the deposit and Z: both hold it and
 #' its record (`<file>.provenance.json`), and the two copies are the same: the
-#' files byte for byte, the records apart from the mark of a copy that a
-#' review added to Z: (`z_copy`). The script that made the file is not run
+#' files byte for byte, or two Excel files with the same content, and the
+#' records apart from the mark of a copy that a review added to Z: (`z_copy`). The script that made the file is not run
 #' again, and nothing is copied. The codes are `PUBLISH_NOT_CHECKED`,
 #' `PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING`, `PUBLISH_COPIES_DIFFER`
 #' and `PUBLISH_RECORD_DIFFERS` (the record has another SHA-256 than the
 #' file, so the file was changed after it was saved). SharePoint changes an
-#' Office file, such as an .xlsx, on upload: another SHA-256 does not stop such
-#' a file, and the report says so. A project whose profile names no Z: is
-#' checked in the deposit only, and the report says so too.
+#' Office file on upload. An Excel workbook is therefore judged by the checksum
+#' of its content in the record (`content_sha256`, from v0.23.0). For a record
+#' without one, and for other Office files, another SHA-256 does not stop the
+#' file, and the report says so. A project whose profile names no Z: is checked
+#' in the deposit only, and the report says so too.
 #'
 #' @section How old the data behind the file are:
 #' When the record names inputs that are frozen fetches of [dw_api_fetch()],
@@ -442,7 +444,7 @@ dw_publish <- function(path,
 		if (is.na(other)) {
 			add("PUBLISH_NOT_CHECKED", sprintf("%s could not be read on Z:", file), "whoever publishes: call again when the file is free")
 		} else {
-			same <- if (identical(sha, other)) "yes" else "no"
+			same <- if (identical(sha, other) || .dw_same_record(at$teams, at$z)) "yes" else "no"
 			if (same == "no") add("PUBLISH_COPIES_DIFFER", sprintf("the deposit and Z: hold different versions of %s", file), "the producer")
 		}
 	}
@@ -459,9 +461,9 @@ dw_publish <- function(path,
 	tool <- c(paste(c(.dw_str1(with$language), .dw_str1(with$version))[!is.na(c(.dw_str1(with$language), .dw_str1(with$version)))], collapse = " "),
 	          if (is.na(.dw_str1(with$toolkit))) "" else paste("cso-toolkit", with$toolkit))
 	written <- .dw_parse_iso(.dw_str1(rec$written_at))
-	rec_sha <- tolower(.dw_str1(rec$sha256))
-	describes <- if (is.na(sha) || is.na(rec_sha)) "not known" else if (identical(sha, rec_sha)) "yes" else "no"
-	if (describes == "no" && !.dw_publish_office(at$key)) add("PUBLISH_RECORD_DIFFERS", sprintf("%s is not the file its record describes: the record has another SHA-256", file), "the producer")
+	describes <- if (is.na(at$teams)) "not known" else .dw_fits_record(at$teams, rec, sha)
+	# Of an Office file, only a workbook whose record has the content's checksum can be judged.
+	if (describes == "no" && (!.dw_publish_office(at$key) || (.dw_is_workbook(at$key) && !is.na(.dw_str1(rec$content_sha256))))) add("PUBLISH_RECORD_DIFFERS", sprintf("%s is not the file its record describes: the record has another SHA-256", file), "the producer")
 	# How old the frozen fetches are that the record names as inputs (#603).
 	look <- if (!is.null(rec) && exists(".dw_fetch_behind", mode = "function")) .dw_fetch_behind(rec) else list(state = "no inputs", fetches = list())
 	behind <- look$fetches
@@ -499,7 +501,8 @@ dw_publish <- function(path,
 }
 
 # SharePoint changes an Office file when it is uploaded, with no change to its
-# data, so another SHA-256 than the record's says nothing about such a file.
+# data, so another SHA-256 than the record's says nothing about such a file,
+# unless the record has the checksum of a workbook's content.
 .dw_publish_office <- function(file) grepl("[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", file, ignore.case = TRUE)
 
 # The order of the codes: the one that stops the call is the first.
@@ -595,7 +598,7 @@ dw_publish <- function(path,
 	if (length(odd)) {
 		out <- c(out, "", "## Records that do not describe their file", "")
 		for (r in odd) out <- c(out, sprintf("- %s: its record has another SHA-256%s.", s(r, "file"),
-			if (.dw_publish_office(s(r, "file"))) "; SharePoint changes an Office file on upload, so this does not stop it" else ", so the file was changed after it was saved"))
+			if (.dw_publish_office(s(r, "file")) && !"PUBLISH_RECORD_DIFFERS" %in% unlist(r$codes)) "; SharePoint changes an Office file on upload, so this does not stop it" else ", so the file was changed after it was saved"))
 	}
 	out <- c(out, "", "## Frozen fetches behind the files", "")
 	for (r in records) {

@@ -315,11 +315,13 @@
 	has <- file.exists(at$z); has_side <- file.exists(side(at$z)); dep_side <- file.exists(side(at$teams))
 	sha <- NA_character_
 	if (has) {
-		if (!identical(file.size(at$teams), file.size(at$z))) return(differs("Z: has a different file"))
+		# SharePoint changes the size of an Excel file on upload, and not its content.
+		workbook <- .dw_is_workbook(at$z)
+		if (!identical(file.size(at$teams), file.size(at$z)) && !workbook) return(differs("Z: has a different file"))
 		if (big) return(out("not checked"))
 		sha <- hash(at$teams); other <- hash(at$z)
 		if (is.na(sha) || is.na(other)) return(out("not checked"))
-		if (!identical(sha, other)) return(differs("Z: has a different file"))
+		if (!identical(sha, other) && !(workbook && .dw_same_record(at$teams, at$z))) return(differs("Z: has a different file"))
 		if (has_side) {
 			z_rec <- read(side(at$z))
 			by <- .dw_str1(z_rec$z_copy$copied_by)
@@ -340,9 +342,9 @@
 		if (is.na(sha)) sha <- hash(at$teams)
 		if (is.na(sha)) stop("the deposit's file could not be read", call. = FALSE)
 		rec <- if (dep_side) text(side(at$teams)) else "{\n}\n"
-		said <- if (dep_side) .dw_str1(read(side(at$teams))$sha256) else NA_character_
+		fits <- if (dep_side) .dw_fits_record(at$teams, read(side(at$teams)), sha) else "not known"
 		# The review may have trusted the record: the copy is of the file itself.
-		if ((!is.na(said) && !identical(tolower(said), sha)) || (identical(review, "same") && !identical(tolower(reviewed_sha), sha))) {
+		if (fits == "no" || (identical(review, "same") && !identical(tolower(reviewed_sha), sha))) {
 			stop("the deposit's file is not the one its record describes", call. = FALSE)
 		}
 		rel <- .dw_rel_under(at$teams, .dw_str1(.try_get("teamsFolderCanonical")))

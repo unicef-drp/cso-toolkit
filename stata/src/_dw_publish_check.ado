@@ -121,6 +121,10 @@ program define   _dw_publish_check, rclass
         else {
             local same = cond("`sha'" == "`other'", "yes", "no")
             if "`same'" == "no" {
+                _dw_same_record `"`teams'"' `"`z'"'
+                if r(same) local same "yes"
+            }
+            if "`same'" == "no" {
                 local ++np
                 local p`np' `"PUBLISH_COPIES_DIFFER|the deposit and Z: hold different versions of `file'|`producer'"'
             }
@@ -163,10 +167,17 @@ program define   _dw_publish_check, rclass
             if !missing(r(ms)) local produced_at = string(r(ms), "%tcCCYY-NN-DD!THH:MM:SS") + "Z"
         }
     }
-    local describes = cond("`sha'" == "" | "`rec_sha'" == "", "not known", cond("`sha'" == "`rec_sha'", "yes", "no"))
     * SharePoint changes an Office file when it is uploaded, with no change to
-    * its data, so another SHA-256 than the record's says nothing about it.
-    if "`describes'" == "no" & !ustrregexm(`"`key'"', "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) {
+    * its data, so another SHA-256 than the record's says nothing about it. Of
+    * an Excel file, the record may have the checksum of the content.
+    local describes "not known"
+    local judged 0
+    if "`sha'" != "" & "`rec_sha'" != "" {
+        _dw_fits_record `"`teams'"', sha(`sha') record(`"`teams'.provenance.json"')
+        local describes "`r(fits)'"
+        local judged = r(judged)
+    }
+    if "`describes'" == "no" & `judged' {
         local ++np
         local p`np' `"PUBLISH_RECORD_DIFFERS|`file' is not the file its record describes: the record has another SHA-256|`producer'"'
     }
@@ -638,7 +649,7 @@ void _dwpc_report(string scalar file, string scalar folder, string matrix R, str
         if (!any) out = out \ "" \ "## Records that do not describe their file" \ ""
         any = 1
         out = out \ ("- " + R[i, 2] + ": its record has another SHA-256" +
-            (ustrregexm(R[i, 2], "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) ?
+            (ustrregexm(R[i, 2], "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) & !strpos(R[i, 23], "PUBLISH_RECORD_DIFFERS") ?
              "; SharePoint changes an Office file on upload, so this does not stop it." : ", so the file was changed after it was saved."))
     }
     out = out \ "" \ "## Frozen fetches behind the files" \ "" \ F

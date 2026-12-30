@@ -35,6 +35,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   Stata QA run had to name the Stata package's version already, but changed
   code under the old number passed.
 
+### Records and comparisons
+
+- **An Excel file that SharePoint repackaged is the same file (#679, #32).**
+  SharePoint changes a workbook on upload and leaves its sheets as they are, so
+  the copy on Teams had another SHA-256 and size than the one on Z: and than
+  its own record. `dw_publish` stopped on it, `dw_use` warned, and a workbook
+  that somebody had really changed was not told from one that nobody had. A
+  record of an `.xlsx` or `.xlsm` file now has `content_sha256`, a checksum of
+  the workbook without its packaging, the same in R, Python and Stata. Two
+  workbooks with the same content count as the same file wherever the toolkit
+  compares two copies.
+- **A changed workbook is now told.** When the content is not the one in the
+  record, `dw_use` warns with `USE_FILE_CHANGED`, and the publisher's check
+  stops with `PUBLISH_RECORD_DIFFERS`, as for any other file. A record written
+  before this version has no `content_sha256`, and nothing changes for it.
+- **The setting `places` in `cso_project.yml` is read and checked**, by the
+  same rules in the three languages; a mistake in it stops and names the line.
+  It says where the original of each folder is kept. It changes nothing yet:
+  the functions that save and read follow it in a later change of this release.
+
 ### Handbook
 
 - **Every chapter names the three session modes.** The README, seven chapters,

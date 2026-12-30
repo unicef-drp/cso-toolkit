@@ -134,8 +134,9 @@ compared.{p_end}
 
 {pstd}
 When the file is not the one its record describes, the read warns with
-{bf:USE_FILE_CHANGED}; for an Excel file only the data signature is compared,
-since SharePoint changes Office files on upload. What cannot be written warns
+{bf:USE_FILE_CHANGED}; SharePoint changes Office files on upload, so an Excel
+workbook is judged by the checksum of its content in the record
+({bf:content_sha256}), and nothing is said of a workbook whose record has none. What cannot be written warns
 with {bf:USE_RECORD_NOT_WRITTEN}, and the data are read all the same. The
 option {cmd:norecord}, or {bf:$dw_record_reads} set to 0, turns the records
 off.{p_end}

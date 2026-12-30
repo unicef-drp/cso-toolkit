@@ -147,26 +147,83 @@ def _swap_root(path: Union[str, Path], from_root: Optional[Union[str, Path]],
     return None if rel is None else _join_under(_normalize(to_root), rel)
 
 
-def _same_record(a: Union[str, Path], b: Union[str, Path]) -> bool:
-    """Whether two records say the same, apart from the mark of a copy to Z:.
+def _content_sha256(path: Union[str, Path]) -> Optional[str]:
+    """SHA-256 of what an Excel workbook says, without its packaging (issue 679).
 
-    A copy that a review adds to Z: has one more block in its record
-    (``.provenance.json``), ``z_copy``, that says who copied it and why.  The
-    two records are still the same record.  Only that block is left out:
-    records that differ in anything else, or with no such block and different
-    bytes, are different.  ``False`` for files that are not records.
+    SharePoint rewrites a workbook that is uploaded: it adds properties of the
+    library and changes the lists of parts, so the file's SHA-256 changes and
+    its sheets do not.  This checksum is taken over the parts under ``xl/``
+    (sheets, shared texts, styles, the workbook) without the ``.rels`` files,
+    in the order of their names: for each, its name, its length and its bytes.
+    R (``.dw_content_sha256``) and Stata (``_dw_content_sha256``) agree.
+    ``None`` for a file that is not a workbook, or is damaged.
     """
+    import hashlib
+    import zipfile
+    import zlib
+    h = hashlib.sha256()
+    try:
+        with zipfile.ZipFile(path) as z:
+            parts = sorted((n for n in z.namelist() if n.startswith("xl/") and not n.endswith((".rels", "/"))),
+                           key=lambda n: n.encode("utf-8"))
+            if "xl/workbook.xml" not in parts:
+                return None
+            for n in parts:
+                b = z.read(n)
+                h.update(f"{n}\n{len(b)}\n".encode("utf-8"))
+                h.update(b)
+    except (OSError, EOFError, zipfile.BadZipFile, zlib.error, RuntimeError, NotImplementedError):
+        return None
+    return h.hexdigest()
+
+
+def _same_record(a: Union[str, Path], b: Union[str, Path]) -> bool:
+    """Whether two files with different bytes say the same.
+
+    Two records (``.provenance.json``) do when they differ only by ``z_copy``,
+    the mark of a copy that a review adds to Z:, or by ``places``, where the
+    original and the copies are: a place that was not connected cannot say so
+    itself.  Records that differ in anything else, or with neither block and
+    different bytes, are different.  Two Excel workbooks do when their
+    contents are the same (:func:`_content_sha256`): SharePoint changes the
+    rest on upload.  ``False`` for any other kind of file.
+    """
+    if _is_workbook(a) and _is_workbook(b):
+        x = _content_sha256(a)
+        return x is not None and x == _content_sha256(b)
     if not all(str(f).lower().endswith(".provenance.json") for f in (a, b)):
         return False
     try:
         ra, rb = (json.loads(Path(f).read_text(encoding="utf-8")) for f in (a, b))
     except (OSError, ValueError):
         return False
-    if not (isinstance(ra, dict) and isinstance(rb, dict)) or not ("z_copy" in ra or "z_copy" in rb):
+    marks = ("z_copy", "places")
+    if not (isinstance(ra, dict) and isinstance(rb, dict)) or not any(k in ra or k in rb for k in marks):
         return False
-    ra.pop("z_copy", None)
-    rb.pop("z_copy", None)
+    for k in marks:
+        ra.pop(k, None)
+        rb.pop(k, None)
     return ra == rb
+
+
+def _is_workbook(path: Union[str, Path]) -> bool:
+    return str(path).lower().endswith((".xlsx", ".xlsm"))
+
+
+def _fits_record(path: Union[str, Path], rec: Any, sha: Optional[str]) -> str:
+    """Whether a file is the one its record describes.
+
+    ``"yes"``, ``"same content"`` (an Excel file whose packaging changed),
+    ``"no"``, or ``"not known"`` when one side has no checksum.  ``sha`` is
+    the file's SHA-256.
+    """
+    said = _str1(rec.get("sha256")) if isinstance(rec, dict) else None
+    if sha is None or said is None:
+        return "not known"
+    if said.lower() == sha.lower():
+        return "yes"
+    content = _str1(rec.get("content_sha256")) if _is_workbook(path) else None
+    return "same content" if content is not None and _content_sha256(path) == content.lower() else "no"
 
 
 def _two_places(path: str) -> Dict[str, Any]:
@@ -757,7 +814,8 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
         ``"size_mismatch"``, ``"match_sha256"``, ``"sha256_mismatch"``,
         ``"verify_unavailable"``.  A provenance record
         (``.provenance.json``) that differs only by the block ``z_copy``, the
-        mark of a copy that a review added to Z:, matches.
+        mark of a copy that a review added to Z:, matches, and so does an
+        Excel workbook with the same content.
 
     Raises
     ------
@@ -1124,6 +1182,8 @@ def _write_provenance(
         "written_with": _written_with(),
         "vintage": vintage,
         "sha256": sha,
+        # An Excel file only: SharePoint changes its bytes on upload (issue 679).
+        **({"content_sha256": _content_sha256(file or path)} if _is_workbook(path) else {}),
         "isid": list(isid) if isid else None,
         "schema": schema,
     }
@@ -2286,8 +2346,10 @@ def dw_use(
       reproduced or compared.
 
     When the file is not the one its record describes, the read warns with
-    the code ``USE_FILE_CHANGED``; Office files are left out, since
-    SharePoint changes them on upload.  What cannot be written warns with
+    the code ``USE_FILE_CHANGED``.  SharePoint changes Office files on
+    upload, so an Excel workbook is judged by the checksum of its content in
+    the record (``content_sha256``), and nothing is said of a workbook whose
+    record has none, or of another Office file.  What cannot be written warns with
     ``USE_RECORD_NOT_WRITTEN``, and the data are returned.
 
     Raises
@@ -2592,7 +2654,8 @@ def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]]
                 schema["sheet"] = 1
     return json.dumps({
         "path": _place_name(path), "format": fmt, "record_origin": "read", "written_at": None, "user": None,
-        "dw_mode": _state._mode("dw_use"), "sha256": sha, "bytes": os.path.getsize(path),
+        "dw_mode": _state._mode("dw_use"), "sha256": sha,
+        **({"content_sha256": _content_sha256(path)} if _is_workbook(path) else {}), "bytes": os.path.getsize(path),
         "file_modified_at": _stage_mtime_iso(path), "schema": schema, "read_at": _now_iso(), "read_by": _current_user(),
         "read_with": _written_with(),
         "note": "Made by dw_use() for a file that had no record: who saved the file, when and from what is not known.",
@@ -2651,7 +2714,8 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
             by_read = _made_by_read(rec)
             said = (_str1(rec.get("sha256")) or "").lower() if isinstance(rec, dict) else ""
             state = "read" if by_read else "found"
-            if said and said != sha and not _OFFICE.search(path) and said not in _sha256_eol_variants(path):
+            checked = not _OFFICE.search(path) or (_is_workbook(path) and isinstance(rec, dict) and _str1(rec.get("content_sha256")))
+            if checked and _fits_record(path, rec, sha) == "no" and said not in _sha256_eol_variants(path):
                 state = "differs"
                 _warn("USE_FILE_CHANGED", "dw_use", path=path,
                       message=f"{os.path.basename(path)} is not the file its record describes: the SHA-256 differs. The data were read.",

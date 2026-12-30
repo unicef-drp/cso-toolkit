@@ -238,7 +238,7 @@ files:
 
 The path is the one below the deposit's root. `record` is `found`, `read` (a read made it), `differs` (it describes another content) or `none`. `producer`, `reviewer` and `publisher` say who first read this content in each role; when the content changes, they start again. Neither the entry nor the report says that a file was reproduced or compared.
 
-When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. Office files are left out, because SharePoint changes them on upload. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
+When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. An Excel workbook is judged by the [checksum of its content](../appendices/b-provenance-schema.qmd#sec-content-sha256) (from v0.23.0), because SharePoint changes the file on upload and not its content. Nothing is said of other Office files, or of a workbook whose record has no such checksum. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
 
 Nothing is kept for a file outside the deposit, for what the toolkit reads for itself, or in a session with no `dw_mode`. The SHA-256 is calculated once in a session for each file, so the first read of a large file takes longer. `record = FALSE` (Stata: `norecord`) turns this off for a call, and `dw_record_reads` in the profile for the session. Parity case `read_records` checks all of this.
 
@@ -408,7 +408,7 @@ dw_use , filename("dw_ed_edu.dta") path("$teamsWrkData/ed") ///
 
 ### The Z: integrity check
 
-When a read resolves to a canonical file and Z: is available, `dw_use` compares the Teams copy with its Z: mirror. By default this is a fast size check; a mismatch warns, and the read still completes with the Teams data. `verify_z = "sha256"` compares hashes instead, and `verify_z = FALSE` (Stata `verify_z(off)`) skips the check. Stata's deep check compares `datasignature` values and works only for `.dta`.
+When a read resolves to a canonical file and Z: is available, `dw_use` compares the Teams copy with its Z: mirror. By default this is a fast size check; a mismatch warns, and the read still completes with the Teams data. Two Excel files of different sizes with the same content are no mismatch (from v0.23.0). `verify_z = "sha256"` compares hashes instead, and `verify_z = FALSE` (Stata `verify_z(off)`) skips the check. Stata's deep check compares `datasignature` values and works only for `.dta`.
 
 Stata's `dw_use` also compares the `datasignature` recorded in a `.dta` file's sidecar with the data it has just loaded. A mismatch prints a note and the read completes; the outcome is returned in `r(prov_status)`.
 
@@ -445,7 +445,7 @@ On failure it stops with the duplicate count and up to five offending rows (in S
 
 The file's place on Z: is the same path below `dwZDrive` as the file has below `teamsFolderCanonical`. Every function that moves a path from one root to another (the sandbox, the deposit, Z:) uses this rule. Whole folder names must match: a file in `060.DW-MASTER-old` is not in `060.DW-MASTER`, and has no place on Z:. On Windows letter case does not matter.
 
-Two provenance records (`.provenance.json`) match when they differ only by the block `z_copy`, which marks a copy that [a review added to Z:](#sec-review-z). `dw_check_deposit`, `dw_fetch_inputs` and `dw_stage` compare records in the same way.
+Two provenance records (`.provenance.json`) match when they differ only by the block `z_copy`, which marks a copy that [a review added to Z:](#sec-review-z), or, from v0.23.0, by the block `places`. Two Excel workbooks match when their [content is the same](../appendices/b-provenance-schema.qmd#sec-content-sha256) (from v0.23.0), since SharePoint changes the rest on upload. `dw_check_deposit`, `dw_fetch_inputs` and `dw_stage` compare records in the same way.
 
 ### `dw_root` and `dw_resolve_path`: building paths
 

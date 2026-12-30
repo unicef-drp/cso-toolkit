@@ -2642,6 +2642,78 @@ def _rr_row(*x) -> str:
     return "|".join("-" if v is None else ",".join(v) if isinstance(v, list) else str(v) for v in x)
 
 
+def places_setting(cid: str) -> None:
+    """The block places of cso_project.yml, read from settings good and bad."""
+    from cso_toolkit.dw_project import _home_of, _read_project
+    d = _fresh(cid)
+    names = ("raw/nt/a.csv", "raw/nt/small/a.csv", "raw/NTX/a.csv", "wrk/ed/a.csv", "raw/educação/a.csv")
+    res = {}
+    for block in ("\n" + Path(fx("places_settings.txt")).read_text(encoding="utf-8")).split("\n=== ")[1:]:
+        name, body = block.split("\n", 1)
+        f = d / "cso_project.yml"
+        f.write_bytes((body.rstrip("\n") + "\n").encode("utf-8"))
+        try:
+            p = _read_project(f).get("places")
+            res[name] = "no places" if p is None else "|".join([p["repo_raw"], p["repo_wrk"], *(_home_of(n, p) for n in names)])
+        except ValueError:
+            res[name] = "stop"
+    out_json(res, cid)
+
+
+def same_content(cid: str) -> None:
+    """Files that differ in their bytes and say the same (issue 679): see the case's notes."""
+    from cso_toolkit.dw_io import _content_sha256, _sha256_file
+    d = _fresh(cid).resolve()
+    plain()
+    raw, z = d / "teams/raw/src", d / "z/raw/src"
+
+    def w(n: str) -> str:
+        return fx(f"workbook/{n}.xlsx")
+
+    def put(name: str, on_teams: str, on_z: str) -> None:
+        (raw / name).write_bytes(Path(w(on_teams)).read_bytes())
+        (z / name).write_bytes(Path(w(on_z)).read_bytes())
+
+    sha, content = _sha256_file(w("as_saved")), _content_sha256(w("as_saved"))
+
+    def record(folder: Path, name: str, places: str, user: str = "ana", with_: bool = True) -> None:
+        x = {"path": f"raw/src/{name}", "user": user, "sha256": sha, **({"content_sha256": content} if with_ else {}),
+             "places": {"repo": "manifest only", "teams": "original", "z": places}}
+        (folder / f"{name}.provenance.json").write_bytes((json.dumps(x) + "\n").encode())
+
+    def both(name: str, **kw) -> None:
+        record(raw, name, "copy", **kw)
+        record(z, name, "pending", **kw)
+
+    def read(name: str) -> str:
+        return _rr_codes(lambda: m.dw_use(str(raw / name)))
+
+    def on_z(name: str) -> str:
+        return m.dw_verify_z(str(raw / name), compare="sha256")["status"]
+
+    try:
+        _rr_session(d)("producer")
+        put("a.xlsx", "repackaged", "as_saved")
+        both("a.xlsx")
+        put("b.xlsx", "one_cell", "as_saved")
+        both("b.xlsx")
+        put("c.xlsx", "one_cell", "one_cell")
+        both("c.xlsx", with_=False)
+        put("n.xlsx", "repackaged", "repackaged")
+        (d / "text.xlsx").write_bytes(b"id,v\n")
+        res = {k: _content_sha256(w(k)) for k in ("as_saved", "repackaged", "one_cell")}
+        res.update(not_a_workbook=_content_sha256(d / "text.xlsx") or "", repackaged_read=read("a.xlsx"), repackaged_on_z=on_z("a.xlsx"),
+                   record_places=on_z("a.xlsx.provenance.json"), changed_read=read("b.xlsx"), changed_on_z=on_z("b.xlsx"),
+                   changed_no_content=read("c.xlsx"), new_read=read("n.xlsx"))
+        res["new_record"] = json.loads((raw / "n.xlsx.provenance.json").read_text(encoding="utf-8"))["content_sha256"]
+        record(z, "a.xlsx", "copy", user="ben")
+        res["record_user"] = on_z("a.xlsx.provenance.json")
+        out_json(res, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        plain()
+
+
 def read_records(cid: str) -> None:
     """What a read leaves behind (records, reads.yml, the reports): see the case's notes."""
     from cso_toolkit.dw_project import _current_user
@@ -4369,6 +4441,8 @@ CASES = {
     "fetch_own_source": fetch_own_source,
     "fetch_age": fetch_age,
     "run_files_read": run_files_read,
+    "places_setting": places_setting,
+    "same_content": same_content,
     "read_records": read_records,
     "unzip": unzip,
     "publish_fetch_age": publish_fetch_age,

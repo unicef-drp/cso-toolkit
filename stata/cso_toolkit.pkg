@@ -42,13 +42,16 @@ f src/_dw_api_cache_path.ado
 f src/_dw_api_versions.ado
 f src/_dw_fetch_age.ado
 f src/_dw_args.ado
+f src/_dw_content_sha256.ado
 f src/_dw_current_user.ado
 f src/_dw_csv_write.ado
 f src/_dw_deposit_compare.ado
 f src/_dw_deposit_dirs.ado
 f src/_dw_download.ado
 f src/_dw_files.ado
+f src/_dw_fits_record.ado
 f src/_dw_git.ado
+f src/_dw_homes.ado
 f src/_dw_iso_ms.ado
 f src/_dw_json.ado
 f src/_dw_mirror.ado

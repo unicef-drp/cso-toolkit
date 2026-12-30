@@ -1,4 +1,5 @@
-*! version 1.5 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.6 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! v1.6: without() takes several fields.
 *! v1.5: a record that dw_use made is none, unless any is given.
 *! v1.4: sameas() and without() compare two documents but for one field.
 *! v1.3: under() lists the keys of an object.
@@ -22,7 +23,7 @@
 * Python's json.load() with encoding "utf-8" rejects it.
 *
 *   _dw_json using <file> , [keys(<key> [<key> ...]) under(<key>)
-*                            sameas(<file>) without(<key>) any]
+*                            sameas(<file>) without(<key> [<key> ...]) any]
 *
 * Returns r(ok) (1 when the file parsed), r(top) (the type of the document)
 * and, for the i-th requested key, r(t<i>) (its type: string, number, true,
@@ -31,7 +32,7 @@
 * elements; empty otherwise).
 * r(nkeys) is the number of keys requested. under() names an object: r(under)
 * lists the names in it, in byte order. sameas() names another file: r(same)
-* is 1 when both are objects, at least one has the field without(), and all
+* is 1 when both are objects, at least one has a field of without(), and all
 * the rest is the same, in any order.
 *
 * A record (<file>.provenance.json) that dw_use made for a file that had none
@@ -287,14 +288,22 @@ real scalar _dw_json_inner(transmorphic A, string scalar under, string scalar re
 }
 
 /* The paths of a document but those of one field of it. */
-string colvector _dw_json_but(transmorphic A, string scalar key)
+string colvector _dw_json_but(transmorphic A, string scalar keys)
 {
     string colvector k
+    string rowvector w
+    string scalar key
+    real scalar i
     k = asarray_keys(A)
-    return(select(k, k :!= key :& substr(k, 1, strlen(key) + 1) :!= key + "." :& substr(k, 1, strlen(key) + 1) :!= key + "["))
+    w = tokens(keys)
+    for (i = 1; i <= cols(w); i++) {
+        key = w[i]
+        k = select(k, k :!= key :& substr(k, 1, strlen(key) + 1) :!= key + "." :& substr(k, 1, strlen(key) + 1) :!= key + "[")
+    }
+    return(k)
 }
 
-/* 1 when two documents say the same but for one field that one of them has. */
+/* 1 when two documents say the same but for fields of which one of them has some. */
 real scalar _dw_json_same(string scalar f1, string scalar f2, string scalar key)
 {
     transmorphic A, B

@@ -106,7 +106,12 @@ the same behaviour, checked by the parity certificate:
   an unknown one stops), [`_dw_places.ado`](_dw_places.ado) (where a file's
   copies are on Teams and on Z:), [`_dw_mirror.ado`](_dw_mirror.ado) (copies
   a producer's file and its record there), [`_dw_same_record.ado`](_dw_same_record.ado)
-  (two records compared without the mark of a copy to Z:) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
+  (two records compared without the mark of a copy to Z:, and two Excel files
+  by their content), [`_dw_content_sha256.ado`](_dw_content_sha256.ado) (the
+  checksum of a workbook without its packaging),
+  [`_dw_fits_record.ado`](_dw_fits_record.ado) (is a file the one of its
+  record), [`_dw_homes.ado`](_dw_homes.ado) (the block `places` of
+  `cso_project.yml`) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
   [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
   file against the deposit, with the review file

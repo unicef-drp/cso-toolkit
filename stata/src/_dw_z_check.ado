@@ -93,7 +93,9 @@ program define   _dw_z_check, rclass
     local differs ""
     if `z_file' {
         quietly _dw_files size `"`z'"'
-        if r(size) != `size' local differs "Z: has a different file"
+        * SharePoint changes the size of an Excel file on upload, and not its content.
+        local workbook = ustrregexm(`"`z'"', "[.]xls[xm]$", 1)
+        if r(size) != `size' & !`workbook' local differs "Z: has a different file"
         else {
             if `big' exit
             capture quietly _dw_sha256 using `"`teams'"'
@@ -102,7 +104,14 @@ program define   _dw_z_check, rclass
             capture quietly _dw_sha256 using `"`z'"'
             if !_rc local zsha = lower("`r(sha256)'")
             if "`dsha'" == "" | "`zsha'" == "" exit
-            if "`dsha'" != "`zsha'" local differs "Z: has a different file"
+            if "`dsha'" != "`zsha'" {
+                local ok 0
+                if `workbook' {
+                    _dw_same_record `"`teams'"' `"`z'"'
+                    local ok = r(same)
+                }
+                if !`ok' local differs "Z: has a different file"
+            }
         }
         if "`differs'" == "" & `z_side' {
             * With no record in the deposit, the one on Z: holds the mark only.
@@ -115,7 +124,7 @@ program define   _dw_z_check, rclass
             local ok 0
             if `teams_side' mata: st_local("ok", strofreal(_dwzc_get(st_local("ref")) == _dwzc_get(st_local("z") + ".provenance.json")))
             if !`ok' {
-                capture quietly _dw_json using `"`ref'"', sameas(`"`z'.provenance.json"') without(z_copy)
+                capture quietly _dw_json using `"`ref'"', sameas(`"`z'.provenance.json"') without(z_copy places)
                 if !_rc local ok = r(same)
             }
             if !`ok' local differs "Z: has the file with a different record"
@@ -191,23 +200,23 @@ program define   _dwzc_fill, rclass
         exit
     }
     tempfile rec new
+    local fits "not known"
     if `teams_side' {
         capture copy `"`teams'.provenance.json"' `"`rec'"', replace
         local rc = _rc
         if !`rc' {
             quietly _dw_json using `"`rec'"', keys(sha256 z_copy)
             if !r(ok) | "`r(top)'" != "object" | "`r(t2)'" != "" local rc 9
-            local said ""
-            if "`r(t1)'" == "string" local said = lower(`"`r(v1)'"')
+            _dw_fits_record `"`teams'"', sha(`dsha') record(`"`rec'"')
+            local fits "`r(fits)'"
         }
     }
     else {
         mata: _dwzc_put(st_local("rec"), "{" + char(10) + "}" + char(10))
         local rc 0
-        local said ""
     }
     * The review may have trusted the record: the copy is of the file itself.
-    if (`"`said'"' != "" & `"`said'"' != "`dsha'") | ("`review'" == "same" & lower("`sha'") != "`dsha'") {
+    if "`fits'" == "no" | ("`review'" == "same" & lower("`sha'") != "`dsha'") {
         return local why "the deposit's file is not the one its record describes"
         exit
     }

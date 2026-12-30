@@ -617,32 +617,91 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 	paste0(if (endsWith(t, "/")) t else paste0(t, "/"), rel)
 }
 
-#' Whether two records say the same, apart from the mark of a copy to Z:
+#' SHA-256 of what an Excel workbook says, without its packaging (issue 679)
 #'
-#' A copy that a review adds to Z: has one more block in its record
-#' (`.provenance.json`), `z_copy`, that says who copied it and why. The two
-#' records are still the same record. Only that block is left out: records
-#' that differ in anything else, or with no such block and different bytes,
-#' are different.
+#' SharePoint rewrites a workbook that is uploaded: it adds properties of the
+#' library and changes the lists of parts, so the file's SHA-256 changes and
+#' its sheets do not. This checksum is taken over the parts under `xl/`
+#' (sheets, shared texts, styles, the workbook) without the `.rels` files, in
+#' the order of their names: for each, its name, its length and its bytes.
+#' R, Python (`_content_sha256`) and Stata (`_dw_content_sha256`) agree.
+#'
+#' @param path Character. An `.xlsx` or `.xlsm` file, whatever its name.
+#' @return 64 lower-case hex digits, or `NA` for a file that is not a workbook.
+#' @keywords internal
+#' @noRd
+.dw_content_sha256 <- function(path) {
+	if (!requireNamespace("digest", quietly = TRUE)) return(NA_character_)
+	parts <- tryCatch(utils::unzip(path, list = TRUE)$Name, error = function(e) NULL, warning = function(w) NULL)
+	if (is.null(parts)) return(NA_character_)
+	parts <- sort(parts[startsWith(parts, "xl/") & !endsWith(parts, ".rels") & !endsWith(parts, "/")], method = "radix")
+	if (!"xl/workbook.xml" %in% parts) return(NA_character_)
+	tmp <- tempfile("dw_content_")
+	on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+	ok <- tryCatch({ utils::unzip(path, files = parts, exdir = tmp); TRUE },
+	               error = function(e) FALSE, warning = function(w) FALSE)
+	if (!ok) return(NA_character_)
+	bytes <- lapply(parts, function(p) {
+		f <- file.path(tmp, p)
+		b <- readBin(f, "raw", n = file.size(f))
+		c(charToRaw(sprintf("%s\n%d\n", p, length(b))), b)
+	})
+	digest::digest(unlist(bytes), algo = "sha256", serialize = FALSE)
+}
+
+#' Whether two files with different bytes say the same
+#'
+#' Two records (`.provenance.json`) do when they differ only by `z_copy`, the
+#' mark of a copy that a review adds to Z:, or by `places`, where the original
+#' and the copies are: a place that was not connected cannot say so itself.
+#' Records that differ in anything else, or with neither block and different
+#' bytes, are different. Two Excel workbooks do when their contents are the
+#' same ([.dw_content_sha256()]): SharePoint changes the rest on upload.
 #'
 #' @param a,b Character. Two files.
-#' @return `TRUE` or `FALSE`; `FALSE` for files that are not records.
+#' @return `TRUE` or `FALSE`; `FALSE` for any other kind of file.
 #' @keywords internal
 #' @noRd
 .dw_same_record <- function(a, b) {
-	if (!all(endsWith(tolower(c(a, b)), ".provenance.json"))) return(FALSE)
 	if (!all(file.exists(c(a, b)))) return(FALSE)
+	if (all(.dw_is_workbook(c(a, b)))) {
+		x <- .dw_content_sha256(a)
+		return(!is.na(x) && identical(x, .dw_content_sha256(b)))
+	}
+	if (!all(endsWith(tolower(c(a, b)), ".provenance.json"))) return(FALSE)
 	read <- function(f) tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE), error = function(e) NULL)
 	ra <- read(a); rb <- read(b)
 	if (is.null(names(ra)) || is.null(names(rb))) return(FALSE)
-	if (!"z_copy" %in% c(names(ra), names(rb))) return(FALSE)
+	marks <- c("z_copy", "places")
+	if (!any(marks %in% c(names(ra), names(rb)))) return(FALSE)
 	# The order of the fields says nothing.
 	by_name <- function(x) {
 		if (!is.list(x)) return(x)
 		x <- lapply(x, by_name)
 		if (is.null(names(x))) x else x[order(names(x), method = "radix")]
 	}
-	identical(by_name(ra[names(ra) != "z_copy"]), by_name(rb[names(rb) != "z_copy"]))
+	identical(by_name(ra[!names(ra) %in% marks]), by_name(rb[!names(rb) %in% marks]))
+}
+
+.dw_is_workbook <- function(path) grepl("[.]xls[xm]$", path, ignore.case = TRUE)
+
+#' Whether a file is the one its record describes
+#'
+#' @param path The file.
+#' @param rec Its record, as read.
+#' @param sha The file's SHA-256.
+#' @return `"yes"`, `"same content"` (an Excel file whose packaging changed),
+#'   `"no"`, or `"not known"`: no checksum on one side, or an Office file whose
+#'   record has no checksum of the content, since SharePoint changes the file.
+#' @keywords internal
+#' @noRd
+.dw_fits_record <- function(path, rec, sha) {
+	said <- tolower(.dw_str1(rec$sha256))
+	if (is.na(sha) || is.na(said)) return("not known")
+	if (identical(said, tolower(sha))) return("yes")
+	content <- if (.dw_is_workbook(path)) tolower(.dw_str1(rec$content_sha256)) else NA_character_
+	if (!is.na(content)) return(if (identical(.dw_content_sha256(path), content)) "same content" else "no")
+	"no"
 }
 
 #' A file's place in the deposit and on Z:, and its folder in the records
@@ -1059,7 +1118,8 @@ dw_toolkit_version <- function(debug = NULL) {
 #' `"no_z_mirror"`, `"z_missing"`, `"match_size"`, `"size_mismatch"`,
 #' `"match_sha256"`, `"sha256_mismatch"`, or `"verify_unavailable"`.
 #' A provenance record (`.provenance.json`) that differs only by the block
-#' `z_copy`, the mark of a copy that a review added to Z:, matches.
+#' `z_copy`, the mark of a copy that a review added to Z:, matches, and so does
+#' an Excel workbook with the same content.
 #'
 #' @seealso [dw_save()] (carbon-copies on canonical writes) and [dw_use()]
 #' (runs an automatic size check on canonical reads).
@@ -2040,7 +2100,11 @@ dw_save <- function(x,
 			dw_mode = .try_get("dw_mode"),
 			written_with = .dw_written_with(),
 			vintage = vintage,
-			sha256 = sha,
+			sha256 = sha
+		),
+		# An Excel file only: SharePoint changes its bytes on upload (issue 679).
+		if (.dw_is_workbook(path)) list(content_sha256 = .dw_content_sha256(file)),
+		list(
 			# I(): a one-column key stays a JSON array under auto_unbox, as
 			# Python and Stata write it (review of #319).
 			isid = if (is.null(isid)) NULL else I(as.character(isid)),
@@ -2189,8 +2253,10 @@ dw_save <- function(x,
 #' or compared.
 #' }
 #' When the file is not the one its record describes, the read warns with the
-#' code `USE_FILE_CHANGED`; Office files are left out, since SharePoint changes
-#' them on upload. What cannot be written warns with `USE_RECORD_NOT_WRITTEN`,
+#' code `USE_FILE_CHANGED`. SharePoint changes Office files on upload, so an
+#' Excel workbook is judged by the checksum of its content in the record
+#' (`content_sha256`), and nothing is said of a workbook whose record has none,
+#' or of another Office file. What cannot be written warns with `USE_RECORD_NOT_WRITTEN`,
 #' and the data are returned.
 #'
 #' @examples
@@ -2531,12 +2597,13 @@ assign("sha", list(), envir = .dw_lists)
 	names <- if (!is.data.frame(x) || !plain) NULL else if (is.null(cols)) names(x) else .dw_quiet(.dw_schema_cols(path, fmt))
 	schema <- if (is.null(names)) NA else c(list(rows = nrow(x), cols = length(names), columns = I(names)),
 	                                        if (fmt %in% c("xlsx", "xlsm")) list(sheet = 1L))
-	paste0(jsonlite::toJSON(list(
+	paste0(jsonlite::toJSON(c(list(
 		path = .dw_place_name(path), format = fmt, record_origin = "read", written_at = NA, user = NA, dw_mode = .dw_mode("dw_use"),
-		sha256 = sha, bytes = unname(file.size(path)), file_modified_at = .dw_iso(file.mtime(path)), schema = schema,
+		sha256 = sha), if (.dw_is_workbook(path)) list(content_sha256 = .dw_content_sha256(path)), list(
+		bytes = unname(file.size(path)), file_modified_at = .dw_iso(file.mtime(path)), schema = schema,
 		read_at = .dw_now_iso(), read_by = .dw_current_user(), read_with = .dw_written_with(),
 		note = "Made by dw_use() for a file that had no record: who saved the file, when and from what is not known."
-	), auto_unbox = TRUE, pretty = 2, na = "null", null = "null", digits = NA), "\n")
+	)), auto_unbox = TRUE, pretty = 2, na = "null", null = "null", digits = NA), "\n")
 }
 
 #' Keep what a read of a file of the deposit says about it
@@ -2581,7 +2648,8 @@ assign("sha", list(), envir = .dw_lists)
 			rec <- tryCatch(jsonlite::read_json(found[1]), error = function(e) NULL)
 			said <- tolower(.dw_str1(rec$sha256))
 			state <- if (.dw_made_by_read(rec)) "read" else "found"
-			if (!is.na(said) && !identical(said, sha) && !.dw_publish_office(path) && !said %in% .dw_sha256_eol_variants(path)) {
+			checked <- !.dw_publish_office(path) || (.dw_is_workbook(path) && !is.na(.dw_str1(rec$content_sha256)))
+			if (checked && identical(.dw_fits_record(path, rec, sha), "no") && !said %in% .dw_sha256_eol_variants(path)) {
 				state <- "differs"
 				.dw_warn("USE_FILE_CHANGED", "dw_use", path = path,
 					message = sprintf("%s is not the file its record describes: the SHA-256 differs. The data were read.", basename(path)),
@@ -5394,6 +5462,73 @@ dw_warnings <- function(clear = FALSE) {
 	}
 }
 
+#' Check the `places` block of a cso_project.yml: where each folder's
+#' original is kept (from v0.23.0)
+#'
+#' `default` and the folders under `raw/` and `wrk/` name a home: `repo`,
+#' `teams` or `z`. `repo_raw` and `repo_wrk` are the repository's own folders,
+#' from its root. A mistake stops: read as something else, it would send data
+#' to the wrong place. Python (`_check_places`) and Stata (`_dw_homes`) apply
+#' the same rules.
+#' @param x The block as read.
+#' @param file The file it is from, for the messages.
+#' @return `NULL` without a block; else a list: `default`, `repo_raw`,
+#'   `repo_wrk` and `folders` (home by folder, a named character vector).
+#' @keywords internal
+#' @noRd
+.dw_check_places <- function(x, file) {
+	if (is.null(x)) return(NULL)
+	bad <- function(what, fix) stop(sprintf("[cso_toolkit.places] %s: %s\n Fix: %s", file, what, fix), call. = FALSE)
+	if (!is.list(x) || is.null(names(x)) || any(!nzchar(names(x)))) {
+		bad("`places` must be a list of `folder: home` lines.", "write one folder per line, indented, as templates/cso_project.yml shows.")
+	}
+	# YAML reads a lone "." as a missing number.
+	one <- function(v) { v <- unlist(v); paste(v[!is.na(v)], collapse = " ") }
+	val <- vapply(x, one, "")
+	for (k in c("default", "repo_raw", "repo_wrk")) {
+		if (!k %in% names(val) || !nzchar(val[[k]])) bad(sprintf("`places` has no `%s`.", k), "add the line; templates/cso_project.yml has an example.")
+	}
+	own <- c("repo_raw", "repo_wrk")
+	for (k in own) {
+		v <- gsub("\\", "/", val[[k]], fixed = TRUE)
+		v <- sub("/+$", "", sub("^(\\./)+", "", v))
+		if (!nzchar(v) || v == "." || grepl("^(/|~|[A-Za-z]:)", v) || ".." %in% strsplit(v, "/", fixed = TRUE)[[1]]) {
+			bad(sprintf("`%s: %s` is not a folder inside the repository.", k, val[[k]]), "give the path from the repository's root, such as 01_dw_prep/011_rawdata.")
+		}
+		val[[k]] <- v
+	}
+	a <- paste0(tolower(val[own]), "/")
+	if (startsWith(a[1], a[2]) || startsWith(a[2], a[1])) {
+		bad("`repo_raw` and `repo_wrk` are the same folder, or one is inside the other.", "give the raw and the working data a folder each.")
+	}
+	homes <- val[!names(val) %in% own]
+	for (k in names(homes)) if (!homes[[k]] %in% c("repo", "teams", "z")) {
+		bad(sprintf("`%s: %s` is not a home.", k, homes[[k]]), "use repo, teams or z.")
+	}
+	folders <- homes[names(homes) != "default"]
+	names(folders) <- sub("/+$", "", gsub("\\", "/", names(folders), fixed = TRUE))
+	for (k in names(folders)) if (!grepl("^(raw|wrk)/[^/]", k) || ".." %in% strsplit(k, "/", fixed = TRUE)[[1]]) {
+		bad(sprintf("`%s` is not a folder of the raw or the working data.", k), "start it with raw/ or wrk/, such as raw/surveys.")
+	}
+	twice <- names(folders)[duplicated(tolower(names(folders)))]
+	if (length(twice)) bad(sprintf("`%s` is there twice.", twice[1]), "keep one line for each folder.")
+	list(default = homes[["default"]], repo_raw = val[["repo_raw"]], repo_wrk = val[["repo_wrk"]], folders = folders)
+}
+
+#' The home of a file by its project name (`raw/...` or `wrk/...`)
+#'
+#' The longest folder that holds it decides, else `default`. Upper and lower
+#' case count as the same, as on Teams and Z:.
+#' @keywords internal
+#' @noRd
+.dw_home_of <- function(name, places) {
+	if (is.null(places)) return(NA_character_)
+	f <- names(places$folders)
+	hit <- f[startsWith(paste0(tolower(name), "/"), paste0(tolower(f), "/"))]
+	if (!length(hit)) return(places$default)
+	places$folders[[hit[which.max(nchar(hit))]]]
+}
+
 #' Read and validate a cso_project.yml
 #' @return A list (`schema`, `collaboration`, `collaboration_since`,
 #'   `members`, `file`, plus any other keys).
@@ -5427,6 +5562,7 @@ dw_warnings <- function(clear = FALSE) {
 	proj$collaboration <- collab
 	if (!is.null(proj$collaboration_since)) proj$collaboration_since <- as.character(proj$collaboration_since)
 	if (!is.null(proj$members)) proj$members <- as.character(unlist(proj$members))
+	proj$places <- .dw_check_places(proj$places, file)
 	proj$file <- file
 	proj
 }

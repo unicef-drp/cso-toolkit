@@ -38,7 +38,8 @@ act on {cmd:r(status)}, one of{p_end}
 Whole folder names must match: a file in a folder beside the deposit whose
 name only starts the same has no copy on Z:. A provenance record
 ({bf:.provenance.json}) that differs only by the block {bf:z_copy}, the mark
-of a copy that a review added to Z:, matches.{p_end}
+of a copy that a review added to Z:, matches, and so does an Excel workbook
+with the same content.{p_end}
 
 {marker options}{...}
 {title:Options}

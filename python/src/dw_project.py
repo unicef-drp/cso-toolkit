@@ -36,6 +36,7 @@ import json
 import logging
 import math
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
@@ -257,6 +258,86 @@ def _find_project_file(start: Union[str, Path]) -> Optional[str]:
         d = d.parent
 
 
+def _check_places(x: Any, file: Union[str, Path], twice: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Check the ``places`` block: where each folder's original is kept (from v0.23.0).
+
+    ``default`` and the folders under ``raw/`` and ``wrk/`` name a home:
+    ``repo``, ``teams`` or ``z``.  ``repo_raw`` and ``repo_wrk`` are the
+    repository's own folders, from its root.  A mistake stops: read as
+    something else, it would send data to the wrong place.  R
+    (``.dw_check_places``) and Stata (``_dw_homes``) apply the same rules.
+    """
+    if x is None:
+        return None
+
+    def bad(what: str, fix: str) -> None:
+        raise ValueError(f"[cso_toolkit.places] {file}: {what}\n  Fix: {fix}")
+
+    if not isinstance(x, dict) or not x:
+        bad("`places` must be a list of `folder: home` lines.",
+            "write one folder per line, indented, as templates/cso_project.yml shows.")
+    val = {str(k): "" if v is None else str(v) for k, v in x.items()}
+    for k in ("default", "repo_raw", "repo_wrk"):
+        if not val.get(k):
+            bad(f"`places` has no `{k}`.", "add the line; templates/cso_project.yml has an example.")
+    own = ("repo_raw", "repo_wrk")
+    for k in own:
+        v = re.sub(r"/+$", "", re.sub(r"^(\./)+", "", val[k].replace("\\", "/")))
+        if v in ("", ".") or re.match(r"/|~|[A-Za-z]:", v) or ".." in v.split("/"):
+            bad(f"`{k}: {val[k]}` is not a folder inside the repository.",
+                "give the path from the repository's root, such as 01_dw_prep/011_rawdata.")
+        val[k] = v
+    a, b = (val[k].lower() + "/" for k in own)
+    if a.startswith(b) or b.startswith(a):
+        bad("`repo_raw` and `repo_wrk` are the same folder, or one is inside the other.",
+            "give the raw and the working data a folder each.")
+    homes = {k: v for k, v in val.items() if k not in own}
+    for k, v in homes.items():
+        if v not in ("repo", "teams", "z"):
+            bad(f"`{k}: {v}` is not a home.", "use repo, teams or z.")
+    folders: Dict[str, str] = {}
+    seen = set()
+    for k, v in homes.items():
+        if k == "default":
+            continue
+        k = re.sub(r"/+$", "", k.replace("\\", "/"))
+        if not re.match(r"(raw|wrk)/[^/]", k) or ".." in k.split("/"):
+            bad(f"`{k}` is not a folder of the raw or the working data.",
+                "start it with raw/ or wrk/, such as raw/surveys.")
+        if k.lower() in seen:
+            twice = twice or k
+        seen.add(k.lower())
+        folders[k] = v
+    if twice:
+        bad(f"`{twice}` is there twice.", "keep one line for each folder.")
+    return {"default": homes["default"], "repo_raw": val["repo_raw"], "repo_wrk": val["repo_wrk"],
+            "folders": folders}
+
+
+def _repeated_place(file: Union[str, Path]) -> Optional[str]:
+    """A key that ``places`` has twice; PyYAML keeps the last one and says nothing."""
+    import yaml
+    with open(file, encoding="utf-8") as f:
+        top = yaml.compose(f, Loader=yaml.SafeLoader)
+    for k, v in getattr(top, "value", None) or []:
+        if getattr(k, "value", None) == "places" and isinstance(v, yaml.MappingNode):
+            keys = [str(n.value) for n, _ in v.value]
+            return next((n for i, n in enumerate(keys) if n in keys[:i]), None)
+    return None
+
+
+def _home_of(name: str, places: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The home of a file by its project name (``raw/...`` or ``wrk/...``).
+
+    The longest folder that holds it decides, else ``default``.  Upper and
+    lower case count as the same, as on Teams and Z:.
+    """
+    if places is None:
+        return None
+    hit = [f for f in places["folders"] if (name.lower() + "/").startswith(f.lower() + "/")]
+    return places["folders"][max(hit, key=len)] if hit else places["default"]
+
+
 def _read_project(file: Union[str, Path]) -> Dict[str, Any]:
     """Read and validate a ``cso_project.yml``."""
     try:
@@ -315,6 +396,8 @@ def _read_project(file: Union[str, Path]) -> Dict[str, Any]:
             proj["members"] = [str(x) for x in members]
         else:
             proj["members"] = [str(members)]
+    if proj.get("places") is not None:
+        proj["places"] = _check_places(proj["places"], file, _repeated_place(file))
     proj["file"] = str(file)
     return proj
 
