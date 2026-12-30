@@ -509,6 +509,14 @@ program define   dw_api_fetch, rclass
             else if "`sha`i''" != "`sha1'" local others `"`others' The copy in `at' was another one; it is kept there too."'
         }
         if `"`prev_kept_as'"' == "" & `"`old'"' != "" {
+            * With places it can be in the repository or on Z: only.
+            capture confirm file `"`old'"'
+            if _rc {
+                _dw_where `"`old'"', fn(dw_api_fetch)
+                foreach k in z teams repo {
+                    if `"`r(`k')'"' != "" mata: if (fileexists(st_global("r(`k')"))) st_local("old", st_global("r(`k')"));;
+                }
+            }
             _dwaf_previous `"`old'"'
             foreach k in sha256 user fetched_at kept_as kept {
                 local prev_`k' `"`r(`k')'"'

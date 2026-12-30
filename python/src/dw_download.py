@@ -48,7 +48,7 @@ import urllib.error
 import urllib.request
 import zipfile
 import zlib
-from typing import Any, Dict, Iterable, List, Optional, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Union
 
 import pandas as pd
 
@@ -57,9 +57,9 @@ from ._deprecation import RENAMED_ARG, args_renamed, not_publisher, reviewer_no_
 from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
 from .dw_io import (_content_sha256, _dw_path_is_under_z, _fill_z, _dw_remote_mirrors, _is_allowlisted_url, _is_workbook,
                     _normalize, _place_name, _places_made, _places_say, _rel_under, _resolve_for_read, _run_fetch, _run_input,
-                    _save_at, _sha256_file, _sha_once, _swap_root, _text_places, _use_at, _written_with, dw_is_canonical,
+                    _save_at, _save_not_in_git, _sha256_file, _sha_once, _swap_root, _text_places, _use_at, _written_with, dw_is_canonical,
                     dw_toolkit_version)
-from .dw_project import _base_key, _base_set, _current_user, _git_info, _now_iso
+from .dw_project import _base_key, _base_set, _current_user, _git_info, _now_iso, _where
 from .dw_warnings import _made_by_read, _record_of, _stop, _warn
 
 __all__ = ["dw_download_files", "dw_download_raw", "dw_unzip"]
@@ -234,6 +234,12 @@ def _sha_there(path: str, sha: str, content: Optional[str] = None) -> Optional[s
         return None
     own = _sha256_file(path).lower()
     return sha if own != sha and content is not None and _content_sha256(path) == content else own
+
+
+def _rec_is_of(rec: Mapping[str, Any], shas: Iterable[Optional[str]], content: Optional[str]) -> bool:
+    """Whether a record is that of a file that is there: by its SHA-256, or, for a workbook, its content."""
+    return ((_text(rec.get("sha256")) or "").lower() in {x for x in shas if x}
+            or (content is not None and _text(rec.get("content_sha256")) == content))
 
 
 #: The place of the original, as the messages of a download name it.
@@ -527,8 +533,25 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
                     history.append(entry)
         history.sort(key=lambda x: _text(x.get("fetched_at")) or "")
 
+        # A file that stays is described as it is: a workbook with the same
+        # content can have other bytes than the ones that came now. Its record
+        # is the first that describes it: the one of the repository can be that
+        # of an earlier file.
+        own_sha, own_size, source, own = sha, size, tmp, None
+        if first_same:
+            there = places[first if same[first] else next(k for k, x in same.items() if x)]
+            its_sha = _sha256_file(there).lower()
+            own = next((r for r in records.values() if _rec_is_of(r, (sha, its_sha), content)), None)
+            own_sha = its_sha if own is None else str(own["sha256"]).lower()
+            if own_sha != sha:
+                own_size, source = os.path.getsize(there), there
+                was_size = ((own or {}).get("metadata") or {}).get("bytes")
+                if own_sha != its_sha and isinstance(was_size, (int, float)):
+                    own_size = int(was_size)
+
         # Fields that this function does not set, such as a note, are kept.
-        prov = dict(next((r for r in records.values() if r), {}))
+        prov = dict(own or next((r for r in records.values() if r), {}))
+        had = prov.get("places") if own is not None else None
         prov.pop("content_sha256", None)   # of the earlier file
         prov.pop("z_copy", None)   # the mark of a copy that a review put on Z: this is the producer's file
         # Who saved these bytes, and when. Not known for a file placed by hand.
@@ -537,7 +560,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
         if not first_same:
             saved = (now, user, mode)
             written_with = _written_with()
-        elif (_text(prov.get("sha256")) or "").lower() == sha:
+        elif own is not None:
             saved = tuple(_text(prov.get(k)) for k in ("written_at", "user", "dw_mode"))
             if isinstance(prov.get("written_with"), dict):
                 written_with = prov["written_with"]
@@ -545,8 +568,8 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
             saved = (None, None, None)
         meta = dict(prov.get("metadata") or {})
         prov.update({"path": dest if at is None else at["name"], "format": kind, "written_at": saved[0], "user": saved[1], "dw_mode": saved[2],
-                     "written_with": written_with, "vintage": _text(vintage), "sha256": sha})
-        meta.update({"url": url, "bytes": size, "fetched_at": now})
+                     "written_with": written_with, "vintage": _text(vintage), "sha256": own_sha})
+        meta.update({"url": url, "bytes": own_size, "fetched_at": now})
         meta["downloads"] = history + [{
             "fetched_at": now, "user": user, "last_modified": _text(said.get("last_modified")),
             "bytes": size, "sha256": sha, "status": status,
@@ -572,7 +595,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
             if place in not_kept:
                 raise OSError(f"the file there could not be kept: {not_kept[place]}")
             if not same[place]:
-                _put(tmp, places[place])
+                _put(source, places[place])
             _put(side_tmp, sides[place])
 
         try:
@@ -593,7 +616,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
                       why=f"{place} has an earlier version of the file, or none, or not its record.",
                       fix=f"when {place} can be reached, call again; the call completes the copy.")
         if at is not None:
-            made = _places_made(at, [_COPIES[k] for k in written if k in _COPIES])
+            made = _places_made(at, [_COPIES[k] for k in written if k in _COPIES], had)
             prov["places"] = made
             record()
             for side in [sides[k] for k in written] + ([f"{at['repo']}.provenance.json"] if at["home"] != "repo" else []):
@@ -619,14 +642,14 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
         _base_set(at["root"], at["name"], _base_key(at["path"]))
     canonical = _state._get("teamsRawDataCanonical")
     deposit = f"{os.fspath(canonical).rstrip('/')}/{rel}" if isinstance(canonical, (str, os.PathLike)) and str(canonical) else None
-    same_as_deposit = (_sha256_file(deposit).lower() == sha) if deposit and os.path.exists(deposit) else None
+    same_as_deposit = (_sha_there(deposit, sha, content) == sha) if deposit and os.path.exists(deposit) else None
     z: Dict[str, Optional[str]] = {"status": None, "filled_by": None}
     if mode == "reviewer" and same_as_deposit:
         # A reviewer's download that gives the deposit's file again also looks
         # at the file's place on Z: (dw_review.py).
         from .dw_review import _z_check
 
-        z = _z_check(fn, dest, "same", sha, fill_z)
+        z = _z_check(fn, dest, "same" if _sha256_file(str(deposit)).lower() == sha else "same rows", sha, fill_z)
     return {"file": rel, "status": status, "bytes": size, "sha256": sha,
             "last_modified": _text(said.get("last_modified")), "same_as_deposit": same_as_deposit,
             "z": z["status"], "z_filled_by": z["filled_by"]}
@@ -1069,6 +1092,9 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
         teams_root, z_root = root("teamsFolderCanonical"), root("dwZDrive")
         on_z = _swap_root(canonical, teams_root, z_root) if canonical and teams_root and z_root else None
         rel = next((r for r in (_rel_under(str(rel), x) for x in (raw_root, canonical, on_z) if x) if r), None)
+        if rel is None and _state._mode(fn) == "producer":      # its place in the repository, with `places`
+            named = (_where(path, fn=fn) or {}).get("name", "")
+            rel = named[4:] if named.startswith("raw/") else None
     if rel is None or ".." in rel.split("/"):
         raise ValueError(_envelope(fn, f"The zip must be inside the raw data folder: {path}",
                                    "its files are saved beside it, in the raw data folder.",
@@ -1151,7 +1177,10 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
         # any is written to.
         # In a project that sets `places`, the original's place first: the
         # folder's, for all of its files.
-        at = _save_at(f"{folder}/{want[0]}", compare=False) if mode == "producer" else None
+        of = _where(f"{folder}/{_UNZIP_LIST}", fn=fn) if mode == "producer" else None
+        at = None if of is None else _save_at(f"{folder}/{want[0]}", of["home"], compare=False)
+        if at is not None and at["home"] == "repo":
+            _save_not_in_git(at["repo"], [f"{at['repo'][:-len(want[0]) - 1]}/{f}" for f in want[1:]])
 
         def above(p: Optional[str]) -> Optional[str]:
             return None if p is None else str(p)[:-len(want[0]) - 1]
@@ -1203,11 +1232,30 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
             return (json.dumps(x, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
         records: Dict[str, bytes] = {}
+        source: Dict[str, str] = {}
+        sha_rec, size_rec = dict(sha), dict(size)
+        had: Dict[str, Any] = {}
         for f in want:
             has_it = [f"{p}/{f}" for p in places.values()]
-            has_rec = next((x for x in has_it if at is not None and os.path.exists(f"{x}.provenance.json")), has_it[0])
-            there = _record_of(has_rec)
-            known = status[f] == "same" and (_text(there.get("sha256")) or "").lower() == sha[f]
+            source[f] = got[f]
+            has_rec, there, known = has_it[0], {}, False
+            if status[f] == "same":
+                # The file that stays is described as it is, by the first
+                # record that is its own, as in dw_download_raw().
+                stays = next(f"{p}/{f}" for k, p in places.items() if was[k][f] is not None)
+                its_sha = _sha256_file(stays).lower()
+                for x in has_it if at is not None else has_it[:1]:
+                    there = _record_of(x)
+                    if _rec_is_of(there, (sha[f], its_sha), content[f]):
+                        has_rec, known = x, True
+                        break
+                own_sha = str(there["sha256"]).lower() if known else its_sha
+                if own_sha != sha[f]:
+                    was_size = (there.get("metadata") or {}).get("bytes") if known and own_sha != its_sha else None
+                    sha_rec[f], source[f] = own_sha, stays
+                    size_rec[f] = int(was_size) if isinstance(was_size, (int, float)) else os.path.getsize(stays)
+            if known and isinstance(there.get("places"), dict):
+                had[f] = there["places"]
             was_meta = there.get("metadata")
             if known and isinstance(was_meta, dict) and was_meta.get("zip_sha256") == zip_sha \
                     and (at is None) == ("places" not in there):
@@ -1222,13 +1270,13 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
             records[f] = text({
                 "path": _place_name(f"{folder}/{f}"),
                 "format": os.path.splitext(re.sub(r"\.gz$", "", f, flags=re.I))[1].lower().lstrip("."),
-                **saved, "vintage": _text(rec.get("vintage")), "sha256": sha[f],
+                **saved, "vintage": _text(rec.get("vintage")), "sha256": sha_rec[f],
                 **({} if content[f] is None else {"content_sha256": content[f]}),
                 **({} if at is None else {"places": dict(at["pending"])}),
-                "metadata": {"zip": zip_name, "zip_sha256": zip_sha, "zip_member": f, "bytes": size[f], "url": url,
+                "metadata": {"zip": zip_name, "zip_sha256": zip_sha, "zip_member": f, "bytes": size_rec[f], "url": url,
                              "fetched_at": fetched_at}})
         # Files of earlier calls stay in the list, each with the zip it came from.
-        entries = {**old, **{f: {"file": f, "bytes": size[f], "sha256": sha[f], "zip_sha256": zip_sha} for f in want}}
+        entries = {**old, **{f: {"file": f, "bytes": size_rec[f], "sha256": sha_rec[f], "zip_sha256": zip_sha} for f in want}}
         listed: Dict[str, Any] = {
             "format": "dw_unzip.manifest/1", "zip": zip_name, "zip_sha256": zip_sha, "zip_bytes": os.path.getsize(zip_),
             "url": url, "fetched_at": fetched_at, "unzipped_at": now, "unzipped_by": user, "written_with": _written_with(),
@@ -1250,7 +1298,7 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
                 _keep_copy(f"{to}/{f}", ext=_ext(os.path.basename(f)), fail=lambda _, exc: exc)
             for f in want:
                 if was[place][f] is None or f in swap:
-                    _put(got[f], f"{to}/{f}")
+                    _put(source[f], f"{to}/{f}")
                 put(f"{to}/{f}.provenance.json", records[f])
             put(f"{to}/{_UNZIP_LIST}", text(listed))
             if swap:
@@ -1277,9 +1325,12 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
                       why=f"{place} has earlier versions of the files, or not all of them.",
                       fix=f"when {place} can be reached, call again; the call completes the copy.")
         if at is not None:
-            made = _places_made(at, [_COPIES[k] for k in written if k in _COPIES])
+            copied = [_COPIES[k] for k in written if k in _COPIES]
+            each = {f: _places_made(at, copied, had.get(f)) for f in want}
+            # What is said is true of every file: "copy" only when all have one.
+            made = next((x for x in each.values() if x["z"] == "not connected"), each[want[0]])
             for f in want:
-                records[f] = _text_places(records[f], made)
+                records[f] = _text_places(records[f], each[f])
                 for p in [places[k] for k in written] + ([str(above(at["repo"]))] if at["home"] != "repo" else []):
                     put(f"{p}/{f}.provenance.json", records[f])
             _places_say(at, made, fn, f"the content of {name}")
@@ -1303,7 +1354,7 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
     for f in want:
         dep = f"{canonical}/{rel[:-4]}/{f}" if canonical else None
         rows.append({"file": f"{rel[:-4]}/{f}", "status": status[f], "bytes": size[f], "sha256": sha[f],
-                     "same_as_deposit": (_sha256_file(dep).lower() == sha[f]) if dep and os.path.exists(dep) else None,
+                     "same_as_deposit": (_sha_there(dep, sha[f], content[f]) == sha[f]) if dep and os.path.exists(dep) else None,
                      "path": f"{folder}/{f}"})
     result = pd.DataFrame({c: pd.Series([r[c] for r in rows], dtype=object) for c in _UNZIP_COLUMNS}, columns=_UNZIP_COLUMNS)
     return result.astype({"bytes": "int64"})

@@ -31,6 +31,8 @@
 *       r(done): 1, or 0 with everything as it was.
 *   _dw_save_places places "<record>", p_repo() p_teams() p_z()
 *       the block places of a record, and every other byte as it was.
+*   _dw_save_places git "<file>", root()
+*       stops when Git would track a file that is saved in the repository.
 *   _dw_save_places say "<what>", fn() path() teams() p_teams() p_z()
 *       what a download says about its copies: it stops without the one on
 *       Teams, and warns when Z: is not connected.
@@ -46,7 +48,7 @@ program define _dw_save_places, rclass
         syntax anything(name=path) [, ORIGinal(string) TAKEover NOCOMPare]
         local path `path'
         return scalar set = 0
-        if !inlist(`"`original'"', "", "teams", "z") {
+        if !inlist(`"`original'"', "", "teams", "z") & !("`original'" == "repo" & "`nocompare'" != "") {
             noi di as error "{phang}[cso_toolkit.dw_save] original() must be teams or z.{p_end}"
             noi di as error "{phang}  Fix: leave it out to use the folder's home in cso_project.yml.{p_end}"
             exit 198
@@ -77,13 +79,7 @@ program define _dw_save_places, rclass
                 why("nobody can tell whether a colleague has changed the file there, and it would have no copy.") ///
                 fix("check that the Teams folder is synchronised on this computer and that the profile points to it, load the profile again, and save again.")
         }
-        if "`home'" == "repo" {
-            quietly _dw_git tracks using `"`repo'"', root(`"`root'"')
-            if r(tracks) _dw_warn SAVE_FILE_IN_GIT, fn(dw_save) path(`"`repo'"') ///
-                message(`"Git would track `repo', so it was not saved."') ///
-                why("the project keeps this folder's data out of Git; only the record of each file is committed.") ///
-                fix("add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git if it is there already: git rm --cached.")
-        }
+        if "`home'" == "repo" _dwsp_not_in_git `"`repo'"' `"`root'"'
         local do "save"
         if "`nocompare'" == "" {
             _dw_base get, root(`"`root'"') name(`"`name'"')
@@ -208,6 +204,12 @@ program define _dw_save_places, rclass
         mata: _dwsp_places(st_local("rec"), st_local("p_repo"), st_local("p_teams"), st_local("p_z"))
         exit
     }
+    if "`what'" == "git" {
+        syntax anything(name=file), ROOT(string)
+        local file `file'
+        _dwsp_not_in_git `"`file'"' `"`root'"'
+        exit
+    }
     if "`what'" == "say" {
         syntax anything(name=thing), FN(string) PATH(string) TEAMS(string) P_teams(string) P_z(string)
         local thing `thing'
@@ -218,11 +220,22 @@ program define _dw_save_places, rclass
         if "`p_z'" == "not connected" _dw_warn SAVE_NO_Z_COPY, fn(`fn') path(`"`path'"') ///
             message(`"Z: is not connected, so `thing' was saved without its copy there."') ///
             why("Z: now has an earlier version of the file, or none, and dw_publish does not accept a file that Z: lacks.") ///
-            fix("connect Z: and load the profile again, then call again.")
+            fix("connect Z: and load the profile again, then call again; with overwrite, if Z: has an earlier version.")
         exit
     }
     di as error "_dw_save_places: unknown subcommand `what'"
     exit 198
+end
+
+* Stop when Git would track a file that a producer saves in the repository.
+cap program drop _dwsp_not_in_git
+program define _dwsp_not_in_git
+    args repo root
+    quietly _dw_git tracks using `"`repo'"', root(`"`root'"')
+    if r(tracks) _dw_warn SAVE_FILE_IN_GIT, fn(dw_save) path(`"`repo'"') ///
+        message(`"Git would track `repo', so it was not saved."') ///
+        why("the project keeps this folder's data out of Git; only the record of each file is committed.") ///
+        fix("add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git if it is there already: git rm --cached.")
 end
 
 * The copy is made and checked under another name; then the record, then the

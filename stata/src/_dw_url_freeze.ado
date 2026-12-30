@@ -77,8 +77,47 @@ program define   _dw_url_freeze, rclass
                 if `"`r(`k')'"' != "" mata: if (fileexists(st_global("r(`k')"))) st_local("there", "1");;
             }
             if `there' {
+                * A copy that Teams did not get when the address was read is
+                * made now.
+                foreach k in name home root repo teams {
+                    local w_`k' `"`r(`k')'"'
+                }
+                local canon = cond(substr(`"`w_name'"', 1, 4) == "raw/", `"$teamsRawDataCanonical"', `"$teamsWrkDataCanonical"')
+                local again 0
+                if "`w_home'" == "repo" & `"`w_teams'"' != "" mata: st_local("again", strofreal(fileexists(st_local("w_repo")) & !fileexists(st_local("w_teams")) & direxists(st_local("canon"))))
+                if `again' {
+                    _dw_base get, root(`"`w_root'"') name(`"`w_name'"')
+                    if "`r(key)'" != "" local again 0
+                }
+                if `again' {
+                    capture quietly _dw_json using `"`w_repo'.provenance.json"', keys(places.repo)
+                    if _rc | "`r(t1)'" != "string" local again 0
+                }
+                if `again' {
+                    _dw_save_places at `"`frozen'"'
+                    _dw_save_places copies `"`r(path)'"', name(`"`r(name)'"') home(`r(home)') root(`"`r(root)'"') repo(`"`r(repo)'"') teams(`"`r(teams)'"') ///
+                        p_repo(`r(p_repo)') p_teams(`r(p_teams)') p_z(`r(p_z)') teams_copy(`"`r(teams_copy)'"') z_copy(`"`r(z_copy)'"')
+                }
                 _dw_use_places `"`frozen'"'
                 if r(set) local frozen `"`r(path)'"'
+            }
+        }
+    }
+    if inlist("$dw_mode", "reviewer", "publisher") {
+        * The deposit's copy: Git has the record only.
+        _dw_where `"`frozen'"', fn(dw_use)
+        if !r(set) & `"$teamsRawData"' != "" & `"$teamsRawDataCanonical"' != "" {
+            _dw_swap_root `"`frozen'"' `"$teamsRawData"' `"$teamsRawDataCanonical"'
+            if `"`r(path)'"' != "" _dw_where `"`r(path)'"', fn(dw_use)
+        }
+        if "`r(set)'" == "1" {
+            local d_teams `"`r(teams)'"'
+            local d_z `"`r(z)'"'
+            local there 0
+            mata: st_local("there", strofreal((st_local("d_teams") != "" ? fileexists(st_local("d_teams")) : 0) | (st_local("d_z") != "" ? fileexists(st_local("d_z")) : 0)))
+            if `there' {
+                _dw_resolve_read `"`d_teams'"' `"`=substr(`"`d_teams'"', strrpos(`"`d_teams'"', "/") + 1, .)'"' 1
+                local frozen `"`r(path)'"'
             }
         }
     }

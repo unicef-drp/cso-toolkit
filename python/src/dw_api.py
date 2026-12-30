@@ -538,7 +538,7 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
 
     # Before v0.23.0 a World Bank record had `country` only when the call did.
     if api == "wb" and "country" not in frozen and args.get("country") is None:
-        skipped.append("country")
+        asked.pop("country", None)
     keys = [n for n in sorted({*frozen, *asked} - set(skipped)) if not left_out(n)]
     differ = [n for n in keys if not _same_values(frozen.get(n), asked.get(n), old)]
     if differ:
@@ -669,17 +669,19 @@ def _fetch_resolved(path: str) -> str:
         return _resolve_for_read(path, fallback_canonical=True)
 
 
+def _fetch_there(path: str) -> Optional[str]:
+    """The file of a frozen copy: at its path or, with ``places``, in the
+    repository, on Teams or on Z:.  ``None`` when no place has it."""
+    if Path(path).exists():
+        return path
+    at = _fetch_at(path)
+    return next((str(at[k]) for k in ("repo", "teams", "z") if at[k] is not None and Path(at[k]).exists()), None) if at else None
+
+
 def _fetch_find(api: str, fetch_key: str, exts: Iterable[str]) -> Optional[str]:
     """Find the frozen copy: the sandbox first, then the deposit."""
-    def there(p: str) -> bool:
-        if Path(p).exists():
-            return True
-        # The copy can be in the repository, or on Z:, and not on Teams.
-        at = _fetch_at(p)
-        return at is not None and any(at[k] is not None and Path(at[k]).exists() for k in ("repo", "teams", "z"))
-
     for place in (_dw_api_cache_path, _dw_api_canonical_cache_path):
-        here = [p for p in (place(api, fetch_key, e) for e in exts) if there(p)]
+        here = [p for p in (place(api, fetch_key, e) for e in exts) if _fetch_there(p) is not None]
         if len(here) > 1:
             raise ValueError(
                 f"[cso_toolkit.dw_api_fetch] {api}/{fetch_key} has more than one frozen copy: "
@@ -1665,7 +1667,7 @@ def dw_api_fetch(
         _save_at(cache_path, takeover=takeover)
     if overwrite:
         if Path(cache_path).exists():
-            _collab_preflight(cache_path, takeover=takeover)
+            _collab_preflight(cache_path, takeover=takeover, based=at is not None)
         for p in _fetch_places(cache_path, canonical_cache_path):
             _keep_folder(p)
 
@@ -1712,6 +1714,7 @@ def dw_api_fetch(
         # A copy of before v0.21.0 is not replaced: it stays where it is.
         old = hit_old or _fetch_find(api, fetch_key, ("rds",))
         if old is not None:
+            old = _fetch_there(old) or old
             rec = _read_record(old)
             previous = {"sha256": _sha256_file(old), "user": _str1((rec or {}).get("user")),
                         "fetched_at": _record_time(rec), "kept_as": Path(old).name}
@@ -1837,7 +1840,7 @@ def dw_use_fetch(
     read those copies.
 
     A ``.pkl`` from before v0.21.0 is read as it is (``FETCH_OLD_FORMAT``),
-    and nothing is written; :func:`dw_api_fetch` converts it.  In a run that
+    and never converted; :func:`dw_api_fetch` does that.  In a run that
     keeps records the read is listed in ``fetches.jsonl``, as a read of
     ``dw_api_fetch()`` is.
 

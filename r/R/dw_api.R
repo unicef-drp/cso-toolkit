@@ -636,6 +636,19 @@
 	.dw_quiet(.resolve_for_read(path, fallback_canonical = TRUE))
 }
 
+#' The file of a frozen copy: at its path or, with `places`, in the
+#' repository, on Teams or on Z:
+#' @return Path, or `NA` when no place has it.
+#' @keywords internal
+#' @noRd
+.dw_fetch_there <- function(path) {
+	if (file.exists(path)) return(path)
+	at <- .dw_fetch_at(path)
+	if (is.null(at)) return(NA_character_)
+	has <- c(at$repo, at$teams, at$z)
+	c(has[file.exists(has)], NA_character_)[[1]]   # FALSE for NA
+}
+
 #' Find the frozen copy: the sandbox first, then the deposit
 #' @return Path, or `NA`.
 #' @keywords internal
@@ -643,12 +656,7 @@
 .dw_fetch_find <- function(api, fetch_key, exts) {
 	for (place in list(.dw_api_cache_path, .dw_api_canonical_cache_path)) {
 		here <- vapply(exts, function(e) place(api, fetch_key, e), "")
-		# The copy can be in the repository, or on Z:, and not on Teams.
-		here <- here[vapply(here, function(p) {
-			if (file.exists(p)) return(TRUE)
-			at <- .dw_fetch_at(p)
-			!is.null(at) && any(file.exists(c(at$repo, at$teams, at$z)))   # FALSE for NA
-		}, NA)]
+		here <- here[vapply(here, function(p) !is.na(.dw_fetch_there(p)), NA)]
 		if (length(here) > 1L) {
 			stop(sprintf(
 				"[cso_toolkit.dw_api_fetch] %s/%s has more than one frozen copy: %s.\n  Fix: say which, with ext = \"%s\".",
@@ -1548,7 +1556,7 @@ dw_api_fetch <- function(api,
 	# guards of a multi-producer project, and a folder that cannot be written.
 	if (!is.null(at)) .dw_save_at(cache_path, takeover = takeover)
 	if (isTRUE(overwrite)) {
-		if (file.exists(cache_path)) .dw_collab_preflight(cache_path, takeover = takeover, v = v, d = d)
+		if (file.exists(cache_path)) .dw_collab_preflight(cache_path, takeover = takeover, based = !is.null(at), v = v, d = d)
 		for (p in .dw_fetch_places(cache_path, canonical_cache_path)) .dw_keep_folder(p)
 	}
 
@@ -1594,6 +1602,7 @@ dw_api_fetch <- function(api,
 		# A copy of before v0.21.0 is not replaced: it stays where it is.
 		old <- if (is.na(hit_old)) .dw_fetch_find(api, fetch_key, "pkl") else hit_old
 		if (!is.na(old)) {
+			old <- .dw_fetch_there(old)
 			rec <- .dw_read_record(old)
 			previous <- list(sha256 = .dw_sha256_file(old), user = .dw_str1(rec$user),
 			                 fetched_at = .dw_record_time(rec), kept_as = basename(old))
@@ -1714,7 +1723,7 @@ dw_api_fetch <- function(api,
 #' `.txt` in another form: this is the way to read those copies.
 #'
 #' An `.rds` from before v0.21.0 is read as it is (`FETCH_OLD_FORMAT`), and
-#' nothing is written; [dw_api_fetch()] converts it. In a run that keeps
+#' never converted; [dw_api_fetch()] does that. In a run that keeps
 #' records the read is listed in `fetches.jsonl`, as a read of `dw_api_fetch()`
 #' is.
 #'
