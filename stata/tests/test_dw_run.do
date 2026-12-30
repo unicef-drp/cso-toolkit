@@ -1240,7 +1240,7 @@ foreach k in b a {
 }
 _put "$P/code/gn/fetch.do" "dw_api_fetch csv, fetchkey(b)" "dw_api_fetch csv, fetchkey(a)" "dw_api_fetch csv, fetchkey(b)"
 _put "$P/p_fetch.yml" "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/fetch.do]"
-_said "Frozen fetches read: 2" dw_run, sector(gn) plan(p_fetch.yml)
+_said "Files fetched, or read from a frozen copy: 2" dw_run, sector(gn) plan(p_fetch.yml)
 _in_log "csv/a: fetch time not known, by ana"
 _in_log "csv/b: fetched at `at', 10 days old, by ana"
 dw_run, sector(gn) plan(p_fetch.yml)
@@ -1251,6 +1251,39 @@ assert `n' == 2
 foreach g in teamsRawData teamsRawDataCanonical dw_apis_allowed {
     global `g' ""
 }
+quietly dw_warnings, clear
+
+* META-04d. Does a run list the files its steps read, by node: in inputs.jsonl, in run.json and in the summary?
+_settings
+global dw_mode "producer"
+global dw_records_dir "work/records_inputs"
+global dw_records_mirror "off"
+global CSO_RUN_DIR ""
+_put "$P/in.csv" "id,v" "x,1"
+quietly _dw_sha256 using "$P/in.csv"
+local sha = substr("`r(sha256)'", 1, 12)
+_put "$P/code/gn/read.do" "dw_use, filename(in.csv) path($P)" "dw_use, filename(in.csv) path($P)"
+_put "$P/p_read.yml" "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/read.do]"
+_said "Files read with dw_use: 1" dw_run, sector(gn) plan(p_read.yml)
+_in_log "in.csv: SHA-256 `sha', with no record of when it was saved"
+dw_run, sector(gn) plan(p_read.yml)
+_has "`r(run_dir)'/run.json" `""node":"gn""'
+_has "`r(run_dir)'/run.json" `""file": "inputs.jsonl""'
+_has "`r(run_dir)'/run.json" `""fetches": []"'
+mata: st_local("n", strofreal(rows(cat("`r(run_dir)'/inputs.jsonl"))))
+assert `n' == 1
+quietly dw_warnings, clear
+
+* META-04e. Is a read of the toolkit itself left out, and does a list that cannot be written warn and stop nothing?
+capture mkdir "$P/rl"
+capture mkdir "$P/rl/inputs.jsonl"
+global CSO_RUN_DIR "$P/rl"
+global CSO_UNLISTED 1
+quietly dw_use, filename(in.csv) path($P)
+assert "$CSO_UNLISTED" == "" & 0$DW_WARN_N == 0
+quietly dw_use, filename(in.csv) path($P)
+assert _N == 1 & 0$DW_WARN_N == 1 & "$DW_WARN1_code" == "RUN_RECORD_INCOMPLETE"
+global CSO_RUN_DIR ""
 quietly dw_warnings, clear
 
 * META-05a. Is a producer's run folder copied to the shared stores, and is a store brought up to date with the runs it lacks?

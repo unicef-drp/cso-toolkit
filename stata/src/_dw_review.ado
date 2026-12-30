@@ -258,8 +258,10 @@ program define _dw_review, rclass
                 if !`rc' {
                     global dw_mode ""
                     capture {
+                        global CSO_UNLISTED 1
                         quietly dw_use, filename(`"`path'"') verify_z(off)
                         quietly save `"`cur'"', replace
+                        global CSO_UNLISTED 1
                         quietly dw_use, filename(`"`ref'"') verify_z(off)
                         quietly save `"`old'"', replace
                     }

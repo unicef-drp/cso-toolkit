@@ -20,12 +20,12 @@
 *       all; empty without a limit), and r(spread), how many days apart the
 *       copies of one source may be fetched ($dw_fetch_max_spread; 90 without
 *       it). A setting that is not a number of days stops (198).
-*   _dw_fetch_age note, api() key() file() [record() earlier]
+*   _dw_fetch_age note, api() key() file() [record() earlier status()]
 *       a copy was read: FETCH_OLD when it is older than the limit; in a run
-*       that keeps records the copy is added to fetches.jsonl, once, and
-*       FETCH_DATES_MIXED says when the source's copies in that file were
+*       that keeps records the copy is added to fetches.jsonl (_dw_run_list),
+*       and FETCH_DATES_MIXED says when the source's copies in that file were
 *       fetched far apart. earlier: fetchedat() chose the copy, which is
-*       listed and not warned about.
+*       listed and not warned about. status(fetched): this call fetched it.
 *   _dw_fetch_age behind "<record>"
 *       the frozen fetches among the inputs a file's record names: r(named), 1
 *       when it names inputs, r(n), and r(api<i>), r(key<i>), r(at<i>),
@@ -37,14 +37,12 @@
 *   _dw_fetch_age apart "<key>|<time>" [...]
 *       r(days) between the two fetched furthest apart and r(text); r(days) is
 *       missing with fewer than two known times.
-*   _dw_fetch_age summary "<run folder>"
-*       r(n) and r(line1)...: the copies a run read, with their dates.
 
 cap program drop _dw_fetch_age
 program define   _dw_fetch_age, rclass
     version 16
     gettoken sub 0 : 0, parse(" ,")
-    if !inlist("`sub'", "days", "limits", "note", "behind", "apart", "summary") {
+    if !inlist("`sub'", "days", "limits", "note", "behind", "apart") {
         noi di as error "{phang}[cso_toolkit._dw_fetch_age] Unknown subcommand `sub'.{p_end}"
         error 198
     }
@@ -100,25 +98,17 @@ end
 
 cap program drop _dwfa_note
 program define   _dwfa_note
-    syntax , API(string) KEY(string) FILE(string) [ RECORD(string) EARLIER ]
+    syntax , API(string) KEY(string) FILE(string) [ RECORD(string) EARLIER STATUS(string) ]
+    if "`status'" == "" local status "frozen"
     _dwfa_limits `api', fn(dw_api_fetch)
     local limit "`r(max_age)'"
     local spread "`r(spread)'"
-    local dir `"$CSO_RUN_DIR"'
-    if `"`dir'"' == "" local dir : env CSO_RUN_DIR
-    mata: st_local("in_run", strofreal(st_local("dir") != "" & direxists(st_local("dir"))))
-    if "`limit'" == "" & !`in_run' exit
-
     if `"`record'"' == "" local record `"`file'.provenance.json"'
     local at ""
-    local by ""
-    local sha ""
-    capture quietly _dw_json using `"`record'"', keys(metadata.fetched_at written_at user sha256)
+    capture quietly _dw_json using `"`record'"', keys(metadata.fetched_at written_at)
     if !_rc {
         if "`r(t1)'" == "string" local at `"`r(v1)'"'
         else if "`r(t2)'" == "string" local at `"`r(v2)'"'
-        if "`r(t3)'" == "string" local by `"`r(v3)'"'
-        if "`r(t4)'" == "string" local sha = lower(`"`r(v4)'"')
     }
     _dwfa_days `"`at'"'
     local age "`r(days1)'"
@@ -128,14 +118,10 @@ program define   _dwfa_note
             why("a frozen fetch never expires, so nothing else says that the source may have moved on.") ///
             fix("nothing, if this is the data the result should be made from; or, as the producer, fetch it again with overwrite.")
     }
-    if !`in_run' exit
-    if "`sha'" == "" {
-        capture quietly _dw_sha256 using `"`file'"'
-        if !_rc local sha "`r(sha256)'"
-    }
-    * was and now: the copies of this source before this one, and with it.
-    mata: _dwfa_add(st_local("dir") + "/fetches.jsonl")
-    if "`listed'" == "1" | "`earlier'" != "" exit
+    _dw_run_list fetch `"`file'"', fn(dw_api_fetch) status(`status') api(`api') key(`"`key'"') record(`"`record'"') `earlier'
+    if !r(on) | r(seen) | "`earlier'" != "" exit
+    local was `"`r(was)'"'
+    local now `"`was' `"`key'|`at'"'"'
     local was_days .
     if `"`was'"' != "" {
         _dwfa_apart `was'
@@ -274,22 +260,7 @@ program define   _dwfa_behind, rclass
     return scalar n = `n'
 end
 
-cap program drop _dwfa_summary
-program define   _dwfa_summary, rclass
-    args dir
-    mata: _dwfa_lines(st_local("dir") + "/fetches.jsonl")
-    forvalues i = 1/`n' {
-        return local line`i' `"`line`i''"'
-    }
-    return scalar n = `n'
-end
-
 capture mata: mata drop _dwfa_folders()
-capture mata: mata drop _dwfa_js()
-capture mata: mata drop _dwfa_get()
-capture mata: mata drop _dwfa_read()
-capture mata: mata drop _dwfa_add()
-capture mata: mata drop _dwfa_lines()
 
 mata:
 
@@ -313,102 +284,6 @@ void _dwfa_folders(string scalar base)
     if (rows(found)) found = sort(found, 1)
     st_local("n_folders", strofreal(rows(found)))
     for (i = 1; i <= rows(found); i++) st_local("folder" + strofreal(i), found[i])
-}
-
-/* A string as JSON; an empty one is null. */
-string scalar _dwfa_js(string scalar s)
-{
-    string scalar t
-    real scalar i
-    if (s == "") return("null")
-    t = subinstr(subinstr(s, char(92), 2 * char(92)), char(34), char(92) + char(34))
-    for (i = 1; i <= 31; i++) t = subinstr(t, char(i), " ")
-    return(char(34) + t + char(34))
-}
-
-/* The value of one field in a line of fetches.jsonl, which the toolkit writes
-   without spaces in the three languages; null is empty. */
-string scalar _dwfa_get(string scalar line, string scalar field)
-{
-    string scalar out, c
-    real scalar i
-    i = strpos(line, char(34) + field + char(34) + ":")
-    if (!i) return("")
-    i = i + strlen(field) + 3
-    out = ""
-    if (substr(line, i, 1) != char(34)) {
-        while (i <= strlen(line) & !strpos(",}", substr(line, i, 1))) out = out + substr(line, i++, 1)
-        return(out == "null" ? "" : out)
-    }
-    for (i++; i <= strlen(line); i++) {
-        c = substr(line, i, 1)
-        if (c == char(34)) break
-        if (c == char(92)) c = substr(line, ++i, 1)
-        out = out + c
-    }
-    return(out)
-}
-
-string colvector _dwfa_read(string scalar file)
-{
-    string colvector L
-    if (!fileexists(file)) return(J(0, 1, ""))
-    L = cat(file)
-    // A line that was cut short is left out, as in R and Python.
-    if (rows(L)) L = select(L, (substr(strtrim(L), 1, 1) :== "{") :& (substr(strtrim(L), -1, 1) :== "}"))
-    return(length(L) ? L : J(0, 1, ""))   // select() of one row can give 1 x 0
-}
-
-/* Add the caller's copy to the run's list, unless it is there: listed, and
-   was and now, the source's copies before this one and with it. */
-void _dwfa_add(string scalar file)
-{
-    string colvector L
-    string scalar s, was, one
-    real scalar i, fh
-    L = _dwfa_read(file)
-    was = ""
-    for (i = 1; i <= rows(L); i++) {
-        if (_dwfa_get(L[i], "api") != st_local("api")) continue
-        if (_dwfa_get(L[i], "fetch_key") == st_local("key") & _dwfa_get(L[i], "sha256") == st_local("sha")) {
-            st_local("listed", "1")
-            return
-        }
-        if (_dwfa_get(L[i], "chosen") == "true") continue
-        was = was + " " + char(96) + char(34) + _dwfa_get(L[i], "fetch_key") + "|" + _dwfa_get(L[i], "fetched_at") + char(34) + char(39)
-    }
-    one = " " + char(96) + char(34) + st_local("key") + "|" + st_local("at") + char(34) + char(39)
-    st_local("was", strtrim(was))
-    st_local("now", strtrim(was + one))
-    s = "{" + _dwfa_js("api") + ":" + _dwfa_js(st_local("api")) + "," + _dwfa_js("fetch_key") + ":" + _dwfa_js(st_local("key"))
-    s = s + "," + _dwfa_js("fetched_at") + ":" + _dwfa_js(st_local("at")) + "," + _dwfa_js("fetched_by") + ":" + _dwfa_js(st_local("by"))
-    s = s + "," + _dwfa_js("age_days") + ":" + (st_local("age") == "" ? "null" : st_local("age"))
-    s = s + "," + _dwfa_js("sha256") + ":" + _dwfa_js(st_local("sha")) + "," + _dwfa_js("chosen") + ":" + (st_local("earlier") == "" ? "false" : "true")
-    s = s + "," + _dwfa_js("language") + ":" + _dwfa_js("Stata") + "}"
-    fh = _fopen(file, "a")
-    if (fh < 0) return
-    fwrite(fh, s + char(10))
-    fclose(fh)
-}
-
-void _dwfa_lines(string scalar file)
-{
-    string colvector L, id
-    string scalar t
-    real colvector o
-    real scalar i
-    L = _dwfa_read(file)
-    st_local("n", strofreal(rows(L)))
-    if (!rows(L)) return
-    id = J(rows(L), 1, "")
-    for (i = 1; i <= rows(L); i++) id[i] = _dwfa_get(L[i], "api") + "/" + _dwfa_get(L[i], "fetch_key")
-    o = order((id, strofreal(1::rows(L), "%08.0f")), (1, 2))
-    for (i = 1; i <= rows(L); i++) {
-        t = _dwfa_get(L[o[i]], "fetched_at")
-        t = (t == "" ? "fetch time not known" : "fetched at " + t + ", " + _dwfa_get(L[o[i]], "age_days") + " days old")
-        if (_dwfa_get(L[o[i]], "fetched_by") != "") t = t + ", by " + _dwfa_get(L[o[i]], "fetched_by")
-        st_local("line" + strofreal(i), id[o[i]] + ": " + t)
-    }
 }
 
 end

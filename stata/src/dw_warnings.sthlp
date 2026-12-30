@@ -305,8 +305,9 @@ none in the plan for a part of the selection, or found no row of a code in a
 deposited file. A warning.{p_end}
 
 {phang}
-{cmd:RUN_RECORD_INCOMPLETE} {hline 2} The run finished, but its record could
-not be completed or copied. The outputs are not affected. A warning.{p_end}
+{cmd:RUN_RECORD_INCOMPLETE} {hline 2} The record of a run could not be
+completed or copied, or its lists lack a file that was read or fetched. The
+outputs are not affected. A warning.{p_end}
 
 {phang}
 {cmd:SAVE_ARGUMENT_IGNORED} {hline 2} A save was given {cmd:mirror_to_z},

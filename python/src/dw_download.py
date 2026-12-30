@@ -56,7 +56,7 @@ from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, not_publisher, reviewer_no_overwrite
 from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
 from .dw_io import (_dw_path_is_under_z, _fill_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
-                    _rel_under, _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
+                    _rel_under, _run_fetch, _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
 from .dw_project import _current_user, _git_info, _now_iso
 from .dw_warnings import _stop, _warn
 
@@ -560,6 +560,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
               path=places[next(iter(kept_as))])
 
     _say(fn, v, name, ": ", status, f" (in {' and '.join(kept_as)})" if kept_as else "")
+    _run_fetch(fn, dest, status, url=url, rec=prov)
     canonical = _state._get("teamsRawDataCanonical")
     deposit = f"{os.fspath(canonical).rstrip('/')}/{rel}" if isinstance(canonical, (str, os.PathLike)) and str(canonical) else None
     same_as_deposit = (_sha256_file(deposit).lower() == sha) if deposit and os.path.exists(deposit) else None

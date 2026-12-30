@@ -1,0 +1,81 @@
+{
+  "id": "run_files_read",
+  "title": "In a run, every file dw_use reads and every file fetched is listed, with its SHA-256, dates and node",
+  "surface": [
+    "dw_use",
+    "dw_merge",
+    "dw_api_fetch",
+    "dw_download_raw"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "download/population.csv.gz",
+    "download/population_corrected.csv.gz"
+  ],
+  "expect": {
+    "outside": [
+      false,
+      false
+    ],
+    "inputs": [
+      "raw/src/a.csv|9|e8ec12fb|ed|same|2026-01-02T03:04:05Z|ana|2026-01-02T03:00:00Z|https://example.org/a.csv",
+      "wrk/ed/b.csv|9|deb11ddc|ed|-|-|-|-|-",
+      "wrk/ed/e.csv|9|e3f1da76|ed|other|2026-01-02T03:04:05Z|ana|-|-",
+      "<d>/elsewhere/o.csv|9|41cd172d|ed|-|-|-|-|-",
+      "raw/src/a.csv|9|e8ec12fb|gn|same|2026-01-02T03:04:05Z|ana|2026-01-02T03:00:00Z|https://example.org/a.csv",
+      "wrk/ed/b.csv|9|eab23e60|gn|-|-|-|-|-",
+      "wrk/ed/m.csv|9|d6198e1d|gn|-|-|-|-|-",
+      "raw/_frozen/example.org/u.csv|9|f7cb0009|gn|same|-|ana|2026-01-02T03:00:00Z|https://example.org/u.csv"
+    ],
+    "fetches": [
+      "csv|k|raw/_apis/csv/k.csv|9|2edddfc9|frozen|dw_api_fetch|gn|-|2026-01-02T03:00:00Z|ana",
+      "-|-|raw/_frozen/example.org/u.csv|9|f7cb0009|frozen|dw_use|gn|u.csv|2026-01-02T03:00:00Z|ana",
+      "-|-|raw/census/p.csv.gz|104|c50c3926|new|dw_download_raw|gn|population.csv.gz|0|True",
+      "-|-|raw/census/p.csv.gz|104|c50c3926|same|dw_download_raw|gn|population.csv.gz|0|True",
+      "-|-|raw/census/p.csv.gz|105|afc59a19|replaced|dw_download_raw|gn|population_corrected.csv.gz|0|True"
+    ],
+    "input_fields": [
+      "file",
+      "path",
+      "bytes",
+      "sha256",
+      "recorded_sha256",
+      "saved_at",
+      "saved_by",
+      "fetched_at",
+      "source",
+      "node",
+      "read_at",
+      "modified_at",
+      "language"
+    ],
+    "fetch_fields": [
+      "api",
+      "fetch_key",
+      "file",
+      "url",
+      "bytes",
+      "sha256",
+      "fetched_at",
+      "fetched_by",
+      "age_days",
+      "chosen",
+      "status",
+      "function",
+      "node",
+      "language"
+    ],
+    "reviewer": [
+      "raw/src/a.csv|9|e8ec12fb|-|same|2026-01-02T03:04:05Z|ana|2026-01-02T03:00:00Z|https://example.org/a.csv",
+      "raw/src/c.csv|9|b9f539e7|-|-|-|-|-|-"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Outside a run, or when the folder CSO_RUN_DIR names does not exist, nothing is listed. In run1 the node ed reads a (twice, listed once), b (no record), e (whose record has another SHA-256) and a file outside the project's folders, which has its full path. The node gn reads a again, then b after it was rewritten with the same number of bytes, which is listed with its new SHA-256, and merges with m. The frozen copy that dw_api_fetch reads is a fetch and no input; the frozen copy of a web address is both. Each download is listed, also one that finds the same file. Each input is its place, bytes, the first 8 characters of its SHA-256, node, whether its record has that SHA-256, when and by whom it was saved, when it was fetched, and its source. In run2 a reviewer reads two files by their place in the sandbox: the first is the deposit's, the second is on Z: only, and both have the names a producer's list gives them.",
+  "gaps": {},
+  "divergences": {}
+}

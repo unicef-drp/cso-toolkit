@@ -254,7 +254,8 @@ records/
         run.json                         who, when, which commit, the verdict, the files
         log.txt
         warnings.jsonl                   the warnings and notes with a code, if any
-        fetches.jsonl                    the frozen API fetches it read, with their dates, if any
+        inputs.jsonl                     every file dw_use() read, if any
+        fetches.jsonl                    every file fetched, or read from a frozen copy, if any
         compare/                         the reports of the run's comparisons
         records/<folder>/                manifest.yml, review.yml, reads.yml, produced.yml
                                          and the two reports as the run left them
@@ -263,13 +264,34 @@ records/
 
 The two kinds of folder are usually one: a sector writes its working data into the folder of its own name, so `records/gn/` holds both `review.yml` and `runs/`. They differ when a sector writes into a folder of another name. A run keeps the records of every folder it writes to: the sector's own, and the first folder of each output the plan lists for the nodes that ran. `run.json` names them in `folders`.
 
-A run of one domain writes to its sector's folder. `run.json` is written when the run ends, also when an error ended it (its verdict is then `STOPPED`); it lists every other file of the folder with its SHA-256, so a copy of the folder can be checked. `review.yml` is the file a reviewer's `dw_save()` keeps (see [the reviewer's check](31-io.qmd#the-reviewers-check)). With `log_file`, or without the setting, there is no folder for the run.
+A run of one domain writes to its sector's folder. `run.json` is written when the run ends, also when an error ended it (its verdict is then `STOPPED`); it lists every other file of the folder with its SHA-256, so a copy of the folder can be checked. `review.yml` is the file a reviewer's `dw_save()` keeps (see [the reviewer's check](31-io.qmd#the-reviewers-check)). The two lists of files are described in [The files a run read and fetched](#sec-run-files). With `log_file`, or without the setting, there is no folder for the run.
 
 The folder of a producer's finished run is then copied to the shared stores, to the same path as under the repository root: under `teamsFolderCanonical`, and under `dwZDrive` when `dw_z_available` is `TRUE`. Run folders are only added: a store keeps a run's folder as it first received it, and a store that could not be reached gets the folders it lacks from the next run that reaches it. A run counts as finished when its `run.json` reads, with the time it ended, so a run whose `run.json` a crash cut short stays out of the stores. The run also copies the `manifest.yml` of each folder it writes to, which describes the deposit it wrote, in place of the store's copy: under another name first and then renamed, so a store never holds half a manifest. A reviewer's run copies nothing to the stores, as `dw_save()` writes nothing there in reviewer mode: its records stay in the repository. A copy that fails is said and stops nothing. Set `dw_records_mirror <- FALSE` in the profile to keep the records in the repository only.
 
 A run with many differences writes large files of the rows that differ, so clear old run folders from time to time. A log holds the user's name and local paths, so keep the `runs` folders out of version control. `manifest.yml` and `review.yml` hold no path and can be committed, though `review.yml` names the producer and the reviewer of each file.
 
 While a run is on, it binds its own `log_message()` in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its `log_message()` is still in the session and writes to a log it has closed, and R gives that log's connection number to the next file opened, so its lines would land in another file. With `verbose = FALSE` the console shows only errors and the verdict; the log gets every line.
+
+### The files a run read and fetched {#sec-run-files}
+
+A run that keeps records also keeps two lists, one line of JSON for each file. Both are in `run.json` too, as `inputs` and `fetches`, and the end of the log gives a line for each file.
+
+- **`inputs.jsonl` has every file `dw_use()` read**, and the file `dw_merge()` reads with `using`. One line for each file, content and node: a file that is read again unchanged is listed once, and a file that was rewritten during the run is listed again with its new SHA-256.
+- **`fetches.jsonl` has every file fetched**: each answer of an API, each download of `dw_download_raw()` or `dw_download_files()`, each web address `dw_use()` froze and the region release. A frozen copy that was read instead of fetched is listed as well, with `status` `frozen`.
+
+| Field of `inputs` | What it says |
+|---|---|
+| `file` | The file's name from the project's folders: `wrk/`, `raw/`, `deposit/` or `project/` and the path below. It is the same in the deposit, on Z: and in a reviewer's sandbox, so a producer's list and a reviewer's can be compared. A file in none of them has its full path. |
+| `path` | The file that was read, in full. |
+| `bytes`, `sha256` | Its size and SHA-256. |
+| `recorded_sha256`, `saved_at`, `saved_by` | What the record beside the file says; null when it has none. A `recorded_sha256` that is not `sha256` is a file that was changed after it was saved. |
+| `fetched_at`, `source` | When the data were fetched and from where, when the record says so. |
+| `node` | The node of the plan that read it. |
+| `read_at`, `modified_at`, `language` | When it was read and last changed (UTC), and the language that read it. |
+
+`fetches` has `api`, `fetch_key`, `file`, `url`, `bytes`, `sha256`, `fetched_at`, `fetched_by`, `age_days`, `chosen` (whether the call asked for that copy with `fetched_at`), `status` (`fetched`, `new`, `same`, `replaced` or `frozen`), `function`, `node` and `language`.
+
+Not listed: a file the toolkit reads for itself, such as the reference of a comparison; a file a script reads without `dw_use()`; and anything read outside a run. The SHA-256 of a file is calculated once in a run, so a large file takes a little longer the first time it is read. When a line cannot be written the read still succeeds, and the warning `RUN_RECORD_INCOMPLETE` names the file.
 
 ### What a run records, and how it ends {#what-a-run-records-and-how-it-ends}
 

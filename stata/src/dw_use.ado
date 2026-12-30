@@ -59,6 +59,9 @@ cap program drop dw_use
 program define   dw_use, rclass
 
     local n_before = 0$DW_WARN_N
+    * The toolkit's own reads are not among a run's inputs (_dw_run_list).
+    local unlisted "$CSO_UNLISTED"
+    global CSO_UNLISTED ""
     syntax , FILEname(string) ///
         [ Path(string)        ///
           AS(string)          ///
@@ -135,6 +138,7 @@ program define   dw_use, rclass
         _dw_url_freeze `"`fullpath'"'
         local resolved `"`r(path)'"'
         local resolution "frozen_url"
+        _dw_run_list fetch `"`resolved'"', fn(dw_use) status(`r(status)') url(`"`fullpath'"')
     }
     else if inlist("$dw_mode", "reviewer", "publisher") {
         local who = cond("$dw_mode" == "publisher", "Publisher", "Reviewer")
@@ -476,6 +480,9 @@ program define   dw_use, rclass
                 fix("check the folder dw_records_dir names, then read the file again.")
         }
     }
+
+    * 6c. In a run, the file is one of its inputs.
+    if "`unlisted'" == "" _dw_run_list input `"`resolved'"'
 
     *---------------------------------------------------------------
     * 7. as() coercion (only `as(data.frame)`-equivalent supported in

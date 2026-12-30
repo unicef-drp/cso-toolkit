@@ -81,7 +81,7 @@ test_that("a run lists a copy once, and says once that the dates are mixed", {
   dir.create(file.path(d, "run"))
   withr::local_envvar(CSO_RUN_DIR = file.path(d, "run"))
   for (k in c("a", "a", "b", "c")) quiet(dw_api_fetch("csv", k))
-  expect_identical(vapply(.dw_run_fetches(file.path(d, "run")), `[[`, "", "fetch_key"), c("a", "b", "c"))
+  expect_identical(vapply(.dw_run_lines(file.path(d, "run"), "fetches.jsonl"), `[[`, "", "fetch_key"), c("a", "b", "c"))
   w <- dw_warnings()
   expect_identical(w$code, "FETCH_DATES_MIXED")
   expect_match(w$message, "fetched 300 days apart: a on ", fixed = TRUE)
@@ -168,7 +168,7 @@ test_that("a broken line in the list of a run is left out", {
   writeBin(c(charToRaw("{\"api\": \"csv\", \"fetch\n"), as.raw(c(0xff, 0xfe, 0x0a))), file.path(run, "fetches.jsonl"))
   withr::local_envvar(CSO_RUN_DIR = run)
   quiet(dw_api_fetch("csv", "k"))
-  expect_identical(vapply(.dw_run_fetches(run), `[[`, "", "fetch_key"), "k")
+  expect_identical(vapply(.dw_run_lines(run, "fetches.jsonl"), `[[`, "", "fetch_key"), "k")
 })
 
 test_that("a publisher is told how to accept, a producer only warned; no other code can be accepted", {

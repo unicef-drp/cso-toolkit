@@ -222,7 +222,7 @@ def _check(path: Any, rows: Optional[int] = None,
     # A .dta holds the time it was written, so two saves of the same data
     # never have the same bytes: its rows are compared too, as in Stata.
     if keys and small and ext in ("csv", "tsv", "txt", "dta"):
-        from .dw_io import _read_csv, dw_compare, dw_use
+        from .dw_io import _read_csv, _unlisted, dw_compare, dw_use
 
         try:
             with _quiet(), contextlib.redirect_stdout(io.StringIO()):
@@ -236,7 +236,8 @@ def _check(path: Any, rows: Optional[int] = None,
                     cur = _read_csv(path, sep="," if ext == "csv" else "\t")
                 # stage=False: with dw_autostage on, dw_use() would stage
                 # the deposit into the sandbox, where the file just written is.
-                old = dw_use(ref, verify_z=False, stage=False)
+                with _unlisted():
+                    old = dw_use(ref, verify_z=False, stage=False)
                 s = dw_compare(cur, old, by=keys, label=os.path.basename(path))["summary"]
             got = {k: int(s[k].iloc[0]) for k in ("added", "removed", "changed")}
             # dw_compare() compares the columns the two have in common: a

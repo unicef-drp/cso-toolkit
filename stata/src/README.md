@@ -157,7 +157,10 @@ the same behaviour, checked by the parity certificate:
   with `dw_save`. The other sources are fetched with R or Python, or by a
   command of your own (`fetch()`). Internal, **vendor it too**:
   [`_dw_fetch_age.ado`](_dw_fetch_age.ado), how old a frozen fetch is, which
-  `dw_api_inventory`, `dw_publish` and `dw_run` call as well.
+  `dw_api_inventory` and `dw_publish` call as well, and
+  [`_dw_run_list.ado`](_dw_run_list.ado), the lists of the files a run reads and
+  fetches, which `dw_use`, `dw_merge`, `dw_download_raw`, `dw_groupings` and
+  `dw_run` call as well.
   Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
 - [`dw_default_unicef_allowlist.ado`](dw_default_unicef_allowlist.ado) —
   the two unicef-drp GitHub patterns; `set` puts them in

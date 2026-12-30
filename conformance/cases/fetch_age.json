@@ -44,11 +44,17 @@
     "run_fields": [
       "api",
       "fetch_key",
+      "file",
+      "url",
+      "bytes",
+      "sha256",
       "fetched_at",
       "fetched_by",
       "age_days",
-      "sha256",
       "chosen",
+      "status",
+      "function",
+      "node",
       "language"
     ],
     "run_spread": [

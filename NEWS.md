@@ -14,9 +14,9 @@ same record. Each role keeps a report. A reviewer's run adds a reproduced
 file to Z: when it is missing there, and replaces nothing. A producer's Stata
 session writes to the deposit and to Z:, as R and Python do. A replaced
 download is kept, a source of your own can be fetched and frozen, the age of
-a frozen fetch is shown and checked, and every warning, and each error a
-script can act on, has a code. Called with their defaults, R, Python and
-Stata give the same results.
+a frozen fetch is shown and checked, a run lists every file it read and
+fetched, and every warning, and each error a script can act on, has a code.
+Called with their defaults, R, Python and Stata give the same results.
 
 **Before you update**, check these. Each has its entry below:
 
@@ -42,6 +42,23 @@ Stata give the same results.
 10. A record of a CSV's SHA-256 kept outside the toolkit: a file saved again
     from R or Python can get another one, once, with the same data.
 
+### A run lists every file it read and every file it fetched
+
+- **`inputs.jsonl` in the run's folder has every file `dw_use()` read (R,
+  Python, Stata).** Each line gives the file's name from the project's folders,
+  which is the same for a producer and a reviewer, its full path, size and
+  SHA-256, what the record beside it says (its SHA-256, who saved it and when,
+  when it was fetched and from where), the node that read it and the time.
+  `dw_merge(using = "<file>")` is listed too. The SHA-256 is calculated once in
+  a run for each file, so the first read of a large file takes longer.
+- **`fetches.jsonl` has every file fetched**: each answer of an API, each
+  download, each web address `dw_use()` froze and the region release, with
+  whether it was fetched in this run or read from a frozen copy.
+- `run.json` has both lists, as `inputs` and `fetches`, and the end of the log
+  names each file. Outside a run nothing is listed, and a file that a script
+  reads without `dw_use()` is not either. A list that cannot be written stops
+  nothing: `RUN_RECORD_INCOMPLETE` names the file, now in Python as well.
+
 ### Fetch from a source of your own, and see how old a frozen fetch is
 
 - **`dw_api_fetch()` takes a function of yours (R, Python, Stata; issue
@@ -54,8 +71,7 @@ Stata give the same results.
 - **The age of a frozen fetch is shown (R, Python, Stata; issue 603).**
   `dw_api_inventory()` has a new last column, `age_days` (with `history`, before
   `fetched_by`). A run that keeps records lists the copies it read with their
-  dates: at the end of the log, in `run.json` (`fetches`) and in
-  `fetches.jsonl`. **Check before you update:** code that reads the columns of
+  dates (see below). **Check before you update:** code that reads the columns of
   `dw_api_inventory()` by position, or compares all of them, finds one more.
 - **Two new codes say when the dates are a problem.** `FETCH_OLD`: the copy is
   older than the project's limit for its source, which the profile sets in

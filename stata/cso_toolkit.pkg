@@ -59,6 +59,7 @@ f src/_dw_preflight.ado
 f src/_dw_publish_check.ado
 f src/_dw_report_header.ado
 f src/_dw_review.ado
+f src/_dw_run_list.ado
 f src/_dw_same_record.ado
 f src/_dw_sha256.ado
 f src/_dw_shell.ado

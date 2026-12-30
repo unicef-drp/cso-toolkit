@@ -145,6 +145,8 @@ program define   dw_groupings, rclass
         }
     }
 
+    _dw_run_list fetch `"`path'"', fn(dw_groupings) status(frozen) url(`"https://raw.githubusercontent.com/`repo'/`ref'/`file'"')
+
     preserve
     quietly import delimited `"`path'"', clear varnames(1) bindquote(strict) stringcols(_all) case(preserve) encoding(utf-8)
     quietly describe, varlist
