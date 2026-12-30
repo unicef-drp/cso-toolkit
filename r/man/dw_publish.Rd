@@ -12,6 +12,7 @@ dw_publish(
   ...,
   endpoint = "helix",
   dry_run = TRUE,
+  acknowledge = NULL,
   verbose = NULL,
   debug = NULL
 )
@@ -44,6 +45,13 @@ stop until the v0.5.0 live-submission branch lands.  Note:
 neither branch performs an actual reachability or credential
 check in v0.4.0 -- that ships with the live branch in v0.5.0.}
 
+\item{acknowledge}{Character. Codes the publisher accepts for this file:
+`"FETCH_OLD"`, `"FETCH_DATES_MIXED"` or both. Without it, a frozen fetch
+older than the project's limit, or fetches of one source made far apart,
+among the inputs the file's record names, stop a publisher's session. The
+publication record and the report keep what was accepted, and by whom. No
+other code can be accepted.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -65,7 +73,8 @@ A list with elements:
       sha256)` triple returns an existing submission ID.}
     \item{`decision`}{Character. `"ready"`, or `"stopped"` when a
       publisher's session would stop.}
-    \item{`codes`}{Character vector. The codes of the problems found.}
+    \item{`codes`}{Character vector. The codes of the problems found, without
+      those that `acknowledge` accepted.}
     \item{`report`}{Character. The publisher's report, or `NA` when none
       was written.}
   }
@@ -100,6 +109,19 @@ file, so the file was changed after it was saved). SharePoint changes an
 Office file, such as an .xlsx, on upload: another SHA-256 does not stop such
 a file, and the report says so. A project whose profile names no Z: is
 checked in the deposit only, and the report says so too.
+}
+
+\section{How old the data behind the file are}{
+
+When the record names inputs that are frozen fetches of [dw_api_fetch()],
+the check looks at their dates too: `FETCH_OLD` for one that is older than
+the project's limit for its source (`dw_fetch_max_age`; not set, no limit),
+and `FETCH_DATES_MIXED` when those of one source were fetched more than
+`dw_fetch_max_spread` days apart (90 when not set). They stop a publisher
+like the codes above, unless `acknowledge` names them. The report lists the
+fetches behind each file with their age, or says that the record names no
+inputs. When the project's raw data folder in the deposit is not there, the
+dates cannot be looked at: `PUBLISH_NOT_CHECKED`.
 }
 
 \section{By mode}{

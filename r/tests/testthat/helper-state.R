@@ -14,7 +14,7 @@
   "teamsWrkDataCanonical", "teamsRawDataCanonical",
   "dw_mode", "dw_apis_allowed", "dw_autostage",
   "dwZDrive", "dw_z_available",
-  "dwFunct",
+  "dwFunct", "dw_fetch_max_age", "dw_fetch_max_spread",
   "dw_url_allowlist", "dw_frozen_root", "githubFolder",
   # Collaboration model (cso_project.yml), resolved once per session by
   # dw_collaboration(); dw_session_start dates the concurrent-write guard.

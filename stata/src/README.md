@@ -154,7 +154,10 @@ the same behaviour, checked by the parity certificate:
 - [`dw_api_fetch.ado`](dw_api_fetch.ado) — the frozen copy first (sandbox, then
   canonical; any source's frozen table), the reviewer refusal, and a live
   fetch of the `csv` and `github_raw` sources with Stata's `copy`, written
-  with `dw_save`. The other sources are fetched with R or Python.
+  with `dw_save`. The other sources are fetched with R or Python, or by a
+  command of your own (`fetch()`). Internal, **vendor it too**:
+  [`_dw_fetch_age.ado`](_dw_fetch_age.ado), how old a frozen fetch is, which
+  `dw_api_inventory`, `dw_publish` and `dw_run` call as well.
   Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
 - [`dw_default_unicef_allowlist.ado`](dw_default_unicef_allowlist.ado) —
   the two unicef-drp GitHub patterns; `set` puts them in
@@ -169,7 +172,8 @@ the same behaviour, checked by the parity certificate:
   and Z:, the publication record and the publisher's report. Companion help:
   [`dw_publish.sthlp`](dw_publish.sthlp).
 - [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per frozen copy
-  (api, fetch key, extension, size, time, `fetched_at` from the sidecar).
+  (api, fetch key, extension, size, time, `fetched_at` from the sidecar, age
+  in days).
   Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
   [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
   and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).

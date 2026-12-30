@@ -117,6 +117,14 @@ it is the file its record describes. R and Python work it out themselves. A
 warning.{p_end}
 
 {phang}
+{cmd:FETCH_DATES_MIXED} {hline 2} The copies of one source that a run read, or
+that a file to publish was made from, were fetched far apart: more than
+{cmd:$dw_fetch_max_spread} days, 90 when the project does not set it. A rule of
+thumb, not proof that they disagree. A warning for a producer, a note for a
+reviewer; it stops a publisher's {cmd:dw_publish}, unless {cmd:acknowledge()}
+accepts it.{p_end}
+
+{phang}
 {cmd:FETCH_METADATA_RESERVED} {hline 2} {cmd:metadata} uses a name that the
 toolkit sets itself; the record keeps the toolkit's value. A warning.{p_end}
 
@@ -140,6 +148,12 @@ it is read as Latin-1. A warning. R and Python only.{p_end}
 {phang}
 {cmd:FETCH_NO_RECORD} {hline 2} The frozen copy has no provenance record, so
 nothing says who fetched it, when, or whether it has changed since. A warning.{p_end}
+
+{phang}
+{cmd:FETCH_OLD} {hline 2} The frozen copy is older than the project's limit for
+its source, {cmd:$dw_fetch_max_age}. Without that setting nothing is said. A
+warning for a producer, a note for a reviewer; it stops a publisher's
+{cmd:dw_publish}, unless {cmd:acknowledge()} accepts it.{p_end}
 
 {phang}
 {cmd:FETCH_OLD_FORMAT} {hline 2} The frozen copy is in a format of before
@@ -227,8 +241,8 @@ producer's.{p_end}
 
 {phang}
 {cmd:PUBLISH_NOT_CHECKED} {hline 2} One of the two places could not be
-checked: the deposit or Z: cannot be reached, the file cannot be read, or the
-file has no place there. Stops a publisher's session; a warning in a
+checked: the deposit, its raw data folder or Z: cannot be reached, the file
+cannot be read, or the file has no place there. Stops a publisher's session; a warning in a
 producer's.{p_end}
 
 {phang}

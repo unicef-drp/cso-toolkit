@@ -61,6 +61,7 @@ string colvector _dw_csv_quote(string colvector s, string scalar sep)
     real colvector q
     string colvector r
     real scalar i
+    if (length(s) == 0) return(J(0, 1, ""))   // a table without rows
     q = (strpos(s, sep) :> 0) :| (strpos(s, char(34)) :> 0) :| (strpos(s, char(10)) :> 0) :| (strpos(s, char(13)) :> 0)
     r = s
     for (i = 1; i <= rows(s); i++) {

@@ -47,7 +47,8 @@
       "ext",
       "size_bytes",
       "mtime",
-      "fetched_at"
+      "fetched_at",
+      "age_days"
     ],
     "wb_only": [
       "old",

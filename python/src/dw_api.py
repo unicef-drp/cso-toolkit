@@ -41,6 +41,9 @@ Supported ``api`` values:
 * ``"json_get"`` — generic JSON GET → parsed object
 * ``"csv"`` — flat CSV at a URL (SDMX REST-CSV, Data360, ILOSTAT) →
   data frame
+
+For any other source, pass a function that returns its data as ``fetch=``,
+with a name of your own as ``api``.
 """
 
 from __future__ import annotations
@@ -60,7 +63,7 @@ import shutil
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 from urllib.parse import unquote
 
 import numpy as np
@@ -70,7 +73,7 @@ from . import _state, dw_review
 from ._deprecation import args_renamed, reviewer_no_overwrite
 from .dw_io import (_commit, _dw_remote_mirrors, _fill_z, _FrozenText, _normalize, _read_csv, _resolve_for_read, _write_csv, _write_provenance,
                     dw_save, dw_stage, dw_use)
-from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _sha256_eol_variants,
+from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso, _sha256_eol_variants,
                          _sha256_file, _str1)
 from .dw_warnings import _quiet, _stop, _warn
 
@@ -241,6 +244,15 @@ _FETCH_ARGS: Dict[str, Dict[str, Optional[str]]] = {
 #: How the request travels, not what is asked for.
 _FETCH_TRANSPORT = ("timeout", "config", "headers")
 
+
+def _fetch_spec(api: str, args: Mapping[str, Any]) -> Dict[str, Optional[str]]:
+    """The request arguments of a source, with their defaults: the table
+    above or, for a source of the caller's own (``fetch=``, #608), the names
+    of its ``request``, which have no defaults."""
+    if api in _FETCH_ARGS:
+        return _FETCH_ARGS[api]
+    return {k: None for k in args if k not in _FETCH_TRANSPORT and not _redact_hit(k)}
+
 _Request = Dict[str, List[str]]
 
 
@@ -331,7 +343,7 @@ def _fetch_is_text(api: str, ext: str) -> bool:
 def _fetch_extra(api: str, args: Mapping[str, Any]) -> Dict[str, Any]:
     """The arguments of a call that are neither part of the request nor of how
     it travels: options for the library that reads the answer."""
-    known = (*_FETCH_ARGS.get(api, {}), *_FETCH_TRANSPORT)
+    known = (*_fetch_spec(api, args), *_FETCH_TRANSPORT)
     return {k: v for k, v in args.items() if k not in known and not _redact_hit(k)}
 
 
@@ -353,7 +365,7 @@ def _fetch_request(api: str, args: Mapping[str, Any], text: bool = False,
     ``None`` is ``"<none>"``: the fetcher then sends none.
     """
     out: _Request = {}
-    for k, default in _FETCH_ARGS.get(api, {}).items():
+    for k, default in _fetch_spec(api, args).items():
         got = _request_flatten(args.get(k), k)
         if not got and default is not None:
             got = {k: ["<none>" if k in args and default != "<default>" else default]}
@@ -481,7 +493,7 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
                    "put the original file back; the deposit or a mirror of it can hold one."),
               path=path)
 
-    known = _FETCH_ARGS.get(api, {})
+    known = _fetch_spec(api, args)
     asks = {k: v for k, v in args.items() if k in known}
     if _is_request_extra(api, text):
         asks.update(_fetch_extra(api, args))
@@ -500,17 +512,19 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
     old = "request" not in (rec.get("metadata") or {})
 
     def bare(n: str) -> str:
-        return re.sub(r"^[a-z?]+:", "", n)
+        return n if api not in _FETCH_ARGS else re.sub(r"^[a-z?]+:", "", n)
 
     def base(n: str) -> str:
         return _arg_name(n, (*known, *args))
 
     # An option of a library is compared only with one of the same language.
-    skipped = [n for n in frozen if re.match(r"[a-z?]+:", n) and not n.startswith("python:")]
-    if _record_language(rec) != "Python":
+    # The names of an own source's request are the caller's: all are compared.
+    own = api not in _FETCH_ARGS
+    skipped = [n for n in frozen if not own and re.match(r"[a-z?]+:", n) and not n.startswith("python:")]
+    if not own and _record_language(rec) != "Python":
         skipped += [n for n in asked if n.startswith("python:")]
     # Before v0.21.0 R kept the values of a named vector and not the names.
-    for k in known:
+    for k in () if own else known:
         parts = [n for n in asked if n.startswith(f"{k}.")]
         if k in frozen and parts:
             skipped += [k, *parts]
@@ -535,7 +549,7 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
                 return "(none)"
             s = ", ".join(v)
             return f"{s[:77]}..." if len(s) > 80 else s
-        said = "; ".join(f"{n.removeprefix('python:')}: frozen {show(frozen.get(n))}, asked {show(asked.get(n))}"
+        said = "; ".join(f"{n if own else n.removeprefix('python:')}: frozen {show(frozen.get(n))}, asked {show(asked.get(n))}"
                          for n in differ)
         _warn("FETCH_REQUEST_DIFFERS", "dw_api_fetch",
               f"The call asks {api} for something other than what is frozen under the key {fetch_key}. {said}.",
@@ -687,6 +701,7 @@ def _fetch_old(old: str, api: str, fetch_key: str, exts: Tuple[str, ...],
     path = _fetch_resolved(old)
     old_text = len(exts) == 1 and _fetch_is_text(api, exts[0])
     rec = _fetch_check(api, fetch_key, path, args, ignore=ignore, text=old_text)
+    _fetch_note(api, fetch_key, path, rec)
     x = dw_use(old)
     what = f"The frozen copy of {api}/{fetch_key} is a .pkl, the format used before v0.21.0"
     if _state._mode("dw_api_fetch") != "producer":
@@ -980,6 +995,7 @@ def _fetch_earlier(api: str, fetch_key: str, fetched_at: Any, args: Mapping[str,
     # The file the session reads for that path, against the chosen record.
     _fetch_check(api, fetch_key, _fetch_resolved(path), args, ignore, text, earlier=v)
     _fetch_deposited(api, fetch_key, _fetch_resolved(path), earlier=True)
+    _fetch_note(api, fetch_key, _fetch_resolved(path), v["rec"], earlier=True)
     return dw_use(path) if old_format else _fetch_read(path, api, args)
 
 
@@ -1022,6 +1038,257 @@ def _fetch_deposited(api: str, fetch_key: str, path: str, earlier: bool = False)
 
 
 # ---------------------------------------------------------------------------
+# How old a frozen fetch is (#603)
+# ---------------------------------------------------------------------------
+# A frozen fetch never expires.  What the toolkit does is say how old it is: in
+# dw_api_inventory(), in the list of the copies a run read, and, when the
+# project sets a limit for a source, with a warning.  dw_publish() makes the
+# same two checks on the copies behind a file, and stops a publisher unless the
+# call accepts them by name.  The same in R (dw_api.R) and Stata
+# (_dw_fetch_age.ado); parity cases fetch_age and publish_fetch_age.
+
+def _age_days(at: Any) -> Optional[int]:
+    """The whole days since a fetch time as records hold it, or ``None``."""
+    t = _parse_iso(at)
+    return None if t is None else max(0, (_dt.datetime.now(_dt.timezone.utc) - t).days)
+
+
+def _bad_setting(fn: str, name: str, x: Any, fix: str) -> ValueError:
+    return ValueError(f"[cso_toolkit.{fn}] The setting {name} is not a number of days: {x}.\n  Fix: {fix}")
+
+
+def _is_days(x: Any) -> bool:
+    return isinstance(x, numbers.Real) and not isinstance(x, (bool, np.bool_)) and not math.isnan(x) and x >= 0
+
+
+def _fetch_max_age(api: str, fn: str) -> Optional[float]:
+    """The project's limit for the age of a source's copies, in days
+    (``dw_fetch_max_age``), or ``None`` when it sets none for this source."""
+    x = _state._get("dw_fetch_max_age")
+    if x is None or (isinstance(x, Mapping) and not x):
+        return None
+    if not all(map(_is_days, x.values() if isinstance(x, Mapping) else [x])):
+        raise _bad_setting(fn, "dw_fetch_max_age", x, 'give days for each source by name, such as '
+                           'dw_fetch_max_age={"uis": 365, "wb": 180}, or one number for all.')
+    return x.get(api) if isinstance(x, Mapping) else x
+
+
+def _fetch_max_spread(fn: str) -> float:
+    """How many days apart the copies of one source may be fetched
+    (``dw_fetch_max_spread``); 90 without the setting."""
+    x = _state._get("dw_fetch_max_spread")
+    if x is None:
+        return 90
+    if not _is_days(x):
+        raise _bad_setting(fn, "dw_fetch_max_spread", x, "give one number of days, such as dw_fetch_max_spread=90.")
+    return x
+
+
+def _fetch_spread(fetches: Iterable[Mapping[str, Any]]) -> Optional[Tuple[int, str]]:
+    """The days between the copies of one source that were fetched furthest
+    apart, and which they are; ``None`` with fewer than two known times."""
+    at = [(t, f["fetch_key"]) for f in fetches for t in [_parse_iso(f.get("fetched_at"))] if t is not None]
+    if len(at) < 2:
+        return None
+    a, b = min(at, key=lambda x: x[0]), max(at, key=lambda x: x[0])
+    days = (b[0] - a[0]).days
+    return days, ", ".join(f"{k} on {t.astimezone(_dt.timezone.utc).strftime('%Y-%m-%d')}" for t, k in (a, b))
+
+
+def _run_fetches(folder: str) -> List[Dict[str, Any]]:
+    """The frozen fetches a run has read so far: ``fetches.jsonl`` in its folder."""
+    out = []
+    try:
+        with open(os.path.join(folder, "fetches.jsonl"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    continue
+    except OSError:
+        pass
+    return [x for x in out if isinstance(x, dict)]
+
+
+def _fetch_note(api: str, fetch_key: str, path: Any, rec: Optional[Mapping[str, Any]], earlier: bool = False) -> None:
+    """Say how old the copy is that was just read, and list it for the run.
+
+    ``FETCH_OLD`` when it is older than the project's limit for its source.
+    Inside a run that keeps records the copy is added to ``fetches.jsonl``,
+    once, and ``FETCH_DATES_MIXED`` says when the source's copies in that file
+    were fetched far apart.  A copy that ``fetched_at`` chose is listed and not
+    warned about: the call asked for that one.
+    """
+    at = _record_time(rec)
+    age = _age_days(at)
+    limit = _fetch_max_age(api, "dw_api_fetch")
+    spread = _fetch_max_spread("dw_api_fetch")
+    if not earlier and age is not None and limit is not None and age > limit:
+        _warn("FETCH_OLD", "dw_api_fetch",
+              f"The frozen copy of {api}/{fetch_key} is {age} days old, and the project's limit for {api} is {limit:.15g}.",
+              why="a frozen fetch never expires, so nothing else says that the source may have moved on.",
+              fix="nothing, if this is the data the result should be made from; or, as the producer, fetch it again "
+                  "with overwrite=True.",
+              path=str(path))
+    run_dir = os.environ.get("CSO_RUN_DIR", "")
+    if not run_dir or not os.path.isdir(run_dir):
+        return
+    before = _run_fetches(run_dir)
+    sha = (_str1((rec or {}).get("sha256")) or _sha256_file(path)).lower()
+    if any((x.get("api"), x.get("fetch_key"), x.get("sha256")) == (api, fetch_key, sha) for x in before):
+        return
+    mine = {"api": api, "fetch_key": fetch_key, "fetched_at": at, "fetched_by": _str1((rec or {}).get("user")),
+            "age_days": age, "sha256": sha, "chosen": earlier, "language": "Python"}
+    try:
+        with open(os.path.join(run_dir, "fetches.jsonl"), "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(mine, ensure_ascii=False, separators=(",", ":")) + "\n")
+    except OSError:
+        pass
+    if earlier:
+        return
+    same = [x for x in before if x.get("api") == api and x.get("chosen") is not True]
+    was, now = _fetch_spread(same), _fetch_spread([*same, mine])
+    if now is not None and now[0] > spread and (was is None or was[0] <= spread):
+        _warn("FETCH_DATES_MIXED", "dw_api_fetch",
+              f"The copies of {api} this run has read were fetched {now[0]} days apart: {now[1]}.",
+              why="a source changes between two fetches, so the copies may not agree with each other.",
+              fix="check whether the source had a release in between; if it did, the producer fetches the older ones "
+                  "again with overwrite=True.")
+
+
+def _fetch_behind(rec: Optional[Mapping[str, Any]]) -> Tuple[str, List[Dict[str, Any]]]:
+    """The frozen fetches among the inputs that a file's record names.
+
+    An input is a frozen fetch when the deposit's ``_apis/`` has a copy of that
+    file name with the same SHA-256: the current one or one an overwrite
+    replaced, in a source's folder or, for a key with a slash in it, in a
+    folder below it.  An input whose path says ``_apis/`` and that the deposit
+    does not have is listed too, with no time.
+
+    Gives a state and one entry per fetch (``api``, ``fetch_key``,
+    ``fetched_at``, ``age_days``).  The state is ``"no inputs"``,
+    ``"checked"``, ``"unknown"`` (the project has no raw data folder in the
+    deposit) or ``"unreachable"`` (it has one, or an input is a fetch, and the
+    folder is not there).
+    """
+    meta = (rec or {}).get("metadata")
+    named = meta.get("inputs") if isinstance(meta, dict) else None
+    if not isinstance(named, list) or not named:
+        return "no inputs", []
+    inputs = [(str(_str1(i["file"])).replace("\\", "/"), (_str1(i.get("sha256")) or "").lower())
+              for i in named if isinstance(i, dict) and _str1(i.get("file"))]
+    is_fetch = re.compile(r"(?:^|.*/)_apis/([^/]+/.+)", re.DOTALL)
+    root = _str1(_state._get("teamsRawDataCanonical"))
+    base = Path(root) / "_apis" if root else None
+    if base is None or not base.is_dir():
+        if any(is_fetch.fullmatch(f) for f, _ in inputs) or (root and not Path(root).is_dir()):
+            return "unreachable", []
+        return "checked" if root else "unknown", []
+    folders = []
+    for here, subs, _ in os.walk(base):
+        subs[:] = [d for d in subs if not d.startswith(".") and d != _KEPT_DIR]
+        folders += [os.path.relpath(os.path.join(here, d), base).replace("\\", "/") for d in subs]
+
+    out: List[Dict[str, Any]] = []
+
+    def add(folder: str, key: str, at: Optional[str]) -> None:
+        api, *rest = folder.split("/")
+        one = {"api": api, "fetch_key": "/".join([*rest, key]), "fetched_at": at, "age_days": _age_days(at)}
+        if one not in out:
+            out.append(one)
+
+    for file, sha in inputs:
+        name = file.rsplit("/", 1)[-1]
+        m = _KEPT_RE.fullmatch(name)
+        stem = m.group(1) if m else Path(name).stem
+        there = False
+        for a in sorted(folders) if sha else ():
+            hit = [v for v in _fetch_versions(base / a, stem)
+                   if (v["sha256"] or (v["there"] and _sha256_file(v["path"]).lower())) == sha]
+            if hit:
+                there = True
+                # The same bytes can have been fetched more than once: the last time counts.
+                x = max(hit, key=lambda v: v["stamp"])
+                add(a, x["fetch_key"], x["fetched_at"])
+        fetch = is_fetch.fullmatch(file)
+        if fetch and not there:
+            add(fetch.group(1).rsplit("/", 1)[0].removesuffix(f"/{_KEPT_DIR}"), stem, None)
+    return "checked", out
+
+
+# ---------------------------------------------------------------------------
+# A source of the caller's own (#608)
+# ---------------------------------------------------------------------------
+
+def _own_source(api: Any, fetch: Any, request: Any, given: Iterable[str]) -> Dict[str, Any]:
+    """Check ``fetch`` and ``request``, and give the request as arguments."""
+    at = "[cso_toolkit.dw_api_fetch] "
+    if not isinstance(api, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", api):
+        raise ValueError(
+            f"{at}api names your source, and the folder of its copies: letters, digits, - and _, with a letter first.\n"
+            '  Fix: give it a short name, such as api="my_source".')
+    if api.lower() in _FETCH_ARGS:  # Windows does not look at the letter case of a folder
+        api = api.lower()
+        raise ValueError(
+            f"{at}{api} is a source the toolkit fetches itself, so fetch and request do not go with it.\n"
+            f"  Why: a copy under {api} must be what that source sent.\n"
+            "  Fix: give your source another name as api, or drop fetch and request.")
+    if fetch is not None and not callable(fetch):
+        raise TypeError(
+            f"{at}fetch must be a function without arguments that returns the data.\n"
+            "  Fix: fetch=lambda: my_download(year=2025).")
+    given = list(given)
+    if given:
+        raise TypeError(
+            f"{at}Not an argument of a source of your own: {', '.join(given)}.\n"
+            "  Why: what the call asks for goes in request, and fetch is called without arguments.\n"
+            f'  Fix: request={{"{given[0]}": ...}}.')
+    if request is None:
+        return {}
+    if not isinstance(request, Mapping) or any(not isinstance(k, str) or not k for k in request):
+        raise TypeError(
+            f"{at}request must be a mapping in which every entry has a name.\n"
+            '  Fix: request={"year": 2025}.')
+    return _redact_query(dict(request))
+
+
+def _redact_query(x: Any) -> Any:
+    """A request without the credentials in its texts.
+
+    A text such as ``"year=2025&api_key=..."`` is read as the query of a URL,
+    and a pair such as ``("api_key", ...)`` as a name and its value.  A value
+    whose own name is a credential is left out later, as in any request.
+    """
+    if isinstance(x, Mapping):
+        return {k: _redact_query(v) for k, v in x.items()}
+    if isinstance(x, tuple) and len(x) == 2 and isinstance(x[0], str) and _redact_hit(x[0]):
+        return x[0], "<redacted>"
+    if isinstance(x, (list, tuple)):
+        return type(x)(_redact_query(v) for v in x) if type(x) in (list, tuple) else x
+    if isinstance(x, str) and "=" in x and not re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", x):
+        mark = "" if x.startswith("?") else "?"
+        return _redact_url(f"q://{mark}{x}")[len(f"q://{mark}"):]
+    return x
+
+
+def _own_fetch(fetch: Callable[[], Any], api: str) -> pd.DataFrame:
+    """Call the caller's own function for the data."""
+    x = fetch()
+    if not isinstance(x, pd.DataFrame):
+        raise TypeError(
+            f"[cso_toolkit.dw_api_fetch] The function in fetch gave an object of class {type(x).__name__} for {api}, "
+            "not a table, so nothing was frozen.\n"
+            "  Why: a copy is kept as a table that R, Python and Stata read.\n"
+            "  Fix: return a pandas DataFrame.")
+    if not len(x.columns):
+        raise ValueError(
+            f"[cso_toolkit.dw_api_fetch] The function in fetch gave a table without columns for {api}, "
+            "so nothing was frozen.\n"
+            "  Fix: return the data; when the source has none, raise an error.")
+    return x
+
+
+# ---------------------------------------------------------------------------
 # dw_api_fetch — main entry point
 # ---------------------------------------------------------------------------
 
@@ -1059,15 +1326,17 @@ def _caller_metadata(metadata: Mapping[str, Any]) -> dict:
 
 
 def _check_ignore_args(ignore: Union[str, Iterable[str], None], api: str,
-                       args: Mapping[str, Any]) -> Tuple[str, ...]:
+                       args: Mapping[str, Any], own: bool = False) -> Tuple[str, ...]:
     """``ignore_args`` as a tuple; stops when it names something the call
     does not have."""
     if ignore is None:
         return ()
     names = (ignore,) if isinstance(ignore, str) else tuple(ignore)
-    known = list(dict.fromkeys([*_FETCH_ARGS.get(api, {}), *args]))
+    known = list(dict.fromkeys([*_fetch_spec(api, args), *args]))
     bad = [n if isinstance(n, str) else "(not text)" for n in names
-           if not isinstance(n, str) or _arg_name(n, known) not in known]
+           if not isinstance(n, str)
+           # The record of a source of the caller's own can have more names.
+           or not own and _arg_name(n, known) not in known]
     if bad:
         raise ValueError(
             f"[cso_toolkit.dw_api_fetch] ignore_args names {', '.join(bad)}, which is not an argument of {api}.\n"
@@ -1123,6 +1392,8 @@ def dw_api_fetch(
     ext: Optional[str] = None,
     ignore_args: Union[str, Sequence[str], None] = None,
     fetched_at: Union[str, _dt.date, None] = None,
+    fetch: Optional[Callable[[], pd.DataFrame]] = None,
+    request: Optional[Mapping[str, Any]] = None,
     metadata: Optional[Mapping[str, Any]] = None,
     takeover: bool = False,
     **kwargs: Any,
@@ -1167,6 +1438,17 @@ def dw_api_fetch(
 
     See :func:`cso_toolkit.dw_warnings` for the codes.
 
+    A copy never expires, and :func:`dw_api_inventory` gives its age in days.
+    Two settings of the session, also used by :func:`cso_toolkit.dw_publish`,
+    say when to warn. ``dw_fetch_max_age``: days for each source, such as
+    ``{"uis": 365, "wb": 180}``, or one number for all; a read of an older copy
+    gives ``FETCH_OLD``, a warning for a producer and a note for a reviewer.
+    Not set, nothing is said. ``dw_fetch_max_spread``: in a run of ``dw_run()``
+    (R or Stata) that keeps records, ``FETCH_DATES_MIXED`` says when the copies
+    of one source that the run read were fetched more than this many days
+    apart; 90 when not set. Such a run lists every copy it read in
+    ``fetches.jsonl``, in its folder.
+
     A copy is in a format R, Python and Stata share.  A table is a ``.csv``
     (or ``.tsv``, for a ``github_raw`` file that is one).  ``json_get`` keeps
     the JSON text as it was sent, in a ``.json``, and ``http`` the body, in a
@@ -1182,6 +1464,7 @@ def dw_api_fetch(
     api
         API identifier (see module docstring for supported values).
         ``"wb_indicators"`` was removed in v0.21.0 and stops with a message.
+        With ``fetch``, a name of your own for the source.
     fetch_key
         Short snake_case identifier used as the file's basename.  One key
         stands for one request.
@@ -1204,6 +1487,16 @@ def dw_api_fetch(
         the same second are told apart by the start of their SHA-256, after two
         underscores: ``"2026-12-29T05:31:00Z__4a7f58ea"``.
         ``dw_api_inventory(history=True)`` lists the times.
+    fetch
+        A function without arguments that returns a data frame, for a source
+        the toolkit does not know.  It is called only where a live call is
+        allowed: in a producer's session that has no frozen copy, or with
+        ``overwrite=True``.  The copy then follows the same rules as any other.
+    request
+        Mapping: what ``fetch`` asks for, such as ``{"year": 2025}``.  The
+        toolkit cannot read it out of the function; it is kept in the record,
+        and a later call with another request stops with
+        ``FETCH_REQUEST_DIFFERS``.  Without it nothing is compared.
     metadata
         Mapping merged into the copy's ``.provenance.json`` sidecar.  A
         key the toolkit sets itself (``api``, ``fetch_key``,
@@ -1244,7 +1537,8 @@ def dw_api_fetch(
     FileNotFoundError
         When there is no copy of the time ``fetched_at`` gives.
     TypeError
-        When the call passes an argument the source does not take.
+        When the call passes an argument the source does not take, or when
+        ``fetch`` is not a function or does not return a data frame.
     ImportError
         When the source needs a package (``requests``, ``sdmx1``,
         ``wbgapi``) that is not installed.
@@ -1283,6 +1577,16 @@ def dw_api_fetch(
     ...     agency="UNICEF", codelist="CL_RESIDENCE", version="1.0",
     ...     fetch_key="sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
     ... )
+
+    A source of your own: the function is called only for a first fetch or
+    with ``overwrite=True`` (network):
+
+    >>> births = dw_api_fetch(                        # doctest: +SKIP
+    ...     api="my_source",
+    ...     fetch_key="births_2025",
+    ...     fetch=lambda: pd.read_csv("https://example.org/births.csv?year=2025"),
+    ...     request={"year": 2025},
+    ... )
     """
     args_renamed("dw_api_fetch", {"cache_key": "fetch_key", "refresh": "overwrite"}, kwargs)
     if fetch_key is None:
@@ -1290,7 +1594,10 @@ def dw_api_fetch(
     reviewer_no_overwrite("dw_api_fetch", "a frozen fetch", overwrite)
     if api == "wb_indicators":
         _wb_indicators_removed(fetch_key)
-    ignore = _check_ignore_args(ignore_args, api, kwargs)
+    own = fetch is not None or request is not None
+    if own:
+        kwargs = _own_source(api, fetch, request, kwargs)
+    ignore = _check_ignore_args(ignore_args, api, kwargs, own)
 
     exts = _fetch_ext(api, ext, kwargs)
     _check_fetcher_args(api, exts, kwargs)
@@ -1317,9 +1624,10 @@ def dw_api_fetch(
     if not overwrite:
         if hit is not None:
             _log.info("[dw_api/%s/%s] frozen copy: %s", api, fetch_key, hit)
-            _fetch_check(api, fetch_key, _fetch_resolved(hit), kwargs, ignore,
-                         _fetch_is_text(api, _ext_of(hit)))
+            rec = _fetch_check(api, fetch_key, _fetch_resolved(hit), kwargs, ignore,
+                               _fetch_is_text(api, _ext_of(hit)))
             _fetch_deposited(api, fetch_key, _fetch_resolved(hit))
+            _fetch_note(api, fetch_key, _fetch_resolved(hit), rec)
             return _fetch_read(hit, api, kwargs)
         if hit_old is not None:
             return _fetch_old(hit_old, api, fetch_key, exts, kwargs, ignore)
@@ -1347,12 +1655,12 @@ def dw_api_fetch(
         )
 
     fetcher = _DISPATCH.get(api)
-    if fetcher is None:
+    if fetcher is None and fetch is None:
         raise ValueError(
             f"[cso_toolkit.dw_api_fetch] Unsupported api {api!r}.\n"
             f"  Supported: {', '.join(sorted(_DISPATCH))}\n"
-            "  Fix: pass one of the supported strings as `api=`, or add a "
-            "new entry to the _DISPATCH table in dw_api.py."
+            "  Fix: pass one of the supported strings as `api=`; for another "
+            "source, pass a function that returns its data as `fetch=`."
         )
 
     # What can refuse the overwrite does so before the API is called: the
@@ -1366,7 +1674,7 @@ def dw_api_fetch(
     _log.info("[dw_api/%s/%s] fetching live...", api, fetch_key)
     t0 = time.time()
     try:
-        result = fetcher(**kwargs)
+        result = fetcher(**kwargs) if fetcher is not None else None
     except (TypeError, KeyError) as exc:
         raise RuntimeError(
             f"[cso_toolkit.dw_api_fetch] Fetcher for api={api!r} raised "
@@ -1378,6 +1686,8 @@ def dw_api_fetch(
             "match the per-API helper signature. Check the underlying "
             "fetcher in dw_api.py (_fetch_*) and update if needed."
         ) from exc
+    if fetch is not None:
+        result = _own_fetch(fetch, api)      # its own errors are shown as they are
     elapsed = time.time() - t0
     # A file does not keep the index: one made of a column (index_col=) goes
     # back to being a column.
@@ -1451,6 +1761,7 @@ def dw_api_fetch(
               fix="nothing, if the key is new; if not, correct fetch_key and delete the new copy.",
               path=str(cache_path))
     _fetch_deposited(api, fetch_key, str(cache_path))
+    _fetch_note(api, fetch_key, cache_path, _read_record(str(cache_path)))
     # The copy, not the answer: the first run and every later one compute from
     # the same object (#607).
     return _fetch_read(cache_path, api, kwargs)
@@ -1481,7 +1792,8 @@ def dw_api_inventory(api: Optional[str] = None, history: bool = False) -> pd.Dat
     -------
     pd.DataFrame
         Columns ``api``, ``fetch_key``, ``ext``, ``size_bytes``,
-        ``mtime``, ``fetched_at``.  Empty when there are none.  With
+        ``mtime``, ``fetched_at`` and ``age_days``, the whole days since then
+        (missing when the time is not known).  Empty when there are none.  With
         ``history=True`` also ``fetched_by``, ``sha256`` (both from the
         record) and ``current``, in the order of the fetch times.  A fetch
         that brought the same data as the one after it has a row with size 0:
@@ -1533,7 +1845,7 @@ def dw_api_inventory(api: Optional[str] = None, history: bool = False) -> pd.Dat
             row = {
                 "api": a, "fetch_key": v["fetch_key"], "ext": v["ext"], "size_bytes": size,
                 "mtime": _dt.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
-                "fetched_at": v["fetched_at"],
+                "fetched_at": v["fetched_at"], "age_days": _age_days(v["fetched_at"]),
             }
             if history:
                 row.update(fetched_by=v["user"], sha256=v["sha256"] or None, current=v["current"])
@@ -1542,7 +1854,7 @@ def dw_api_inventory(api: Optional[str] = None, history: bool = False) -> pd.Dat
         _log.info("[dw_api_inventory] %d earlier cop%s, %.1f MB%s", n_kept, "y" if n_kept == 1 else "ies",
                   kept_bytes / 1e6, "" if history else "; history=True lists them")
 
-    return pd.DataFrame(rows) if rows else pd.DataFrame()
+    return pd.DataFrame(rows).astype({"age_days": "Int64"}) if rows else pd.DataFrame()
 
 
 # ---------------------------------------------------------------------------

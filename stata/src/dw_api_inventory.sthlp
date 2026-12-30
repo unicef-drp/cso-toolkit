@@ -33,6 +33,8 @@ file under {cmd:$teamsRawDataCanonical}{bf:/_apis}, or under
 {synopt:{cmd:mtime}}the modification time, {bf:YYYY-MM-DD HH:MM:SS}{p_end}
 {synopt:{cmd:fetched_at}}from the file's {bf:.provenance.json} sidecar
 ({bf:metadata.fetched_at}, else {bf:written_at}); empty without one{p_end}
+{synopt:{cmd:age_days}}the whole days since then; missing when the time is not
+known{p_end}
 
 {pstd}
 Dotfiles and {bf:.provenance.json} sidecars are skipped, and rows are

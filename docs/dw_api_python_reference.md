@@ -27,6 +27,17 @@ project (`cso_project.yml`). It is passed on to `dw_save`, so that
 `overwrite=True` can replace a copy that was changed outside `dw_save` or
 written by another user after this session started.
 
+## A source of your own
+
+```python
+dw_api_fetch("my_source", "births_2025",
+             fetch=lambda: my_download(year=2025), request={"year": 2025})
+```
+
+`fetch` takes no arguments and returns a DataFrame. It is called only where a
+live call is allowed, and the copy follows the rules above. `request` says what
+it asks for; a later call with another request raises `FETCH_REQUEST_DIFFERS`.
+
 ## The copy an overwrite replaces
 
 `overwrite=True` keeps the copy it replaces, with its record, in
@@ -166,7 +177,7 @@ from cso_toolkit import dw_api_inventory, dw_api_fetch
 
 # What is frozen?
 inv = dw_api_inventory()
-# DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at
+# DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days
 # history=True also lists the earlier copies, with fetched_by / sha256 / current
 
 # Fetch one again and replace the copy (producer only)

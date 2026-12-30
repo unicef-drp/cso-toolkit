@@ -29,9 +29,11 @@
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
 | `download_kept` | json | A download with overwrite keeps the file it replaces and its record, in each place, the new record names it, and a file that cannot be kept is not replaced | checked | checked | checked |
 | `download_raw` | values | dw_download_raw and dw_download_files: the same status, checksum, record and Z: copy for each of eight downloads | checked | checked | checked |
+| `fetch_age` | json | dw_api_inventory gives the age of each frozen fetch, and dw_api_fetch says when a copy is older than the project's limit or when a run reads copies of one source fetched far apart | checked | checked | checked |
 | `fetch_csv_cells` | json | dw_api_fetch by default freezes the cells of a CSV as they were sent, and gives what dw_use reads from the copy | checked | checked | checked |
 | `fetch_frozen` | json | dw_api_fetch checks a frozen copy against its record and the call before it reads it, and a fetch writes the same record in every language | checked | checked | checked |
 | `fetch_kept` | json | An overwrite of dw_api_fetch keeps the copy it replaces and its record, the new record names it, and the copy reads back by its fetch time | checked | checked | checked |
+| `fetch_own_source` | json | dw_api_fetch freezes the answer of the caller's own function, calls it only where a live call is allowed, and compares the request like that of any other source | checked | checked | checked |
 | `fetch_places` | json | A producer's dw_api_fetch freezes the answer in the raw data folder, in the deposit and on Z:, keeps what it replaces in each place, and a reviewer's writes in none | checked | checked | checked |
 | `fetch_text_copy` | json | dw_api_fetch keeps a text answer as it was sent (.json, .txt), and reads the copy to the same values in R and Python | checked | checked | gap |
 | `fetch_wb_defaults` | json | dw_api_fetch gets the same World Bank rows and columns in R and Python: countries only by default | checked | checked | gap |
@@ -59,6 +61,7 @@
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
 | `publish_check` | json | In a publisher's session dw_publish stops when the deposit and Z: do not hold the same file and the same record, and keeps the check; a producer's session gets the same as warnings; an unknown mode and a reviewer are refused | checked | checked | checked |
 | `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | checked | checked |
+| `publish_fetch_age` | json | dw_publish stops a publisher on frozen fetches behind a file that are too old or were made far apart, unless the call accepts them by code, and the record and the report say so | checked | checked | checked |
 | `publish_report` | json | A publisher's checks of three files give the same report, and the same record of each check, in every language | checked | checked | checked |
 | `recorded_identity` | json | The recorded name: the identity when one is set, else the login; a changed name needs one takeover save | checked | checked | checked |
 | `region_fetch_commit_check` | json | dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused | checked | checked | gap |
@@ -110,7 +113,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-107 cases: 308 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+110 cases: 317 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

@@ -13,6 +13,7 @@
 # =====================================================================
 from __future__ import annotations
 
+import datetime
 import hashlib
 import importlib
 import json
@@ -1931,7 +1932,7 @@ def publish_report(cid: str) -> None:
         plain()
     fields = ("format", "file", "folder", "decision", "codes", "indicator", "vintage", "sector", "endpoint", "dry_run",
               "submitted", "sha256", "record_describes_file", "produced_by", "produced_at", "produced_with", "review",
-              "reviewed_by", "teams", "z", "same", "problems")
+              "reviewed_by", "teams", "z", "same", "inputs_named", "fetches", "acknowledged", "problems")
     out_json({"steps": steps, "record": {k: kept[k] for k in fields},
               "report": ["> - **Checked by:** (who and when)" if x.startswith("> - **Checked by:**") else x for x in lines]}, cid)
 
@@ -2375,6 +2376,167 @@ def fetch_kept(cid: str) -> None:
     finally:
         state.configure(teamsRawData=None, teamsRawDataCanonical=None)
         plain()
+
+
+def fetch_own_source(cid: str) -> None:
+    """A source of the caller's own (#608): see the case's notes."""
+    d = _fresh(cid)
+    n = [0]
+
+    def f() -> pd.DataFrame:
+        n[0] += 1
+        return pd.DataFrame({"iso": ["AAA", "BBB"], "v": [1, 2.5]})
+
+    def step(key: str = "k", api: str = "my_source", fetch=f, **kw) -> str:
+        m.dw_warnings(clear=True)
+        try:
+            x = m.dw_api_fetch(api, key, fetch=fetch, **kw)
+            ok = x["iso"].tolist() == ["AAA", "BBB"] and x["v"].tolist() == [1, 2.5]
+        except Exception:  # noqa: BLE001
+            ok = False
+        got = list(m.dw_warnings(clear=True)["code"])
+        return got[-1] if got else "silent" if ok else "refused"
+
+    ask = {"year": 2025, "token": "abc", "geo": ["A", "B"]}
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        folder = d / "_apis" / "my_source"
+        meta = lambda k: json.loads((folder / f"{k}.csv.provenance.json").read_text(encoding="utf-8"))["metadata"]  # noqa: E731
+        res = {"defaults": step("plain"), "defaults_again": step("plain"), "defaults_request": meta("plain")["request"],
+               "first": step(request=ask), "again": step(request=ask), "calls_1": n[0]}
+        rec = meta("k")
+        res.update(request=rec["request"], token=rec["fetch_args"]["token"], request_sha256=rec["request_sha256"],
+                   bytes=(folder / "k.csv").read_text(encoding="utf-8"),
+                   other_year=step(request={"year": 2024, "geo": ["A", "B"]}), no_list=step(request={"year": 2025}),
+                   no_list_ignored=step(request={"year": 2025}, ignore_args="geo"), no_request=step(),
+                   request_only=step(fetch=None, request=ask), overwrite=step(request=ask, overwrite=True), calls_2=n[0],
+                   builtin=step(api="uis"), bad_name=step(api="a.b"), other_argument=step("n", url="x"),
+                   no_table=step("n", fetch=lambda: None), nothing_frozen=not (folder / "n.csv").exists())
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        res.update(reviewer=step(request=ask), reviewer_no_copy=step("n"), calls_3=n[0])
+        out_json(res, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
+def _days_ago(days: int) -> str:
+    return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days, minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _aged(raw: Path) -> dict:
+    """Four copies of the source csv: old (400 days), new (100), near (40), bare (no time)."""
+    f = raw / "_apis" / "csv"
+    f.mkdir(parents=True)
+    out = {}
+    for i, (k, days) in enumerate((("old", 400), ("new", 100), ("near", 40), ("bare", None)), start=1):
+        body = f"id,v\na,{i}\n".encode()
+        (f / f"{k}.csv").write_bytes(body)
+        out[k] = {"sha": hashlib.sha256(body).hexdigest(), "at": _days_ago(days) if days else None}
+        rec = {"sha256": out[k]["sha"], "user": "ana", "metadata": {"fetched_at": out[k]["at"]} if days else {}}
+        (f / f"{k}.csv.provenance.json").write_text(json.dumps(rec), encoding="utf-8")
+    return out
+
+
+def fetch_age(cid: str) -> None:
+    """How old a frozen fetch is (#603): see the case's notes."""
+    d = _fresh(cid)
+    made = _aged(d)
+    was = os.environ.pop("CSO_RUN_DIR", None)
+
+    def step(key: str, mode: str = "producer", age=None, spread=None, **kw) -> str:
+        state.configure(dw_mode=mode, dw_apis_allowed=mode == "producer", dw_fetch_max_age=age, dw_fetch_max_spread=spread)
+        m.dw_warnings(clear=True)
+        try:
+            m.dw_api_fetch("csv", key, **kw)
+        except Exception:  # noqa: BLE001
+            return "refused"
+        w = m.dw_warnings(clear=True)
+        return " ".join(f"{c} {v}" for c, v in zip(w["code"], w["level"])) or "silent"
+
+    def run(name: str) -> Path:
+        (d / name).mkdir()
+        os.environ["CSO_RUN_DIR"] = str(d / name)
+        return d / name / "fetches.jsonl"
+
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d))
+        inv = m.dw_api_inventory()
+        lim = {"csv": 365}
+        res = {"keys": inv["fetch_key"].tolist(), "ages": [None if pd.isna(x) else int(x) for x in inv["age_days"]],
+               "defaults": step("old"), "limit": step("old", age=lim), "limit_reviewer": step("old", "reviewer", age=lim),
+               "limit_new": step("new", age=lim), "one_number": step("old", age=365), "other_source": step("old", age={"uis": 1}),
+               "chosen": step("old", age=lim, fetched_at=made["old"]["at"]), "no_time": step("bare", age=1),
+               "bad_age": step("old", age={"csv": "x"}), "bad_spread": step("old", spread="x")}
+        f = run("run1")
+        res["run"] = [step(k) for k in ("new", "near", "old", "old")]
+        lines = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()]
+        res.update(run_listed=[f"{x['api']}/{x['fetch_key']} {x['age_days']} {x['fetched_by']}" for x in lines],
+                   run_fields=list(lines[0]))
+        run("run2")
+        res["run_spread"] = [step(k, spread=400) for k in ("new", "old")]
+        run("run3")
+        res["run_reviewer"] = [step(k, "reviewer") for k in ("new", "old")]
+        out_json(res, cid)
+    finally:
+        os.environ.pop("CSO_RUN_DIR", None)
+        if was is not None:
+            os.environ["CSO_RUN_DIR"] = was
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None, dw_fetch_max_age=None, dw_fetch_max_spread=None)
+        plain()
+
+
+def publish_fetch_age(cid: str) -> None:
+    """The age of the frozen fetches behind a file to publish (#603): see the case's notes."""
+    w = _fresh(cid).resolve()
+    plain()
+    names = (*_PUBLISH_KEYS, "teamsRawData", "teamsRawDataCanonical", "dw_fetch_max_age")
+    was = {k: getattr(state, k) for k in names}
+    made = _aged(w / "teams" / "raw")
+    a = w / "teams" / "wrk" / "s1"
+    a.mkdir(parents=True)
+    hand = {"file": "hand.xlsx", "sha256": "0" * 64}
+    two = [{"file": f"{k}.csv", "sha256": made[k]["sha"]} for k in ("old", "new")]
+    apis = w / "teams" / "raw" / "_apis" / "csv"
+    gone = "gone__20251101T000000Z__aaaaaaaa.csv"
+    for to in (f"_superseded/{gone}", "sub/deep.csv"):  # the bytes of old.csv, in the other places a copy can be
+        (apis / to).parent.mkdir(exist_ok=True)
+        for tail in ("", ".provenance.json"):
+            shutil.copy(apis / f"old.csv{tail}", apis / f"{to}{tail}")
+    other = [{"file": f, "sha256": made["old"]["sha"]} for f in (gone, "deep.csv")]
+    for f, meta in (("a", {"inputs": [*two, hand]}), ("b", {"inputs": [hand]}), ("c", {}), ("d", {"inputs": other}), ("e", {"inputs": [hand]})):
+        body = f"id,v\n{f},1\n".encode()
+        (a / f"{f}.csv").write_bytes(body)
+        (a / f"{f}.csv.provenance.json").write_text(json.dumps(
+            {"user": "ana", "sha256": hashlib.sha256(body).hexdigest(), "metadata": meta}), encoding="utf-8")
+    try:
+        state.configure(teamsWrkData=str(w / "teams" / "wrk"), teamsWrkDataCanonical=str(w / "teams" / "wrk"),
+                        teamsRawData=str(w / "teams" / "raw"), teamsRawDataCanonical=str(w / "teams" / "raw"),
+                        teamsFolderCanonical=str(w / "teams"), dwZDrive=None, dw_z_available=None, dw_records_dir=str(w / "records"))
+
+        def both(f: str = "a", **kw) -> list:
+            return [_publish_step(a / f"{f}.csv", mode, **kw) for mode in ("publisher", "producer")]
+
+        res = {"defaults": both()}
+        state.configure(dw_fetch_max_age={"csv": 365})
+        res.update(limit=both(), accept_one=both(acknowledge="FETCH_OLD"), accept_other=both(acknowledge="PUBLISH_FILE_MISSING"),
+                   accept_both=both(acknowledge=["FETCH_OLD", "FETCH_DATES_MIXED"]), none_among=both("b"), no_inputs=both("c"), elsewhere=both("d"))
+        state.configure(teamsRawDataCanonical=str(w / "teams" / "not_there"))
+        res["no_folder"] = both("e")
+        kept = json.loads((w / "records" / "s1" / "publish" / "a.csv.json").read_text(encoding="utf-8"))
+        lines = (w / "records" / "s1" / "report_publisher.md").read_text(encoding="utf-8").splitlines()
+        lines = lines[lines.index("## Frozen fetches behind the files"):lines.index("## Submitted")]
+        lines = [re.sub("Accepted by .*, DATE", "Accepted by (who), DATE", re.sub(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:]+Z)?", "DATE", x))
+                 for x in lines]
+        res.update(record={"decision": kept["decision"], "inputs_named": kept["inputs_named"],
+                           "fetches": [f"{x['api']}/{x['fetch_key']} {x['age_days']}" for x in kept["fetches"]],
+                           "acknowledged": [x["code"] for x in kept["acknowledged"]]}, report=lines)
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
 
 
 def fetch_text_copy(cid: str) -> None:
@@ -3890,6 +4052,9 @@ CASES = {
     "save_places": save_places,
     "fetch_places": fetch_places,
     "fetch_kept": fetch_kept,
+    "fetch_own_source": fetch_own_source,
+    "fetch_age": fetch_age,
+    "publish_fetch_age": publish_fetch_age,
     "fetch_text_copy": fetch_text_copy,
     "stage_lifecycle": stage_lifecycle,
     "stage_canonical_target": stage_canonical_target,
