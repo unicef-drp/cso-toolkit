@@ -21,6 +21,7 @@ dw_save(
   vintage = NULL,
   allow_canonical_write = FALSE,
   takeover = FALSE,
+  original = NULL,
   review = TRUE,
   fill_z = NULL,
   verbose = NULL,
@@ -109,7 +110,13 @@ copied to Z: when the path is in the deposit. Default `FALSE`.}
 changed outside `dw_save()` (its SHA-256 no longer matches its sidecar)
 or written by another user after this session started. The takeover is
 recorded in the new sidecar (`takeover`: user, time, guards overridden).
-Default `FALSE`. Ignored in single-producer projects.}
+Default `FALSE`. Ignored in single-producer projects. In a project that sets `places` it replaces,
+whatever the collaboration model, a file of the deposit that has changed
+since this copy of the repository last read or saved it.}
+
+\item{original}{Character or `NULL`. `"teams"` or `"z"`: where the original of this file is
+kept, for this call only, in a project whose `cso_project.yml` sets `places`
+(from v0.23.0). `NULL` (the default) takes the home of the file's folder.}
 
 \item{review}{Logical. Reviewer mode only. `TRUE` (the default) checks
 the file just written against the deposited file of the same place,
@@ -277,6 +284,18 @@ producer's only prints a note. The sidecar gains the lineage fields
 `collaboration`, `previous_sha256`, `previous_user`,
 `previous_written_at`, `git_branch`, `git_commit` (and `takeover` when
 used). Single-producer projects are unaffected.
+
+**Places (from v0.23.0)** -- in a project whose `cso_project.yml` sets
+`places`, a producer's save goes first to where the original of the file is
+kept (the repository, unless the file or `original` says Teams or Z:), and
+is then copied to the other places. The record says where the original is and
+where the copies are, and the repository always has a copy of the record.
+`path` names the file: the same path in the repository, on Teams or on Z:
+means the same file. A save stops when the deposit has a version that this
+copy of the repository has not read (`FILE_DIFFERS`), when git would commit
+the file (`SAVE_FILE_IN_GIT`), when Teams cannot be reached
+(`SAVE_PLACE_NOT_REACHED`) and when the copy to Teams fails
+(`SAVE_COPY_FAILED`). Without `places` nothing changes.
 }
 \examples{
 teamsWrkData <- file.path(tempfile("save_"), "wrk")

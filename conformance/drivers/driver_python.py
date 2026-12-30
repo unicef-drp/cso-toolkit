@@ -2722,6 +2722,122 @@ def places_where(cid: str) -> None:
     out_json(res, cid)
 
 
+def places_save(cid: str) -> None:
+    """A producer's saves in a project that sets places: see the case's notes."""
+    import subprocess
+    d = _fresh(cid).resolve()
+    _rr_session(d)("producer")
+    for k in ("a", "b"):
+        (d / k).mkdir()
+        subprocess.run(["git", "-C", str(d / k), "init", "-q"], check=True)
+        (d / k / "cso_project.yml").write_bytes(b"schema: cso_project/1\nplaces:\n  default: repo\n  repo_raw: 01/raw\n  repo_wrk: 01/wrk\n  raw/nt: teams\n")
+        (d / k / ".gitignore").write_bytes(b"01/**/*.csv\n.dw_base/\n")
+    res = {}
+
+    def rec(p: str):
+        f = Path(f"{d / p}.provenance.json")
+        return f.read_bytes() if f.exists() else None
+
+    def save(key: str, clone: str, v: int, path: str, how: str) -> None:
+        state.configure(rootFolder=str(d / clone))
+        m.dw_warnings(clear=True)
+        yes, ok = how != "plain", "saved"
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                m.dw_save(pd.DataFrame({"id": [1], "v": [v]}), str(d / path), isid=["id"], overwrite=yes, force=yes, takeover=how == "takeover",
+                          original=how if how in ("teams", "z", "repo") else None, provenance=how != "norecord")
+        except Exception:  # noqa: BLE001 - every stop counts, its code tells which
+            ok = "stopped"
+        res[key] = " ".join([ok, *sorted(set(m.dw_warnings(clear=True)["code"]))])
+
+    def show(key: str, path: str) -> None:
+        f = d / path
+        v = f.read_text().splitlines()[1].split(",")[1] if f.is_file() else "no file"
+        r = None if rec(path) is None else json.loads(rec(path))
+        res[key] = "|".join([v, *(["no record"] if r is None else [r["path"], ", ".join(r["places"][k] for k in ("repo", "teams", "z")), *r.get("takeover", {}).get("overrode", [])])])
+
+    def kept(key: str, path: str) -> None:
+        res[key] = "as it was" if was == rec(path) else "changed"
+    save("first", "a", 1, "teams/wrk/ed/t.csv", "")
+    show("first_repo", "a/01/wrk/ed/t.csv")
+    show("first_teams", "teams/wrk/ed/t.csv")
+    show("first_z", "z/wrk/ed/t.csv")
+    was = rec("a/01/wrk/ed/t.csv")
+    save("again", "a", 1, "a/01/wrk/ed/t.csv", "")
+    kept("again_record", "a/01/wrk/ed/t.csv")
+    save("not_asked", "a", 2, "teams/wrk/ed/t.csv", "plain")
+    save("never_read", "b", 2, "teams/wrk/ed/t.csv", "")
+    save("never_read_takeover", "b", 2, "teams/wrk/ed/t.csv", "takeover")
+    show("never_read_after", "teams/wrk/ed/t.csv")
+    save("theirs", "a", 3, "teams/wrk/ed/t.csv", "")
+    show("theirs_kept", "teams/wrk/ed/t.csv")
+    save("theirs_takeover", "a", 3, "teams/wrk/ed/t.csv", "takeover")
+    show("theirs_after", "teams/wrk/ed/t.csv")
+    (d / "a/01/wrk/ed/t.csv").write_bytes(b"id,v\n1,9\n")
+    save("mine", "a", 4, "teams/wrk/ed/t.csv", "")
+    show("mine_after", "teams/wrk/ed/t.csv")
+    (d / "b/01/wrk/ed/t.csv").write_bytes(b"id,v\n1,8\n")
+    save("both", "b", 5, "teams/wrk/ed/t.csv", "")
+    save("both_takeover", "b", 5, "teams/wrk/ed/t.csv", "takeover")
+    show("both_after", "teams/wrk/ed/t.csv")
+    (d / "teams/wrk/ed/t.csv").unlink()
+    save("deleted", "b", 6, "teams/wrk/ed/t.csv", "")
+    save("deleted_takeover", "b", 6, "teams/wrk/ed/t.csv", "takeover")
+    show("deleted_after", "teams/wrk/ed/t.csv")
+    save("teams_home", "a", 1, "teams/raw/nt/big.csv", "")
+    show("teams_home_repo", "a/01/raw/nt/big.csv")
+    show("teams_home_teams", "teams/raw/nt/big.csv")
+    show("teams_home_z", "z/raw/nt/big.csv")
+    save("teams_home_b", "b", 2, "teams/raw/nt/big.csv", "")
+    save("z_path", "a", 1, "z/wrk/ed/z.csv", "")
+    show("z_path_repo", "a/01/wrk/ed/z.csv")
+    show("z_path_teams", "teams/wrk/ed/z.csv")
+    show("z_path_z", "z/wrk/ed/z.csv")
+    save("original_z", "a", 1, "teams/wrk/ed/y.csv", "z")
+    show("original_z_z", "z/wrk/ed/y.csv")
+    save("original_teams", "a", 1, "teams/wrk/ed/x.csv", "teams")
+    show("original_teams_teams", "teams/wrk/ed/x.csv")
+    save("original_bad", "a", 1, "teams/wrk/ed/w.csv", "repo")
+    save("in_git", "a", 1, "teams/wrk/ed/t.tsv", "")
+    show("in_git_teams", "teams/wrk/ed/t.tsv")
+    state.configure(dw_z_available=False)
+    save("no_z", "a", 1, "teams/wrk/ed/n.csv", "")
+    show("no_z_repo", "a/01/wrk/ed/n.csv")
+    save("no_z_z_path", "a", 1, "z/wrk/ed/v.csv", "")
+    state.configure(dw_z_available=True)
+    save("z_back", "a", 1, "teams/wrk/ed/n.csv", "")
+    show("z_back_z", "z/wrk/ed/n.csv")
+    state.configure(dw_z_available=False)
+    was = rec("a/01/wrk/ed/n.csv")
+    save("no_z_again", "a", 1, "teams/wrk/ed/n.csv", "")
+    kept("no_z_again_record", "a/01/wrk/ed/n.csv")
+    state.configure(dw_z_available=True)
+    state.configure(teamsWrkDataCanonical=str(d / "gone/wrk"))
+    save("no_teams", "a", 1, "a/01/wrk/ed/q.csv", "")
+    show("no_teams_repo", "a/01/wrk/ed/q.csv")
+    state.configure(teamsWrkDataCanonical=str(d / "teams/wrk"))
+    (d / "teams/wrk/ed/tb.csv").mkdir()
+    save("teams_fails", "a", 1, "teams/wrk/ed/tb.csv", "")
+    show("teams_fails_repo", "a/01/wrk/ed/tb.csv")
+    show("teams_fails_teams", "teams/wrk/ed/tb.csv")
+    (d / "z/wrk/ed/zb.csv").mkdir()
+    save("z_fails", "a", 1, "teams/wrk/ed/zb.csv", "")
+    show("z_fails_teams", "teams/wrk/ed/zb.csv")
+    save("no_record", "a", 1, "teams/wrk/ed/r.csv", "norecord")
+    show("no_record_repo", "a/01/wrk/ed/r.csv")
+    files = [f for f in d.rglob("*") if f.is_file()]
+    res["_tmp_left"] = sum(f.name.endswith(".tmp") for f in files)
+    res["_cr_in_records"] = sum(b"\r" in f.read_bytes() for f in files if f.name.endswith(".provenance.json"))
+    lines = subprocess.run(["git", "-C", str(d / "a"), "status", "--short", "-uall"], capture_output=True, text=True, check=True).stdout.splitlines()
+    res["_git_lists"] = " ".join(sorted(x[3:] for x in lines))
+    res["_in_the_report"] = "t.csv" in (d / "records/ed/produced.yml").read_text(encoding="utf-8")
+    m.dw_warnings(clear=True)
+    state.configure(rootFolder=None)
+    plain()
+    out_json(res, cid)
+
+
 def same_content(cid: str) -> None:
     """Files that differ in their bytes and say the same (issue 679): see the case's notes."""
     from cso_toolkit.dw_io import _content_sha256, _sha256_file
@@ -4505,6 +4621,7 @@ CASES = {
     "run_files_read": run_files_read,
     "places_base": places_base,
     "places_where": places_where,
+    "places_save": places_save,
     "places_setting": places_setting,
     "same_content": same_content,
     "read_records": read_records,

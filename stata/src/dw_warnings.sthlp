@@ -313,9 +313,18 @@ completed or copied, or its lists lack a file that was read or fetched. The
 outputs are not affected. A warning.{p_end}
 
 {phang}
-{cmd:SAVE_ARGUMENT_IGNORED} {hline 2} A save was given {cmd:mirror_to_z},
-which has had no effect since v0.4.0: a producer's copies are made by
-themselves. A warning. R and Python only.{p_end}
+{cmd:SAVE_ARGUMENT_IGNORED} {hline 2} An option of a save had no effect: in a
+project whose {bf:cso_project.yml} sets {bf:places}, {cmd:nosidecar}; in R and
+Python also {cmd:mirror_to_z}. A warning.{p_end}
+
+{phang}
+{cmd:SAVE_COPY_FAILED} {hline 2} In a project whose {bf:cso_project.yml} sets
+{bf:places}, the file was saved where its original is kept, but the copy to the
+deposit on Teams failed. The original is kept. A stop.{p_end}
+
+{phang}
+{cmd:SAVE_FILE_IN_GIT} {hline 2} Git would commit the file: its folder in the
+repository is not in {bf:.gitignore}. Nothing was written. A stop.{p_end}
 
 {phang}
 {cmd:SAVE_MIRROR_FAILED} {hline 2} The file was saved, but its copy to the
@@ -324,6 +333,11 @@ deposit or to Z:, or the copy of its record, failed. A warning.{p_end}
 {phang}
 {cmd:SAVE_NO_Z_COPY} {hline 2} The file was saved in the deposit, but Z: is not
 connected, so it has no copy there, or an earlier one. A warning.{p_end}
+
+{phang}
+{cmd:SAVE_PLACE_NOT_REACHED} {hline 2} A place that the file must be saved in
+cannot be reached: the deposit on Teams, or Z: when the original is kept there.
+Nothing was written. A stop.{p_end}
 
 {phang}
 {cmd:SAVE_RECORD_INCOMPLETE} {hline 2} The file was written, but its

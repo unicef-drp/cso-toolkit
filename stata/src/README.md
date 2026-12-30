@@ -111,7 +111,11 @@ the same behaviour, checked by the parity certificate:
   checksum of a workbook without its packaging),
   [`_dw_fits_record.ado`](_dw_fits_record.ado) (is a file the one of its
   record), [`_dw_homes.ado`](_dw_homes.ado) (the block `places` of
-  `cso_project.yml`) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
+  `cso_project.yml`), [`_dw_where.ado`](_dw_where.ado) (a file's name and
+  its path in the repository, on Teams and on Z:), [`_dw_base.ado`](_dw_base.ado)
+  (what this copy of the repository last read or saved),
+  [`_dw_save_places.ado`](_dw_save_places.ado) (a save in the file's home and
+  its copies) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
   [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
   file against the deposit, with the review file

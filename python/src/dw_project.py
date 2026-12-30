@@ -723,7 +723,8 @@ def _lone_lf_to_crlf(data: bytes) -> bytes:
 
 
 def _collab_preflight(path: str, takeover: bool = False,
-                      is_reviewer: bool = False) -> Optional[Dict[str, Any]]:
+                      is_reviewer: bool = False,
+                      based: bool = False) -> Optional[Dict[str, Any]]:
     """Multi-producer guards + lineage for :func:`cso_toolkit.dw_save`.
 
     Applies the out-of-band and concurrent-write guards (non-reviewer
@@ -776,7 +777,7 @@ def _collab_preflight(path: str, takeover: bool = False,
             _log.debug("[dw_save] %s: %s's write at %s is committed and "
                        "unmodified (arrived through git); not concurrent",
                        Path(path).name, prev_user, prev_at)
-        elif later:
+        elif later and not based:   # with `places`, the base knows what this clone has read
             fired.append("concurrent")
             why.append(
                 f"  Why (concurrent write): {prev_user} wrote it at {prev_at}, "

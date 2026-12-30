@@ -1110,6 +1110,220 @@ class _FrozenText:
         Path(path).write_bytes(self.text.encode("utf-8"))
 
 
+def _git_would_track(path: str) -> bool:
+    """Whether Git would track a file: it does already, or no rule ignores it.
+
+    ``False`` also outside a repository and when git does not answer.
+    """
+    import subprocess
+
+    from .dw_project import _git_timeout
+    folder = Path(path).parent
+    while not folder.is_dir() and folder != folder.parent:
+        folder = folder.parent
+    try:
+        r = subprocess.run(["git", "-C", str(folder), "check-ignore", "-q", path], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=_git_timeout())
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 1
+
+
+def _save_at(path: str, original: Optional[str] = None, takeover: bool = False) -> Optional[Dict[str, Any]]:
+    """Where a producer's save goes in a project that sets ``places``, and
+    whether it may.
+
+    Compares what this clone last had with the deposit, so that a colleague's
+    file is never replaced without ``takeover``.  Nothing is written here.
+    ``None``: no ``places``, or not one of its files; the save goes on as
+    without it.  Else :func:`cso_toolkit.dw_project._where`'s answer with
+    ``path`` (the original), ``deposit`` (the shared file it was compared
+    with), ``teams_copy`` and ``z_copy`` (``None``: none), ``pending`` (the
+    block ``places`` while the copies are being made) and ``overrode`` (what
+    a takeover passed).
+    """
+    from .dw_project import _base_decide, _base_get, _base_key, _where
+    if original not in (None, "teams", "z"):
+        raise ValueError('[cso_toolkit.dw_save] `original` must be "teams" or "z".\n'
+                         "  Fix: leave it out to use the folder's home in cso_project.yml.")
+    at = _where(path, original)
+    if at is None:
+        if original is None:
+            return None
+        raise ValueError(f"[cso_toolkit.dw_save] `original` is for a file of the raw or the working data, and {path} is neither.\n"
+                         "  Fix: drop `original`, or save under teamsRawData or teamsWrkData.")
+    z_root = _str1(_state._get("dwZDrive") and str(_state._get("dwZDrive")))
+    canon = _state._get("teamsRawDataCanonical" if at["name"].startswith("raw/") else "teamsWrkDataCanonical")
+    on_z = at["home"] == "z"
+    z_here = at["z"] is not None and z_root is not None and os.path.isdir(z_root)
+    teams_here = at["teams"] is not None and os.path.isdir(str(canon))
+    at["path"] = at[at["home"]]
+    at["deposit"] = at["z"] if on_z else at["teams"]
+    if not (teams_here and (not on_z or z_here)):
+        what, why, fix = (
+            ("Z:", "the original of this file is kept on Z:", "connect Z:") if teams_here else
+            ("The Teams folder", "nobody can tell whether a colleague has changed the file there, and it would have no copy",
+             "check that the Teams folder is synchronised on this computer and that the profile points to it"))
+        raise _stop("SAVE_PLACE_NOT_REACHED", OSError,
+            f"[cso_toolkit.dw_save] {what} cannot be reached, so {at['name']} was not saved.\n"
+            f"  Why: {why}.\n  Fix: {fix}, load the profile again, and save again.", path=at["path"])
+    if at["home"] == "repo" and _git_would_track(at["repo"]):
+        raise _stop("SAVE_FILE_IN_GIT", PermissionError,
+            f"[cso_toolkit.dw_save] Git would track {at['repo']}, so it was not saved.\n"
+            "  Why: the project keeps this folder's data out of Git; only the record of each file is committed.\n"
+            "  Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git "
+            "if it is there already: git rm --cached.", path=at["repo"])
+    do = _base_decide(_base_get(at["root"], at["name"]), _base_key(at["repo"]) if at["home"] == "repo" else "",
+                      _base_key(at["deposit"]))["save"]
+    at["overrode"] = []
+    if do != "save":
+        there = os.path.exists(at["deposit"])
+        rec = (_record_of(at["deposit"]) if there else None) or {}
+        by, when = _str1(rec.get("user")), _str1(rec.get("written_at"))
+        who = f" The deposit's file was saved by {by}{f' at {when}' if when else ''}." if by else ""
+        why = {"stop_unread": "the deposit has a file with this name, and it was never read or saved from here",
+               "stop_theirs": "the deposit's file has changed since it was last read or saved here" if there else
+                              "somebody has deleted the deposit's file since it was last read or saved here",
+               "stop_both": "the file here and the deposit's file have both changed since they were last the same"}[do]
+        if not takeover:
+            raise _stop("FILE_DIFFERS", PermissionError,
+                f"[cso_toolkit.dw_save] {at['name']} was not saved: it would replace a file that this copy of the repository has not read.\n"
+                f"  Why: {why}.{who}\n"
+                "  Fix: read it first with dw_use(), which brings the deposit's file here, and run the step again; or, if you "
+                "have checked it and mean to replace it, pass `takeover=True`, which the record keeps.", path=at["deposit"])
+        at["overrode"] = {"stop_unread": ["never_read"], "stop_theirs": ["deposit_changed"],
+                          "stop_both": ["deposit_changed", "local_changed"]}[do]
+    at["teams_copy"] = None if at["home"] == "teams" else at["teams"]
+    at["z_copy"] = at["z"] if z_here and not on_z else None
+    at["pending"] = {
+        "repo": "original" if at["home"] == "repo" else "manifest only",
+        "teams": "original" if at["home"] == "teams" else "pending",
+        "z": "original" if on_z else "pending" if z_here else "not connected" if z_root else "not used"}
+    return at
+
+
+def _record_stands(sidecar: str, new: Mapping[str, Any]) -> bool:
+    """Whether the record that is there says the same as a new one would.
+
+    The file's SHA-256, its keys, vintage and metadata are the same, and the
+    copies were made.  Then it stays as it is, so that a run that changes
+    nothing leaves nothing to commit.
+    """
+    try:
+        old = json.loads(Path(sidecar).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(old, dict) or _made_by_read(old) or not _str1(old.get("sha256")):
+        return False
+    if any(old.get(k) != new.get(k) for k in ("path", "format", "sha256", "isid", "vintage", "metadata", "schema")):
+        return False
+    had, want = old.get("places"), new["places"]
+    return isinstance(had, dict) and list(had) == list(want) and all(
+        had[k] == want[k] or (want[k] in ("pending", "not connected") and had[k] == "copy") for k in want)
+
+
+def _record_places(sidecar: str, places: Mapping[str, str]) -> None:
+    """Write what became of the copies into a record, and leave every other byte."""
+    old = Path(sidecar).read_bytes()
+    block = ('"places": {\n    "repo": "%s",\n    "teams": "%s",\n    "z": "%s"\n  }'
+             % (places["repo"], places["teams"], places["z"])).encode("ascii")
+    new = re.sub(rb'"places": \{[^}]*\}', lambda _: block, old, count=1)
+    if new != old:
+        Path(sidecar).write_bytes(new)
+
+
+def _save_copies(at: Mapping[str, Any]) -> Dict[str, str]:
+    """Make the copies of a saved original, check them, and finish the records.
+
+    In each place the copy is compared with the original by SHA-256 before it
+    takes the file's name, and the record goes before it.  A failed copy on
+    Teams stops, with the original kept and the base as it was; one on Z:
+    warns.  ``at`` is :func:`_save_at`'s answer.
+    """
+    from .dw_project import _base_key, _base_set
+    ext, path = ".provenance.json", at["path"]
+    rec = path + ext
+    has_rec = os.path.exists(rec)
+    sha = _sha256_file(path)
+    places = dict(at["pending"])
+    if has_rec and places["z"] == "not connected":
+        old = (_record_of(path) or {}).get("places")
+        if isinstance(old, dict) and old.get("z") == "copy":
+            places["z"] = "copy"
+
+    def put(to: str) -> bool:
+        # The copy is made and checked under another name; then the record,
+        # then the file's own name.  If that fails, the record that was there
+        # is put back.
+        tmp, to_rec = Path(f"{to}.tmp"), Path(to + ext)
+        before, wrote = None, False
+        try:
+            Path(to).parent.mkdir(parents=True, exist_ok=True)
+            before = to_rec.read_bytes() if to_rec.exists() else None
+            shutil.copy2(path, tmp)
+            if _sha256_file(tmp) != sha:
+                raise OSError("the copy is not the same as the original")
+            if has_rec:
+                wrote = True
+                shutil.copy2(rec, to_rec)
+            tmp.replace(to)
+            return True
+        except OSError as exc:
+            _log.debug("[dw_save] copy to %s failed: %s", to, exc)
+            with contextlib.suppress(OSError):
+                tmp.unlink(missing_ok=True)
+                if wrote:
+                    to_rec.unlink(missing_ok=True) if before is None else to_rec.write_bytes(before)
+            return False
+
+    def finish() -> None:
+        if not has_rec:
+            return
+        _record_places(rec, places)
+        to = [at["repo"]] if at["home"] != "repo" else []
+        to += [at["teams"]] if places["teams"] == "copy" else []
+        to += [at["z"]] if places["z"] == "copy" and at["z_copy"] is not None else []
+        for f in to:
+            try:
+                Path(f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(rec, f + ext)
+            except OSError:
+                _warn("SAVE_RECORD_INCOMPLETE", "dw_save", path=path,
+                    message=f"The record could not be written: {f + ext}. The file itself was saved.",
+                    why="the folder cannot be written to, or the record is open in another program.",
+                    fix="check the folder, then save again with overwrite=True.")
+
+    if at["teams_copy"] is not None:
+        ok = put(at["teams_copy"])
+        places["teams"] = "copy" if ok else "failed"
+        if not ok:
+            finish()
+            raise _stop("SAVE_COPY_FAILED", OSError,
+                f"[cso_toolkit.dw_save] {path} was saved, but its copy on Teams could not be made or is not the same: {at['teams_copy']}\n"
+                "  Why: colleagues and reviewers read the file there, and would get the earlier one or none.\n"
+                "  Fix: check that the Teams folder can be written to and that the file is not open, then save again with "
+                "overwrite=True.", path=path)
+        _log.info("[dw_save] Teams copy -> %s", at["teams_copy"])
+    if at["z_copy"] is not None:
+        ok = put(at["z_copy"])
+        places["z"] = "copy" if ok else "failed"
+        if ok:
+            _log.info("[dw_save] Z: copy -> %s", at["z_copy"])
+        else:
+            _warn("SAVE_MIRROR_FAILED", "dw_save", path=path,
+                message=f"The copy on Z: could not be made, or is not the same: {at['z_copy']}. The file itself was saved.",
+                why="Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder cannot be written to.",
+                fix="check that Z: can be reached, then save again with overwrite=True.")
+    elif at["pending"]["z"] == "not connected":
+        _warn("SAVE_NO_Z_COPY", "dw_save", path=path,
+            message=f"Z: is not connected, so {Path(path).name} was saved without its copy there.",
+            why="Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file that Z: lacks.",
+            fix="connect Z: and load the profile again, then save the file again with overwrite=True (and force=True in a script).")
+    finish()
+    _base_set(at["root"], at["name"], _base_key(path))
+    return places
+
+
 def _commit(tmp_path: str, path: str, record: Optional[Callable[[], Optional[str]]] = None) -> Optional[str]:
     """Write a file's record, then give the file its final name.
 
@@ -1158,6 +1372,7 @@ def _write_provenance(
     isid: Optional[Sequence[str]],
     lineage: Optional[Mapping[str, Any]] = None,
     file: Optional[str] = None,
+    at: Optional[Mapping[str, Any]] = None,
 ) -> Optional[str]:
     """Emit a ``.provenance.json`` sidecar for a saved file.
 
@@ -1167,6 +1382,11 @@ def _write_provenance(
     ``lineage`` carries the multi-producer fields from
     :func:`cso_toolkit.dw_project._collab_preflight`; ``None`` (single-producer)
     adds nothing, so the key set is unchanged.
+
+    ``at`` is :func:`_save_at`'s answer in a project that sets ``places``:
+    the record then has the file's project name, the block ``places`` and LF
+    line ends, since Git keeps it, and stays as it is when it already says
+    the same.
     """
     schema: dict = {}
     if isinstance(x, pd.DataFrame):
@@ -1174,7 +1394,7 @@ def _write_provenance(
                   "columns": list(x.columns)}
     sha = _sha256_file(file or path)
     prov = {
-        "path": path,
+        "path": path if at is None else at["name"],
         "format": fmt,
         "written_at": _now_iso(),
         "user": _current_user(),
@@ -1184,6 +1404,7 @@ def _write_provenance(
         "sha256": sha,
         # An Excel file only: SharePoint changes its bytes on upload (issue 679).
         **({"content_sha256": _content_sha256(file or path)} if _is_workbook(path) else {}),
+        **({} if at is None else {"places": dict(at["pending"])}),
         "isid": list(isid) if isid else None,
         "schema": schema,
     }
@@ -1196,9 +1417,15 @@ def _write_provenance(
     # warning rather than rolling back the primary file write.  Sidecar
     # is metadata; the asset is what matters.  Backported from
     # DW-Production; see B3 in docs/dw-production-alignment-2026-05-25.md.
+    sidecar = f"{path}.provenance.json"
     try:
-        with open(f"{path}.provenance.json", "w", encoding="utf-8") as f:
-            json.dump(prov, f, indent=2, default=str)
+        if at is None:
+            with open(sidecar, "w", encoding="utf-8") as f:
+                json.dump(prov, f, indent=2, default=str)
+        else:
+            text = json.dumps(prov, indent=2, default=str)
+            if at["overrode"] or not _record_stands(sidecar, json.loads(text)):
+                Path(sidecar).write_bytes((text + "\n").encode("utf-8"))
     except (TypeError, OSError) as exc:
         _warn("SAVE_RECORD_INCOMPLETE", "dw_save", path=str(path),
             message=f"Provenance sidecar write failed for {path}: {exc}. The file itself was written.",
@@ -1225,6 +1452,7 @@ def dw_save(
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
     takeover: bool = False,
+    original: Optional[str] = None,
     review: bool = True,
     fill_z: Optional[str] = None,
     **kwargs: Any,
@@ -1295,6 +1523,19 @@ def dw_save(
     ``previous_written_at``, ``git_branch``, ``git_commit`` (and
     ``takeover`` when used).  Single-producer projects are unaffected.
 
+    Places (from v0.23.0): in a project whose ``cso_project.yml`` sets
+    ``places``, a producer's save goes first to where the original of the
+    file is kept (the repository, unless the file or ``original`` says Teams
+    or Z:), and is then copied to the other places.  The record says where
+    the original is and where the copies are, and the repository always has a
+    copy of the record.  ``path`` names the file: the same path in the
+    repository, on Teams or on Z: means the same file.  A save stops when the
+    deposit has a version that this copy of the repository has not read
+    (``FILE_DIFFERS``), when git would commit the file
+    (``SAVE_FILE_IN_GIT``), when Teams cannot be reached
+    (``SAVE_PLACE_NOT_REACHED``) and when the copy to Teams fails
+    (``SAVE_COPY_FAILED``).  Without ``places`` nothing changes.
+
     Parameters
     ----------
     x
@@ -1335,7 +1576,15 @@ def dw_save(
         it was changed outside ``dw_save`` or written by another user after
         this session started.  Recorded in the new sidecar (``takeover``:
         user, time, guards overridden).  Ignored in single-producer
-        projects.
+        projects, unless ``cso_project.yml`` sets ``places`` (from v0.23.0):
+        there it replaces, in every project, a file of the deposit that has
+        changed since it was last read or saved from this copy of the
+        repository.
+    original
+        ``"teams"`` or ``"z"``: where the original of this file is kept, for
+        this call only, in a project whose ``cso_project.yml`` sets
+        ``places`` (from v0.23.0).  ``None`` (the default) takes the home of
+        the file's folder.
     review
         Reviewer mode only.  ``True`` (default) checks the file just
         written against the deposited file of the same place, says the
@@ -1426,6 +1675,19 @@ def dw_save(
                 "makes available.",
             fix="drop it from the call.")
 
+    # Compression: append .gz for CSV/TSV/TXT, and auto-enable
+    # compression when the path ALREADY ends in .gz (no caller foot-gun).
+    # Backported from DW-Production; see B2 in
+    # docs/dw-production-alignment-2026-05-25.md.  Done before the mirror
+    # paths are worked out, so the Teams and Z: copies get the same .gz
+    # name and the overwrite check looks for it (#25, as in R).
+    fmt = Path(path).suffix.lower().lstrip(".")
+    path_ends_in_gz = path.lower().endswith(".gz")
+    if compress and fmt in ("csv", "tsv", "txt") and not path_ends_in_gz:
+        path = path + ".gz"
+    elif not compress and path_ends_in_gz:
+        compress = True
+
     # --- Mode contract (v0.4.0: broadened reviewer guard) ---
     is_canon = dw_is_canonical(path)
     is_under_z = _dw_path_is_under_z(path)
@@ -1457,10 +1719,23 @@ def dw_save(
             "pass `allow_canonical_write=True` to bypass the guard.", path=path
         )
 
+    # A project that sets `places`: the original goes to its home, and this
+    # clone's base is compared with the deposit before anything is written.
+    at = _save_at(path, original, takeover) if is_producer and not allow_canonical_write else None
+    if at is not None:
+        path = at["path"]
+        is_canon = False
+        if not provenance:
+            _warn("SAVE_ARGUMENT_IGNORED", "dw_save",
+                message=f"`provenance=False` is ignored for {at['name']}.",
+                why="the project sets `places`, and the record is what its repository keeps of a data file.",
+                fix="drop it from the call.")
+            provenance = True
+
     # A producer saves in the deposit; Z: is its copy.  A file saved straight
     # on Z: would not be in the deposit, or would differ from the one there,
     # and nothing would say so.
-    if is_producer and not allow_canonical_write and _dw_is_only_on_z(path):
+    if at is None and is_producer and not allow_canonical_write and _dw_is_only_on_z(path):
         raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_save] A producer's file is not saved straight on the Z: drive: {path}\n"
             "  Why: Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there "
@@ -1469,24 +1744,11 @@ def dw_save(
             "`allow_canonical_write=True` to write on Z: alone on purpose.", path=path
         )
 
-    # Compression: append .gz for CSV/TSV/TXT, and auto-enable
-    # compression when the path ALREADY ends in .gz (no caller foot-gun).
-    # Backported from DW-Production; see B2 in
-    # docs/dw-production-alignment-2026-05-25.md.  Done before the mirror
-    # paths are worked out, so the Teams and Z: copies get the same .gz
-    # name and the overwrite check looks for it (#25, as in R).
-    fmt = Path(path).suffix.lower().lstrip(".")
-    path_ends_in_gz = path.lower().endswith(".gz")
-    if compress and fmt in ("csv", "tsv", "txt") and not path_ends_in_gz:
-        path = path + ".gz"
-    elif not compress and path_ends_in_gz:
-        compress = True
-
     # --- Producer pre-flight (v0.4.0: at least one mirror required) ---
-    mirrors = _dw_remote_mirrors(path)
+    mirrors = _dw_remote_mirrors(path) if at is None else {"teams": at["teams_copy"], "z": at["z_copy"]}
     teams_mirror = mirrors["teams"]
     z_mirror = mirrors["z"]
-    if is_producer and not allow_canonical_write and not is_canon:
+    if at is None and is_producer and not allow_canonical_write and not is_canon:
         if teams_mirror is None and z_mirror is None:
             raise PermissionError(
                 "[cso_toolkit.dw_save] A producer's file must also go to the "
@@ -1512,8 +1774,11 @@ def dw_save(
     # gate first, then the collaboration guards).
     lineage = None
     if overwrite or not Path(path).exists():
-        lineage = _collab_preflight(path, takeover=takeover,
-                                    is_reviewer=is_reviewer)
+        lineage = _collab_preflight(path if at is None else at["deposit"], takeover=takeover,
+                                    is_reviewer=is_reviewer, based=at is not None)
+    # With `places`, every project records what a takeover replaced.
+    if at is not None and at["overrode"]:
+        lineage = {**(lineage or {}), "takeover": {"user": _current_user(), "at": _now_iso(), "overrode": at["overrode"]}}
 
     # Replacing a producer's deposit needs a yes at the prompt, or force=True
     # (R's rule, in the three languages since v0.21.0; #614).
@@ -1610,12 +1875,12 @@ def dw_save(
     produced = None
     if is_producer:
         from . import dw_review
-        produced = dw_review._produced_before(path, said_before)
+        produced = dw_review._produced_before(path if at is None else at["teams"], said_before)
 
     # The record first, then the file's final name.
     psha = _commit(tmp_path, path, record=(lambda: _write_provenance(
         path, x, fmt=fmt_dispatch, vintage=vintage, metadata=metadata,
-        isid=isid, lineage=lineage, file=tmp_path)) if provenance else None)
+        isid=isid, lineage=lineage, file=tmp_path, at=at)) if provenance else None)
 
     # --- The reviewer's check against the deposit (dw_review.py) ---
     # A sandbox write only: with allow_canonical_write the file written is
@@ -1632,7 +1897,9 @@ def dw_save(
         return path
 
     sidecar = f"{path}.provenance.json"
-    if is_canon:
+    if at is not None:
+        _save_copies(at)
+    elif is_canon:
         # DBM bootstrap path: primary IS canonical, mirror to Z: only.
         if _state._get("dw_z_available"):
             mirrored = _dw_mirror_to_z(path)
@@ -1676,7 +1943,7 @@ def dw_save(
     # Said only when the profile looked for Z: and did not find it: a project
     # that sets no dw_z_available has no Z: to miss.
     z_said = _state._get("dw_z_available")
-    if z_said is not None and not z_said and teams_mirror is not None and not _dw_is_only_on_z(path):
+    if at is None and z_said is not None and not z_said and teams_mirror is not None and not _dw_is_only_on_z(path):
         _warn("SAVE_NO_Z_COPY", "dw_save", path=path,
             message=f"Z: is not connected, so {Path(path).name} was saved without its copy there.",
             why="Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file "
@@ -1684,7 +1951,7 @@ def dw_save(
             fix="connect Z: and load the profile again, then save the file again with overwrite=True (and "
                 "force=True in a script).")
     if produced is not None:
-        dw_review._produced_after(path, produced, x, isid, psha)
+        dw_review._produced_after(path if at is None else at["teams"], produced, x, isid, psha)
 
     return path
 

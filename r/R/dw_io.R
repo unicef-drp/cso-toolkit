@@ -1333,6 +1333,18 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' `previous_written_at`, `git_branch`, `git_commit` (and `takeover` when
 #' used). Single-producer projects are unaffected.
 #'
+#' **Places (from v0.23.0)** -- in a project whose `cso_project.yml` sets
+#' `places`, a producer's save goes first to where the original of the file is
+#' kept (the repository, unless the file or `original` says Teams or Z:), and
+#' is then copied to the other places. The record says where the original is and
+#' where the copies are, and the repository always has a copy of the record.
+#' `path` names the file: the same path in the repository, on Teams or on Z:
+#' means the same file. A save stops when the deposit has a version that this
+#' copy of the repository has not read (`FILE_DIFFERS`), when git would commit
+#' the file (`SAVE_FILE_IN_GIT`), when Teams cannot be reached
+#' (`SAVE_PLACE_NOT_REACHED`) and when the copy to Teams fails
+#' (`SAVE_COPY_FAILED`). Without `places` nothing changes.
+#'
 #' @param x Object to write (data frame for tabular formats; `Workbook` or
 #' named list of data frames for `.xlsx`; any R object for `.rds`).
 #' @param path Character. Literal output path. Mutually exclusive with
@@ -1392,7 +1404,12 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' changed outside `dw_save()` (its SHA-256 no longer matches its sidecar)
 #' or written by another user after this session started. The takeover is
 #' recorded in the new sidecar (`takeover`: user, time, guards overridden).
-#' Default `FALSE`. Ignored in single-producer projects.
+#' Default `FALSE`. Ignored in single-producer projects. In a project that sets `places` it replaces,
+#' whatever the collaboration model, a file of the deposit that has changed
+#' since this copy of the repository last read or saved it.
+#' @param original Character or `NULL`. `"teams"` or `"z"`: where the original of this file is
+#' kept, for this call only, in a project whose `cso_project.yml` sets `places`
+#' (from v0.23.0). `NULL` (the default) takes the home of the file's folder.
 #' @param review Logical. Reviewer mode only. `TRUE` (the default) checks
 #' the file just written against the deposited file of the same place,
 #' says the result in one line and, when the project profile sets
@@ -1585,6 +1602,13 @@ dw_save <- function(x,
 		teams_mirror <- at$teams_copy
 		z_mirror <- at$z_copy
 		is_canon <- FALSE
+		if (!isTRUE(provenance)) {
+			.dw_warn("SAVE_ARGUMENT_IGNORED", "dw_save",
+				message = sprintf("`provenance = FALSE` is ignored for %s.", at$name),
+				why = "the project sets `places`, and the record is what its repository keeps of a data file.",
+				fix = "drop it from the call.")
+			provenance <- TRUE
+		}
 	}
 	.dw_msg("dw_save", "writing ", basename(path), v = v)
 	.dw_dbg("dw_save", "path=", path, " | fmt=", fmt, d = d)
@@ -1774,10 +1798,10 @@ dw_save <- function(x,
 	), dots, quote = TRUE)
 
 	# What the producer's report compares with (dw_review.R).
-	produced <- if (is_producer && exists(".dw_produced_before", mode = "function")) .dw_produced_before(path, said_before)
+	produced <- if (is_producer && exists(".dw_produced_before", mode = "function")) .dw_produced_before(if (is.null(at)) path else at$teams, said_before)
 
 	# The record first, then the file's final name.
-	prov_sha <- .dw_commit(tmp_path, path, record = if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
+	prov_sha <- .dw_commit(tmp_path, path, record = if (isTRUE(provenance) && (!is.null(at) || !fmt_for_dispatch %in% c("rdata", "rda"))) {
 		function() .write_provenance(path, x, fmt = fmt_for_dispatch, vintage = vintage, metadata = metadata,
 		                             isid = isid, lineage = lineage, file = tmp_path, at = at)
 	})
@@ -1837,7 +1861,7 @@ dw_save <- function(x,
 				fix = "connect Z: and load the profile again, then save the file again with overwrite = TRUE (and force = TRUE in a script).")
 		}
 	}
-	if (!is.null(produced)) .dw_produced_after(path, produced, if (is.data.frame(x)) nrow(x) else NA_real_, isid, prov_sha)
+	if (!is.null(produced)) .dw_produced_after(if (is.null(at)) path else at$teams, produced, if (is.data.frame(x)) nrow(x) else NA_real_, isid, prov_sha)
 
 	invisible(path)
 }
@@ -1876,12 +1900,12 @@ dw_save <- function(x,
 			if (teams_here) "Z:" else "The Teams folder", at$name,
 			if (teams_here) "the original of this file is kept on Z:" else "nobody can tell whether a colleague has changed the file there, and it would have no copy",
 			if (teams_here) "connect Z:" else "check that the Teams folder is synchronised on this computer and that the profile points to it"),
-			path = at$name)
+			path = at$path)
 	}
 	if (at$home == "repo" && .dw_git_would_track(at$repo)) {
 		.dw_stop("SAVE_FILE_IN_GIT", sprintf(
 			"[cso_toolkit.dw_save] Git would track %s, so it was not saved.\n Why: the project keeps this folder's data out of Git; only the record of each file is committed.\n Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git if it is there already: git rm --cached.",
-			at$repo), path = at$name)
+			at$repo), path = at$repo)
 	}
 	base <- .dw_base_get(at$root, at$name)
 	do <- .dw_base_decide(base, if (at$home == "repo") .dw_base_key(at$repo) else "", .dw_base_key(at$deposit))[["save"]]
@@ -1897,7 +1921,7 @@ dw_save <- function(x,
 				switch(do, stop_unread = "the deposit has a file with this name, and it was never read or saved from here",
 				       stop_theirs = if (file.exists(at$deposit)) "the deposit's file has changed since it was last read or saved here" else "somebody has deleted the deposit's file since it was last read or saved here",
 				       stop_both = "the file here and the deposit's file have both changed since they were last the same"),
-				who), path = at$name)
+				who), path = at$deposit)
 		}
 		at$overrode <- switch(do, stop_unread = "never_read", stop_theirs = "deposit_changed", stop_both = c("deposit_changed", "local_changed"))
 	}
@@ -1997,7 +2021,7 @@ dw_save <- function(x,
 		if (!has_rec) return(invisible(NULL))
 		.dw_record_places(rec, places)
 		to <- c(if (at$home != "repo") at$repo, if (places[["teams"]] == "copy") at$teams, if (places[["z"]] == "copy" && !is.na(at$z_copy)) at$z)
-		for (f in paste0(to, ext)) {
+		for (f in paste0(to, rep(ext, length(to)))) {
 			dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
 			if (!isTRUE(tryCatch(.dw_copy_file(rec, f), warning = function(w) FALSE, error = function(e) FALSE))) {
 				.dw_warn("SAVE_RECORD_INCOMPLETE", "dw_save", path = at$name,
@@ -2014,7 +2038,7 @@ dw_save <- function(x,
 			finish()
 			.dw_stop("SAVE_COPY_FAILED", sprintf(
 				"[cso_toolkit.dw_save] %s was saved, but its copy on Teams could not be made or is not the same: %s\n Why: colleagues and reviewers read the file there, and would get the earlier one or none.\n Fix: check that the Teams folder can be written to and that the file is not open, then save again with overwrite = TRUE.",
-				at$path, at$teams_copy), path = at$name)
+				at$path, at$teams_copy), path = at$path)
 		}
 		if (v) message("[dw_save] Teams copy -> ", at$teams_copy)
 	}

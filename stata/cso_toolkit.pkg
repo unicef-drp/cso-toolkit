@@ -67,6 +67,7 @@ f src/_dw_resolve_read.ado
 f src/_dw_review.ado
 f src/_dw_run_list.ado
 f src/_dw_same_record.ado
+f src/_dw_save_places.ado
 f src/_dw_sha256.ado
 f src/_dw_shell.ado
 f src/_dw_swap_root.ado

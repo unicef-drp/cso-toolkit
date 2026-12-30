@@ -1,9 +1,10 @@
 {smcl}
-{* *! version 1.13 30DEC2026}{...}
+{* *! version 1.14 30DEC2026}{...}
 {viewerjumpto "Syntax" "dw_save##syntax"}{...}
 {viewerjumpto "Description" "dw_save##description"}{...}
 {viewerjumpto "Options" "dw_save##options"}{...}
 {viewerjumpto "Mode contract" "dw_save##mode"}{...}
+{viewerjumpto "Places" "dw_save##places"}{...}
 {viewerjumpto "Overwrite" "dw_save##overwrite"}{...}
 {viewerjumpto "The reviewer's check" "dw_save##review"}{...}
 {viewerjumpto "Provenance sidecar" "dw_save##sidecar"}{...}
@@ -23,7 +24,7 @@
 {cmd:dw_save} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)} {cmdab:p:ath(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
 {break}    [ {cmdab:meta:data(}{it:string asis}{cmd:)} {cmdab:inp:uts(}{it:file sha256} [{it:file sha256} ...]{cmd:)} {cmdab:ti:tle(}{it:string asis}{cmd:)} {cmdab:pro:ducer(}{it:string asis}{cmd:)}
 {break}      {cmdab:so:urces(}{it:string asis}{cmd:)} {cmdab:con:tact(}{it:string}{cmd:)} {cmdab:vi:ntage(}{it:string}{cmd:)}
-{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:force} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} {cmd:noreview} {cmd:fillz(}{it:word}{cmd:)} ]
+{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:force} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} {cmdab:orig:inal(}{it:word}{cmd:)} {cmd:noreview} {cmd:fillz(}{it:word}{cmd:)} ]
 
 {marker description}{...}
 {title:Description}
@@ -163,7 +164,8 @@ review work), and for a producer's save straight on Z:.{p_end}
 
 {phang}
 {cmd:nosidecar} — skip writing the {bf:.provenance.json} sidecar (not
-recommended; use only for one-off scratch saves).{p_end}
+recommended; use only for one-off scratch saves). Ignored, with the warning
+{bf:SAVE_ARGUMENT_IGNORED}, in a project that sets {bf:places}.{p_end}
 
 {phang}
 {cmdab:take:over} — in a multi-producer project ({bf:cso_project.yml},
@@ -172,7 +174,15 @@ shows an out-of-band change (the file's SHA-256 no longer matches) or a
 concurrent write (another user wrote it after this session started, and
 it did not arrive through git). Without it, {cmd:dw_save} stops with error
 459. The takeover is recorded in the new sidecar. Reviewer sessions skip
-the guards.{p_end}
+the guards. In a project that sets {bf:places} it replaces, whatever the
+collaboration model, a file of the deposit that has changed since this copy of
+the repository last read or saved it (see {help dw_save##places:Places}).{p_end}
+
+{phang}
+{cmdab:orig:inal(}{it:word}{cmd:)} — {bf:teams} or {bf:z}: where the original of
+this file is kept, for this call only, in a project whose
+{bf:cso_project.yml} sets {bf:places}. Without it, the home of the file's folder
+applies.{p_end}
 
 {phang}
 {cmd:noreview} — reviewer mode only: skip the check of the file against
@@ -185,6 +195,25 @@ add to Z: when they are missing there. {bf:reproduced} (the default) adds
 those the run reproduces, {bf:none} adds nothing, and {bf:all} does here
 the same as {bf:reproduced} (it matters for {help dw_use}). Without the option, {bf:$dw_fill_z} decides.
 Another word stops with error 198.{p_end}
+
+{marker places}{...}
+{title:Places}
+
+{pstd}
+From cso-toolkit 0.23.0, in a project whose {bf:cso_project.yml} sets
+{bf:places}, a producer's save goes first to where the original of the file is
+kept (the repository, unless the file or {cmd:original()} says Teams or Z:), and
+is then copied to the other places. The record says where the original is and
+where the copies are, and the repository always has a copy of the record.
+{cmd:path()} and {cmd:filename()} name the file: the same path in the
+repository, on Teams or on Z: means the same file.{p_end}
+
+{pstd}
+The save stops when the deposit has a version that this copy of the repository
+has not read ({bf:FILE_DIFFERS}: read it first with {helpb dw_use}, or pass
+{cmd:takeover}), when git would commit the file ({bf:SAVE_FILE_IN_GIT}), when
+Teams cannot be reached ({bf:SAVE_PLACE_NOT_REACHED}) and when the copy to Teams
+fails ({bf:SAVE_COPY_FAILED}). Without {bf:places} nothing changes.{p_end}
 
 {marker overwrite}{...}
 {title:Overwrite}
