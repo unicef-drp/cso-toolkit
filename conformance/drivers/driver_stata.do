@@ -4062,6 +4062,8 @@ program define case_places_where
     local id places_where
     _cert_fresh `id'
     local at "`r(d)'"
+    mata: _cert_rmtree("`at'")
+    _cert_mkdirs "`at'"
     local srec "$dw_records_dir"
     local sroot "$rootFolder"
     _cert_rr_session "`at'" producer
@@ -4109,6 +4111,8 @@ program define case_places_base
     local id places_base
     _cert_fresh `id'
     local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
     local body ""
     preserve
     quietly import delimited using "$CERT_FIX/places_decisions.csv", clear varnames(1) stringcols(_all)
