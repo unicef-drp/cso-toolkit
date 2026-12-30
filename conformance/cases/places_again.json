@@ -1,0 +1,42 @@
+{
+  "id": "places_again",
+  "title": "In a project that sets places, a second download, unzip or fetch describes a file that stays as it is, and a file only on Z: is read",
+  "surface": [
+    "dw_api_fetch",
+    "dw_use_fetch",
+    "dw_download_raw",
+    "dw_unzip"
+  ],
+  "surface_detail": "by a producer whose cso_project.yml sets places",
+  "kind": "json",
+  "fixtures": [
+    "workbook/as_saved.xlsx",
+    "workbook/repackaged.xlsx",
+    "workbook/one_cell.xlsx",
+    "download/tables.zip"
+  ],
+  "expect": {
+    "packed_again": "same",
+    "packed_again_record": "first|yes|yes|yes",
+    "behind": "same",
+    "behind_record": "first|yes|yes|yes",
+    "reviewer": "True",
+    "unzip_in_git": "stopped SAVE_FILE_IN_GIT",
+    "unzip_in_git_saved": false,
+    "unzip_by_its_place_here": "new new",
+    "only_on_z": "1 USE_Z_COPY",
+    "only_on_z_not_called": "1 USE_Z_COPY",
+    "only_on_z_replaced": "2 FETCH_REPLACED",
+    "only_on_z_teams": "2|raw/_apis/mine/a.csv|original, copy, copy|deposit_changed",
+    "only_on_z_kept": 1,
+    "only_on_z_overwrite": "stopped FILE_DIFFERS"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Two clones of one project, a and b, share a deposit on Teams with a copy on Z:. Each answer is the status or the value read, or stopped, and the codes. packed_again: the source gives the same workbook in other bytes, so the file stays; its record names who saved it, and has the SHA-256 and the size of the file that is there. The lines that end in _record: who saved the file by Teams' record (first is written into the records by the case), whether the record's SHA-256 and size are the file's, and whether the file is the first one. behind: b has the record of an earlier file, as Git brings it, and no file, when it downloads what a colleague saved already; the colleague's record is not replaced by that old one. reviewer: whether a reviewer's download is the same as the deposit, for a workbook in other bytes. unzip_in_git: Git would track one file of the zip, so none is saved. unzip_by_its_place_here: the zip is given by its path in the repository. The lines that start with only_on_z: the copy of the fetch is on Z: only; it is read, no live call is made without overwrite, and since somebody deleted the deposit's copy a new fetch needs takeover; it keeps the copy of Z:.",
+  "gaps": {},
+  "divergences": {}
+}

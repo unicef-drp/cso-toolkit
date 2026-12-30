@@ -156,8 +156,8 @@ Such a run lists every copy it read or fetched in `fetches.jsonl`, in its folder
 A copy is in a format R, Python and Stata share. A table is a `.csv` (or
 `.tsv`, for a `github_raw` file that is one). `json_get` keeps the JSON text
 as it was sent, in a `.json`, and `http` the body, in a `.txt`; so does
-`github_raw` for any other file. Read these with `dw_api_fetch()`, not
-with [dw_use()], which takes a `.txt` for a table.
+`github_raw` for any other file. Read these with `dw_api_fetch()` or
+[dw_use_fetch()], not with [dw_use()], which takes a `.txt` for a table.
 
 A copy from before v0.21.0 can be an `.rds`, which only R reads. A
 producer's first read also writes it in the open format, with its original
@@ -170,6 +170,17 @@ Layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a sibling
 `_superseded/<fetch_key>__<fetch time>__<start of its SHA-256>.<ext>` in the
 same folder, and the record of the copy that replaced it names it
 (`metadata$previous_fetch`: sha256, user, fetched_at, kept_as).
+}
+
+\section{Places (from v0.23.0)}{
+
+In a project whose `cso_project.yml` sets `places`, a producer's copy is
+kept as [dw_save()] keeps a file: in the repository, on Teams and on Z:,
+with one record. A read follows the rule of [dw_use()]: a newer copy in the
+deposit is brought to the repository first (`USE_COPY_UPDATED`), and one
+that Teams lacks is read where it is (`USE_LOCAL_COPY`). An overwrite stops,
+before the API is called, when a colleague's copy was never read here
+(`FILE_DIFFERS`; `takeover = TRUE` replaces it).
 }
 
 \examples{
@@ -208,6 +219,7 @@ dw_api_fetch(
 
 Other api: 
 \code{\link{dw_api_inventory}()},
-\code{\link{dw_publish}()}
+\code{\link{dw_publish}()},
+\code{\link{dw_use_fetch}()}
 }
 \concept{api}

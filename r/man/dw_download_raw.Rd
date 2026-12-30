@@ -84,6 +84,13 @@ stays saved; the next call completes the copy. In a reviewer session
 `teamsRawData` is the reviewer's sandbox, and the call stops if it is the
 deposit: a reviewer may download, to check that the deposited files are
 still the publisher's, but never into the deposit.
+
+In a project whose `cso_project.yml` sets `places` (from v0.23.0), a
+producer's download is kept in the repository, on Teams and on Z:, as
+[dw_save()] keeps a file. The call stops when the copy on Teams cannot be
+made (`SAVE_COPY_FAILED`); the original and its record stay. An Excel
+workbook is compared by its content, in every project, since SharePoint
+changes the rest of a file that is uploaded.
 }
 \section{The record}{
 

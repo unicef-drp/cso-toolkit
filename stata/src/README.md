@@ -193,8 +193,11 @@ the same behaviour, checked by the parity certificate:
   [`dw_publish.sthlp`](dw_publish.sthlp).
 - [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per frozen copy
   (api, fetch key, extension, size, time, `fetched_at` from the sidecar, age
-  in days).
+  in days, path).
   Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+- [`dw_use_fetch.ado`](dw_use_fetch.ado) — reads a saved fetch and never calls
+  the API; it runs `dw_api_fetch`. Companion help:
+  [`dw_use_fetch.sthlp`](dw_use_fetch.sthlp).
   [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
   and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).
 - [`dw_pop.ado`](dw_pop.ado) — population by country and year from the

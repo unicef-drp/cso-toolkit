@@ -58,6 +58,7 @@ from .dw_require_no_api import dw_require_no_api
 from .dw_api import (
     dw_api_fetch,
     dw_api_inventory,
+    dw_use_fetch,
 )
 
 # Helix submission, dry run only (dw_publish.py)
@@ -149,7 +150,7 @@ __all__ = [
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration", "dw_current_user",
     # API
-    "dw_api_fetch", "dw_api_inventory", "dw_publish",
+    "dw_api_fetch", "dw_api_inventory", "dw_use_fetch", "dw_publish",
     # Sync
     "cso_toolkit_check", "cso_toolkit_diff", "cso_toolkit_pull", "cso_toolkit_sync",
     "cso_toolkit_update",

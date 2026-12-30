@@ -44,6 +44,11 @@ is available. In a reviewer session they go to the reviewer's sandbox, and
 file. A publisher's session stops.{p_end}
 
 {pstd}
+In a project whose {bf:cso_project.yml} sets {bf:places}, a producer's zip is
+read by the rule of {help dw_use##places:dw_use}, and its files are kept in the
+repository, on Teams and on Z:, or where the folder's home is.{p_end}
+
+{pstd}
 The command needs Stata 17 or later: it reads the zip with Java. In Stata 16
 it stops (error 693) and saves nothing.{p_end}
 

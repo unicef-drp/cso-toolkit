@@ -177,11 +177,20 @@ The record (`.provenance.json`) is the same in the three places, and its block [
 
 `takeover` lets a save go through, and the record says what it passed over. An Excel workbook is compared by its [content](../appendices/b-provenance-schema.qmd#sec-content-sha256), because SharePoint changes the file on upload.
 
-**When a place cannot be reached.** A save stops when Teams is not there, or when the copy to Teams fails, because nobody else would have the file. Without Z: it warns, and the record says that the copy is missing. A read without Teams takes the file here and warns (`USE_LOCAL_COPY`).
+**When a place cannot be reached.** A save stops when Teams is not there, or when the copy to Teams fails, because nobody else would have the file. Without Z: it warns, and the record says that the copy is missing. A read without Teams takes the file here and warns (`USE_LOCAL_COPY`). When neither the repository nor Teams has the file, the copy on Z: is read (`USE_Z_COPY`).
 
 **Data stay out of Git.** A save or a read that would put data where Git tracks it stops with `SAVE_FILE_IN_GIT`. The [`.gitignore` template](checks-and-ci.qmd) has the lines. In a public repository the records of unpublished outputs stay out as well, until publication.
 
-This is for producers. A reviewer and a publisher read the deposit, and a reviewer writes to the sandbox, as in other projects. So far `dw_save` and `dw_use` follow the setting; fetches, downloads and `dw_unzip` save as before. Parity cases `places_save`, `places_use`, `places_where` and `places_base` check the rules in the three languages.
+This is for producers. A reviewer and a publisher read the deposit, and a reviewer writes to the sandbox, as in other projects. 
+
+**Fetches, downloads and zip files follow the setting as well.** What they bring is saved in the original's place and copied to the others, with one record, and so is a file that they replace.
+
+- `dw_api_fetch` reads a frozen copy by the rule of `dw_use` in the table above, and an overwrite follows the rule of `dw_save`. It stops before the API is called when a colleague's copy was never read here.
+- `dw_download_raw`, `dw_download_files` and `dw_unzip` compare the content in every place, and replace a different file only with `overwrite`. A file that a colleague already saved has the status `same`, and its record keeps who saved it. A workbook with the same content in other bytes stays as it is, and its record describes the file that is there.
+- `dw_unzip` reads the zip by the rule of `dw_use`, so a zip that is only on Teams is brought here first. The folder of the zip has one home, for all its files, and when Git would track one of them nothing is saved.
+- A web address read with `dw_use` follows the setting when `dw_frozen_root` is inside the raw or the working data. Elsewhere, such as the repository's `_frozen/`, the frozen copy is committed as before. A copy that Teams did not get the first time is made at the next read. A reviewer and a publisher read the deposit's copy, since Git has only its record.
+
+Parity cases `places_save`, `places_use`, `places_fetch`, `places_again`, `places_where` and `places_base` check the rules in the three languages.
 
 ### The reviewer's check {#the-reviewers-check}
 
@@ -619,7 +628,7 @@ What happens next depends on what is already there:
 | The place has | Result | `status` |
 |---|---|---|
 | no file | the file is saved | `new` |
-| the same file | the file is kept, and the download is added to its record | `same` |
+| the same file (for an Excel workbook, the same [content](../appendices/b-provenance-schema.qmd#sec-content-sha256), from v0.23.0) | the file is kept, and the download is added to its record | `same` |
 | a different file | the call stops and nothing changes; with `overwrite = TRUE`, in a producer session, the file is replaced and the earlier one is kept | `replaced` |
 
 A different file is not an error of the download: the source may have corrected the file, or the address may now point to another edition. Find out which before replacing.
@@ -636,7 +645,7 @@ The name has the time of its last download in UTC (for a file placed by hand, th
 
 Only an address that matches a pattern in `dw_url_allowlist` is downloaded, the rule `dw_use` has for a web address. A `file://` address is accepted as a web address is, which is how the tests and the worked example run without a network.
 
-**By mode.** In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit. When it does, `z` says what Z: has at that place, and a file that is not there is added from the deposit ([The copy on Z:](#sec-review-z)).
+**By mode.** (A project that sets [`places`](#sec-places) has its own rules for a producer, from v0.23.0.) In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit. When it does, `z` says what Z: has at that place, and a file that is not there is added from the deposit ([The copy on Z:](#sec-review-z)).
 
 **The record.** `<file>.provenance.json` has the fields `dw_save` writes (`path`, `format`, `written_at`, `user`, `dw_mode`, `written_with`, `vintage`, `sha256`), so `dw_provenance_read` reads it. Under `metadata` it has the address, the size, the time of the last download, and `downloads`: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file and the name it is kept under. [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
 

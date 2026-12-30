@@ -1,5 +1,7 @@
-*! version 1.3 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.4 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
+*! v1.4: in a project that sets places, a copy is kept in the repository, on
+*!       Teams and on Z:, and read by the rule of dw_use
 *! v1.3: fetch() and request(), for a source of the caller's own (#608); a read
 *!       says how old the copy is (#603)
 *! v1.2: a producer's fetch also writes the copy and its record to the deposit
@@ -55,6 +57,14 @@
 *      project's limit (FETCH_OLD, $dw_fetch_max_age) and, in a run that keeps
 *      records, when the copies of a source were fetched far apart
 *      (FETCH_DATES_MIXED, $dw_fetch_max_spread).
+*   8. In a project that sets places, a producer's copy is kept in the
+*      repository, on Teams and on Z:, as dw_save keeps a file, and read by the
+*      rule of dw_use: the deposit's newer copy is brought here first, and an
+*      overwrite stops, before the API is called, when a colleague's copy was
+*      never read here (FILE_DIFFERS; takeover).
+*
+* dw_use_fetch reads a saved fetch and never calls the API: it runs this
+* command with the global CSO_SAVED_FETCH, which is dropped as it starts.
 *
 *   dw_api_fetch api, fetchkey(string) [ext(string) overwrite
 *       url(string) ownerrepo(string) ref(string) path(string)
@@ -79,6 +89,9 @@ program define   dw_api_fetch, rclass
     syntax anything(name=api id="api") , [ FETCHkey(string) EXT(string) OVERWRITE ///
         URL(string) OWNERrepo(string) REF(string) PATH(string) IGNOREargs(string) ///
         FETCHEDat(string) IDvars(string) METAdata(string asis) TAKEover FETCH(string asis) REQuest(string asis) CACHEkey(string) REFRESH ]
+    local saved `"$CSO_SAVED_FETCH"'
+    global CSO_SAVED_FETCH ""
+    local fn = cond(`"`saved'"' == "", "dw_api_fetch", "dw_use_fetch")
     if `"`cachekey'"' != "" _dw_args renamed dw_api_fetch cachekey() fetchkey()
     if "`refresh'" != "" _dw_args renamed dw_api_fetch refresh overwrite
     _dw_mode, fn(dw_api_fetch)
@@ -254,6 +267,12 @@ program define   dw_api_fetch, rclass
 
     if "`overwrite'" == "" & `"`hit'"' != "" {
         local n_before = 0$DW_WARN_N
+        * With places, by the rule of dw_use: the repository's copy, after the
+        * deposit's was brought there when it is newer.
+        if "`earlier'" == "" {
+            _dw_use_places `"`hit'"'
+            if r(set) local hit `"`r(path)'"'
+        }
         * macval(): a URL can hold a dollar sign, which another expansion would
         * take for a global. A command on the same line as its -if- is expanded
         * twice, macval() or not, so such a command goes in braces.
@@ -272,7 +291,7 @@ program define   dw_api_fetch, rclass
             noi di as error "{phang}  Fix: read it with dw_api_fetch() in R or Python and save the table you need with dw_save; or read the text with Stata's fileread().{p_end}"
             error 198
         }
-        if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`fetchkey': frozen copy`=cond("`earlier'" == "", "", " fetched at `earlier'")'{p_end}"'
+        if `verbose' noi di as txt `"{phang}[cso_toolkit.`fn'] `api'/`fetchkey': frozen copy`=cond("`earlier'" == "", "", " fetched at `earlier'")'{p_end}"'
         if `debug' noi di as txt `"{pstd}dw_api_fetch: copy=`hit'{p_end}"'
         * dw_use's own order applies: a reviewer reads the deposit's copy
         * first, as in R and Python. r(path) is the file read.
@@ -292,8 +311,8 @@ program define   dw_api_fetch, rclass
         }
         local hit `"`read'"'
         _dwaf_deposited `api' `"`fetchkey'"' `"`hit'"' `=("`earlier'" != "")'
-        if "`earlier'" == "" _dw_fetch_age note, api(`api') key(`"`fetchkey'"') file(`"`hit'"')
-        else _dw_fetch_age note, api(`api') key(`"`fetchkey'"') file(`"`hit'"') record(`"`rec'"') earlier
+        if "`earlier'" == "" _dw_fetch_age note, api(`api') key(`"`fetchkey'"') file(`"`hit'"') fn(`fn')
+        else _dw_fetch_age note, api(`api') key(`"`fetchkey'"') file(`"`hit'"') record(`"`rec'"') earlier fn(`fn')
         quietly dw_warnings, from(`n_before')
         return add
         return scalar N = _N
@@ -305,7 +324,7 @@ program define   dw_api_fetch, rclass
     }
     if "`overwrite'" == "" & `"`old'"' != "" {
         local by = cond("`old_ext'" == "rds", "R", "Python")
-        _dw_warn FORMAT_NOT_SUPPORTED, fn(dw_api_fetch) rc(198) path(`"`old'"') ///
+        _dw_warn FORMAT_NOT_SUPPORTED, fn(`fn') rc(198) path(`"`old'"') ///
             message(`"The frozen copy of `api'/`fetchkey' is a file of type .`old_ext', the format `by' used before v0.21.0, and Stata cannot read it."') ///
             d1(`"File: `old'"') ///
             fix("call dw_api_fetch() for it once in `by', in a producer's session. That writes the copy in an open format, with its original fetch time.")
@@ -316,6 +335,15 @@ program define   dw_api_fetch, rclass
     local cache_path = subinstr(`"$teamsRawData/_apis/`api'/`fetchkey'.`ext'"', "\", "/", .)
     _dw_api_cache_path `"`api'"' `"`fetchkey'"' `"`ext'"'
     local canon_path `"`r(path)'"'
+    if `"`saved'"' != "" {
+        local script = substr(`"`saved'"', 3, .)
+        if `"`script'"' == "" local script "the script that fetches it"
+        _dw_warn FILE_NOT_FOUND, fn(dw_use_fetch) rc(601) path(`"`canon_path'"') ///
+            message("There is no saved fetch of `api'/`fetchkey'.") ///
+            d1(`"Looked for: `canon_path'"') ///
+            why("this call only reads a saved fetch, and never calls the API.") ///
+            fix(`"check fetchkey(); or, as the producer, run `script' first, which makes the copy with dw_api_fetch."')
+    }
     local refusal ""
     if inlist("$dw_mode", "reviewer", "publisher") local refusal "`=strproper("$dw_mode")' mode"
     else if "$dw_mode" == "" local refusal "A session without dw_mode"
@@ -369,6 +397,15 @@ program define   dw_api_fetch, rclass
     * The places this fetch writes to that have a copy now: the deposit's
     * first, then the sandbox's and the one on Z:. Each place once.
     local dir = substr(`"`cache_path'"', 1, strrpos(`"`cache_path'"', "/") - 1)
+    * With places, what can refuse the save does so before the API is called.
+    local home_path ""
+    if "$dw_mode" == "producer" {
+        _dw_save_places at `"`cache_path'"', `takeover'
+        if r(set) {
+            local home_path `"`r(path)'"'
+            local place5 `"`r(repo)'"'
+        }
+    }
     _dw_places `"`cache_path'"'
     local place1 `"`canon_path'"'
     local place2 `"`cache_path'"'
@@ -376,7 +413,7 @@ program define   dw_api_fetch, rclass
     local place4 `"`r(z)'"'
     local n_places 0
     local seen ""
-    forvalues i = 1/4 {
+    forvalues i = 1/5 {
         if `"`place`i''"' == "" continue
         capture confirm file `"`place`i''"'
         if _rc continue
@@ -472,6 +509,14 @@ program define   dw_api_fetch, rclass
             else if "`sha`i''" != "`sha1'" local others `"`others' The copy in `at' was another one; it is kept there too."'
         }
         if `"`prev_kept_as'"' == "" & `"`old'"' != "" {
+            * With places it can be in the repository or on Z: only.
+            capture confirm file `"`old'"'
+            if _rc {
+                _dw_where `"`old'"', fn(dw_api_fetch)
+                foreach k in z teams repo {
+                    if `"`r(`k')'"' != "" mata: if (fileexists(st_global("r(`k')"))) st_local("old", st_global("r(`k')"));;
+                }
+            }
             _dwaf_previous `"`old'"'
             foreach k in sha256 user fetched_at kept_as kept {
                 local prev_`k' `"`r(`k')'"'
@@ -512,6 +557,7 @@ program define   dw_api_fetch, rclass
     local ow = cond(`n_places' > 0, "overwrite force", "")
     quietly dw_save, filename("`fetchkey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
         metadata(`"`metadata'"') metafile(`"`metafile'"') `ow' `takeover'
+    if `"`home_path'"' != "" local cache_path `"`home_path'"'
     * A place that has the same bytes again: the record is kept, a second copy
     * of the data is not. Without a record, the copy itself stays.
     if "`overwrite'" != "" {
@@ -575,7 +621,7 @@ program define _dwaf_args, rclass
     local uis "endpoint=indicators params"
     local sdmx "providerId flowRef key version start end"
     local sdmx_codelist "agency codelist version=1.0"
-    local wb "indicator start_date=2000 end_date=<default> country"
+    local wb "indicator start_date=2000 end_date=<default> country=countries_only"
     local ilo "flowRef key version=1.0 start end"
     local unsd_sdg "series_codes endpoint=https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"
     local github_raw "owner_repo ref=main path"
@@ -602,7 +648,17 @@ program define _dwaf_find, rclass
         local here ""
         foreach e of local exts {
             capture confirm file `"``place''.`e'"'
-            if !_rc local here "`here' `e'"
+            local there = !_rc
+            if !`there' & "$dw_mode" == "producer" {
+                * The copy can be in the repository, or on Z:, and not on Teams.
+                quietly _dw_where `"``place''.`e'"', fn(dw_api_fetch)
+                if r(set) {
+                    foreach k in repo teams z {
+                        if !`there' & `"`r(`k')'"' != "" mata: st_local("there", strofreal(fileexists(st_global("r(`k')"))))
+                    }
+                }
+            }
+            if `there' local here "`here' `e'"
         }
         if `: word count `here'' > 1 {
             local names ""
@@ -771,6 +827,13 @@ program define _dwaf_earlier, rclass
     local sandbox = subinstr(`"$teamsRawData/_apis/`api'"', "\", "/", .)
     local places = cond(inlist("$dw_mode", "reviewer", "publisher"), "canon sandbox", "sandbox canon")
     if `"`canon'"' == `"`sandbox'"' local places "sandbox"
+    if "$dw_mode" == "producer" {
+        quietly _dw_where `"$teamsRawData/_apis/`api'/`key'.x"', fn(dw_api_fetch)
+        if r(set) {
+            local repo = substr(`"`r(repo)'"', 1, strrpos(`"`r(repo)'"', "/") - 1)
+            local places "repo `places'"
+        }
+    }
     local n 0
     local known ""
     foreach place of local places {

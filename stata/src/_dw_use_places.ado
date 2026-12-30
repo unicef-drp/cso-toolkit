@@ -97,6 +97,15 @@ program define _dw_use_places, rclass
     _dw_base key using `"`repo'"', once
     _dw_base decide, base(`base') local(`r(key)') deposit(`theirs') `=cond(`on_teams', "", "cutoff")'
     local do "`r(read)'"
+    if "`do'" == "none" & `on_z' & `has_z' {
+        _dw_warn USE_Z_COPY, fn(dw_use) path(`"`z'"') ///
+            message(`"Neither the repository nor the deposit has `file': its copy on Z: was read, `z'."') ///
+            why("the two shared stores should hold the same file, and only one has it.") ///
+            fix("check that Teams is in sync; if the file is not in the deposit, save it again.")
+        return local path `"`z'"'
+        return local resolution "z_mirror"
+        exit
+    }
     if "`do'" == "none" _dwup_not_found `"`path'"' `"`name'"' `"`repo'"' `"`teams'"' `on_teams' 1
     return local path `"`repo'"'
     return local resolution "repository"

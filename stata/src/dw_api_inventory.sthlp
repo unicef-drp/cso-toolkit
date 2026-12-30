@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 29DEC2026}{...}
+{* *! version 1.1 30DEC2026}{...}
 {viewerjumpto "Syntax" "dw_api_inventory##syntax"}{...}
 {viewerjumpto "Description" "dw_api_inventory##description"}{...}
 {viewerjumpto "Examples" "dw_api_inventory##examples"}{...}
@@ -35,6 +35,8 @@ file under {cmd:$teamsRawDataCanonical}{bf:/_apis}, or under
 ({bf:metadata.fetched_at}, else {bf:written_at}); empty without one{p_end}
 {synopt:{cmd:age_days}}the whole days since then; missing when the time is not
 known{p_end}
+{synopt:{cmd:path}}the file, for {helpb dw_use}; empty when only the record was
+kept{p_end}
 
 {pstd}
 Dotfiles and {bf:.provenance.json} sidecars are skipped, and rows are

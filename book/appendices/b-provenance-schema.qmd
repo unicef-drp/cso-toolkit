@@ -213,7 +213,7 @@ When neither place had a record, the record on Z: holds this block only. When th
 
 ### The `places` object {#sec-places-record}
 
-From v0.23.0, in the record of a producer's save in a project whose `cso_project.yml` sets [`places`](../chapters/31-io.qmd#sec-places). It says where the original of the file is, and what became of the copies:
+From v0.23.0, in the record of a file that a producer saves, fetches, downloads or unzips in a project whose `cso_project.yml` sets [`places`](../chapters/31-io.qmd#sec-places). It says where the original of the file is, and what became of the copies:
 
 ```json
 "places": {

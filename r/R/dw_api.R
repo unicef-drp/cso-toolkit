@@ -217,7 +217,7 @@
 	uis           = c(endpoint = "indicators", params = NA),
 	sdmx          = c(providerId = NA, flowRef = NA, key = NA, version = NA, start = NA, end = NA),
 	sdmx_codelist = c(agency = NA, codelist = NA, version = "1.0"),
-	wb            = c(indicator = NA, start_date = "2000", end_date = "<default>", country = NA),
+	wb            = c(indicator = NA, start_date = "2000", end_date = "<default>", country = "countries_only"),
 	ilo           = c(flowRef = NA, key = NA, version = "1.0", start = NA, end = NA),
 	unsd_sdg      = c(series_codes = NA, endpoint = "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"),
 	github_raw    = c(owner_repo = NA, ref = "main", path = NA),
@@ -386,7 +386,10 @@
 	}
 	if (!is.list(args) || is.null(names(args)) || is.null(.dw_fetch_args[[api]])) return(NULL)
 	lang <- if (is.list(rec$written_with)) tolower(.dw_str1(rec$written_with$language)) else NA
-	.dw_fetch_request(api, args, text, lang = if (is.na(lang)) "?" else lang)
+	out <- .dw_fetch_request(api, args, text, lang = if (is.na(lang)) "?" else lang)
+	# Python before v0.22.0 also returned the World Bank's groups of countries.
+	if (identical(api, "wb") && is.null(args$country)) out$country <- NULL
+	out
 }
 
 #' Are two values of a request the same?
@@ -494,6 +497,8 @@
 	left_out <- function(n) bare(n) %in% ignore | base(n) %in% ignore
 	keys <- sort(setdiff(union(names(frozen), names(asked)), skipped), method = "radix")
 	keys <- keys[!left_out(keys)]
+	# Before v0.23.0 a World Bank record had `country` only when the call did.
+	if (identical(api, "wb") && is.null(frozen$country) && is.null(args$country)) keys <- setdiff(keys, "country")
 	differ <- keys[!vapply(keys, function(k) .dw_same_values(frozen[[k]], asked[[k]], old), NA)]
 	if (length(differ)) {
 		show <- function(v) {
@@ -588,6 +593,25 @@
 	do.call(readr::read_lines, c(list(I(text)), extra))
 }
 
+#' The three places of a frozen copy, for a producer of a project that sets `places`
+#' @return [.dw_where()]'s list, or `NULL`.
+#' @keywords internal
+#' @noRd
+.dw_fetch_at <- function(path) {
+	if (identical(.dw_mode("dw_api_fetch"), "producer")) .dw_where(path, fn = "dw_api_fetch")
+}
+
+#' The file to read for a frozen copy
+#'
+#' With `places`, by the rule of [dw_use()]: the repository's, after the
+#' deposit's was brought there when it is newer. Else the path as it is.
+#' @keywords internal
+#' @noRd
+.dw_fetch_here <- function(path, v = FALSE) {
+	at <- .dw_use_at(path, v = v)
+	if (is.null(at)) path else at$path
+}
+
 #' Read a frozen copy
 #'
 #' @param path As [dw_use()] takes it: a reviewer's session reads the
@@ -612,6 +636,19 @@
 	.dw_quiet(.resolve_for_read(path, fallback_canonical = TRUE))
 }
 
+#' The file of a frozen copy: at its path or, with `places`, in the
+#' repository, on Teams or on Z:
+#' @return Path, or `NA` when no place has it.
+#' @keywords internal
+#' @noRd
+.dw_fetch_there <- function(path) {
+	if (file.exists(path)) return(path)
+	at <- .dw_fetch_at(path)
+	if (is.null(at)) return(NA_character_)
+	has <- c(at$repo, at$teams, at$z)
+	c(has[file.exists(has)], NA_character_)[[1]]   # FALSE for NA
+}
+
 #' Find the frozen copy: the sandbox first, then the deposit
 #' @return Path, or `NA`.
 #' @keywords internal
@@ -619,7 +656,7 @@
 .dw_fetch_find <- function(api, fetch_key, exts) {
 	for (place in list(.dw_api_cache_path, .dw_api_canonical_cache_path)) {
 		here <- vapply(exts, function(e) place(api, fetch_key, e), "")
-		here <- here[file.exists(here)]
+		here <- here[vapply(here, function(p) !is.na(.dw_fetch_there(p)), NA)]
 		if (length(here) > 1L) {
 			stop(sprintf(
 				"[cso_toolkit.dw_api_fetch] %s/%s has more than one frozen copy: %s.\n  Fix: say which, with ext = \"%s\".",
@@ -703,18 +740,20 @@
 #' the new file does not read back the same, it is removed, and the old one
 #' goes on being read.
 #' @param old Path of the `.rds`.
+#' @param convert `FALSE`: write nothing, for [dw_use_fetch()].
 #' @return The content.
 #' @keywords internal
 #' @noRd
-.dw_fetch_old <- function(old, api, fetch_key, exts, args, ignore = NULL, d = FALSE) {
+.dw_fetch_old <- function(old, api, fetch_key, exts, args, ignore = NULL, d = FALSE, convert = TRUE, fn = "dw_api_fetch") {
+	old <- .dw_fetch_here(old)
 	path <- .dw_fetch_resolved(old)
 	old_text <- length(exts) == 1L && .dw_fetch_is_text(api, exts)
 	rec <- .dw_fetch_check(api, fetch_key, path, args, ignore = ignore, text = old_text)
-	.dw_fetch_note(api, fetch_key, path, rec)
+	.dw_fetch_note(api, fetch_key, path, rec, fn = fn)
 	x <- .dw_unlisted(dw_use(old, verbose = FALSE, debug = d))
 	what <- sprintf("The frozen copy of %s/%s is an .rds, the format used before v0.21.0", api, fetch_key)
-	if (!identical(.dw_mode("dw_api_fetch"), "producer")) {
-		.dw_warn("FETCH_OLD_FORMAT", "dw_api_fetch", paste0(what, "; it is read as it is."),
+	if (!convert || !identical(.dw_mode("dw_api_fetch"), "producer")) {
+		.dw_warn("FETCH_OLD_FORMAT", fn, paste0(what, "; it is read as it is."),
 		         why = "only R can read it.",
 		         fix = "ask the producer to call dw_api_fetch() for it once in R, which writes the copy in an open format.",
 		         path = path)
@@ -724,7 +763,12 @@
 	# github_raw without a path: the format follows from what the .rds holds.
 	ext <- if (length(exts) == 1L) exts else if (is.data.frame(x)) "csv" else if (is.character(x)) "txt" else "json"
 	new <- .dw_api_cache_path(api, fetch_key, ext)
+	at <- NULL
 	why_not <- tryCatch({
+		if (!is.null(.dw_fetch_at(new))) {
+			at <- .dw_save_at(new)
+			new <- at$path
+		}
 		if (identical(ext, "json") && .dw_json_ambiguous(x)) {
 			stop("an .rds does not say whether a single value was sent as a value or as a list of one")
 		}
@@ -747,16 +791,18 @@
 		tmp <- paste0(new, ".tmp")
 		if (inherits(out, "dw_frozen_text")) writeBin(charToRaw(enc2utf8(out$text)), tmp)
 		else .write_csv(out, tmp, sep = if (identical(ext, "tsv")) "\t" else ",", compress = FALSE, dialect = "fwrite")
-		.dw_commit(tmp, new, record = function() .write_provenance(new, out, fmt = ext, metadata = meta, file = tmp))
+		.dw_commit(tmp, new, record = function() .write_provenance(new, out, fmt = ext, metadata = meta, file = tmp, at = at))
 		back <- .dw_fetch_read(new, api, args, d)
 		same <- if (identical(ext, "json")) .dw_same_json(x, back) else .dw_same_content(x, back)
+		if (same && !is.null(at)) .dw_save_copies(at, v = FALSE)
 		if (same) NULL else "the new file does not read back the same as the old one"
 	}, error = function(e) conditionMessage(e))
 	if (is.null(why_not)) {
 		.dw_warn("FETCH_OLD_FORMAT", "dw_api_fetch",
 		         sprintf("%s; it is now also kept as %s, with its original fetch time.", what, basename(new)),
 		         why = "only R can read an .rds. The old file is kept.",
-		         fix = "nothing in this session; deposit the new file and its record beside the old one, for the reviewers.",
+		         fix = if (is.null(at)) "nothing in this session; deposit the new file and its record beside the old one, for the reviewers."
+		               else "nothing.",
 		         path = new)
 		return(back)
 	}
@@ -778,7 +824,7 @@
 #' @noRd
 .dw_fetch_places <- function(path, canonical) {
 	mirrors <- .dw_remote_mirrors(path)
-	places <- c(canonical, path, mirrors$teams, mirrors$z)
+	places <- c(canonical, path, mirrors$teams, mirrors$z, .dw_fetch_at(path)$repo)
 	places <- unique(vapply(places[!is.na(places)], .normalize_for_comparison, "", USE.NAMES = FALSE))
 	places[file.exists(places)]
 }
@@ -883,10 +929,12 @@
 	at <- function(p) .dw_fetch_versions(dirname(p), tools::file_path_sans_ext(basename(p)))
 	here <- .dw_api_cache_path(api, fetch_key)
 	deposit <- .dw_api_canonical_cache_path(api, fetch_key)
-	if (identical(.normalize_for_comparison(here), .normalize_for_comparison(deposit))) return(at(here))
+	repo <- .dw_fetch_at(here)$repo
+	one <- identical(.normalize_for_comparison(here), .normalize_for_comparison(deposit))
+	if (one && is.null(repo)) return(at(here))
 	theirs <- at(deposit)
 	if (.dw_reads_deposit("dw_api_fetch") && length(theirs)) return(theirs)
-	every <- c(at(here), theirs)
+	every <- c(if (!is.null(repo)) at(repo), if (!one) at(here), theirs)
 	# A staged file has no record, and its time is not a fetch time: it counts
 	# only when no copy with a record has the same bytes.
 	known <- vapply(every, function(x) x$sha256, "")
@@ -898,7 +946,7 @@
 #' Never calls the API.
 #' @keywords internal
 #' @noRd
-.dw_fetch_earlier <- function(api, fetch_key, fetched_at, args, ignore = NULL, ext = NULL, v = TRUE, d = FALSE) {
+.dw_fetch_earlier <- function(api, fetch_key, fetched_at, args, ignore = NULL, ext = NULL, v = TRUE, d = FALSE, fn = "dw_api_fetch") {
 	asked <- .dw_fetched_at_parts(fetched_at)
 	shown <- format(fetched_at)
 	every <- Filter(function(x) is.null(ext) || identical(tolower(x$ext), ext), .dw_fetch_all_versions(api, fetch_key))
@@ -946,14 +994,14 @@
 			"[cso_toolkit.dw_api_fetch] That copy of %s/%s is a .pkl, the format Python used before v0.21.0, and R cannot read it.\n  File: %s\n  Fix: read it in Python.",
 			api, fetch_key, path), path = path)
 	}
-	.dw_msg("dw_api_fetch", api, "/", fetch_key, " the copy fetched at ", if (is.na(x$fetched_at)) x$stamp else x$fetched_at, ": ", path, v = v)
+	.dw_msg(fn, api, "/", fetch_key, " the copy fetched at ", if (is.na(x$fetched_at)) x$stamp else x$fetched_at, ": ", path, v = v)
 	exts <- .dw_fetch_exts(api, args)
 	old_format <- identical(tools::file_ext(path), "rds")
 	text <- .dw_fetch_is_text(api, if (old_format && length(exts) == 1L) exts else tolower(tools::file_ext(path)))
 	# The file the session reads for that path, against the chosen record.
 	.dw_fetch_check(api, fetch_key, .dw_fetch_resolved(path), args, ignore, text, earlier = x)
 	.dw_fetch_deposited(api, fetch_key, .dw_fetch_resolved(path), earlier = TRUE)
-	.dw_fetch_note(api, fetch_key, .dw_fetch_resolved(path), x$rec, earlier = TRUE)
+	.dw_fetch_note(api, fetch_key, .dw_fetch_resolved(path), x$rec, earlier = TRUE, fn = fn)
 	if (old_format) .dw_unlisted(dw_use(path, verbose = FALSE, debug = d)) else .dw_fetch_read(path, api, args, d)
 }
 
@@ -1072,7 +1120,7 @@
 #' call asked for that one.
 #' @keywords internal
 #' @noRd
-.dw_fetch_note <- function(api, fetch_key, path, rec, earlier = FALSE, status = "frozen") {
+.dw_fetch_note <- function(api, fetch_key, path, rec, earlier = FALSE, status = "frozen", fn = "dw_api_fetch") {
 	at <- .dw_record_time(rec)
 	age <- .dw_age_days(at)
 	limit <- .dw_fetch_max_age(api, "dw_api_fetch")
@@ -1084,7 +1132,7 @@
 		         fix = "nothing, if this is the data the result should be made from; or, as the producer, fetch it again with overwrite = TRUE.",
 		         path = path)
 	}
-	listed <- .dw_run_fetch("dw_api_fetch", path, status, api, fetch_key, rec = rec, chosen = earlier)
+	listed <- .dw_run_fetch(fn, path, status, api, fetch_key, rec = rec, chosen = earlier)
 	if (is.null(listed) || listed$seen || earlier) return(invisible(age))
 	same <- Filter(function(x) identical(x$api, api) && !isTRUE(x$chosen), listed$before)
 	was <- .dw_fetch_spread(same)
@@ -1324,8 +1372,8 @@
 #' A copy is in a format R, Python and Stata share. A table is a `.csv` (or
 #' `.tsv`, for a `github_raw` file that is one). `json_get` keeps the JSON text
 #' as it was sent, in a `.json`, and `http` the body, in a `.txt`; so does
-#' `github_raw` for any other file. Read these with `dw_api_fetch()`, not
-#' with [dw_use()], which takes a `.txt` for a table.
+#' `github_raw` for any other file. Read these with `dw_api_fetch()` or
+#' [dw_use_fetch()], not with [dw_use()], which takes a `.txt` for a table.
 #'
 #' A copy from before v0.21.0 can be an `.rds`, which only R reads. A
 #' producer's first read also writes it in the open format, with its original
@@ -1338,6 +1386,15 @@
 #' `_superseded/<fetch_key>__<fetch time>__<start of its SHA-256>.<ext>` in the
 #' same folder, and the record of the copy that replaced it names it
 #' (`metadata$previous_fetch`: sha256, user, fetched_at, kept_as).
+#'
+#' @section Places (from v0.23.0):
+#' In a project whose `cso_project.yml` sets `places`, a producer's copy is
+#' kept as [dw_save()] keeps a file: in the repository, on Teams and on Z:,
+#' with one record. A read follows the rule of [dw_use()]: a newer copy in the
+#' deposit is brought to the repository first (`USE_COPY_UPDATED`), and one
+#' that Teams lacks is read where it is (`USE_LOCAL_COPY`). An overwrite stops,
+#' before the API is called, when a colleague's copy was never read here
+#' (`FILE_DIFFERS`; `takeover = TRUE` replaces it).
 #'
 #' @param api Character. API identifier. One of `"uis"`, `"sdmx"`,
 #'   `"sdmx_codelist"`, `"wb"`, `"ilo"`, `"unsd_sdg"`, `"github_raw"`,
@@ -1471,35 +1528,11 @@ dw_api_fetch <- function(api,
 		}
 		return(.dw_fetch_earlier(api, fetch_key, fetched_at, args, ignore_args, if (!is.null(ext)) exts, v, d))
 	}
-	hit <- .dw_fetch_find(api, fetch_key, exts)
-	if (is.na(hit) && identical(api, "github_raw") && is.null(ext) && length(exts) == 1L) {
-		# The key of a file of another type is taken: the check below then
-		# stops, as it does for another path of the same type.
-		hit <- .dw_fetch_find(api, fetch_key, setdiff(.dw_fetch_exts(api), exts))
-		if (!is.na(hit) && isTRUE(overwrite)) {
-			stop(sprintf(
-				"[cso_toolkit.dw_api_fetch] %s/%s is frozen as .%s, and this call asks for a .%s.\n  Why: one key stands for one request, so the new file cannot replace the old one.\n  Fix: give the new request a new fetch_key.",
-				api, fetch_key, tools::file_ext(hit), exts), call. = FALSE)
-		}
-	}
-	hit_old <- if (is.na(hit)) .dw_fetch_find(api, fetch_key, "rds") else NA_character_
-
+	found <- .dw_fetch_hits(api, fetch_key, ext, exts, args, overwrite)
+	hit <- found$hit; hit_old <- found$old
 	if (!isTRUE(overwrite)) {
-		if (!is.na(hit)) {
-			.dw_msg("dw_api_fetch", api, "/", fetch_key, " frozen copy: ", hit, v = v)
-			text <- .dw_fetch_is_text(api, tolower(tools::file_ext(hit)))
-			rec <- .dw_fetch_check(api, fetch_key, .dw_fetch_resolved(hit), args, ignore_args, text)
-			.dw_fetch_deposited(api, fetch_key, .dw_fetch_resolved(hit))
-			.dw_fetch_note(api, fetch_key, .dw_fetch_resolved(hit), rec)
-			return(.dw_fetch_read(hit, api, args, d))
-		}
-		if (!is.na(hit_old)) return(.dw_fetch_old(hit_old, api, fetch_key, exts, args, ignore_args, d))
-		python <- .dw_fetch_find(api, fetch_key, "pkl")
-		if (!is.na(python)) {
-			.dw_stop("FORMAT_NOT_SUPPORTED", sprintf(
-				"[cso_toolkit.dw_api_fetch] The frozen copy of %s/%s is a .pkl, the format Python used before v0.21.0, and R cannot read it.\n  File: %s\n  Fix: call dw_api_fetch() for it once in Python, in a producer's session. That writes the copy in an open format, with its original fetch time.",
-				api, fetch_key, python), path = python)
-		}
+		read <- .dw_fetch_saved(api, fetch_key, found, exts, args, ignore_args, v, d)
+		if (!is.null(read)) return(read$x)
 	}
 
 	# No copy (or `overwrite`): only a producer may call the API.
@@ -1507,6 +1540,7 @@ dw_api_fetch <- function(api,
 	cache_path           <- .dw_api_cache_path(api, fetch_key, exts)
 	canonical_cache_path <- .dw_api_canonical_cache_path(api, fetch_key, exts)
 	refusal <- .dw_live_refusal()
+	at <- .dw_fetch_at(cache_path)
 	if (!is.null(refusal)) {
 		cached <- !is.na(hit) || !is.na(hit_old)
 		.dw_require_no_api(
@@ -1520,8 +1554,9 @@ dw_api_fetch <- function(api,
 
 	# What can refuse the overwrite does so before the API is called: the
 	# guards of a multi-producer project, and a folder that cannot be written.
+	if (!is.null(at)) .dw_save_at(cache_path, takeover = takeover)
 	if (isTRUE(overwrite)) {
-		if (file.exists(cache_path)) .dw_collab_preflight(cache_path, takeover = takeover, v = v, d = d)
+		if (file.exists(cache_path)) .dw_collab_preflight(cache_path, takeover = takeover, based = !is.null(at), v = v, d = d)
 		for (p in .dw_fetch_places(cache_path, canonical_cache_path)) .dw_keep_folder(p)
 	}
 
@@ -1567,6 +1602,7 @@ dw_api_fetch <- function(api,
 		# A copy of before v0.21.0 is not replaced: it stays where it is.
 		old <- if (is.na(hit_old)) .dw_fetch_find(api, fetch_key, "pkl") else hit_old
 		if (!is.na(old)) {
+			old <- .dw_fetch_there(old)
 			rec <- .dw_read_record(old)
 			previous <- list(sha256 = .dw_sha256_file(old), user = .dw_str1(rec$user),
 			                 fetched_at = .dw_record_time(rec), kept_as = basename(old))
@@ -1593,6 +1629,7 @@ dw_api_fetch <- function(api,
 	dw_save(result, path = cache_path, metadata = api_metadata,
 	        overwrite = if (replacing) TRUE else NULL, force = replacing,
 	        takeover = takeover, verbose = v, debug = d)
+	if (!is.null(at)) cache_path <- switch(at$home, repo = at$repo, teams = at$teams, z = at$z)
 
 	.dw_same_answer(kept)
 	if (!is.null(previous)) {
@@ -1625,6 +1662,126 @@ dw_api_fetch <- function(api,
 	result <- .dw_fetch_read(cache_path, api, args, d)
 	.dw_msg("dw_api_fetch", "done: ", api, "/", fetch_key, " (", if (is.data.frame(result)) paste0(nrow(result), " rows") else class(result)[1], ")", v = v)
 	result
+}
+
+#' Find the frozen copy of a call, in the open format or in R's old one
+#' @return List: `hit` and `old`, each a path or `NA`.
+#' @keywords internal
+#' @noRd
+.dw_fetch_hits <- function(api, fetch_key, ext, exts, args, overwrite = FALSE) {
+	hit <- .dw_fetch_find(api, fetch_key, exts)
+	if (is.na(hit) && identical(api, "github_raw") && is.null(ext) && length(exts) == 1L) {
+		# The key of a file of another type is taken: the check of the request
+		# then stops, as it does for another path of the same type.
+		hit <- .dw_fetch_find(api, fetch_key, setdiff(.dw_fetch_exts(api), exts))
+		if (!is.na(hit) && isTRUE(overwrite)) {
+			stop(sprintf(
+				"[cso_toolkit.dw_api_fetch] %s/%s is frozen as .%s, and this call asks for a .%s.\n  Why: one key stands for one request, so the new file cannot replace the old one.\n  Fix: give the new request a new fetch_key.",
+				api, fetch_key, tools::file_ext(hit), exts), call. = FALSE)
+		}
+	}
+	list(hit = hit, old = if (is.na(hit)) .dw_fetch_find(api, fetch_key, "rds") else NA_character_)
+}
+
+#' Check the frozen copy against the call, and read it. Never calls the API
+#' @param found From [.dw_fetch_hits()].
+#' @return `NULL` when there is no copy; else a list with the content, `x`.
+#' @keywords internal
+#' @noRd
+.dw_fetch_saved <- function(api, fetch_key, found, exts, args, ignore = NULL, v = TRUE, d = FALSE, fn = "dw_api_fetch") {
+	if (!is.na(found$hit)) {
+		hit <- .dw_fetch_here(found$hit, v)
+		.dw_msg(fn, api, "/", fetch_key, " frozen copy: ", hit, v = v)
+		text <- .dw_fetch_is_text(api, tolower(tools::file_ext(hit)))
+		file <- .dw_fetch_resolved(hit)
+		rec <- .dw_fetch_check(api, fetch_key, file, args, ignore, text)
+		.dw_fetch_deposited(api, fetch_key, file)
+		.dw_fetch_note(api, fetch_key, file, rec, fn = fn)
+		return(list(x = .dw_fetch_read(hit, api, args, d)))
+	}
+	if (!is.na(found$old)) return(list(x = .dw_fetch_old(found$old, api, fetch_key, exts, args, ignore, d, convert = fn == "dw_api_fetch", fn = fn)))
+	python <- .dw_fetch_find(api, fetch_key, "pkl")
+	if (!is.na(python)) {
+		.dw_stop("FORMAT_NOT_SUPPORTED", sprintf(
+			"[cso_toolkit.%s] The frozen copy of %s/%s is a .pkl, the format Python used before v0.21.0, and R cannot read it.\n  File: %s\n  Fix: call dw_api_fetch() for it once in Python, in a producer's session. That writes the copy in an open format, with its original fetch time.",
+			fn, api, fetch_key, python), path = python)
+	}
+	NULL
+}
+
+#' Read a saved fetch, and never call the API
+#'
+#' For the step of a pipeline that uses a fetch, when another step made it.
+#' `dw_use_fetch()` finds the copy, checks it and reads it exactly as
+#' [dw_api_fetch()] does, with the same warnings. When there is no copy it
+#' stops, in a producer's session too, and names the script that fetches.
+#'
+#' Repeat the arguments of the fetch (`indicator`, `url` and so on), and the
+#' call checks that the copy answers that request. Without them nothing is
+#' compared. A table comes back as a data frame, JSON as the parsed object and
+#' `http` as text. [dw_use()] on the same file would return a `.json` or a
+#' `.txt` in another form: this is the way to read those copies.
+#'
+#' An `.rds` from before v0.21.0 is read as it is (`FETCH_OLD_FORMAT`), and
+#' never converted; [dw_api_fetch()] does that. In a run that keeps
+#' records the read is listed in `fetches.jsonl`, as a read of `dw_api_fetch()`
+#' is.
+#'
+#' @inheritParams dw_api_fetch
+#' @param ... The arguments of the fetch, each named, to compare with the
+#'   record.
+#' @param script Character. The script that makes the fetch, named in the
+#'   message when there is no copy.
+#' @param request Named list, for a source of your own: what its `fetch`
+#'   asked for.
+#' @return The content of the copy, as [dw_api_fetch()] returns it.
+#' @examples
+#' # A saved fetch, written by hand here in a temporary root, so it has no record
+#' root <- tempfile("apis_")
+#' dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
+#' write.csv(data.frame(iso3c = "BFA", date = 2022, value = 22e6),
+#'           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
+#' teamsRawData <- root; teamsRawDataCanonical <- root
+#' suppressWarnings(dw_use_fetch("wb", "wb_population", script = "01_fetch.R", verbose = FALSE))
+#' # No copy: it stops and names the script
+#' try(dw_use_fetch("wb", "wb_gdp", script = "01_fetch.R"))
+#' rm(teamsRawData, teamsRawDataCanonical)
+#' @seealso [dw_api_fetch()], which makes the copy; [dw_api_inventory()], which lists the copies.
+#' @family api
+#' @export
+dw_use_fetch <- function(api,
+                         fetch_key,
+                         ...,
+                         script = NULL,
+                         ext = NULL,
+                         ignore_args = NULL,
+                         fetched_at = NULL,
+                         request = NULL,
+                         verbose = NULL,
+                         debug = NULL) {
+	.dw_dots_named("dw_use_fetch", substitute(list(...)), "script = \"01_fetch.R\"")
+	args <- list(...)
+	live <- intersect(c("overwrite", "refresh", "fetch", "metadata", "takeover"), names(args))
+	if (length(live)) {
+		stop(sprintf("[cso_toolkit.dw_use_fetch] %s is not an argument of dw_use_fetch().\n  Why: it only reads a saved fetch; it never calls the API and replaces nothing.\n  Fix: leave it out here; use it in the call of dw_api_fetch() that makes the copy.",
+		             live[[1]]), call. = FALSE)
+	}
+	if (identical(api, "wb_indicators")) .dw_wb_indicators_removed(fetch_key)
+	own <- !is.null(request)
+	if (own) args <- .dw_own_source(api, NULL, request, names(args))
+	.dw_check_ignore_args(ignore_args, api, args, own)
+	exts <- .dw_fetch_ext(api, ext, args)
+	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	.dw_check_fetch_options(api, exts, args)
+	if (!is.null(fetched_at)) return(.dw_fetch_earlier(api, fetch_key, fetched_at, args, ignore_args, if (!is.null(ext)) exts, v, d, fn = "dw_use_fetch"))
+	read <- .dw_fetch_saved(api, fetch_key, .dw_fetch_hits(api, fetch_key, ext, exts, args), exts, args, ignore_args, v, d, fn = "dw_use_fetch")
+	if (is.null(read)) {
+		path <- .dw_api_canonical_cache_path(api, fetch_key, exts[[1]])
+		.dw_stop("FILE_NOT_FOUND", sprintf(
+			"[cso_toolkit.dw_use_fetch] There is no saved fetch of %s/%s.\n  Looked for: %s\n  Why: this call only reads a saved fetch, and never calls the API.\n  Fix: check fetch_key; or, as the producer, run %s first, which makes the copy with dw_api_fetch().",
+			api, fetch_key, path, if (is.null(script)) "the script that fetches it" else script), path = path)
+	}
+	read$x
 }
 
 #' Stop: the World Bank's list of indicators is no longer a source (#616)
@@ -1695,8 +1852,9 @@ dw_api_cached <- function(...) .dw_defunct("dw_api_cached", "dw_api_fetch",
 #' @param api Character. Optional API filter; default `NULL` lists all.
 #'
 #' @return A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
-#'   `mtime`, `fetched_at` and `age_days`, the whole days since then (`NA`
-#'   when the time is not known). Empty data frame when there are none. With
+#'   `mtime`, `fetched_at`, `age_days`, the whole days since then (`NA`
+#'   when the time is not known), and `path`, the file, for [dw_use()]
+#'   (`NA` when only the record was kept). Empty data frame when there are none. With
 #'   `history = TRUE` also `fetched_by`, `sha256` (both from the record) and
 #'   `current`, in the order of the fetch times. A fetch that brought the same
 #'   data as the one after it has a row with size 0: only its record is kept,
@@ -1753,7 +1911,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 			row <- data.frame(
 				api = a, fetch_key = x$fetch_key, ext = x$ext, size_bytes = size,
 				mtime = format(fi$mtime), fetched_at = x$fetched_at, age_days = .dw_age_days(x$fetched_at),
-				stringsAsFactors = FALSE)
+				path = if (x$there) gsub("\\", "/", x$path, fixed = TRUE) else NA_character_, stringsAsFactors = FALSE)
 			if (isTRUE(history)) row <- cbind(row, fetched_by = x$user, sha256 = x$sha256, current = x$current)
 			rows[[length(rows) + 1L]] <- row
 		}

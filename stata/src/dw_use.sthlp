@@ -114,7 +114,8 @@ here: the read stops ({bf:FILE_DIFFERS}).{p_end}
 
 {phang}
 o  Teams cannot be reached, or does not have the file: the one here is read,
-with the warning {bf:USE_LOCAL_COPY}.{p_end}
+with the warning {bf:USE_LOCAL_COPY}. When neither has it, the copy on Z: is
+read ({bf:USE_Z_COPY}).{p_end}
 
 {pstd}
 A file whose original is kept on Teams or on Z: is read there. A reviewer and a

@@ -46,6 +46,10 @@ for (side in c(teamsFolder, dwZDrive)) {
 }
 obs <- suppressWarnings(dw_api_fetch("wb", fetch_key = "wb_example"))
 coded <- dw_warnings()$code   # this copy was put there by hand: it has no record
+# A script that only uses the copy reads it with dw_use_fetch(), which never
+# calls the API, and stops with the name of the script that fetches when there is none
+again <- suppressWarnings(dw_use_fetch("wb", fetch_key = "wb_example", script = "01_fetch.R"))
+stopifnot(identical(again, obs))
 names_tbl <- read.csv(file.path(fixtures, "merge_right.csv"))
 
 # 4. Check the keys, then join (one name per country)

@@ -9,6 +9,10 @@
 * that names the zip and its SHA-256, and unzip_manifest.json lists them.
 * dw_use then reads them as any other file. Parity case unzip.
 *
+* In a project that sets places (from v0.23.0), the zip is read by the rule of
+* dw_use, and its files are kept in the repository, on Teams and on Z:, or
+* where the folder's home is. An Excel workbook is compared by its content.
+*
 *   dw_unzip "<zip>" [, files("<name>" ...) overwrite]
 *
 * The zip is read with Java, which Stata has from version 17. The Java lines
@@ -77,6 +81,11 @@ program define   _dwuz_body, rclass
             _dw_swap_root `"`given'"' `"``r''"'
             local rel `"`r(rel)'"'
         }
+        if `"`rel'"' == "" & "`mode'" == "producer" {
+            * its place in the repository, with places
+            _dw_where `"`given'"', fn(`fn')
+            if substr(`"`r(name)'"', 1, 4) == "raw/" local rel = substr(`"`r(name)'"', 5, .)
+        }
     }
     if `"`rel'"' == "" | ustrregexm(`"`rel'"', "(^|/)[.][.](/|$)") {
         _dwuz_stop "" 198 `"The zip must be inside the raw data folder: `zip'"' "its files are saved beside it, in the raw data folder." `"give a path from the raw data folder, without ".."."'
@@ -94,7 +103,8 @@ program define   _dwuz_body, rclass
     if c(stata_version) < 17 {
         _dwuz_stop "" 693 `"`name' was not extracted: this command needs Stata 17 or later."' "Stata reads a zip through Java, which it has from version 17." "run it in Stata 17 or later, or use dw_unzip() in R or Python."
     }
-    _dw_resolve_read `"`raw'/`rel'"' `"`name'"' 1
+    _dw_use_places `"`raw'/`rel'"'
+    if !r(set) _dw_resolve_read `"`raw'/`rel'"' `"`name'"' 1
     local src `"`r(path)'"'
     if "$dw_debug" == "1" noi di as txt `"{pstd}[cso_toolkit.`fn'] zip=`src' folder=`folder'{p_end}"'
     _dw_run_list input `"`src'"', fn(`fn')
@@ -165,20 +175,58 @@ program define   _dwuz_body, rclass
         local sha`i' = lower("`r(sha256)'")
         quietly _dw_files size `"`work'_f`i'"'
         local bytes`i' = strofreal(r(size), "%20.0f")
+        local content`i' ""
+        if ustrregexm(`"`f`i''"', "[.]xls[xm]$", 1) {
+            quietly _dw_content_sha256 using `"`work'_f`i'"'
+            local content`i' "`r(sha256)'"
+        }
     }
 
     * The places of the folder: the raw data folder and, for a producer only,
     * the copies that dw_save also makes. All are looked at before any is
     * written to.
+    * With places, the original's place first: the folder's, for all its files.
     local np 1
-    local place1 `"`folder'"'
     local label1 "the raw data folder"
+    local at 0
     if "`mode'" == "producer" {
-        _dw_places `"`folder'"'
+        _dw_where `"`folder'/unzip_manifest.json"', fn(`fn')
+        local at = r(set)
+        if `at' {
+            _dw_save_places at `"`folder'/`f1'"', original(`r(home)') nocompare
+            local cut = strlen(`"/`f1'"')
+            foreach k in path name repo teams teams_copy z_copy {
+                local `k'_at = substr(`"`r(`k')'"', 1, strlen(`"`r(`k')'"') - `cut')
+            }
+            foreach k in home root p_repo p_teams p_z {
+                local `k'_at `"`r(`k')'"'
+            }
+            local folder `"`path_at'"'
+            local label1 = cond("`home_at'" == "repo", "the repository", cond("`home_at'" == "teams", "the deposit", "Z:"))
+            if "`home_at'" == "repo" & `n' > 1 {
+                * Git ignores every file of the zip, or one of them stops it.
+                local jgit `"`work'_g"'
+                mata: _dwuz_put(st_local("jgit"), invtokens(((st_local("repo_at") + "/") :+ _dwuz_W[., 2])', char(10)) + char(10))
+                quietly _dw_git ignores using `"`jgit'"', root(`"`root_at'"') n(`n')
+                if !r(ignores) {
+                    forvalues i = 2/`n' {
+                        _dw_save_places git `"`repo_at'/`f`i''"', root(`"`root_at'"')
+                    }
+                }
+            }
+        }
+    }
+    local place1 `"`folder'"'
+    if "`mode'" == "producer" {
+        if !`at' {
+            _dw_places `"`folder'"'
+            local teams_copy_at `"`r(teams)'"'
+            local z_copy_at `"`r(z)'"'
+        }
         foreach k in teams z {
-            if `"`r(`k')'"' == "" continue
+            if `"``k'_copy_at'"' == "" continue
             local ++np
-            local place`np' `"`r(`k')'"'
+            local place`np' `"``k'_copy_at'"'
             local label`np' = cond("`k'" == "teams", "the deposit", "Z:")
         }
     }
@@ -188,16 +236,16 @@ program define   _dwuz_body, rclass
     local at_odd ""
     forvalues i = 1/`n' {
         local odd`i' 0
+        local there`i' 0
     }
     forvalues p = 1/`np' {
         local n_swap`p' 0
         forvalues i = 1/`n' {
-            local was`p'_`i' ""
-            capture confirm file `"`place`p''/`f`i''"'
-            if _rc continue
-            quietly _dw_sha256 using `"`place`p''/`f`i''"'
-            local was`p'_`i' = lower("`r(sha256)'")
-            if "`was`p'_`i''" == "" local was`p'_`i' "unreadable"
+            _dw_download there `"`place`p''/`f`i''"' "`sha`i''" "`content`i''"
+            local was`p'_`i' "`r(sha256)'"
+            if "`was`p'_`i''" == "" continue
+            * With places, a file that a colleague already saved is not new.
+            if `at' | `p' == 1 local there`i' 1
             if "`was`p'_`i''" == "`sha`i''" continue
             local ++n_swap`p'
             if `n_swap`p'' == 1 {
@@ -218,6 +266,11 @@ program define   _dwuz_body, rclass
     local m_sha ""
     local m_there 0
     local list `"`folder'/unzip_manifest.json"'
+    if `at' {
+        forvalues p = `np'(-1)1 {
+            mata: if (fileexists(st_local("place`p'") + "/unzip_manifest.json")) st_local("list", st_local("place`p'") + "/unzip_manifest.json");;
+        }
+    }
     mata: _dwuz_E = J(0, 4, "")
     capture quietly _dw_json using `"`list'"', keys(zip_sha256 url fetched_at files)
     if !_rc {
@@ -251,8 +304,12 @@ program define   _dwuz_body, rclass
     quietly _dw_run_list place `"`raw'/`rel'"'
     local zip_name `"`r(place)'"'
     forvalues i = 1/`n' {
-        local status`i' = cond(`odd`i'', "replaced", cond("`was1_`i''" == "", "new", "same"))
+        local status`i' = cond(`odd`i'', "replaced", cond(`there`i'', "same", "new"))
         local rec`i' `"`work'_r`i'"'
+        local recsha`i' "`sha`i''"
+        local recbytes`i' "`bytes`i''"
+        local from`i' `"`work'_f`i'"'
+        local hadz`i' ""
         quietly _dw_run_list place `"`folder'/`f`i''"'
         local place `"`r(place)'"'
         local format = lower(ustrregexrf(`"`f`i''"', "[.][Gg][Zz]$", ""))
@@ -267,22 +324,62 @@ program define   _dwuz_body, rclass
             foreach k in at user mode with {
                 local s_`k' ""
             }
-            capture quietly _dw_json using `"`folder'/`f`i''.provenance.json"', keys(sha256 metadata.zip_sha256 written_at user dw_mode written_with.language written_with.version written_with.toolkit)
-            if !_rc {
-                if "`r(t1)'" == "string" & lower("`r(v1)'") == "`sha`i''" {
-                    if "`r(v2)'" == "`zip_sha'" {
-                        * The same file of the same zip: its record stays as it was.
-                        local rec`i' `"`folder'/`f`i''.provenance.json"'
-                        continue
-                    }
-                    if "`r(t3)'" == "string" local s_at "`r(v3)'"
-                    if "`r(t4)'" == "string" mata: st_local("s_user", st_global("r(v4)"))
-                    if "`r(t5)'" == "string" local s_mode "`r(v5)'"
-                    if "`r(t6)'" == "string" local s_with `"{"language": "`r(v6)'", "version": "`r(v7)'", "toolkit": "`r(v8)'"}"'
+            * A file that stays is described as it is, by the first record that
+            * is its own: a workbook with the same content can have other bytes
+            * than the zip's, and the record of the repository can be that of an
+            * earlier file.
+            local stays ""
+            forvalues p = `np'(-1)1 {
+                if "`was`p'_`i''" != "" & (`at' | `p' == 1) local stays `"`place`p''/`f`i''"'
+            }
+            local its_sha "`sha`i''"
+            if "`content`i''" != "" {
+                quietly _dw_sha256 using `"`stays'"'
+                local its_sha = lower("`r(sha256)'")
+            }
+            local known 0
+            local asis 0
+            forvalues p = 1/`=cond(`at', `np', 1)' {
+                if `known' continue
+                local had `"`place`p''/`f`i''.provenance.json"'
+                capture quietly _dw_json using `"`had'"', keys(sha256 metadata.zip_sha256 written_at user dw_mode written_with.language written_with.version written_with.toolkit places.repo content_sha256 metadata.bytes places.z)
+                if _rc continue
+                if "`r(t1)'" != "string" continue
+                local its_rec = lower("`r(v1)'")
+                if !inlist("`its_rec'", "`sha`i''", "`its_sha'") & ("`content`i''" == "" | "`r(v10)'" != "`content`i''") continue
+                local known 1
+                local hadz`i' "`r(v12)'"
+                if "`its_rec'" != "`sha`i''" {
+                    local recsha`i' "`its_rec'"
+                    if "`its_rec'" != "`its_sha'" & "`r(t11)'" == "number" local recbytes`i' "`r(v11)'"
+                    else local recbytes`i' ""
+                }
+                if "`r(v2)'" == "`zip_sha'" & `at' == ("`r(t9)'" == "string") {
+                    * The same file of the same zip: its record stays as it was.
+                    local asis 1
+                    if `at' quietly copy `"`had'"' `"`rec`i''"', replace
+                    else local rec`i' `"`had'"'
+                    continue
+                }
+                if "`r(t3)'" == "string" local s_at "`r(v3)'"
+                if "`r(t4)'" == "string" mata: st_local("s_user", st_global("r(v4)"))
+                if "`r(t5)'" == "string" local s_mode "`r(v5)'"
+                if "`r(t6)'" == "string" local s_with `"{"language": "`r(v6)'", "version": "`r(v7)'", "toolkit": "`r(v8)'"}"'
+            }
+            if !`known' & "`its_sha'" != "`sha`i''" {
+                local recsha`i' "`its_sha'"
+                local recbytes`i' ""
+            }
+            if "`recsha`i''" != "`sha`i''" {
+                local from`i' `"`stays'"'
+                if "`recbytes`i''" == "" {
+                    quietly _dw_files size `"`stays'"'
+                    local recbytes`i' = strofreal(r(size), "%20.0f")
                 }
             }
+            if `asis' continue
         }
-        mata: _dwuz_record(st_local("rec`i'"), st_local("f`i'"), st_local("sha`i'"), st_local("bytes`i'"))
+        mata: _dwuz_record(st_local("rec`i'"), st_local("f`i'"), st_local("recsha`i'"), st_local("recbytes`i'"), st_local("content`i'"))
     }
     * Files of earlier calls stay in the list, each with the zip it came from.
     local old ""
@@ -307,6 +404,7 @@ program define   _dwuz_body, rclass
                 local failed `"could not write to `place`p''"'
             }
         }
+        local ok`p' = `"`failed'"' == ""
         if `"`failed'"' != "" & `p' == 1 {
             _dwuz_stop "" 603 `"`name': `failed'"' "a file, its record or the copy of the file it replaces could not be written in the raw data folder." "close the file if it is open, check the folder, then call again."
         }
@@ -321,6 +419,34 @@ program define   _dwuz_body, rclass
                 message(`"`n_swap`p'' of the files of `name' were replaced in `label`p'' by files that are different."') ///
                 why("overwrite was given, and what the zip has now is not what was there.") ///
                 fix("nothing, if you meant to bring the new files. The earlier ones are kept beside them, in _superseded.")
+        }
+    }
+    if `at' {
+        * What became of the copies, in every record; then the bases.
+        forvalues p = 2/`np' {
+            local k = cond("`label`p''" == "Z:", "z", "teams")
+            local p_`k'_at = cond(`ok`p'', "copy", "failed")
+        }
+        local to ""
+        forvalues p = 1/`np' {
+            if `ok`p'' local to `"`to' `"`place`p''"'"'
+        }
+        if "`home_at'" != "repo" local to `"`to' `"`repo_at'"'"'
+        local lacks_z 0
+        forvalues i = 1/`n' {
+            * A copy on Z: that was made before is still there.
+            local p_z = cond("`p_z_at'" == "not connected" & "`hadz`i''" == "copy", "copy", "`p_z_at'")
+            if "`p_z'" == "not connected" local lacks_z 1
+            _dw_save_places places `"`rec`i''"', p_repo(`p_repo_at') p_teams(`p_teams_at') p_z(`p_z')
+        }
+        mata: _dwuz_records(st_local("jlist"), tokens(st_local("to")))
+        local jok ""
+        capture java: String[] _dwul = java.nio.file.Files.readAllLines(java.nio.file.Paths.get(com.stata.sfi.Macro.getLocal("jlist"))).toArray(new String[0]); for (String _dwus : _dwul) java.nio.file.Files.createDirectories(java.nio.file.Paths.get(_dwus.split("\t")[1]).getParent()); for (String _dwus : _dwul) java.nio.file.Files.copy(java.nio.file.Paths.get(_dwus.split("\t")[0]), java.nio.file.Paths.get(_dwus.split("\t")[1]), java.nio.file.StandardCopyOption.REPLACE_EXISTING); com.stata.sfi.Macro.setLocal("jok", "1");
+        if "`jok'" != "1" _dwuz_stop "" 603 `"`name': the records of its files could not be completed. The files themselves were saved."' "a record says where the original and the copies of its file are." "close the records if they are open, check the folders, then call again."
+        _dw_save_places say `"the content of `name'"', fn(`fn') path(`"`folder'/`f1'"') teams(`"`teams_at'/`f1'"') p_teams(`p_teams_at') p_z(`=cond("`p_z_at'" == "not connected" & !`lacks_z', "copy", "`p_z_at'")')
+        forvalues i = 1/`n' {
+            _dw_base key using `"`folder'/`f`i''"'
+            _dw_base set, root(`"`root_at'"') name(`"`name_at'/`f`i''"') key(`r(key)')
         }
     }
     if `n_old' {
@@ -344,8 +470,8 @@ program define   _dwuz_body, rclass
         if `"`canon'"' != "" {
             capture confirm file `"`canon'/`stem'/`f`i''"'
             if !_rc {
-                quietly _dw_sha256 using `"`canon'/`stem'/`f`i''"'
-                local same = lower("`r(sha256)'") == "`sha`i''"
+                _dw_download there `"`canon'/`stem'/`f`i''"' "`sha`i''" "`content`i''"
+                local same = "`r(sha256)'" == "`sha`i''"
             }
         }
         return local path`i' `"`folder'/`f`i''"'
@@ -370,6 +496,7 @@ capture mata: mata drop _dwuz_js()
 capture mata: mata drop _dwuz_record()
 capture mata: mata drop _dwuz_manifest()
 capture mata: mata drop _dwuz_copies()
+capture mata: mata drop _dwuz_records()
 
 mata:
 
@@ -504,7 +631,7 @@ string scalar _dwuz_js(string scalar s)
 }
 
 /* The record of one file, with the fields dw_save writes. */
-void _dwuz_record(string scalar to, string scalar f, string scalar sha, string scalar bytes)
+void _dwuz_record(string scalar to, string scalar f, string scalar sha, string scalar bytes, string scalar content)
 {
     string scalar s, a, b
     a = "," + char(10) + "  "
@@ -517,6 +644,11 @@ void _dwuz_record(string scalar to, string scalar f, string scalar sha, string s
     s = s + a + _dwuz_js("written_with") + ": " + (st_local("s_with") == "" ? "null" : st_local("s_with"))
     s = s + a + _dwuz_js("vintage") + ": " + _dwuz_js(st_local("vintage"))
     s = s + a + _dwuz_js("sha256") + ": " + _dwuz_js(sha)
+    if (content != "") s = s + a + _dwuz_js("content_sha256") + ": " + _dwuz_js(content)
+    if (st_local("at") == "1") {
+        s = s + a + _dwuz_js("places") + ": {" + char(10) + "    " + _dwuz_js("repo") + ": " + _dwuz_js(st_local("p_repo_at"))
+        s = s + b + _dwuz_js("teams") + ": " + _dwuz_js(st_local("p_teams_at")) + b + _dwuz_js("z") + ": " + _dwuz_js(st_local("p_z_at")) + char(10) + "  }"
+    }
     s = s + a + _dwuz_js("metadata") + ": {" + char(10) + "    " + _dwuz_js("zip") + ": " + _dwuz_js(st_local("zip_name"))
     s = s + b + _dwuz_js("zip_sha256") + ": " + _dwuz_js(st_local("zip_sha"))
     s = s + b + _dwuz_js("zip_member") + ": " + _dwuz_js(f)
@@ -539,7 +671,7 @@ void _dwuz_manifest(string scalar to)
     E = J(0, 4, "")
     for (i = 1; i <= rows(_dwuz_E); i++) if (!anyof(_dwuz_W[., 2], _dwuz_E[i, 1])) E = E \ _dwuz_E[i, .]
     for (i = 1; i <= rows(_dwuz_W); i++) {
-        E = E \ (_dwuz_W[i, 2], st_local("bytes" + strofreal(i)), st_local("sha" + strofreal(i)), st_local("zip_sha"))
+        E = E \ (_dwuz_W[i, 2], st_local("recbytes" + strofreal(i)), st_local("recsha" + strofreal(i)), st_local("zip_sha"))
     }
     E = sort(E, 1)
     x = J(0, 1, "")
@@ -580,10 +712,23 @@ void _dwuz_copies(string scalar list, string scalar place, string scalar p)
     for (k = 1; k <= rows(_dwuz_W); k++) {
         i = strofreal(k)
         to = place + "/" + _dwuz_W[k, 2]
-        if (st_local("was" + p + "_" + i) != st_local("sha" + i)) s = s + st_local("work") + "_f" + i + char(9) + to + char(10)
+        if (st_local("was" + p + "_" + i) != st_local("sha" + i)) s = s + st_local("from" + i) + char(9) + to + char(10)
         s = s + st_local("rec" + i) + char(9) + to + ".provenance.json" + char(10)
     }
     _dwuz_put(list, s + st_local("manifest") + char(9) + place + "/unzip_manifest.json" + char(10))
+}
+
+/* The finished records and where each goes, a line each: from, a tab, to. */
+void _dwuz_records(string scalar list, string rowvector places)
+{
+    external string matrix _dwuz_W
+    string scalar s
+    real scalar k, p
+    s = ""
+    for (k = 1; k <= rows(_dwuz_W); k++) {
+        for (p = 1; p <= cols(places); p++) s = s + st_local("rec" + strofreal(k)) + char(9) + places[p] + "/" + _dwuz_W[k, 2] + ".provenance.json" + char(10)
+    }
+    _dwuz_put(list, s)
 }
 
 end

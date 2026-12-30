@@ -119,7 +119,7 @@ def test_one_request_has_one_form_whatever_the_types_and_the_order():
     req = dw_api._fetch_request
     a = req("wb", {"indicator": ["X", "Y"], "start_date": 2000})
     assert a == req("wb", {"start_date": "2000", "indicator": np.array(["X", "Y"])})
-    assert list(a.items()) == [("end_date", ["<default>"]), ("indicator", ["X", "Y"]), ("start_date", ["2000"])]
+    assert list(a.items()) == [("country", ["countries_only"]), ("end_date", ["<default>"]), ("indicator", ["X", "Y"]), ("start_date", ["2000"])]
 
     def u(p):
         return req("uis", {"params": p})

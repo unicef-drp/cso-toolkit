@@ -73,12 +73,44 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **`dw_use()` reads the file of the repository, and brings the deposit's newer
   one there first**, keeping the one it replaces in `_superseded`. It warns when
   the file here was changed by another program, and stops when both changed.
+  A file that only Z: has is read there, with `USE_Z_COPY`.
 - **Data stay out of Git.** Both stop when Git would track the file.
 - New codes: `SAVE_COPY_FAILED`, `SAVE_FILE_IN_GIT`, `SAVE_PLACE_NOT_REACHED`,
   `USE_COPY_UPDATED` and `USE_LOCAL_CHANGED`.
-- Fetches, downloads and `dw_unzip()` do not follow the setting yet.
+- **Fetches, downloads and the files of a zip follow the setting too.**
+  `dw_api_fetch()`, `dw_download_raw()`, `dw_download_files()` and `dw_unzip()`
+  keep their files, and the ones they replace, in the same three places. An
+  overwrite of a fetch stops before the API is called when a colleague's copy
+  was never read here.
 - The switch of a private repository in the official-statistics `.gitignore`
   has a third line: the earlier files kept in `_superseded` stay out of Git.
+
+### Saved fetches
+
+- **`dw_use_fetch()` reads a saved fetch and never calls the API**, in R,
+  Python and Stata. It is for a script that only uses a fetch that another one
+  makes: the same search, checks and warnings as `dw_api_fetch()`, and when
+  there is no copy it stops and names the script to run (`script`). It is the
+  way to read the copies of `json_get` and `http`, which are JSON and text:
+  `dw_use()` returns them in another form.
+- **`dw_api_inventory()` has the column `path`**, the file of each copy. It is
+  after `age_days`, so the columns that `history` adds come one place later.
+- **A World Bank record says which countries were asked for** when the call
+  does not: `country` is `countries_only`, the default. Records written before
+  have no `country`, and a call that does not name it still reads them.
+
+### Downloads
+
+- **A downloaded workbook that SharePoint repackaged is the same file (#679).**
+  `dw_download_raw()` and `dw_unzip()` compare an Excel file by its content, and
+  its record has `content_sha256`. A file that stays keeps its record: who saved
+  it, its SHA-256 and its size.
+
+### R package
+
+- **A `.csv.gz` read without the package `R.utils` says so**, in the toolkit's
+  own message. `R.utils` and `lintr`, which the toolkit used without naming
+  them, are now in the suggested packages.
 
 ### Stata field check
 

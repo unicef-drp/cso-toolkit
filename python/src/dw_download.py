@@ -48,17 +48,18 @@ import urllib.error
 import urllib.request
 import zipfile
 import zlib
-from typing import Any, Dict, Iterable, List, Optional, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Union
 
 import pandas as pd
 
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, not_publisher, reviewer_no_overwrite
 from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
-from .dw_io import (_dw_path_is_under_z, _fill_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
-                    _place_name, _rel_under, _resolve_for_read, _run_fetch, _run_input, _sha256_file, _sha_once, _swap_root,
-                    _written_with, dw_is_canonical, dw_toolkit_version)
-from .dw_project import _current_user, _git_info, _now_iso
+from .dw_io import (_content_sha256, _dw_path_is_under_z, _fill_z, _dw_remote_mirrors, _is_allowlisted_url, _is_workbook,
+                    _normalize, _place_name, _places_made, _places_say, _rel_under, _resolve_for_read, _run_fetch, _run_input,
+                    _save_at, _save_not_in_git, _sha256_file, _sha_once, _swap_root, _text_places, _use_at, _written_with, dw_is_canonical,
+                    dw_toolkit_version)
+from .dw_project import _base_key, _base_set, _current_user, _git_info, _now_iso, _where
 from .dw_warnings import _made_by_read, _record_of, _stop, _warn
 
 __all__ = ["dw_download_files", "dw_download_raw", "dw_unzip"]
@@ -221,6 +222,31 @@ def _ext(name: str) -> str:
     return m.group(1)[1:] if m else name.rsplit(".", 1)[-1]
 
 
+def _sha_there(path: str, sha: str, content: Optional[str] = None) -> Optional[str]:
+    """The SHA-256 of a file that is there; ``sha`` when only SharePoint changed it.
+
+    SharePoint changes the bytes of an Excel file on upload, so a workbook with
+    the same content is the same file (issue 679).  ``sha`` and ``content`` are
+    of the file it is compared with; ``content`` is ``None`` when that is no
+    workbook.  ``None`` when there is no file.
+    """
+    if not os.path.exists(path):
+        return None
+    own = _sha256_file(path).lower()
+    return sha if own != sha and content is not None and _content_sha256(path) == content else own
+
+
+def _rec_is_of(rec: Mapping[str, Any], shas: Iterable[Optional[str]], content: Optional[str]) -> bool:
+    """Whether a record is that of a file that is there: by its SHA-256, or, for a workbook, its content."""
+    return ((_text(rec.get("sha256")) or "").lower() in {x for x in shas if x}
+            or (content is not None and _text(rec.get("content_sha256")) == content))
+
+
+#: The place of the original, as the messages of a download name it.
+_HOME_LABEL = {"repo": "the repository", "teams": "the deposit", "z": "Z:"}
+_COPIES = {"the deposit": "teams", "Z:": "z"}
+
+
 def _text(x: Any) -> Optional[str]:
     return None if x is None or x == "" else str(x)
 
@@ -261,6 +287,13 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, over
     ``teamsRawData`` is the reviewer's sandbox, and the call stops if it is
     the deposit: a reviewer may download, to check that the deposited files
     are still the publisher's, but never into the deposit.
+
+    In a project whose ``cso_project.yml`` sets ``places`` (from v0.23.0), a
+    producer's download is kept in the repository, on Teams and on Z:, as
+    :func:`dw_save` keeps a file. The call stops when the copy on Teams cannot
+    be made (``SAVE_COPY_FAILED``); the original and its record stay. An Excel
+    workbook is compared by its content, in every project, since SharePoint
+    changes the rest of a file that is uploaded.
 
     The record, ``<file>.provenance.json``, has the fields :func:`dw_save`
     writes (``path``, ``format``, ``written_at``, ``user``, ``dw_mode``,
@@ -415,9 +448,14 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
                                         "use the session's reviewer mode, where teamsRawData is your sandbox."), path=dest)
     # The places: the raw data folder and, for a producer only, the copies
     # that dw_save() also makes.
-    places: Dict[str, str] = {"the raw data folder": dest}
+    # In a project that sets `places`, the original's place first.
+    at = _save_at(dest, compare=False) if mode == "producer" else None
+    first = "the raw data folder"
+    if at is not None:
+        dest, first = at["path"], _HOME_LABEL[at["home"]]
+    places: Dict[str, str] = {first: dest}
     if mode == "producer":
-        mirrors = _dw_remote_mirrors(dest)
+        mirrors = _dw_remote_mirrors(dest) if at is None else {"teams": at["teams_copy"], "z": at["z_copy"]}
         for label, key in (("the deposit", "teams"), ("Z:", "z")):
             m = mirrors.get(key)
             if m and _normalize(m) != _normalize(dest):
@@ -449,7 +487,8 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
         sha = _sha256_file(tmp).lower()
 
         # Every place is looked at before any of them is written to.
-        was = {k: (_sha256_file(p).lower() if os.path.exists(p) else None) for k, p in places.items()}
+        content = _content_sha256(tmp) if _is_workbook(tmp) else None
+        was = {k: _sha_there(p, sha, content) for k, p in places.items()}
         same = {k: w == sha for k, w in was.items()}
         different = [k for k, w in was.items() if w is not None and w != sha]
         if different and not overwrite:
@@ -460,8 +499,9 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
                 "or the file there may be another one.",
                 "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
                 if mode == "reviewer" else "find out what changed; then call again with overwrite=True."), path=places[different[0]])
-        first = "the raw data folder"
-        status = "replaced" if different else ("new" if was[first] is None else "same")
+        # With `places`, a file that a colleague already saved is not new.
+        first_same = same[first] if at is None else any(same.values()) and not different
+        status = "replaced" if different else "same" if first_same else "new"
 
         # Each file that is about to be replaced is kept first, where it is
         # (#601). Where that cannot be done, the file is not replaced: in the
@@ -493,43 +533,69 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
                     history.append(entry)
         history.sort(key=lambda x: _text(x.get("fetched_at")) or "")
 
+        # A file that stays is described as it is: a workbook with the same
+        # content can have other bytes than the ones that came now. Its record
+        # is the first that describes it: the one of the repository can be that
+        # of an earlier file.
+        own_sha, own_size, source, own = sha, size, tmp, None
+        if first_same:
+            there = places[first if same[first] else next(k for k, x in same.items() if x)]
+            its_sha = _sha256_file(there).lower()
+            own = next((r for r in records.values() if _rec_is_of(r, (sha, its_sha), content)), None)
+            own_sha = its_sha if own is None else str(own["sha256"]).lower()
+            if own_sha != sha:
+                own_size, source = os.path.getsize(there), there
+                was_size = ((own or {}).get("metadata") or {}).get("bytes")
+                if own_sha != its_sha and isinstance(was_size, (int, float)):
+                    own_size = int(was_size)
+
         # Fields that this function does not set, such as a note, are kept.
-        prov = dict(next((r for r in records.values() if r), {}))
+        prov = dict(own or next((r for r in records.values() if r), {}))
+        had = prov.get("places") if own is not None else None
         prov.pop("content_sha256", None)   # of the earlier file
         prov.pop("z_copy", None)   # the mark of a copy that a review put on Z: this is the producer's file
         # Who saved these bytes, and when. Not known for a file placed by hand.
         # What saved them: a record from before v0.21.0 does not say (#600).
         written_with = None
-        if not same[first]:
+        if not first_same:
             saved = (now, user, mode)
             written_with = _written_with()
-        elif (_text(prov.get("sha256")) or "").lower() == sha:
+        elif own is not None:
             saved = tuple(_text(prov.get(k)) for k in ("written_at", "user", "dw_mode"))
             if isinstance(prov.get("written_with"), dict):
                 written_with = prov["written_with"]
         else:
             saved = (None, None, None)
         meta = dict(prov.get("metadata") or {})
-        prov.update({"path": dest, "format": kind, "written_at": saved[0], "user": saved[1], "dw_mode": saved[2],
-                     "written_with": written_with, "vintage": _text(vintage), "sha256": sha})
-        meta.update({"url": url, "bytes": size, "fetched_at": now})
+        prov.update({"path": dest if at is None else at["name"], "format": kind, "written_at": saved[0], "user": saved[1], "dw_mode": saved[2],
+                     "written_with": written_with, "vintage": _text(vintage), "sha256": own_sha})
+        meta.update({"url": url, "bytes": own_size, "fetched_at": now})
         meta["downloads"] = history + [{
             "fetched_at": now, "user": user, "last_modified": _text(said.get("last_modified")),
             "bytes": size, "sha256": sha, "status": status,
             "replaced_sha256": was[different[0]] if different else None,
             "kept_as": kept_as.get(different[0]) if different else None}]
         prov.pop("metadata", None)
+        prov.pop("places", None)
+        if content is not None:
+            prov["content_sha256"] = content
+        if at is not None:
+            prov["places"] = dict(at["pending"])
         prov["metadata"] = meta
         side_tmp = os.path.join(work, "provenance.json")
-        with open(side_tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(prov, f, indent=2, ensure_ascii=False)
-            f.write("\n")
+
+        def record() -> None:
+            with open(side_tmp, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(prov, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+
+        record()
 
         def save_in(place: str) -> None:
             if place in not_kept:
                 raise OSError(f"the file there could not be kept: {not_kept[place]}")
             if not same[place]:
-                _put(tmp, places[place])
+                _put(source, places[place])
             _put(side_tmp, sides[place])
 
         try:
@@ -538,24 +604,32 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
             raise OSError(_envelope(fn, f"{name}: {exc}",
                                     "the file or its record could not be written in the raw data folder.",
                                     "close the file if it is open, check the folder, then call again.")) from exc
+        written = [first]
         for place in list(places)[1:]:
             try:
                 save_in(place)
+                written.append(place)
             except OSError as exc:
                 kept_as.pop(place, None)
                 _warn("DOWNLOAD_COPY_FAILED", fn, path=places[first],
                       message=f"{name} is saved in the raw data folder, but the copy to {place} failed: {exc}",
                       why=f"{place} has an earlier version of the file, or none, or not its record.",
                       fix=f"when {place} can be reached, call again; the call completes the copy.")
+        if at is not None:
+            made = _places_made(at, [_COPIES[k] for k in written if k in _COPIES], had)
+            prov["places"] = made
+            record()
+            for side in [sides[k] for k in written] + ([f"{at['repo']}.provenance.json"] if at["home"] != "repo" else []):
+                _put(side_tmp, side)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
     if kept_as:
-        at: Dict[str, List[str]] = {}
+        names: Dict[str, List[str]] = {}
         for k, x in kept_as.items():
-            at.setdefault(x, []).append(k)
-        copies = ", ".join(f"{x} ({os.path.getsize(kept[ks[0]])} bytes)" + (f" in {' and '.join(ks)}" if len(at) > 1 else "")
-                           for x, ks in at.items())
+            names.setdefault(x, []).append(k)
+        copies = ", ".join(f"{x} ({os.path.getsize(kept[ks[0]])} bytes)" + (f" in {' and '.join(ks)}" if len(names) > 1 else "")
+                           for x, ks in names.items())
         _warn("DOWNLOAD_REPLACED", fn, f"{name} was replaced in {' and '.join(kept_as)} by a file that is different.",
               why="overwrite was given, and what the address sends now is not the file that was there.",
               fix=f"nothing, if you meant to bring the new file. The earlier one is kept beside it: {copies}.",
@@ -563,16 +637,19 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
 
     _say(fn, v, name, ": ", status, f" (in {' and '.join(kept_as)})" if kept_as else "")
     _run_fetch(fn, dest, status, url=url, rec=prov)
+    if at is not None:
+        _places_say(at, made, fn, name)
+        _base_set(at["root"], at["name"], _base_key(at["path"]))
     canonical = _state._get("teamsRawDataCanonical")
     deposit = f"{os.fspath(canonical).rstrip('/')}/{rel}" if isinstance(canonical, (str, os.PathLike)) and str(canonical) else None
-    same_as_deposit = (_sha256_file(deposit).lower() == sha) if deposit and os.path.exists(deposit) else None
+    same_as_deposit = (_sha_there(deposit, sha, content) == sha) if deposit and os.path.exists(deposit) else None
     z: Dict[str, Optional[str]] = {"status": None, "filled_by": None}
     if mode == "reviewer" and same_as_deposit:
         # A reviewer's download that gives the deposit's file again also looks
         # at the file's place on Z: (dw_review.py).
         from .dw_review import _z_check
 
-        z = _z_check(fn, dest, "same", sha, fill_z)
+        z = _z_check(fn, dest, "same" if _sha256_file(str(deposit)).lower() == sha else "same rows", sha, fill_z)
     return {"file": rel, "status": status, "bytes": size, "sha256": sha,
             "last_modified": _text(said.get("last_modified")), "same_as_deposit": same_as_deposit,
             "z": z["status"], "z_filled_by": z["filled_by"]}
@@ -910,6 +987,10 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
     sandbox, and ``same_as_deposit`` says whether the deposit has the same
     files. A publisher's session stops.
 
+    In a project whose ``cso_project.yml`` sets ``places`` (from v0.23.0), a
+    producer's zip is read by the rule of :func:`dw_use`, and its files are
+    kept in the repository, on Teams and on Z:, or where the folder's home is.
+
     Each file has a record, ``<file>.provenance.json``, with the fields
     :func:`dw_save` writes. Its ``metadata`` names the zip (``zip``), the
     zip's SHA-256 (``zip_sha256``) and the file's name in it
@@ -1011,6 +1092,9 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
         teams_root, z_root = root("teamsFolderCanonical"), root("dwZDrive")
         on_z = _swap_root(canonical, teams_root, z_root) if canonical and teams_root and z_root else None
         rel = next((r for r in (_rel_under(str(rel), x) for x in (raw_root, canonical, on_z) if x) if r), None)
+        if rel is None and _state._mode(fn) == "producer":      # its place in the repository, with `places`
+            named = (_where(path, fn=fn) or {}).get("name", "")
+            rel = named[4:] if named.startswith("raw/") else None
     if rel is None or ".." in rel.split("/"):
         raise ValueError(_envelope(fn, f"The zip must be inside the raw data folder: {path}",
                                    "its files are saved beside it, in the raw data folder.",
@@ -1026,7 +1110,8 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
         raise _stop("WRITE_NOT_ALLOWED", PermissionError, _envelope(fn, f"A reviewer session does not extract into the deposit: {folder}",
                     "only a producer session writes to the deposit and to Z:.",
                     "use the session's reviewer mode, where teamsRawData is your sandbox."), path=folder)
-    zip_ = _resolve_for_read(f"{raw_root}/{rel}", fallback_canonical=True)
+    here = _use_at(f"{raw_root}/{rel}")
+    zip_ = _resolve_for_read(f"{raw_root}/{rel}", fallback_canonical=True) if here is None else here["path"]
     if d:
         _say(fn, True, "zip=", zip_, " folder=", folder)
     _run_input(zip_, fn)
@@ -1090,19 +1175,33 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
         # The places of the folder: the raw data folder and, for a producer
         # only, the copies that dw_save() also makes. All are looked at before
         # any is written to.
-        places: Dict[str, str] = {"the raw data folder": folder}
+        # In a project that sets `places`, the original's place first: the
+        # folder's, for all of its files.
+        of = _where(f"{folder}/{_UNZIP_LIST}", fn=fn) if mode == "producer" else None
+        at = None if of is None else _save_at(f"{folder}/{want[0]}", of["home"], compare=False)
+        if at is not None and at["home"] == "repo":
+            _save_not_in_git(at["repo"], [f"{at['repo'][:-len(want[0]) - 1]}/{f}" for f in want[1:]])
+
+        def above(p: Optional[str]) -> Optional[str]:
+            return None if p is None else str(p)[:-len(want[0]) - 1]
+
+        first = "the raw data folder"
+        if at is not None:
+            folder, first = str(above(at["path"])), _HOME_LABEL[at["home"]]
+        places: Dict[str, str] = {first: folder}
         if mode == "producer":
-            mirrors = _dw_remote_mirrors(folder)
+            mirrors = _dw_remote_mirrors(folder) if at is None else {k: above(at[f"{k}_copy"]) for k in ("teams", "z")}
             for label, key in (("the deposit", "teams"), ("Z:", "z")):
                 m = mirrors.get(key)
                 if m and _normalize(m) != _normalize(folder):
                     places[label] = str(m)
-        was = {k: {f: (_sha256_file(f"{p}/{f}").lower() if os.path.exists(f"{p}/{f}") else None) for f in want}
-               for k, p in places.items()}
+        content = {f: _content_sha256(got[f]) if _is_workbook(got[f]) else None for f in want}
+        was = {k: {f: _sha_there(f"{p}/{f}", sha[f], content[f]) for f in want} for k, p in places.items()}
         different = {k: [f for f in want if w[f] is not None and w[f] != sha[f]] for k, w in was.items()}
         odd = [f for f in want if any(f in x for x in different.values())]
+        lists = [f"{p}/{_UNZIP_LIST}" for p in places.values()]
         try:
-            with open(f"{folder}/{_UNZIP_LIST}", encoding="utf-8") as fh:
+            with open(next((x for x in lists if at is not None and os.path.exists(x)), lists[0]), encoding="utf-8") as fh:
                 manifest = json.load(fh)
         except (OSError, ValueError):
             manifest = None
@@ -1121,8 +1220,9 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
                 "find out what changed. A reviewer session does not replace the files: delete the sandbox copies, then call again."
                 if reviewer else "find out what changed; then call again with overwrite=True."),
                 path=f"{places[where[0]]}/{different[where[0]][0]}")
-        first = "the raw data folder"
-        status = {f: "replaced" if f in odd else "new" if was[first][f] is None else "same" for f in want}
+        # With `places`, a file that a colleague already saved is not new.
+        status = {f: "replaced" if f in odd else "new" if all(w[f] is None for k, w in was.items() if at is not None or k == first)
+                  else "same" for f in want}
 
         now, user = _now_iso(), _current_user()
         zip_name = _place_name(f"{raw_root}/{rel}")
@@ -1132,13 +1232,35 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
             return (json.dumps(x, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
         records: Dict[str, bytes] = {}
+        source: Dict[str, str] = {}
+        sha_rec, size_rec = dict(sha), dict(size)
+        had: Dict[str, Any] = {}
         for f in want:
-            there = _record_of(f"{folder}/{f}")
-            known = status[f] == "same" and (_text(there.get("sha256")) or "").lower() == sha[f]
+            has_it = [f"{p}/{f}" for p in places.values()]
+            source[f] = got[f]
+            has_rec, there, known = has_it[0], {}, False
+            if status[f] == "same":
+                # The file that stays is described as it is, by the first
+                # record that is its own, as in dw_download_raw().
+                stays = next(f"{p}/{f}" for k, p in places.items() if was[k][f] is not None)
+                its_sha = _sha256_file(stays).lower()
+                for x in has_it if at is not None else has_it[:1]:
+                    there = _record_of(x)
+                    if _rec_is_of(there, (sha[f], its_sha), content[f]):
+                        has_rec, known = x, True
+                        break
+                own_sha = str(there["sha256"]).lower() if known else its_sha
+                if own_sha != sha[f]:
+                    was_size = (there.get("metadata") or {}).get("bytes") if known and own_sha != its_sha else None
+                    sha_rec[f], source[f] = own_sha, stays
+                    size_rec[f] = int(was_size) if isinstance(was_size, (int, float)) else os.path.getsize(stays)
+            if known and isinstance(there.get("places"), dict):
+                had[f] = there["places"]
             was_meta = there.get("metadata")
-            if known and isinstance(was_meta, dict) and was_meta.get("zip_sha256") == zip_sha:
+            if known and isinstance(was_meta, dict) and was_meta.get("zip_sha256") == zip_sha \
+                    and (at is None) == ("places" not in there):
                 # The same file of the same zip: its record stays as it was.
-                with open(f"{folder}/{f}.provenance.json", "rb") as fh:
+                with open(f"{has_rec}.provenance.json", "rb") as fh:
                     records[f] = fh.read()
                 continue
             # Who saved these bytes. Not known for a file that was placed by hand.
@@ -1148,11 +1270,13 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
             records[f] = text({
                 "path": _place_name(f"{folder}/{f}"),
                 "format": os.path.splitext(re.sub(r"\.gz$", "", f, flags=re.I))[1].lower().lstrip("."),
-                **saved, "vintage": _text(rec.get("vintage")), "sha256": sha[f],
-                "metadata": {"zip": zip_name, "zip_sha256": zip_sha, "zip_member": f, "bytes": size[f], "url": url,
+                **saved, "vintage": _text(rec.get("vintage")), "sha256": sha_rec[f],
+                **({} if content[f] is None else {"content_sha256": content[f]}),
+                **({} if at is None else {"places": dict(at["pending"])}),
+                "metadata": {"zip": zip_name, "zip_sha256": zip_sha, "zip_member": f, "bytes": size_rec[f], "url": url,
                              "fetched_at": fetched_at}})
         # Files of earlier calls stay in the list, each with the zip it came from.
-        entries = {**old, **{f: {"file": f, "bytes": size[f], "sha256": sha[f], "zip_sha256": zip_sha} for f in want}}
+        entries = {**old, **{f: {"file": f, "bytes": size_rec[f], "sha256": sha_rec[f], "zip_sha256": zip_sha} for f in want}}
         listed: Dict[str, Any] = {
             "format": "dw_unzip.manifest/1", "zip": zip_name, "zip_sha256": zip_sha, "zip_bytes": os.path.getsize(zip_),
             "url": url, "fetched_at": fetched_at, "unzipped_at": now, "unzipped_by": user, "written_with": _written_with(),
@@ -1167,18 +1291,18 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
             _put(tmp, to)
 
         def save_in(place: str) -> None:
-            at, swap = places[place], different[place]
+            to, swap = places[place], different[place]
             # Every file that is about to be replaced is kept first (#601).
             for f in swap:
-                _keep_folder(f"{at}/{f}", fail=lambda _, exc: exc)
-                _keep_copy(f"{at}/{f}", ext=_ext(os.path.basename(f)), fail=lambda _, exc: exc)
+                _keep_folder(f"{to}/{f}", fail=lambda _, exc: exc)
+                _keep_copy(f"{to}/{f}", ext=_ext(os.path.basename(f)), fail=lambda _, exc: exc)
             for f in want:
                 if was[place][f] is None or f in swap:
-                    _put(got[f], f"{at}/{f}")
-                put(f"{at}/{f}.provenance.json", records[f])
-            put(f"{at}/{_UNZIP_LIST}", text(listed))
+                    _put(source[f], f"{to}/{f}")
+                put(f"{to}/{f}.provenance.json", records[f])
+            put(f"{to}/{_UNZIP_LIST}", text(listed))
             if swap:
-                _warn("DOWNLOAD_REPLACED", fn, path=f"{at}/{swap[0]}",
+                _warn("DOWNLOAD_REPLACED", fn, path=f"{to}/{swap[0]}",
                       message=f"{len(swap)} of the files of {name} were replaced in {place} by files that are different.",
                       why="overwrite was given, and what the zip has now is not what was there.",
                       fix="nothing, if you meant to bring the new files. The earlier ones are kept beside them, "
@@ -1190,14 +1314,28 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
             raise OSError(_envelope(fn, f"{name}: {exc}",
                                     "a file, its record or the copy of the file it replaces could not be written in the raw data folder.",
                                     "close the file if it is open, check the folder, then call again.")) from exc
+        written = [first]
         for place in list(places)[1:]:
             try:
                 save_in(place)
+                written.append(place)
             except OSError as exc:
                 _warn("DOWNLOAD_COPY_FAILED", fn, path=folder,
                       message=f"The files of {name} are saved in the raw data folder, but the copy to {place} failed: {exc}",
                       why=f"{place} has earlier versions of the files, or not all of them.",
                       fix=f"when {place} can be reached, call again; the call completes the copy.")
+        if at is not None:
+            copied = [_COPIES[k] for k in written if k in _COPIES]
+            each = {f: _places_made(at, copied, had.get(f)) for f in want}
+            # What is said is true of every file: "copy" only when all have one.
+            made = next((x for x in each.values() if x["z"] == "not connected"), each[want[0]])
+            for f in want:
+                records[f] = _text_places(records[f], each[f])
+                for p in [places[k] for k in written] + ([str(above(at["repo"]))] if at["home"] != "repo" else []):
+                    put(f"{p}/{f}.provenance.json", records[f])
+            _places_say(at, made, fn, f"the content of {name}")
+            for f in want:
+                _base_set(at["root"], f"{above(at['name'])}/{f}", _base_key(f"{folder}/{f}"))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -1216,7 +1354,7 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
     for f in want:
         dep = f"{canonical}/{rel[:-4]}/{f}" if canonical else None
         rows.append({"file": f"{rel[:-4]}/{f}", "status": status[f], "bytes": size[f], "sha256": sha[f],
-                     "same_as_deposit": (_sha256_file(dep).lower() == sha[f]) if dep and os.path.exists(dep) else None,
+                     "same_as_deposit": (_sha_there(dep, sha[f], content[f]) == sha[f]) if dep and os.path.exists(dep) else None,
                      "path": f"{folder}/{f}"})
     result = pd.DataFrame({c: pd.Series([r[c] for r in rows], dtype=object) for c in _UNZIP_COLUMNS}, columns=_UNZIP_COLUMNS)
     return result.astype({"bytes": "int64"})

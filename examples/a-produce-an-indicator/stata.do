@@ -56,6 +56,11 @@ save `names'
 copy "`fixtures'/compare_current.csv" "$teamsRawData/_apis/wb/wb_example.csv"
 dw_api_fetch wb, fetchkey(wb_example)
 local coded_warnings "`r(warning_codes)'"    // copied by hand: it has no record
+* A do-file that only uses the copy reads it with dw_use_fetch, which never
+* calls the API, and stops with the name of the do-file that fetches when there is none
+local rows = _N
+dw_use_fetch wb, fetchkey(wb_example) script(01_fetch.do)
+assert _N == `rows'
 
 * 3. Check the keys, then join (one name per country)
 dw_isid REF_AREA TIME_PERIOD, where("API download")

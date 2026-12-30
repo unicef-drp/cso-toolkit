@@ -1878,10 +1878,12 @@ dw_save <- function(x,
 #'   `deposit` (the shared file it was compared with), `teams_copy` and
 #'   `z_copy` (`NA`: none), `pending` (the block `places` while the copies are
 #'   being made) and `overrode` (what a takeover passed).
+#' @param compare `FALSE`: do not compare. For the downloads, which compare the
+#'   content of every place themselves and replace nothing without `overwrite`.
 #' @keywords internal
 #' @noRd
-.dw_save_at <- function(path, original = NULL, takeover = FALSE) {
-	if (!is.null(original) && !(is.character(original) && length(original) == 1L && original %in% c("teams", "z"))) {
+.dw_save_at <- function(path, original = NULL, takeover = FALSE, compare = TRUE) {
+	if (!is.null(original) && !(is.character(original) && length(original) == 1L && original %in% c("teams", "z", if (!compare) "repo"))) {
 		stop("[cso_toolkit.dw_save] `original` must be \"teams\" or \"z\".\n Fix: leave it out to use the folder's home in cso_project.yml.", call. = FALSE)
 	}
 	at <- .dw_where(path, original)
@@ -1905,13 +1907,9 @@ dw_save <- function(x,
 			if (teams_here) "connect Z:" else "check that the Teams folder is synchronised on this computer and that the profile points to it"),
 			path = at$path)
 	}
-	if (at$home == "repo" && .dw_git_would_track(at$repo)) {
-		.dw_stop("SAVE_FILE_IN_GIT", sprintf(
-			"[cso_toolkit.dw_save] Git would track %s, so it was not saved.\n Why: the project keeps this folder's data out of Git; only the record of each file is committed.\n Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git if it is there already: git rm --cached.",
-			at$repo), path = at$repo)
-	}
+	if (at$home == "repo") .dw_save_not_in_git(at$repo)
 	base <- .dw_base_get(at$root, at$name)
-	do <- .dw_base_decide(base, if (at$home == "repo") .dw_base_key(at$repo) else "", .dw_base_key(at$deposit))[["save"]]
+	do <- if (compare) .dw_base_decide(base, if (at$home == "repo") .dw_base_key(at$repo) else "", .dw_base_key(at$deposit))[["save"]] else "save"
 	at$overrode <- character(0)
 	if (do != "save") {
 		rec <- if (file.exists(at$deposit)) .dw_read_record(at$deposit)
@@ -1934,6 +1932,33 @@ dw_save <- function(x,
 	                teams = if (at$home == "teams") "original" else "pending",
 	                z = if (on_z) "original" else if (z_here) "pending" else if (z_named) "not connected" else "not used")
 	at
+}
+
+#' Whether a rule ignores every one of these files, asked in one call
+#' @keywords internal
+#' @noRd
+.dw_git_ignores_all <- function(paths) {
+	dir <- dirname(paths[1])
+	while (!dir.exists(dir) && !identical(dirname(dir), dir)) dir <- dirname(dir)
+	ask <- tempfile("dw_git_")
+	on.exit(unlink(ask))
+	writeBin(charToRaw(paste0(paste(enc2utf8(paths), collapse = "\n"), "\n")), ask)
+	out <- tryCatch(suppressWarnings(system2("git", c("-C", shQuote(dir), "check-ignore", "--stdin"), stdin = ask, stdout = TRUE,
+	                                         stderr = FALSE, timeout = .dw_git_timeout())), error = function(e) character(0))
+	is.null(attr(out, "status")) && length(out) == length(paths)
+}
+
+#' Stop when Git would track a file that a producer saves in the repository
+#' @param more Other files of the same folder, as those of a zip, in one question.
+#' @keywords internal
+#' @noRd
+.dw_save_not_in_git <- function(path, more = character(0)) {
+	if (length(more) && .dw_git_ignores_all(c(path, more))) return(invisible(NULL))
+	path <- Find(.dw_git_would_track, c(path, more))
+	if (is.null(path)) return(invisible(NULL))
+	.dw_stop("SAVE_FILE_IN_GIT", sprintf(
+		"[cso_toolkit.dw_save] Git would track %s, so it was not saved.\n Why: the project keeps this folder's data out of Git; only the record of each file is committed.\n Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git if it is there already: git rm --cached.",
+		path), path = path)
 }
 
 #' Whether Git would track a file: it does already, or no rule ignores it
@@ -1974,10 +1999,44 @@ dw_save <- function(x,
 .dw_record_places <- function(sidecar, places) {
 	txt <- rawToChar(readBin(sidecar, "raw", n = file.size(sidecar)))
 	Encoding(txt) <- "UTF-8"
-	new <- sprintf("\"places\": {\n    \"repo\": \"%s\",\n    \"teams\": \"%s\",\n    \"z\": \"%s\"\n  }", places[["repo"]], places[["teams"]], places[["z"]])
-	out <- sub("\"places\": \\{[^}]*\\}", new, txt)
+	out <- .dw_text_places(txt, places)
 	if (!identical(out, txt)) writeBin(charToRaw(enc2utf8(out)), sidecar)
 	invisible(NULL)
+}
+
+#' The text of a record, with another block `places`
+#' @keywords internal
+#' @noRd
+.dw_text_places <- function(txt, places) {
+	new <- sprintf("\"places\": {\n    \"repo\": \"%s\",\n    \"teams\": \"%s\",\n    \"z\": \"%s\"\n  }", places[["repo"]], places[["teams"]], places[["z"]])
+	sub("\"places\": \\{[^}]*\\}", new, txt)
+}
+
+#' What became of the copies of a download, and what to say about it
+#'
+#' Teams must have the file, as for [dw_save()]: without it the call stops,
+#' after the records say so.
+#' @param at From [.dw_save_at()].
+#' @param made Of `"teams"` and `"z"`, the copies that were made.
+#' @param had The block in the record of the same file: a copy on Z: that was
+#'   made before is still there when Z: is not connected.
+#' @return The block `places`.
+#' @keywords internal
+#' @noRd
+.dw_places_made <- function(at, made, had = NULL) {
+	p <- at$pending
+	if (p[["z"]] == "not connected" && identical(.dw_str1(as.list(had)$z), "copy")) p[["z"]] <- "copy"
+	for (k in c("teams", "z")) if (p[[k]] == "pending") p[[k]] <- if (k %in% made) "copy" else "failed"
+	p
+}
+.dw_places_say <- function(at, places, fn, what) {
+	if (places[["teams"]] == "failed") .dw_stop("SAVE_COPY_FAILED", sprintf(
+		"[cso_toolkit.%s] %s was saved, but its copy on Teams could not be made: %s\n Why: colleagues and reviewers read the file there, and would get the earlier one or none.\n Fix: check that the Teams folder can be written to and that the file is not open, then call again.",
+		fn, what, at$teams), path = at$path)
+	if (places[["z"]] == "not connected") .dw_warn("SAVE_NO_Z_COPY", fn, path = at$path,
+		message = sprintf("Z: is not connected, so %s was saved without its copy there.", what),
+		why = "Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file that Z: lacks.",
+		fix = "connect Z: and load the profile again, then call again; with overwrite = TRUE, if Z: has an earlier version.")
 }
 
 #' Copy a file and its record to another place, and check the copy
@@ -2532,7 +2591,8 @@ dw_save <- function(x,
 #' \item Both have changed, or the deposit has a different file that was never
 #' read here: the read stops (`FILE_DIFFERS`).
 #' \item Teams cannot be reached, or does not have the file: the one here is
-#' read, with the warning `USE_LOCAL_COPY`.
+#' read, with the warning `USE_LOCAL_COPY`. When neither has it, the copy on
+#' Z: is read (`USE_Z_COPY`).
 #' }
 #' A file whose original is kept on Teams or on Z: is read there. A reviewer
 #' and a publisher read the deposit, as in other projects.
@@ -2755,7 +2815,14 @@ dw_use <- function(path = NULL,
 
 	theirs <- if (on_teams) .dw_base_key(at$teams, once = TRUE) else NA_character_
 	do <- .dw_base_decide(base, .dw_base_key(at$repo, once = TRUE), theirs)[["read"]]
-	if (do == "none") not_found()
+	if (do == "none") {
+		if (!on_z || !file.exists(at$z)) not_found()
+		.dw_warn("USE_Z_COPY", "dw_use", path = at$z,
+			message = sprintf("Neither the repository nor the deposit has %s: its copy on Z: was read, %s.", file, at$z),
+			why = "the two shared stores should hold the same file, and only one has it.",
+			fix = "check that Teams is in sync; if the file is not in the deposit, save it again.")
+		return(list(path = at$z, shared = NA_character_))
+	}
 	if (do == "local") {
 		has(theirs)
 		return(list(path = at$repo, shared = at$teams))
@@ -3458,6 +3525,7 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' @noRd
 .read_csv <- function(path, sep, cols = NULL, ...) {
 	.require("data.table")
+	if (grepl("\\.gz$", path, ignore.case = TRUE)) .require("R.utils")   # data.table needs it for a .gz
 	dt <- data.table::fread(input = path, sep = sep,
 	 select = cols, showProgress = FALSE, ...)
 	dots <- list(...)
@@ -3951,12 +4019,13 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.download_and_freeze <- function(url, frozen_path) {
+.download_and_freeze <- function(url, frozen_path, at = NULL) {
 	dir.create(dirname(frozen_path), recursive = TRUE, showWarnings = FALSE)
 	message("[dw_use:remote] Downloading: ", url)
 	utils::download.file(url, destfile = frozen_path, mode = "wb", quiet = TRUE)
-	sidecar <- .write_remote_provenance(url, frozen_path)
+	sidecar <- .write_remote_provenance(url, frozen_path, if (!is.null(at)) list(places = as.list(at$pending)))
 	message("[dw_use:remote] Frozen to: ", frozen_path)
+	if (!is.null(at)) return(invisible(.dw_save_copies(at, v = FALSE)))
 	message("[dw_use:remote] COMMIT the frozen file + ", basename(sidecar),
 	 " so subsequent runs are deterministic.")
 	invisible(frozen_path)
@@ -4029,6 +4098,23 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	resolved <- .dw_frozen_root_resolved()
 	.dw_frozen_root_notify_once(resolved)
 	frozen_path <- file.path(resolved$path, sub("^https?://", "", url))
+	# A frozen folder inside the raw data follows `places`, for a producer.
+	at <- if (identical(.dw_mode("dw_use"), "producer")) .dw_where(frozen_path, fn = "dw_use")
+	if (!is.null(at) && any(file.exists(c(at$repo, at$teams, at$z)))) {
+		# A copy that Teams did not get when the address was read is made now.
+		canon <- .try_get(if (startsWith(at$name, "raw/")) "teamsRawDataCanonical" else "teamsWrkDataCanonical")
+		if (at$home == "repo" && !is.na(at$teams) && file.exists(at$repo) && !file.exists(at$teams) && dir.exists(canon) &&
+		    !is.null(.dw_read_record(at$repo)$places) && !nzchar(.dw_base_get(at$root, at$name)))
+			.dw_save_copies(.dw_save_at(frozen_path), v = FALSE)
+		frozen_path <- .dw_use_at(frozen_path, v = FALSE)$path
+	}
+	if (.dw_reads_deposit("dw_use")) {
+		# The deposit's copy: Git has the record only.
+		its <- .dw_where(frozen_path, fn = "dw_use")
+		canon <- .dw_swap_root(frozen_path, .dw_str1(.try_get("teamsRawData")), .dw_str1(.try_get("teamsRawDataCanonical")))
+		if (is.null(its) && !is.na(canon)) its <- .dw_where(canon, fn = "dw_use")
+		if (!is.null(its) && any(file.exists(c(its$teams, its$z)))) frozen_path <- .resolve_for_read_reviewer(its$teams, TRUE)
+	}
 	if (file.exists(frozen_path)) {
 		message("[dw_use:remote] Reading frozen: ",
 		 sub(resolved$path, "<dw_frozen_root>", frozen_path, fixed = TRUE))
@@ -4050,7 +4136,11 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 			if (identical(mode, "publisher")) "Publisher" else "Reviewer", frozen_path, url, resolved$path, root_hint, url
 		))
 	}
-	.download_and_freeze(url, frozen_path)
+	if (!is.null(at)) {
+		at <- .dw_save_at(frozen_path)
+		frozen_path <- at$path
+	}
+	.download_and_freeze(url, frozen_path, at)
 	.dw_run_fetch("dw_use", frozen_path, "fetched", url = url)
 	frozen_path
 }

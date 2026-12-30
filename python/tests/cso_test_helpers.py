@@ -193,6 +193,33 @@ def write_region_release(root, frame=None, ref: str = "a" * 40, raw=None, sideca
     return path
 
 
+# --- A project that sets places -----------------------------------------------
+
+def fetch_clone(root, places: bool = True, mode: str = "producer") -> Path:
+    """A producer's clone ``a``, a Teams folder and a Z: folder, for the tests
+    of the fetches and downloads in a project that sets ``places``.
+
+    Mirror: ``.fetch_clone()`` in r/tests/testthat/helper-places.R.
+    """
+    import cso_toolkit as m
+    from cso_toolkit import _state
+    d = Path(root).resolve()
+    for x in ("a/01/raw", "a/01/wrk", "box", "teams/raw", "teams/wrk", "z/raw"):
+        (d / x).mkdir(parents=True)
+    git(d / "a", "init", "-q")
+    block = "places:\n  default: repo\n  repo_raw: 01/raw\n  repo_wrk: 01/wrk\n" if places else ""
+    (d / "a/cso_project.yml").write_text("schema: cso_project/1\n" + block, encoding="utf-8")
+    (d / "a/.gitignore").write_text("01/**\n!01/**/\n!01/**/*.provenance.json\n.dw_base/\n", encoding="utf-8")
+    teams = (d / "teams").as_posix()
+    _state.configure(rootFolder=(d / "a").as_posix(), dw_mode=mode, dw_apis_allowed=mode == "producer",
+                     teamsFolder=teams, teamsFolderCanonical=teams,
+                     teamsRawData=teams + "/raw" if mode == "producer" else (d / "box").as_posix(),
+                     teamsRawDataCanonical=teams + "/raw", teamsWrkData=teams + "/wrk", teamsWrkDataCanonical=teams + "/wrk",
+                     dwZDrive=(d / "z").as_posix(), dw_z_available=True, dw_records_dir=None)
+    m.dw_warnings(clear=True)
+    return d
+
+
 # The environment variable that makes a missing test dependency an error
 # (#474). CI and `sh tools/check --full` set it.
 STRICT_DEPS = "CSO_STRICT_DEPS"

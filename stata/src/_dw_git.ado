@@ -21,6 +21,9 @@
 *       r(tracks) = 1 when Git would track the file: it does already, or no
 *       rule ignores it. 0 also outside a repository, and when git or -shell-
 *       cannot run.
+*   _dw_git ignores using <list> , root(<folder of the repository>) n(<files>)
+*       r(ignores) = 1 when a rule ignores every file of a list, one path on
+*       each line: one question for all the files of a zip.
 *
 * Every call sets GIT_TERMINAL_PROMPT=0 and passes --no-optional-locks, so
 * git cannot wait on a prompt or a lock. Unlike R and Python, there is no
@@ -32,7 +35,7 @@ cap program drop _dw_git
 program define _dw_git, rclass
     version 16
     gettoken what 0 : 0
-    syntax using/ [, SIDECAR(string) ROOT(string)]
+    syntax using/ [, SIDECAR(string) ROOT(string) N(integer 0)]
 
     local p = subinstr(`"`using'"', "\", "/", .)
     local slash = strrpos(`"`p'"', "/")
@@ -91,6 +94,15 @@ program define _dw_git, rclass
         return scalar tracks = `inside' & !`ignored'
         exit
     }
+    if "`what'" == "ignores" {
+        quietly _dw_shell, cmd(`env'git -C "`root'" --no-optional-locks check-ignore --stdin 2>`null' < "`p'")
+        local k 0
+        forvalues i = 1/`r(n)' {
+            if `"`r(out`i')'"' != "" local ++k
+        }
+        return scalar ignores = `k' == `n'
+        exit
+    }
     if "`what'" == "settled" {
         if `"`sidecar'"' == "" {
             di as error "{phang}[cso_toolkit._dw_git] settled needs -sidecar()-.{p_end}"
@@ -104,6 +116,6 @@ program define _dw_git, rclass
         return scalar settled = (r(ok) == 1)
         exit
     }
-    di as error `"{phang}[cso_toolkit._dw_git] Unknown question "`what'": use info, settled or tracks.{p_end}"'
+    di as error `"{phang}[cso_toolkit._dw_git] Unknown question "`what'": use info, settled, tracks or ignores.{p_end}"'
     error 198
 end

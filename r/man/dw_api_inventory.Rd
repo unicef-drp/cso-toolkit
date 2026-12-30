@@ -23,8 +23,9 @@ a message that says how many earlier ones there are and their size.}
 }
 \value{
 A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
-  `mtime`, `fetched_at` and `age_days`, the whole days since then (`NA`
-  when the time is not known). Empty data frame when there are none. With
+  `mtime`, `fetched_at`, `age_days`, the whole days since then (`NA`
+  when the time is not known), and `path`, the file, for [dw_use()]
+  (`NA` when only the record was kept). Empty data frame when there are none. With
   `history = TRUE` also `fetched_by`, `sha256` (both from the record) and
   `current`, in the order of the fetch times. A fetch that brought the same
   data as the one after it has a row with size 0: only its record is kept,
@@ -52,6 +53,7 @@ rm(teamsRawData, teamsRawDataCanonical)
 
 Other api: 
 \code{\link{dw_api_fetch}()},
-\code{\link{dw_publish}()}
+\code{\link{dw_publish}()},
+\code{\link{dw_use_fetch}()}
 }
 \concept{api}
