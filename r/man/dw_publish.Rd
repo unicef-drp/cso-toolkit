@@ -173,6 +173,7 @@ dw_publish(path = f, indicator = "U5MR", vintage = "2025", sector = "hva",
 
 Other api: 
 \code{\link{dw_api_fetch}()},
-\code{\link{dw_api_inventory}()}
+\code{\link{dw_api_inventory}()},
+\code{\link{dw_use_fetch}()}
 }
 \concept{api}

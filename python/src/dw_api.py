@@ -1470,6 +1470,15 @@ def dw_api_fetch(
     format, with its original fetch time, and keeps the old file
     (``FETCH_OLD_FORMAT``).
 
+    In a project whose ``cso_project.yml`` sets ``places`` (from v0.23.0), a
+    producer's copy is kept as :func:`cso_toolkit.dw_save` keeps a file: in the
+    repository, on Teams and on Z:, with one record.  A read follows the rule
+    of :func:`cso_toolkit.dw_use`: a newer copy in the deposit is brought to
+    the repository first (``USE_COPY_UPDATED``), and one that Teams lacks is
+    read where it is (``USE_LOCAL_COPY``).  An overwrite stops, before the API
+    is called, when a colleague's copy was never read here (``FILE_DIFFERS``;
+    ``takeover=True`` replaces it).
+
     Parameters
     ----------
     api

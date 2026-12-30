@@ -51,6 +51,7 @@
     "dw_toolkit_version": {"case": "toolkit_version_stamp", "passes": []},
     "dw_unzip": {"case": "unzip", "passes": [], "by_hand": {"r": "a helper of the driver makes the call; the first step of the case gives it the zip only", "python": "a helper of the driver makes the call; the first step of the case gives it the zip only"}},
     "dw_use": {"case": "defaults_files", "passes": ["path"]},
+    "dw_use_fetch": {"case": "places_fetch", "passes": ["fetch_key", "request"], "by_hand": {"r": "a helper of the driver makes the call; the case reads a saved fetch with the key and the request only", "python": "a helper of the driver makes the call; the case reads a saved fetch with the key and the request only"}},
     "dw_verbosity": {"case": "verbosity_options", "passes": []},
     "dw_verify_z": {"case": "defaults_files", "passes": []},
     "dw_warnings": {"case": "warning_codes", "passes": []}
@@ -68,6 +69,7 @@
     "path": "which file",
     "project_root": "where the script goes",
     "replace": "Stata only: the record takes the place of the data in memory",
+    "request": "what a source of your own was asked; the copy is compared with it",
     "root": "where the project is",
     "sector": "which sector (R and Python require it)",
     "set": "how Stata hands over a list; R and Python return it",

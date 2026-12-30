@@ -261,7 +261,7 @@ A quick way to get the files you will copy: run the matching scaffolder into an 
 
 Before copying anything, settle two questions.
 
-**Which helpers does the pipeline need?** The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (`dw_save()`, `dw_use()`, `dw_compare()`) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (`dw_api_fetch()`, `dw_api_inventory()`). Vendor only what the code calls; the manifest's `vendored:` list says what you took.
+**Which helpers does the pipeline need?** The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (`dw_save()`, `dw_use()`, `dw_compare()`) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (`dw_api_fetch()`, `dw_use_fetch()`, `dw_api_inventory()`). Vendor only what the code calls; the manifest's `vendored:` list says what you took.
 
 **Which languages?** The three implementations do not cover the same functions. The coverage line under each function in this handbook says where it exists, and the [coverage matrix](../appendices/a-coverage-matrix.qmd) has them all. Check the functions your pipeline would use now, before the migration starts. In particular, if the Stata code needs a remote source and the API wrapper is not available there, keep the fetching in R or Python, let it frozen copy the source in the deposit, and have the Stata code read the frozen copy with `dw_use`.
 

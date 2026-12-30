@@ -1379,6 +1379,15 @@
 #' same folder, and the record of the copy that replaced it names it
 #' (`metadata$previous_fetch`: sha256, user, fetched_at, kept_as).
 #'
+#' @section Places (from v0.23.0):
+#' In a project whose `cso_project.yml` sets `places`, a producer's copy is
+#' kept as [dw_save()] keeps a file: in the repository, on Teams and on Z:,
+#' with one record. A read follows the rule of [dw_use()]: a newer copy in the
+#' deposit is brought to the repository first (`USE_COPY_UPDATED`), and one
+#' that Teams lacks is read where it is (`USE_LOCAL_COPY`). An overwrite stops,
+#' before the API is called, when a colleague's copy was never read here
+#' (`FILE_DIFFERS`; `takeover = TRUE` replaces it).
+#'
 #' @param api Character. API identifier. One of `"uis"`, `"sdmx"`,
 #'   `"sdmx_codelist"`, `"wb"`, `"ilo"`, `"unsd_sdg"`, `"github_raw"`,
 #'   `"http"`, `"json_get"`, `"csv"`. See file header for details.
@@ -1705,8 +1714,9 @@ dw_api_fetch <- function(api,
 #' `.txt` in another form: this is the way to read those copies.
 #'
 #' An `.rds` from before v0.21.0 is read as it is (`FETCH_OLD_FORMAT`), and
-#' nothing is written; [dw_api_fetch()] converts it. In a run that keeps records the read is listed in
-#' `fetches.jsonl`, as a read of `dw_api_fetch()` is.
+#' nothing is written; [dw_api_fetch()] converts it. In a run that keeps
+#' records the read is listed in `fetches.jsonl`, as a read of `dw_api_fetch()`
+#' is.
 #'
 #' @inheritParams dw_api_fetch
 #' @param ... The arguments of the fetch, each named, to compare with the

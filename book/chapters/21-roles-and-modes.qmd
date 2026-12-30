@@ -197,6 +197,7 @@ The same functions serve all three roles, but each role uses a different subset 
 | `dw_save` | writes to the deposit (Z: mirror automatic) | sandbox writes only; canonical/Z: writes fail; adds the deposit's copy of a reproduced file to Z: when it is missing | refused |
 | `dw_use` | reads the path given, else the same file in the deposit; Z: integrity check | reads the deposit, else Z:, else the sandbox, with a warning for the last two; Z: integrity check | reads the deposit, else Z:, with a warning; Z: integrity check |
 | `dw_api_fetch` | fetches live and freezes in the deposit | reads the frozen copy; a live fetch is blocked | reads the frozen copy; a live fetch is blocked |
+| `dw_use_fetch` | reads the frozen copy; never fetches | reads the frozen copy | reads the frozen copy |
 | `dw_api_inventory` | audits how old the frozen copies are | audits what is available | audits provenance before publication |
 | `dw_compare` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z` | confirms the mirror landed after a canonical write | verifies integrity on canonical reads | final pre-publication check |

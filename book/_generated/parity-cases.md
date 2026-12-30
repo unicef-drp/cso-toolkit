@@ -54,6 +54,7 @@
 | `mkdir_nested` | json | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | checked | checked | checked |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | checked |
 | `places_base` | json | What this clone last read or saved decides what a read and a save do, the same in every language | checked | checked | checked |
+| `places_fetch` | json | In a project that sets places, fetches, downloads and the files of a zip are kept in the three places, and a saved fetch is read by the rule of dw_use() | checked | checked | checked |
 | `places_save` | json | In a project that sets places, a save goes to the file's home, is copied from there, and never replaces a file this clone has not read | checked | checked | checked |
 | `places_setting` | json | The block places of cso_project.yml gives each file the same home in every language, and a mistake in it stops | checked | checked | checked |
 | `places_use` | json | In a project that sets places, a read takes the file of the repository, brings the deposit's newer one first, and stops when both have changed | checked | checked | checked |
@@ -122,7 +123,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-119 cases: 344 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+120 cases: 347 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

@@ -67,6 +67,14 @@ the deposited files are still the publisher's, but never into the
 deposit.{p_end}
 
 {pstd}
+From cso-toolkit 0.23.0, in a project whose {bf:cso_project.yml} sets
+{bf:places}, a producer's download is kept in the repository, on Teams and on
+Z:, as {help dw_save##places:dw_save} keeps a file. The command stops when the
+copy on Teams cannot be made ({bf:SAVE_COPY_FAILED}); the original and its
+record stay. An Excel workbook is compared by its content, in every project,
+since SharePoint changes the rest of a file that is uploaded.{p_end}
+
+{pstd}
 The command needs Stata 17 or later: it downloads and checks the file with
 Java. In Stata 16 it stops without downloading. Java makes the
 connection, not Stata's own internet commands, so it may not use the

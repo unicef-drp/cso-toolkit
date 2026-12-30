@@ -1,9 +1,10 @@
 {smcl}
-{* *! version 1.0 29DEC2026}{...}
+{* *! version 1.1 30DEC2026}{...}
 {viewerjumpto "Syntax" "dw_api_fetch##syntax"}{...}
 {viewerjumpto "Description" "dw_api_fetch##description"}{...}
 {viewerjumpto "A source of your own" "dw_api_fetch##own"}{...}
 {viewerjumpto "How old a copy is" "dw_api_fetch##age"}{...}
+{viewerjumpto "Places" "dw_api_fetch##places"}{...}
 {viewerjumpto "Examples" "dw_api_fetch##examples"}{...}
 {viewerjumpto "Stored results" "dw_api_fetch##stored_results"}{...}
 {viewerjumpto "Author" "dw_api_fetch##author"}{...}
@@ -92,7 +93,9 @@ only an exact duplicate row stops the save. {cmd:metadata()} adds
 passed to {helpb dw_save}.{p_end}
 
 {pstd}
-Use {helpb dw_api_inventory} to list the frozen copies.{p_end}
+Use {helpb dw_api_inventory} to list the frozen copies, and
+{helpb dw_use_fetch} in a do-file that only uses one: it never calls the
+API.{p_end}
 
 {pstd}
 {cmd:cachekey()} and {cmd:refresh}, the names of {cmd:fetchkey()} and
@@ -136,6 +139,19 @@ read were fetched more than this many days apart. 90 when not set.{p_end}
 {pstd}
 Such a run lists every copy it read or fetched in {bf:fetches.jsonl}, in its
 folder.{p_end}
+
+{marker places}{...}
+{title:Places}
+
+{pstd}
+From cso-toolkit 0.23.0, in a project whose {bf:cso_project.yml} sets
+{bf:places}, a producer's copy is kept as {help dw_save##places:dw_save} keeps a
+file: in the repository, on Teams and on Z:, with one record. A read follows the
+rule of {help dw_use##places:dw_use}: a newer copy in the deposit is brought to
+the repository first ({bf:USE_COPY_UPDATED}), and one that Teams lacks is read
+where it is ({bf:USE_LOCAL_COPY}). {cmd:overwrite} stops, before the API is
+called, when a colleague's copy was never read here ({bf:FILE_DIFFERS};
+{cmd:takeover} replaces it). Without {bf:places} nothing changes.{p_end}
 
 {marker examples}{...}
 {title:Examples}

@@ -3,6 +3,7 @@
 | Function | R | Python | Stata |
 |---|---|---|---|
 | `dw_api_fetch` | Yes | Yes | Yes: reads any api's CSV cache; fetches `csv` and `github_raw` itself (the other sources route via R or Python) |
+| `dw_use_fetch` | Yes | Yes | Yes: reads tables; a copy that is JSON or text is read in R or Python |
 | `dw_api_inventory` | Yes | Yes | Yes: replaces the data in memory with one row per cache file |
 | `dw_require_no_api` (reviewer gate) | Yes (also defined by the generated profile) | Yes (also defined by the generated profile) | Yes (`dw_require_no_api.ado`) |
 | `dw_publish` (Helix submission) | Yes: a dry run (`dry_run = TRUE`, the default) returns a validated payload, and in publisher mode checks the deposit and Z:; `dry_run = FALSE` stops until live submission lands (#15) | Yes: the same dry run (`dry_run=True`); `dry_run=False` raises until live submission lands (#15) | Yes: the same dry run (the payload in `r()`); `live` stops until live submission lands (#15) |

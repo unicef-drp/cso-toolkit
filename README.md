@@ -325,13 +325,14 @@ wrapper covers 10 external data sources, the same in R and Python.
 A producer calls the live API and freezes the answer under `_apis/<api>/<fetch_key>.<ext>`;
 a reviewer reads only the frozen copy. Secrets in caller kwargs are
 redacted before they reach the provenance sidecar. Stata reads any
-source's frozen table (`dw_api_fetch`, `dw_api_inventory`,
+source's frozen table (`dw_api_fetch`, `dw_use_fetch`, `dw_api_inventory`,
 and `dw_pop` for population) and fetches the `csv` and `github_raw`
 sources itself; the others are fetched with R or Python.
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
 | `dw_api_fetch` | Fetch from one of the sources below: a producer's first call fetches and freezes, every later call and every reviewer reads the frozen copy; an overwrite keeps the copy it replaces | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
+| `dw_use_fetch` | Read a saved fetch, for a script that only uses it: it never calls the API, and stops when there is no copy | ✅ | ✅ | ✅ |
 | `dw_api_inventory` | List every frozen fetch under the canonical root | ✅ | ✅ | ✅ |
 | `dw_require_no_api` | Stop before a live API call unless this is a producer's session | ✅ | ✅ | ✅ |
 | `dw_publish` | Check a deposited file before it is published: in publisher mode, that the deposit and Z: hold the same file and record. Submission to the Helix data platform is still to come ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | ✅ |

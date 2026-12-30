@@ -49,6 +49,10 @@ In a producer session the files go to the deposit, and to the Z: drive when
 it is available. In a reviewer session they go to the reviewer's sandbox,
 and `same_as_deposit` says whether the deposit has the same files. A
 publisher's session stops.
+
+In a project whose `cso_project.yml` sets `places` (from v0.23.0), a
+producer's zip is read by the rule of [dw_use()], and its files are kept in
+the repository, on Teams and on Z:, or where the folder's home is.
 }
 \section{What says where a file came from}{
 

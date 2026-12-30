@@ -23,7 +23,7 @@ import pandas as pd
 
 from cso_toolkit import (_state, dw_api_fetch, dw_compare, dw_is_canonical, dw_isid,
                          dw_map_drive, dw_merge, dw_mkdir, dw_resolve_path, dw_root, dw_save,
-                         dw_use, dw_verbosity, dw_verify_z, dw_warnings)
+                         dw_use, dw_use_fetch, dw_verbosity, dw_verify_z, dw_warnings)
 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures"))
 
@@ -56,7 +56,11 @@ for side in (teams, z_drive):
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     obs = dw_api_fetch("wb", fetch_key="wb_example")
-coded = dw_warnings()["code"]  # this copy was put there by hand: it has no record
+    coded = dw_warnings()["code"]  # this copy was put there by hand: it has no record
+    # A script that only uses the copy reads it with dw_use_fetch(), which never
+    # calls the API, and stops with the name of the script that fetches when there is none
+    again = dw_use_fetch("wb", fetch_key="wb_example", script="01_fetch.py")
+assert again.equals(obs)
 names_tbl = pd.read_csv(fixtures / "merge_right.csv")
 
 # 4. Check the keys, then join (one name per country)
