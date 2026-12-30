@@ -804,9 +804,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p><code>takeover</code> lets a save go through, and the record says what it passed over. An Excel workbook is compared by its <a href="../appendices/b-provenance-schema.html#sec-content-sha256">content</a>, because SharePoint changes the file on upload.</p>
-<p><strong>When a place cannot be reached.</strong> A save stops when Teams is not there, or when the copy to Teams fails, because nobody else would have the file. Without Z: it warns, and the record says that the copy is missing. A read without Teams takes the file here and warns (<code>USE_LOCAL_COPY</code>).</p>
+<p><strong>When a place cannot be reached.</strong> A save stops when Teams is not there, or when the copy to Teams fails, because nobody else would have the file. Without Z: it warns, and the record says that the copy is missing. A read without Teams takes the file here and warns (<code>USE_LOCAL_COPY</code>). When neither the repository nor Teams has the file, the copy on Z: is read (<code>USE_Z_COPY</code>).</p>
 <p><strong>Data stay out of Git.</strong> A save or a read that would put data where Git tracks it stops with <code>SAVE_FILE_IN_GIT</code>. The <a href="../chapters/checks-and-ci.html"><code>.gitignore</code> template</a> has the lines. In a public repository the records of unpublished outputs stay out as well, until publication.</p>
-<p>This is for producers. A reviewer and a publisher read the deposit, and a reviewer writes to the sandbox, as in other projects. So far <code>dw_save</code> and <code>dw_use</code> follow the setting; fetches, downloads and <code>dw_unzip</code> save as before. Parity cases <code>places_save</code>, <code>places_use</code>, <code>places_where</code> and <code>places_base</code> check the rules in the three languages.</p>
+<p>This is for producers. A reviewer and a publisher read the deposit, and a reviewer writes to the sandbox, as in other projects.</p>
+<p><strong>Fetches, downloads and zip files follow the setting as well.</strong> What they bring is saved in the original’s place and copied to the others, with one record, and so is a file that they replace.</p>
+<ul>
+<li><code>dw_api_fetch</code> reads a frozen copy by the rule of <code>dw_use</code> in the table above, and an overwrite follows the rule of <code>dw_save</code>. It stops before the API is called when a colleague’s copy was never read here.</li>
+<li><code>dw_download_raw</code>, <code>dw_download_files</code> and <code>dw_unzip</code> compare the content in every place, and replace a different file only with <code>overwrite</code>. A file that a colleague already saved has the status <code>same</code>, and its record keeps who saved it. A workbook with the same content in other bytes stays as it is, and its record describes the file that is there.</li>
+<li><code>dw_unzip</code> reads the zip by the rule of <code>dw_use</code>, so a zip that is only on Teams is brought here first. The folder of the zip has one home, for all its files, and when Git would track one of them nothing is saved.</li>
+<li>A web address read with <code>dw_use</code> follows the setting when <code>dw_frozen_root</code> is inside the raw or the working data. Elsewhere, such as the repository’s <code>_frozen/</code>, the frozen copy is committed as before. A copy that Teams did not get the first time is made at the next read. A reviewer and a publisher read the deposit’s copy, since Git has only its record.</li>
+</ul>
+<p>Parity cases <code>places_save</code>, <code>places_use</code>, <code>places_fetch</code>, <code>places_again</code>, <code>places_where</code> and <code>places_base</code> check the rules in the three languages.</p>
 </section>
 <section id="the-reviewers-check" class="level3" data-number="5.3.5">
 <h3 data-number="5.3.5" class="anchored" data-anchor-id="the-reviewers-check"><span class="header-section-number">5.3.5</span> The reviewer’s check</h3>
@@ -1342,11 +1350,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p>What happens next depends on what is already there:</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 33%">
-<col style="width: 33%">
-<col style="width: 33%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>The place has</th>
@@ -1361,7 +1364,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>new</code></td>
 </tr>
 <tr class="even">
-<td>the same file</td>
+<td>the same file (for an Excel workbook, the same <a href="../appendices/b-provenance-schema.html#sec-content-sha256">content</a>, from v0.23.0)</td>
 <td>the file is kept, and the download is added to its record</td>
 <td><code>same</code></td>
 </tr>
@@ -1379,7 +1382,7 @@ census/2024/_superseded/population__20261201T053100Z__c50c3926.csv.gz
 census/2024/_superseded/population__20261201T053100Z__c50c3926.csv.gz.provenance.json</code></pre>
 <p>The name has the time of its last download in UTC (for a file placed by hand, the time of the file) and the start of its SHA-256. This happens in each place that is overwritten: the raw data folder, the deposit and Z:. A file that cannot be kept is not replaced: in the raw data folder the call stops, and in the deposit or on Z: it warns. The call shows the note <code>DOWNLOAD_REPLACED</code>, with the name and the size of the kept file, and the record has the name in <code>kept_as</code>. To read an earlier file, read it from that path; to go back to it, copy it into place. The toolkit never deletes a kept file, so each one takes its space in up to three places until somebody removes it. <code>dw_fetch_inputs()</code> does not bring the folder.</p>
 <p>Only an address that matches a pattern in <code>dw_url_allowlist</code> is downloaded, the rule <code>dw_use</code> has for a web address. A <code>file://</code> address is accepted as a web address is, which is how the tests and the worked example run without a network.</p>
-<p><strong>By mode.</strong> In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session <code>teamsRawData</code> is the reviewer’s sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher’s, but never into the deposit. The result says, in <code>same_as_deposit</code>, whether the file equals the one at the same place in the deposit. When it does, <code>z</code> says what Z: has at that place, and a file that is not there is added from the deposit (<a href="#sec-review-z">The copy on Z:</a>).</p>
+<p><strong>By mode.</strong> (A project that sets <a href="#sec-places"><code>places</code></a> has its own rules for a producer, from v0.23.0.) In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session <code>teamsRawData</code> is the reviewer’s sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher’s, but never into the deposit. The result says, in <code>same_as_deposit</code>, whether the file equals the one at the same place in the deposit. When it does, <code>z</code> says what Z: has at that place, and a file that is not there is added from the deposit (<a href="#sec-review-z">The copy on Z:</a>).</p>
 <p><strong>The record.</strong> <code>&lt;file&gt;.provenance.json</code> has the fields <code>dw_save</code> writes (<code>path</code>, <code>format</code>, <code>written_at</code>, <code>user</code>, <code>dw_mode</code>, <code>written_with</code>, <code>vintage</code>, <code>sha256</code>), so <code>dw_provenance_read</code> reads it. Under <code>metadata</code> it has the address, the size, the time of the last download, and <code>downloads</code>: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file and the name it is kept under. <a href="../appendices/b-provenance-schema.html">Appendix B</a> lists the fields.</p>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
