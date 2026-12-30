@@ -188,6 +188,10 @@ program define   _dw_publish_check, rclass
     local m_branch `"`r(branch)'"'
     local m_commit "`r(commit)'"
     local pull "the producer (dw_commit_manifests, then push) or whoever publishes (pull the branch)"
+    if "`m_status'" == "not known" {
+        local ++np
+        local p`np' `"PUBLISH_NOT_CHECKED|git does not answer, so nothing says whether the manifest of `file' is committed|whoever publishes (check that git is installed and that the project is a Git repository)"'
+    }
     if "`m_status'" == "missing" {
         local ++np
         local p`np' `"PUBLISH_MANIFEST_MISSING|this branch has no manifest of `file'|`pull'"'

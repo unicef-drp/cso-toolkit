@@ -29,8 +29,8 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
 }
 \value{
-Invisibly, a list: `files` (the records, from the repository's
-  root), `left_out`, `branch`, and `commit` (`NA` when nothing was
+Invisibly, a list: `files` (the records, from the project's
+  folder), `left_out`, `branch`, and `commit` (`NA` when nothing was
   committed).
 }
 \description{
@@ -46,7 +46,9 @@ publication, because a checksum and a number of rows can confirm a figure
 that is not published yet.
 
 A record whose copies are not finished, because Teams does not have the file,
-is left out with the warning `MANIFEST_NOT_FINISHED`.
+is left out with the warning `MANIFEST_NOT_FINISHED`. A commit that fails
+leaves what is staged as it was. The function stops while a merge is not
+finished, and on a branch that has no commit yet.
 }
 \examples{
 \dontrun{

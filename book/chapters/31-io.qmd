@@ -225,6 +225,7 @@ It makes the copies that are missing, the repository's included, compares each w
 | `differs` | two places have different files | nothing; `PLACES_DIFFER` lists it |
 | `changed` | the file is not the one its record describes | nothing; `PLACES_DIFFER` lists it |
 | `deleted` | somebody deleted it from the deposit since this clone last read or saved it | nothing; name the file itself to put it back |
+| `only here` | only the repository has it, although its folder keeps its files on Teams or Z: | nothing; `PLACES_DIFFER` lists it. Save it with `dw_save`, or name the file with `by_hand = "repo"` |
 | `replaced` | it differed, and the call said which one is right | the others were replaced, and kept in `_superseded` |
 | `failed` | a copy could not be made | the call stops at the end, with `SAVE_COPY_FAILED` |
 
@@ -242,7 +243,7 @@ Only a producer's session may run it.
 
 {{< include ../_generated/badges/dw_commit_manifests.md >}}
 
-In such a project Git has no data, but it has the record of each file: its manifest. `dw_commit_manifests()` commits the manifests that are new or changed, and nothing else. What you had staged stays staged, and it never pushes. `dry_run` lists them.
+In such a project Git has no data, but it has the record of each file: its manifest. `dw_commit_manifests()` commits the manifests that are new or changed, and nothing else. What you had staged stays staged, a call that fails leaves the index as it was, and it never pushes. It stops while a merge is not finished. `dry_run` lists them.
 
 At the end of a run, `dw_run` says how many manifests wait for a commit. A manifest whose file Teams does not have is left out with `MANIFEST_NOT_FINISHED`: run `dw_sync_places` first. A manifest that `.gitignore` leaves out is not committed either, which is how the records of unpublished outputs stay out of a public repository.
 

@@ -1,4 +1,5 @@
-*! version 1.6 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.7 31DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! v1.7: r(nvalues) tells an empty object from a record.
 *! v1.6: without() takes several fields.
 *! v1.5: a record that dw_use made is none, unless any is given.
 *! v1.4: sameas() and without() compare two documents but for one field.
@@ -25,8 +26,8 @@
 *   _dw_json using <file> , [keys(<key> [<key> ...]) under(<key>)
 *                            sameas(<file>) without(<key> [<key> ...]) any]
 *
-* Returns r(ok) (1 when the file parsed), r(top) (the type of the document)
-* and, for the i-th requested key, r(t<i>) (its type: string, number, true,
+* Returns r(ok) (1 when the file parsed), r(top) (the type of the document),
+* r(nvalues) (how many values it holds, those inside others too) and, for the i-th requested key, r(t<i>) (its type: string, number, true,
 * false, null, object, array; empty when absent) and r(v<i>) (a string's
 * decoded value, a number's text, true or false, an array's number of
 * elements; empty otherwise).
@@ -62,6 +63,7 @@ program define _dw_json, rclass
     mata: _dw_json_publish(st_local("using"), tokens(st_local("keys")), st_local("under"), st_local("any") != "")
     if "`under'" != "" return local under `"`macval(__under)'"'
     return scalar ok = `__ok'
+    return scalar nvalues = `__nv'
     return local top "`__top'"
     return scalar nkeys = `__n'
     forvalues i = 1/`__n' {
@@ -342,6 +344,7 @@ void _dw_json_publish(string scalar path, string rowvector keys, string scalar u
     }
     st_local("__ok", strofreal(tv[1] != "invalid" & tv[1] != "read"))
     st_local("__top", tv[1])
+    st_local("__nv", strofreal(max((0, asarray_elements(A) - 1))))
     st_local("__n", strofreal(cols(keys)))
     ok = (tv[1] != "invalid" & tv[1] != "read")
     for (k = 1; k <= cols(keys); k++) {

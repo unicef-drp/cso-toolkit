@@ -56,12 +56,18 @@ program define _dw_base, rclass
     if "`what'" == "key" {
         syntax using/ [, ONCE]
         return local key ""
+        * A file that another program holds is there, and -confirm- says it is
+        * not: the folder's list tells.
         capture confirm file `"`using'"'
-        if _rc exit
+        if _rc {
+            mata: st_local("there", strofreal(_dwba_listed(st_local("using"))))
+            if !`there' exit
+        }
         local key ""
         if ustrregexm(`"`using'"', "[.]xls[xm]$", 1) {
-            quietly _dw_content_sha256 using `"`using'"'
-            local key "`r(sha256)'"
+            capture quietly _dw_content_sha256 using `"`using'"'
+            if _rc == 1 exit 1
+            if !_rc local key "`r(sha256)'"
         }
         if "`key'" == "" {
             if "`once'" == "" capture quietly _dw_sha256 using `"`using'"'
@@ -102,6 +108,17 @@ end
 
 mata:
 mata set matastrict on
+real scalar _dwba_listed(string scalar f)
+{
+    string scalar g, d
+    real scalar p
+    g = subinstr(f, "\", "/", .)
+    if (!(p = strrpos(g, "/"))) return(0)
+    d = substr(g, 1, p - 1)
+    if (!direxists(d)) return(0)
+    return(rows(dir(d, "files", substr(g, p + 1, .))) > 0)
+}
+
 string scalar _dwba_get(string scalar f)
 {
     real scalar fh

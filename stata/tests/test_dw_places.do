@@ -279,6 +279,81 @@ quietly _dw_json using "$D/a/01/wrk/ed/t.csv.provenance.json", keys(places.repo 
 assert "`r(v1)' `r(v2)' `r(v3)'" == "original copy copy"
 di as result "TRANS-01 PASS"
 
+*------------------------------------------------------------------
+* EDGE-03. A name with a dollar sign or a backquote is said and left out, and
+* the letter case of a path changes no record
+*------------------------------------------------------------------
+_session odd
+_file "$D/teams/raw/n/a.csv" 1
+mata: _t_put("$D/teams/raw/n/a" + char(36) + "b.csv", "id,v" + char(10))
+mata: _t_put("$D/teams/raw/n/a" + char(96) + "b.csv", "id,v" + char(10))
+_run "$D/run.log" dw_sync_places "$D/teams/raw/n", byhand(teams)
+assert r(rc) == 459
+_log_has "$D/run.log" "raw/n/a?b.csv"
+assert "`r(found)'" == "1"
+confirm file "$D/z/raw/n/a.csv"
+mata: _t_put("$D/a/01/raw/n/a" + char(36) + "b.csv.provenance.json", "{}")
+quietly dw_warnings, clear
+dw_commit_manifests
+assert r(n) == 1 & "`r(file1)'" == "01/raw/n/a.csv.provenance.json"
+_codes
+assert "`r(codes)'" == "MANIFEST_NOT_FINISHED"
+if c(os) == "Windows" {
+    _save 1 t.csv
+    dw_commit_manifests
+    dw_sync_places "$D/teams/wrk/ED"
+    assert "`r(file1)'" == "wrk/ed/t.csv" & "`r(record1)'" == "same"
+}
+di as result "EDGE-03 PASS"
+
+*------------------------------------------------------------------
+* EDGE-04. What a file placed by hand settles, and what it does not
+*------------------------------------------------------------------
+_session settles
+_file "$D/teams/raw/s/t.csv" 1
+mata: _t_put("$D/teams/raw/s/t.csv.provenance.json", "{" + char(34) + "user" + char(34) + ": " + char(34) + "somebody" + char(34) + "}")
+dw_sync_places "$D/teams/raw/s"
+assert "`r(record1)'" == "updated"
+dw_sync_places "$D/teams/raw/s/t.csv", byhand(teams)
+assert "`r(record1)'" == "by hand"
+erase "$D/teams/raw/s/t.csv"
+erase "$D/teams/raw/s/t.csv.provenance.json"
+dw_sync_places "$D/teams/raw/s", byhand(repo)
+assert "`r(status1)'" == "deleted" & r(n_deleted) == 1
+di as result "EDGE-04 PASS"
+
+*------------------------------------------------------------------
+* ENV-02. Git that does not answer is no finding of a run, and the records of
+* another repository are not committed
+*------------------------------------------------------------------
+_session nogit
+_save 1 t.csv
+quietly _dw_shell, cmd(git -C "$D/a" checkout -q --orphan new)
+_run "$D/run.log" dw_commit_manifests
+assert r(rc) == 459
+_log_has "$D/run.log" "no commit yet"
+assert "`r(found)'" == "1"
+_dw_files mkdir "$D/a/inner"
+quietly _dw_shell, cmd(git -C "$D/a/inner" init -q)
+global rootFolder "$D/a/inner"
+_run "$D/run.log" dw_commit_manifests
+assert r(rc) == 459
+_log_has "$D/run.log" "does not set"
+assert "`r(found)'" == "1"
+_session nogit2
+_save 1 t.csv
+local mv = cond(c(os) == "Windows", "attrib -h .git && ren .git .git_away", "mv .git .git_away")
+quietly _dw_shell, cmd(cd "$D/a" && `mv')
+mata: _t_put("$D/a/.git", "gitdir: nowhere" + char(10))
+quietly dw_warnings, clear
+_dw_manifest waiting
+assert "`r(text)'" == ""
+_codes
+assert "`r(codes)'" == ""
+_dw_manifest state "$D/teams/wrk/ed/t.csv"
+assert "`r(status)'" == "not known"
+di as result "ENV-02 PASS"
+
 foreach g in dw_mode dw_verbose rootFolder teamsFolder teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available TOP D {
     global `g' ""
 }

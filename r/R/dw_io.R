@@ -1965,12 +1965,19 @@ dw_save <- function(x,
 #' @return `FALSE` also outside a repository and when git does not answer.
 #' @keywords internal
 #' @noRd
-.dw_git_would_track <- function(path) {
+.dw_git_would_track <- function(path) identical(.dw_git_ignored(path), FALSE)
+
+#' Whether a rule leaves a file out of Git
+#' @return `FALSE` also for a file Git tracks already; `NA` outside a
+#'   repository and when git does not answer.
+#' @keywords internal
+#' @noRd
+.dw_git_ignored <- function(path) {
 	dir <- dirname(path)
 	while (!dir.exists(dir) && !identical(dirname(dir), dir)) dir <- dirname(dir)
 	st <- tryCatch(suppressWarnings(system2("git", c("-C", shQuote(dir), "check-ignore", "-q", shQuote(path)),
 	                                        stdout = FALSE, stderr = FALSE, timeout = .dw_git_timeout())), error = function(e) 127L)
-	identical(as.integer(st), 1L)
+	switch(as.character(st), "0" = TRUE, "1" = FALSE, NA)
 }
 
 #' Whether the record that is there says the same as a new one would
@@ -6375,8 +6382,8 @@ dw_collaboration <- function(root = NULL, reload = FALSE, verbose = NULL, debug 
 		status <- attr(out, "status")
 		if (is.null(status)) 0L else as.integer(status)
 	}
-	run(c("ls-files", "--error-unmatch", "--", shQuote(files))) == 0L &&
-		run(c("diff", "--quiet", "HEAD", "--", shQuote(files))) == 0L
+	run(c("--literal-pathspecs", "ls-files", "--error-unmatch", "--", shQuote(files))) == 0L &&
+		run(c("--literal-pathspecs", "diff", "--quiet", "HEAD", "--", shQuote(files))) == 0L
 }
 
 #' SHA-256 of a text file with its line endings converted (#178)

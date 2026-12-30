@@ -373,6 +373,9 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
     manifest = _manifest_state(path)
     git = manifest["status"] if manifest else None
     pull = "the producer (dw_commit_manifests(), then push) or whoever publishes (pull the branch)"
+    if git == "not known":
+        add("PUBLISH_NOT_CHECKED", f"git does not answer, so nothing says whether the manifest of {file} is committed",
+            "whoever publishes (check that git is installed and that the project is a Git repository)")
     if git == "missing":
         add("PUBLISH_MANIFEST_MISSING", f"this branch has no manifest of {file}", pull)
     if git == "not committed":

@@ -233,7 +233,7 @@ The script that made the file is not run again: the reviewer did that. Nothing i
 
 | Code | What was found | Who can settle it |
 |---|---|---|
-| `PUBLISH_NOT_CHECKED` | the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, or the file has no place there | whoever publishes, by connecting the folder or the drive; the producer, when the file has no place |
+| `PUBLISH_NOT_CHECKED` | the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, the file has no place there, or git does not answer in a project that sets `places` | whoever publishes, by connecting the folder or the drive; the producer, when the file has no place |
 | `PUBLISH_FILE_MISSING` | the file is not in the deposit, or not on Z: | the producer; for Z:, a reviewer's run too |
 | `PUBLISH_RECORD_MISSING` | the file is there and its record is not | the producer |
 | `PUBLISH_COPIES_DIFFER` | the two places hold different versions of the file or of its record | the producer |

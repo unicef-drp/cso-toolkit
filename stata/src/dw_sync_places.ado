@@ -39,6 +39,7 @@ program define dw_sync_places, rclass
         noi di as error "{phang}  Fix: give a folder or a file of the raw or the working data; templates/cso_project.yml has an example of the block.{p_end}"
         exit 459
     }
+    local root `"`r(root)'"'
     foreach k in name repo teams z {
         local `k' `"`r(`k')'"'
         local `k' = substr(`"``k''"', 1, max(0, strlen(`"``k''"') - 2))
@@ -51,6 +52,7 @@ program define dw_sync_places, rclass
         fix("check that the Teams folder is synchronised on this computer and that the profile points to it, and load the profile again.")
     mata: st_local("z_here", strofreal(st_local("z") != "" & direxists(st_global("dwZDrive"))))
     if !`z_here' local z ""
+    mata: _dwsy_case()
     mata: _dwsy_list(st_local("name"), (st_local("repo"), st_local("teams"), st_local("z")))
     local looked `"`repo'; `teams'"'
     if `"`z'"' != "" local looked `"`looked'; `z'"'
@@ -62,10 +64,20 @@ program define dw_sync_places, rclass
         why("Z: may have an earlier version of a file, or none, and dw_publish does not accept a file that Z: lacks.") ///
         fix("connect Z:, load the profile again, and call again.")
 
+    * One question to git for all the files, and one for each only when a rule
+    * does not leave out all of them.
+    local ignored ""
+    if "`dryrun'" == "" & `n' > 1 {
+        tempfile list
+        mata: _dwsy_repo_files(st_local("list"))
+        quietly _dw_git ignores using `"`list'"', root(`"`root'"') n(`n')
+        if r(ignores) local ignored "ignored"
+    }
     local whys ""
     local size 0
     forvalues i = 1/`n' {
-        _dwsy_one `"`f`i''"', one(`one') zhere(`z_here') byhand(`byhand') `takeover' `dryrun'
+        if "`odd`i''" == "" _dwsy_one `"`f`i''"', one(`one') zhere(`z_here') byhand(`byhand') `takeover' `dryrun' `ignored'
+        else _dwsy_odd `"`f`i''"'
         foreach k in status record made {
             local `k'`i' "`r(`k')'"
         }
@@ -84,12 +96,12 @@ program define dw_sync_places, rclass
 
     * Say what was done, and stop when a copy could not be made.
     local counts ""
-    foreach s in same copied replaced differs deleted changed failed bare odd {
+    foreach s in same copied replaced differs deleted changed only_here failed bare odd {
         local n_`s' 0
         local l_`s' ""
         local p_`s' ""
         forvalues i = 1/`n' {
-            local hit = "`status`i''" == "`s'"
+            local hit = subinstr("`status`i''", " ", "_", .) == "`s'"
             if "`s'" == "bare" local hit = "`record`i''" == "none" & "`status`i''" != "failed"
             if "`s'" == "odd" local hit = inlist("`status`i''", "differs", "changed")
             if !`hit' continue
@@ -100,13 +112,17 @@ program define dw_sync_places, rclass
         if `n_`s'' > 5 local l_`s' `"`l_`s'' and `=`n_`s'' - 5' more"'
         if inlist("`s'", "bare", "odd") continue
         return scalar n_`s' = `n_`s''
-        if `n_`s'' local counts "`counts'`=cond("`counts'" == "", ": ", ", ")'`n_`s'' `s'"
+        if `n_`s'' local counts "`counts'`=cond("`counts'" == "", ": ", ", ")'`n_`s'' `=subinstr("`s'", "_", " ", .)'"
     }
     if `verbose' noi di as txt `"{pstd}`fn': `n' file(s) in `path'`counts'`=cond(`size' > 0, "; " + strtrim(string(`size' / 1e6, "%20.1f")) + " MB of copies", "")'`=cond("`dryrun'" == "", ".", ". Nothing was written (dryrun).")'{p_end}"'
     if `n_odd' _dw_warn PLACES_DIFFER, fn(`fn') path(`"`p_odd'"') ///
         message(`"`n_odd' file(s) are not the same in every place, or are not the ones their records describe, and were left as they are: `l_odd'."') ///
         why("nothing here says which version is right.") ///
         fix("read the file with dw_use, which brings the deposit's newer version here; or name the one file and where the right version is: dw_sync_places <file>, byhand(teams).")
+    if `n_only_here' _dw_warn PLACES_DIFFER, fn(`fn') path(`"`p_only_here'"') ///
+        message(`"`n_only_here' file(s) are only in the repository, although their folder keeps its files on Teams or Z:, and were left there: `l_only_here'."') ///
+        why("a function of the toolkit would have saved them there, so something else wrote them.") ///
+        fix("save them with dw_save, or name each file and say that the one in the repository is right: dw_sync_places <file>, byhand(repo).")
     if `n_deleted' _dw_warn USE_LOCAL_COPY, fn(`fn') path(`"`p_deleted'"') ///
         message(`"`n_deleted' file(s) were deleted from the deposit since they were last read or saved here, and were not put back: `l_deleted'."') ///
         why("somebody may have meant to delete them.") fix("to put one back, name the file itself: dw_sync_places <file>.")
@@ -120,11 +136,22 @@ program define dw_sync_places, rclass
         fix("check that the folder can be written to, that no program has the file open and that the disk has room, then call again: what was done stays.")
 end
 
+* A file whose name Stata cannot hold: it is said, and the others go on.
+cap program drop _dwsy_odd
+program define _dwsy_odd, rclass
+    version 16
+    return local status "failed"
+    return local record "not checked"
+    return local made ""
+    return scalar bytes = 0
+    return local why "a name with a dollar sign or a backquote (shown as ?) cannot be read by Stata: rename the file, or synchronise it in R or Python"
+end
+
 * Synchronise one file: r(status), r(record), r(made), r(bytes) and r(why).
 cap program drop _dwsy_one
 program define _dwsy_one, rclass
     version 16
-    syntax anything(name=name), ONE(integer) ZHERE(integer) [BYhand(string) TAKEover DRYrun]
+    syntax anything(name=name), ONE(integer) ZHERE(integer) [BYhand(string) TAKEover DRYrun IGNORED]
     local name `name'
     local ext ".provenance.json"
     local canon = cond(substr(`"`name'"', 1, 4) == "raw/", `"$teamsRawDataCanonical"', `"$teamsWrkDataCanonical"')
@@ -151,9 +178,18 @@ program define _dwsy_one, rclass
         local home = strtrim("`own'")
         continue, break
     }
+    return local record "not checked"
+    return scalar bytes = 0
     local has ""
     foreach k of local every {
-        _dw_base key using `"``k''"'
+        * One that cannot be read is one failed file, not the end of the folder.
+        capture quietly _dw_base key using `"``k''"'
+        if _rc == 1 exit 1
+        if _rc {
+            return local status "failed"
+            return local why `"``k'' cannot be read, so it cannot be compared."'
+            exit
+        }
         local key_`k' "`r(key)'"
         * The data of a file kept on Teams or Z: are not in the repository.
         if "`k'" == "repo" & "`home'" != "repo" & "`byhand'" != "repo" local key_repo ""
@@ -162,16 +198,24 @@ program define _dwsy_one, rclass
     _dw_base get, root(`"`root'"') name(`"`name'"')
     local base "`r(key)'"
     local deposit = cond("`home'" == "z" & `"`z'"' != "", "z", "teams")
-    return local record "not checked"
-    return scalar bytes = 0
+    * Only the repository has it, and its folder keeps its files elsewhere.
     if "`has'" == "" {
-        return local status "deleted"
+        return local status = cond("`base'" != "" & !`one', "deleted", "only here")
         exit
     }
     local hand = "`byhand'" != "" & `: list byhand in has'
     if "`byhand'" != "" & !`hand' & `one' _dw_warn FILE_NOT_FOUND, fn(dw_sync_places) rc(601) path(`"`name'"') ///
         message(`"`name' is not in the place that byhand() names (`byhand')."') ///
         fix("name the place where the file is:`has'.")
+    if `hand' & "`home'" == "z" & `"`z'"' == "" {
+        if `one' _dw_warn SAVE_PLACE_NOT_REACHED, fn(dw_sync_places) path(`"`name'"') ///
+            message(`"The original of `name' is on Z:, which is not connected, so nothing was written."') ///
+            why("the record would describe a file that Z: does not have.") ///
+            fix("connect Z:, load the profile again, and call again.")
+        local hand 0
+    }
+    * Only for one file does byhand() settle anything.
+    local says = `hand' & `one'
     * The deposit decides, then the repository, then the other shared place.
     local from "`byhand'"
     if !`hand' {
@@ -185,11 +229,11 @@ program define _dwsy_one, rclass
     foreach k of local has {
         if "`key_`k''" != "`key_`from''" local odd "`odd' `k'"
     }
-    if "`odd'" != "" & !(`hand' & `one') {
+    if "`odd'" != "" & !`says' {
         return local status "differs"
         exit
     }
-    if !`hand' & "`key_`deposit''" == "" & "`base'" != "" & !`one' {
+    if "`key_`deposit''" == "" & "`base'" != "" & !`one' {
         return local status "deleted"
         exit
     }
@@ -203,8 +247,12 @@ program define _dwsy_one, rclass
     }
 
     * The record that describes the file, the deposit's first.
-    quietly _dw_sha256 using `"``from''"'
-    local sha = lower("`r(sha256)'")
+    * Its key is its SHA-256 already, but for a workbook.
+    local sha "`key_`from''"
+    if ustrregexm(`"`name'"', "[.]xls[xm]$", 1) {
+        quietly _dw_sha256 using `"``from''"'
+        local sha = lower("`r(sha256)'")
+    }
     tempfile txt
     local record "none"
     local other 0
@@ -213,19 +261,22 @@ program define _dwsy_one, rclass
     foreach p of local order {
         capture quietly _dw_json using `"``p''`ext'"', keys(places.z)
         if _rc continue
-        if r(ok) != 1 continue
-        local had_z "`r(v1)'"
+        if r(ok) != 1 | r(top) != "object" | r(nvalues) == 0 continue
+        local its_z "`r(v1)'"
         _dw_fits_record `"``from''"', sha(`sha') record(`"``p''`ext'"')
-        * Without a checksum of the content nobody can tell for an Office file.
-        if "`r(fits)'" == "no" & r(judged) {
+        * Without a checksum of the content nobody can tell for an Office file;
+        * then the producer who placed the file by hand decides.
+        if `says' & "`r(fits)'" == "not known" continue
+        if "`r(fits)'" == "no" & (`says' | r(judged)) {
             local other 1
             continue
         }
         quietly copy `"``p''`ext'"' `"`txt'"', replace
         local record "same"
+        local had_z "`its_z'"
         continue, break
     }
-    if "`record'" == "none" & !`hand' & `other' {
+    if "`record'" == "none" & !`says' & `other' {
         return local status "changed"
         exit
     }
@@ -244,7 +295,7 @@ program define _dwsy_one, rclass
         return local made "`make'"
         exit
     }
-    if "`home'" == "repo" _dw_save_places git `"`repo'"', root(`"`root'"')
+    if "`home'" == "repo" & "`ignored'" == "" _dw_save_places git `"`repo'"', root(`"`root'"')
 
     local failed ""
     local why ""
@@ -275,6 +326,12 @@ program define _dwsy_one, rclass
     local p_z = cond(`"$dwZDrive"' == "", "not used", cond(!`zhere', "not connected", cond(`: list posof "z" in good', "copy", "failed")))
     if "`home'" == "z" local p_z "original"
     else if "`p_z'" == "not connected" & "`record'" != "none" & inlist("`had_z'", "copy", "original") local p_z "`had_z'"
+    if "`record'" == "by hand" | ("`overrode'" != "" & "`record'" != "none") {
+        quietly _dw_utc
+        local now "`r(now)'"
+        _dw_current_user me
+    }
+    if "`overrode'" != "" & "`record'" == "same" mata: _dwsy_takeover(st_local("txt"))
     if "`record'" == "by hand" {
         local content ""
         if ustrregexm(`"`name'"', "[.]xls[xm]$", 1) {
@@ -282,9 +339,6 @@ program define _dwsy_one, rclass
             local content "`r(sha256)'"
         }
         _dw_written_with ww
-        quietly _dw_utc
-        local now "`r(now)'"
-        _dw_current_user me
         quietly _dw_files mtime `"``from''"'
         local mtime "`r(mtime)'"
         quietly _dw_files size `"``from''"'
@@ -293,7 +347,7 @@ program define _dwsy_one, rclass
     }
     if "`record'" != "none" {
         foreach k of local every {
-            if "`k'" != "repo" & !`: list k in good' continue
+            if !`: list k in good' & !("`k'" == "repo" & "`home'" != "repo") continue
             local rec `"``k''`ext'"'
             * The same record keeps its bytes, and on Z: the mark of a reviewer's copy.
             local use `"`txt'"'
@@ -313,7 +367,9 @@ program define _dwsy_one, rclass
             else if `done' & "`record'" == "same" local record "updated"
         }
     }
-    if "`failed'" == "" & (`hand' | "`base'" == "" | `: list posof "repo" in good') ///
+    * What this clone knows now: the file it has, placed or was told of. A
+    * colleague's file that stays on Teams or Z: was not read by this.
+    if "`failed'" == "" & (`says' | "`record'" == "by hand" | `: list posof "repo" in good' | `: list deposit in make') ///
         _dw_base set, root(`"`root'"') name(`"`name'"') key(`key_`from'')
     local made : list make - failed
     return local status = cond("`failed'" == "", "`status'", "failed")
@@ -329,6 +385,9 @@ capture mata: mata drop _dwsy_walk()
 capture mata: mata drop _dwsy_list()
 capture mata: mata drop _dwsy_by_hand()
 capture mata: mata drop _dwsy_record()
+capture mata: mata drop _dwsy_takeover()
+capture mata: mata drop _dwsy_case()
+capture mata: mata drop _dwsy_repo_files()
 mata:
 string scalar _dwsy_get(string scalar f)
 {
@@ -383,8 +442,44 @@ string colvector _dwsy_walk(string scalar root, string scalar rel)
     return(out)
 }
 
+/* The caller's name, repo, teams and z with the letter case that the folders
+   have: Windows opens wrk/ED for wrk/ed, and the records are named by it. */
+void _dwsy_case()
+{
+    string rowvector K, C
+    string colvector L
+    string scalar rel, base, here, x
+    real scalar i, j, p
+    K = ("repo", "teams", "z")
+    rel = substr(st_local("name"), 5, .)
+    if (rel == "") return
+    for (i = 1; i <= 3; i++) {
+        base = st_local(K[i])
+        if (base == "" | !(direxists(base) | fileexists(base))) continue
+        here = substr(base, 1, strlen(base) - strlen(rel) - 1)
+        C = tokens(rel, "/")
+        C = select(C, C :!= "/")
+        x = ""
+        for (j = 1; j <= cols(C); j++) {
+            L = dir(here, "dirs", "*", 0) \ dir(here, "files", "*", 0)
+            if (rows(L)) if (!anyof(L, C[j])) {
+                L = select(L, ustrlower(L) :== ustrlower(C[j]))
+                if (rows(L)) C[j] = L[1]
+            }
+            here = here + "/" + C[j]
+            x = x + "/" + C[j]
+        }
+        st_local("name", substr(st_local("name"), 1, 3) + x)
+        for (p = 1; p <= 3; p++) {
+            if ((base = st_local(K[p])) != "") st_local(K[p], substr(base, 1, strlen(base) - strlen(rel) - 1) + x)
+        }
+        return
+    }
+}
+
 /* The caller's f<i> and n: the project names. one is 1 when the path is one
-   file, 0 when it is a folder, and empty when it is in none of the places. */
+   file, 0 when it is a folder, and empty when it is in none of the places.
+   odd<i> is 1 for a name that a macro cannot hold, with ? in its place. */
 void _dwsy_list(string scalar name, string rowvector at)
 {
     string colvector L
@@ -409,8 +504,26 @@ void _dwsy_list(string scalar name, string rowvector at)
     if (!folder) return
     st_local("one", "0")
     if (rows(L)) L = uniqrows(L)
-    for (i = 1; i <= rows(L); i++) st_local("f" + strofreal(i), name + "/" + L[i])
+    for (i = 1; i <= rows(L); i++) {
+        if (strpos(L[i], char(36)) | strpos(L[i], char(96))) {
+            st_local("odd" + strofreal(i), "1")
+            L[i] = subinstr(subinstr(L[i], char(36), "?"), char(96), "?")
+        }
+        st_local("f" + strofreal(i), name + "/" + L[i])
+    }
     st_local("n", strofreal(rows(L)))
+}
+
+/* The files' paths in the repository, one on each line. */
+void _dwsy_repo_files(string scalar f)
+{
+    string scalar s
+    real scalar i
+    s = ""
+    for (i = 1; i <= strtoreal(st_local("n")); i++) {
+        s = s + st_local("repo") + substr(st_local("f" + strofreal(i)), strlen(st_local("name")) + 1, .) + char(10)
+    }
+    _dwsy_put(f, s)
 }
 
 /* The record of a file placed by hand, from the caller's locals. */
@@ -446,6 +559,29 @@ void _dwsy_by_hand(string scalar f)
     _dwsy_put(f, s)
 }
 
+/* The record in a file with the block takeover, instead of an earlier one. */
+void _dwsy_takeover(string scalar f)
+{
+    string scalar s, q, x, block
+    real scalar p, e
+    q = char(34)
+    s = subinstr(_dwsy_get(f), char(13) + char(10), char(10))
+    block = q + "takeover" + q + ": {" + q + "user" + q + ": " + _dwsy_q(st_local("me")) + ", " + q + "at" + q + ": " +
+        _dwsy_q(st_local("now")) + ", " + q + "overrode" + q + ": [" + _dwsy_q(st_local("overrode")) + "]}"
+    if (ustrregexm(s, q + "takeover" + q + "\s*:\s*\{[^}]*\}")) {
+        x = ustrregexs(0)
+        p = strpos(s, x)
+        s = substr(s, 1, p - 1) + block + substr(s, p + strlen(x), .)
+    }
+    else {
+        e = strrpos(s, "}")
+        x = substr(s, 1, e - 1)
+        while (strlen(x) & strpos(" " + char(9) + char(10), substr(x, -1, 1))) x = substr(x, 1, strlen(x) - 1)
+        s = x + "," + char(10) + "  " + block + char(10) + substr(s, e, .)
+    }
+    _dwsy_put(f, s)
+}
+
 /* A record's text with the file's project name and the block places, written
    when it is not what the file has. Returns whether it was. */
 real scalar _dwsy_record(string scalar from, string scalar to, string scalar name, string rowvector P)
@@ -462,8 +598,8 @@ real scalar _dwsy_record(string scalar from, string scalar to, string scalar nam
     }
     block = q + "places" + q + ": {" + nl + "    " + q + "repo" + q + ": " + q + P[1] + q + "," + nl +
         "    " + q + "teams" + q + ": " + q + P[2] + q + "," + nl + "    " + q + "z" + q + ": " + q + P[3] + q + nl + "  }"
-    p = strpos(s, q + "places" + q + ": {")
-    if (p) {
+    if (ustrregexm(s, q + "places" + q + "\s*:\s*\{")) {
+        p = strpos(s, ustrregexs(0))
         e = strpos(substr(s, p, .), "}")
         s = substr(s, 1, p - 1) + block + substr(s, p + e, .)
     }

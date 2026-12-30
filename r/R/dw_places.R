@@ -58,7 +58,8 @@
 #'   the project, such as `raw/ed/a.csv`), `status`, `record`, `made` (the
 #'   places that got the file) and `bytes`. `status` is `same`, `copied`,
 #'   `replaced`, `differs`, `deleted` (from the deposit), `changed` (the file is
-#'   not the one its record describes) or `failed`. `record` is `same`,
+#'   not the one its record describes), `only here` (in the repository, although
+#'   its folder keeps its files on Teams or Z:) or `failed`. `record` is `same`,
 #'   `updated`, `by hand`, `none` or `not checked` (of a file that was left
 #'   alone).
 #'
@@ -162,23 +163,33 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 	# The data of a file kept on Teams or Z: are not in the repository.
 	all <- unlist(at[c("repo", "teams", "z")])
 	all <- all[!is.na(all)]
-	key <- vapply(all, .dw_base_key, "")
+	key <- tryCatch(vapply(all, .dw_base_key, ""), error = conditionMessage)
+	if (is.null(names(key))) return(list(file = name, status = "failed", record = "not checked", made = "", bytes = 0,
+		why = sub("^\\[cso_toolkit[^]]*\\] ", "", strsplit(key, "\n", fixed = TRUE)[[1]][1])))
 	if (at$home != "repo" && !identical(by_hand, "repo")) key[["repo"]] <- ""
 	has <- names(key)[nzchar(key)]
 	base <- .dw_base_get(at$root, name)
 	deposit <- if (at$home == "z" && !is.na(at$z)) "z" else "teams"
 	row <- function(status, record = "same", made = character(0), from = has[1]) list(file = name, status = status, record = record,
 		made = paste(made, collapse = " "), bytes = if (is.na(from)) 0 else as.numeric(file.size(all[[from]])))
-	if (!length(has)) return(row("deleted", "not checked", from = NA_character_))
+	# Only the repository has it, and its folder keeps its files elsewhere.
+	if (!length(has)) return(row(if (nzchar(base) && !set$one) "deleted" else "only here", "not checked", from = NA_character_))
 
 	hand <- !is.null(by_hand) && by_hand %in% has
+	if (hand && at$home == "z" && is.na(at$z)) {
+		if (set$one) .dw_stop("SAVE_PLACE_NOT_REACHED", sprintf(
+			"[cso_toolkit.%s] The original of %s is on Z:, which is not connected, so nothing was written.\n Why: the record would describe a file that Z: does not have.\n Fix: connect Z:, load the profile again, and call again.", fn, name), path = name)
+		hand <- FALSE
+	}
+	# Only for one file does by_hand settle anything.
+	says <- hand && set$one
 	if (!is.null(by_hand) && !hand && set$one) .dw_stop_not_found(sprintf(
 		"[cso_toolkit.%s] %s is not in the place that `by_hand` names (%s).\n Fix: name the place where the file is: %s.", fn, name, by_hand, paste(has, collapse = ", ")), path = name)
 	# The deposit decides, then the repository, then the other shared place.
 	from <- if (hand) by_hand else intersect(c(deposit, "repo", "teams", "z"), has)[1]
 	odd <- has[key[has] != key[[from]]]
-	if (length(odd) && !(hand && set$one)) return(row("differs", "not checked", from = from))
-	if (!hand && !nzchar(key[[deposit]]) && nzchar(base) && !set$one) return(row("deleted", "not checked", from = from))
+	if (length(odd) && !says) return(row("differs", "not checked", from = from))
+	if (!nzchar(key[[deposit]]) && nzchar(base) && !set$one) return(row("deleted", "not checked", from = from))
 	overrode <- character(0)
 	if (deposit %in% odd && !identical(key[[deposit]], base)) {
 		if (!takeover) .dw_stop("FILE_DIFFERS", sprintf(
@@ -196,13 +207,15 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 		rec <- .dw_read_record(all[[p]])
 		if (is.null(rec)) next
 		fits <- .dw_fits_record(all[[from]], rec, sha)
-		# Without a checksum of the content nobody can tell for an Office file.
-		if (fits == "no" && !(grepl("[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", name, ignore.case = TRUE) && is.na(.dw_str1(rec$content_sha256)))) { other <- TRUE; next }
+		# Without a checksum of the content nobody can tell for an Office file;
+		# then the producer who placed the file by hand decides.
+		if (says && fits == "not known") next
+		if (fits == "no" && !(!says && grepl("[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", name, ignore.case = TRUE) && is.na(.dw_str1(rec$content_sha256)))) { other <- TRUE; next }
 		txt <- .dw_sync_text(f)
 		break
 	}
 	record <- if (is.null(txt)) "none" else "same"
-	if (is.null(txt) && !hand && other) return(row("changed", "not checked", from = from))
+	if (is.null(txt) && !says && other) return(row("changed", "not checked", from = from))
 
 	want <- c(if (at$home == "repo") "repo", "teams", if (!is.na(at$z)) "z")
 	make <- setdiff(want, c(setdiff(has, odd), from))
@@ -233,9 +246,10 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 		if (had %in% c("copy", "original")) places[["z"]] <- had
 	}
 	if (record == "by hand") txt <- .dw_sync_by_hand(name, all[[from]], sha, by_hand, overrode)
+	else if (length(overrode)) txt <- .dw_sync_takeover(txt, overrode)
 	if (!is.null(txt)) {
 		for (p in names(all)) {
-			if (p != "repo" && !p %in% good) next
+			if (!p %in% good && !(p == "repo" && at$home != "repo")) next
 			f <- paste0(all[[p]], ext)
 			# The same record keeps its bytes, and on Z: the mark of a reviewer's copy.
 			mine <- if (file.exists(f)) .dw_sync_text(f)
@@ -247,7 +261,9 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 			if (!ok) { failed <- union(failed, p); why <- c(why, sprintf("%s: the record could not be written", f)) } else if (record == "same") record <- "updated"
 		}
 	}
-	if (!length(failed) && (hand || !nzchar(base) || "repo" %in% good) && nzchar(key[[from]])) .dw_base_set(at$root, name, key[[from]])
+	# What this clone knows now: the file it has, placed or was told of. A
+	# colleague's file that stays on Teams or Z: was not read by this.
+	if (!length(failed) && (says || record == "by hand" || "repo" %in% good || deposit %in% make)) .dw_base_set(at$root, name, key[[from]])
 	c(row(if (length(failed)) "failed" else status, record, setdiff(make, failed), from), list(why = why))
 }
 
@@ -266,6 +282,18 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 	read <- function(x) { r <- tryCatch(jsonlite::fromJSON(`Encoding<-`(x, "UTF-8"), simplifyVector = FALSE), error = function(e) NULL); r[!names(r) %in% c("places", "path", "z_copy")] }
 	a <- read(a); b <- read(b)
 	!is.null(names(a)) && identical(a[order(names(a), method = "radix")], b[order(names(b), method = "radix")])
+}
+
+#' A record's text with the block `takeover`, instead of an earlier one
+#' @keywords internal
+#' @noRd
+.dw_sync_takeover <- function(txt, overrode) {
+	Encoding(txt) <- "UTF-8"
+	new <- sprintf("\"takeover\": {\"user\": %s, \"at\": %s, \"overrode\": [%s]}", .dw_sync_q(.dw_current_user()), .dw_sync_q(.dw_now_iso()), .dw_sync_q(overrode))
+	at <- regexpr("\"takeover\"[[:space:]]*:[[:space:]]*\\{[^}]*\\}", txt)
+	if (at > 0L) return(paste0(substr(txt, 1L, at - 1L), new, substr(txt, at + attr(at, "match.length"), nchar(txt))))
+	pos <- max(gregexpr("}", txt, fixed = TRUE)[[1]])
+	paste0(sub("[[:space:]]+$", "", substr(txt, 1L, pos - 1L)), ",\n  ", new, "\n", substr(txt, pos, nchar(txt)))
 }
 
 #' A record's text with the file's project name and the block `places`
@@ -306,7 +334,7 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 #' @noRd
 .dw_sync_say <- function(fn, out, path, why, dry, v) {
 	some <- function(x) paste0(paste(utils::head(x, 5L), collapse = ", "), if (length(x) > 5L) sprintf(" and %d more", length(x) - 5L) else "")
-	n <- table(factor(out$status, c("same", "copied", "replaced", "differs", "deleted", "changed", "failed")))
+	n <- table(factor(out$status, c("same", "copied", "replaced", "differs", "deleted", "changed", "only here", "failed")))
 	n <- n[n > 0L]
 	size <- sum(out$bytes[nzchar(out$made)] * lengths(strsplit(out$made[nzchar(out$made)], " ", fixed = TRUE)))
 	.dw_msg(fn, sprintf("%d file(s) in %s%s%s%s", nrow(out), path, if (length(n)) paste0(": ", paste(n, names(n), collapse = ", ")) else "",
@@ -316,6 +344,11 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 		message = sprintf("%d file(s) are not the same in every place, or are not the ones their records describe, and were left as they are: %s.", length(odd), some(odd)),
 		why = "nothing here says which version is right.",
 		fix = "read the file with dw_use(), which brings the deposit's newer version here; or name the one file and where the right version is: dw_sync_places(<file>, by_hand = \"teams\").")
+	here <- out$file[out$status == "only here"]
+	if (length(here)) .dw_warn("PLACES_DIFFER", fn, path = here[1],
+		message = sprintf("%d file(s) are only in the repository, although their folder keeps its files on Teams or Z:, and were left there: %s.", length(here), some(here)),
+		why = "a function of the toolkit would have saved them there, so something else wrote them.",
+		fix = "save them with dw_save(), or name each file and say that the one in the repository is right: dw_sync_places(<file>, by_hand = \"repo\").")
 	gone <- out$file[out$status == "deleted"]
 	if (length(gone)) .dw_warn("USE_LOCAL_COPY", fn, path = gone[1],
 		message = sprintf("%d file(s) were deleted from the deposit since they were last read or saved here, and were not put back: %s.", length(gone), some(gone)),
@@ -343,7 +376,9 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 #' that is not published yet.
 #'
 #' A record whose copies are not finished, because Teams does not have the file,
-#' is left out with the warning `MANIFEST_NOT_FINISHED`.
+#' is left out with the warning `MANIFEST_NOT_FINISHED`. A commit that fails
+#' leaves what is staged as it was. The function stops while a merge is not
+#' finished, and on a branch that has no commit yet.
 #'
 #' @param message Character or `NULL`. The commit's message. `NULL` (the
 #'   default) names the number of records and their folders.
@@ -356,8 +391,8 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #'
-#' @return Invisibly, a list: `files` (the records, from the repository's
-#'   root), `left_out`, `branch`, and `commit` (`NA` when nothing was
+#' @return Invisibly, a list: `files` (the records, from the project's
+#'   folder), `left_out`, `branch`, and `commit` (`NA` when nothing was
 #'   committed).
 #'
 #' @examples
@@ -394,25 +429,27 @@ dw_commit_manifests <- function(message = NULL, ..., dry_run = FALSE, verbose = 
 		return(invisible(out))
 	}
 	fail <- function(what, fix) .dw_stop("MANIFEST_NOT_COMMITTED", sprintf("[cso_toolkit.%s] Nothing was committed: %s\n Why: a commit here has the records of the data and nothing else, on a branch that keeps it.\n Fix: %s", fn, what, fix))
-	if (is.na(found$branch) || found$branch == "HEAD") fail("the repository is not on a branch.", "switch to the branch of your work, and call again.")
+	if (is.na(found$branch) || found$branch == "HEAD") fail("the repository is not on a branch, or has no commit yet.", "switch to the branch of your work, or make the first commit, and call again.")
+	git <- function(...) .dw_places_git(found$root, c(...))
+	if (git("rev-parse", "-q", "--verify", "MERGE_HEAD")$ok || git("rev-parse", "-q", "--verify", "CHERRY_PICK_HEAD")$ok ||
+	    git("rev-parse", "-q", "--verify", "REVERT_HEAD")$ok || length(git("ls-files", "-u")$out)) {
+		fail("a merge is not finished in this repository.", "finish it or abort it, and call again.")
+	}
 	if (is.null(message)) {
 		at <- sort(unique(vapply(strsplit(found$names[found$ready], "/", fixed = TRUE), function(x) paste(utils::head(x[-length(x)], 2L), collapse = "/"), "")), method = "radix")
 		message <- sprintf("Provenance manifests: %d file(s) in %s", length(files), paste(at, collapse = ", "))
 	}
-	list_file <- tempfile("dw_manifests_"); msg_file <- tempfile("dw_message_")
-	on.exit(unlink(c(list_file, msg_file)))
-	writeBin(charToRaw(paste0(paste(enc2utf8(files), collapse = "\n"), "\n")), list_file)
-	writeBin(charToRaw(paste0(enc2utf8(message), "\n")), msg_file)
-	new <- setdiff(files, .dw_places_git(found$root, c("-c", "core.quotePath=false", "ls-files"))$out)
-	these <- paste0("--pathspec-from-file=", shQuote(list_file))
-	run <- .dw_places_git(found$root, c("--literal-pathspecs", "add", these))
-	if (run$ok) {
-		run <- .dw_places_git(found$root, c("--literal-pathspecs", "commit", "--quiet", "--only", these, "-F", shQuote(msg_file)))
-		if (!run$ok && length(new)) {
-			writeBin(charToRaw(paste0(paste(enc2utf8(new), collapse = "\n"), "\n")), list_file)
-			.dw_places_git(found$root, c("--literal-pathspecs", "reset", "--quiet", these))
-		}
-	}
+	list_file <- tempfile("dw_manifests_"); msg_file <- tempfile("dw_message_"); new_file <- tempfile("dw_new_")
+	on.exit(unlink(c(list_file, msg_file, new_file)))
+	put <- function(x, f) writeBin(charToRaw(paste0(paste(enc2utf8(x), collapse = "\n"), "\n")), f)
+	from <- function(f) paste0("--pathspec-from-file=", shQuote(f))
+	# Only what Git does not track goes into the index first: the commit takes
+	# the others from the folder, and the index stays as it was if it fails.
+	new <- setdiff(files, git("-c", "core.quotePath=false", "ls-files")$out)
+	put(files, list_file); put(message, msg_file); put(new, new_file)
+	run <- if (length(new)) git("--literal-pathspecs", "add", from(new_file)) else list(ok = TRUE)
+	if (run$ok) run <- git("--literal-pathspecs", "commit", "--quiet", "--only", from(list_file), "-F", shQuote(msg_file))
+	if (!run$ok && length(new)) git("--literal-pathspecs", "reset", "--quiet", from(new_file))
 	if (!run$ok) fail(paste0("git says: ", paste(utils::tail(run$out, 5L), collapse = " ")), "settle what git says, and call again.")
 	out$commit <- .dw_git_info(file.path(found$root, "cso_project.yml"))$commit
 	.dw_msg(fn, sprintf("committed %d record(s) on %s (%s). Nothing was pushed.", length(files), found$branch, substr(out$commit, 1L, 8L)), v = v)
@@ -431,7 +468,7 @@ dw_commit_manifests <- function(message = NULL, ..., dry_run = FALSE, verbose = 
 #'   names) and `ready` (whether Teams has each file).
 #' @keywords internal
 #' @noRd
-.dw_manifests_changed <- function(fn) {
+.dw_manifests_changed <- function(fn, ask = FALSE) {
 	root <- .dw_str1(.try_get("rootFolder"))
 	file <- .dw_find_project_file(if (is.na(root)) getwd() else root)
 	places <- if (!is.na(file)) .dw_read_project(file)$places
@@ -442,16 +479,23 @@ dw_commit_manifests <- function(message = NULL, ..., dry_run = FALSE, verbose = 
 	files <- character(0)
 	if (length(here)) {
 		quiet <- c("-c", "core.quotePath=false")
+		# Git tells `Data` from `data`, and Windows does not.
+		here <- paste0(":(icase)", here)
 		a <- .dw_places_git(root, c(quiet, "ls-files", "-m", "-o", "--exclude-standard", "--", shQuote(here)))
 		b <- .dw_places_git(root, c(quiet, "diff", "--cached", "--name-only", "--relative", "--diff-filter=AMR", "--", shQuote(here)))
+		gone <- .dw_places_git(root, c(quiet, "diff", "--cached", "--name-only", "--relative", "--diff-filter=D", "--", shQuote(here)))
+		if (!a$ok && ask) return(list(files = character(0)))
 		if (!a$ok) .dw_stop("MANIFEST_NOT_COMMITTED", sprintf("[cso_toolkit.%s] Nothing was committed: git does not answer in %s: %s\n Why: the records are kept in the project's Git repository.\n Fix: check that git is installed and that the folder is a repository.", fn, root, paste(utils::tail(a$out, 3L), collapse = " ")))
-		files <- unique(c(a$out, if (b$ok) b$out))
+		# One that somebody is taking out of Git stays out.
+		files <- setdiff(c(a$out, if (b$ok) b$out), if (gone$ok) gone$out)
 		files <- files[endsWith(files, ".provenance.json") & !grepl("(^|/)_superseded/", files)]
 		files <- sort(files[file.exists(file.path(root, files))], method = "radix")
+		# A record that a read left says nothing of who saved the file.
+		files <- files[!vapply(file.path(root, files), function(f) .dw_made_by_read(tryCatch(jsonlite::read_json(f), error = function(e) NULL)), NA)]
 	}
 	names <- files
 	for (k in names(dirs)) {
-		in_k <- startsWith(names, paste0(dirs[[k]], "/"))
+		in_k <- startsWith(tolower(files), paste0(tolower(dirs[[k]]), "/"))
 		names[in_k] <- paste0(k, "/", substring(files[in_k], nchar(dirs[[k]]) + 2L))
 	}
 	ready <- vapply(file.path(root, files), function(f) {
@@ -467,7 +511,7 @@ dw_commit_manifests <- function(message = NULL, ..., dry_run = FALSE, verbose = 
 #' @noRd
 .dw_manifests_waiting <- function() {
 	if (!identical(.dw_str1(.try_get("dw_mode")), "producer")) return(NULL)
-	n <- tryCatch(length(.dw_manifests_changed("dw_run")$files), error = function(e) 0L)
+	n <- tryCatch(length(.dw_manifests_changed("dw_run", ask = TRUE)$files), error = function(e) 0L)
 	if (n) sprintf("%d manifest(s) of data files are not committed: dw_commit_manifests() commits them, and nothing else.", n)
 }
 
@@ -476,8 +520,9 @@ dw_commit_manifests <- function(message = NULL, ..., dry_run = FALSE, verbose = 
 #' @param path A path in any of the three places.
 #' @return `NULL` in a project without `places`, or for a file of none of its
 #'   data folders. Else a list: `status` (`same`, `differs`, `missing`, `not
-#'   committed`, or `kept out of Git` when `.gitignore` leaves it out and the
-#'   repository does not have it), `branch`, `commit` and `name`.
+#'   committed`, `kept out of Git` when `.gitignore` leaves it out and the
+#'   repository does not have it, or `not known` when git does not answer),
+#'   `branch`, `commit` and `name`.
 #' @keywords internal
 #' @noRd
 .dw_manifest_state <- function(path, git = TRUE) {
@@ -488,13 +533,16 @@ dw_commit_manifests <- function(message = NULL, ..., dry_run = FALSE, verbose = 
 	mine <- paste0(at$repo, ext)
 	info <- if (git) .dw_git_info(file.path(at$root, "cso_project.yml")) else list(branch = NA_character_, commit = NA_character_)
 	out <- function(status) c(list(status = status, name = at$name), info)
-	ours <- git && .dw_git_would_track(mine)
-	if (!file.exists(mine)) return(out(if (git && !ours) "kept out of Git" else "missing"))
+	if (git) {
+		ignored <- .dw_git_ignored(mine)
+		if (is.na(ignored)) return(out("not known"))
+		if (ignored) return(out("kept out of Git"))
+	}
+	if (!file.exists(mine)) return(out("missing"))
 	shared <- if (!is.na(at$teams) && file.exists(at$teams)) at$teams else if (!is.na(at$z)) at$z else at$teams
 	theirs <- if (is.na(shared)) NULL else .dw_sync_text(paste0(shared, ext))
 	if (is.null(theirs) || !.dw_sync_same(.dw_sync_text(mine), theirs)) return(out("differs"))
 	if (!git) return(out("same"))
-	if (!ours) return(out("kept out of Git"))
 	out(if (isTRUE(.dw_git_settled(mine, mine))) "same" else "not committed")
 }
 
@@ -505,6 +553,8 @@ dw_commit_manifests <- function(message = NULL, ..., dry_run = FALSE, verbose = 
 	if (!.dw_str1(.try_get("dw_mode")) %in% c("reviewer", "publisher")) return(invisible(NULL))
 	x <- .dw_manifest_state(path, git = FALSE)
 	if (is.null(x) || x$status != "differs") return(invisible(NULL))
+	# One that Git does not have cannot be pulled.
+	if (isTRUE(.dw_git_ignored(paste0(.dw_where(path, fn = fn)$repo, ".provenance.json")))) return(invisible(NULL))
 	.dw_warn("REVIEW_MANIFEST_DIFFERS", fn, path = path,
 		message = sprintf("The deposit has another version of %s than the manifest of this branch describes.", x$name),
 		why = "the branch is older or newer than the deposit, or the producer has not committed the manifest.",

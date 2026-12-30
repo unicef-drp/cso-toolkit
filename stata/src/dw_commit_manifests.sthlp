@@ -38,7 +38,12 @@ published yet.{p_end}
 {pstd}
 A record whose copies are not finished, because Teams does not have the file, is
 left out with the warning {bf:MANIFEST_NOT_FINISHED}: run {helpb dw_sync_places}
-first.{p_end}
+first. So is one with a dollar sign or a backquote in its name, which Stata reads
+as its own: commit it in R or Python.{p_end}
+
+{pstd}
+A commit that fails leaves what is staged as it was. The command stops while a
+merge is not finished, and on a branch that has no commit yet.{p_end}
 
 {marker options}{...}
 {title:Options}

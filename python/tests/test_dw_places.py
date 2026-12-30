@@ -5,6 +5,7 @@ ground.
 """
 
 import json
+import os
 import shutil
 
 import pandas as pd
@@ -13,7 +14,7 @@ import pytest
 import cso_toolkit as m
 from cso_test_helpers import fetch_clone, git
 from cso_toolkit import _state
-from cso_toolkit.dw_places import _manifest_state
+from cso_toolkit.dw_places import _base_key, _manifest_state
 from cso_toolkit.dw_project import _sha256_file
 
 pytestmark = [pytest.mark.skipif(shutil.which("git") is None, reason="git not on PATH"),
@@ -232,3 +233,54 @@ def test_the_manifests_state_is_what_a_publisher_and_a_reviewer_need(d):
         g.write("01/wrk/**/*.provenance.json\n")
     git(a, "rm", "-q", "--cached", "01/wrk/ed/t.csv.provenance.json")
     assert _manifest_state(str(f))["status"] == "kept out of Git"
+
+
+def test_what_a_file_placed_by_hand_settles_and_what_it_does_not(d):
+    f = d / "teams/raw/ed/t.csv"
+    _put(f)
+    r = f.with_name(f.name + EXT)
+    r.write_text('{"user": "somebody"}')
+    # A record without a checksum may be of another file.
+    assert _sync(f.parent)[1] == "updated"
+    _sync(f, by_hand="teams")
+    assert _rec(f)["record_origin"] == "by hand"
+    f.unlink()
+    r.unlink()
+    assert _sync(f.parent, by_hand="repo")[0] == "deleted" and not f.exists()
+
+
+def test_a_file_that_cannot_be_read_is_one_failed_file_and_the_folder_goes_on(d, monkeypatch):
+    for x in ("a", "b"):
+        _put(d / f"teams/raw/ed/{x}.csv")
+    read = _base_key
+
+    def key(path, *a, **kw):
+        if str(path).endswith("/a.csv"):
+            raise OSError(f"[cso_toolkit.places] {path} cannot be read.")
+        return read(path, *a, **kw)
+    monkeypatch.setattr("cso_toolkit.dw_places._base_key", key)
+    with pytest.raises(OSError, match="cannot be read"):
+        m.dw_sync_places(d / "teams/raw/ed", by_hand="teams", verbose=False)
+    assert (d / "z/raw/ed/b.csv").exists() and "SAVE_COPY_FAILED" in _codes()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="folder names have one letter case only on Windows")
+def test_the_letter_case_of_a_path_or_of_the_project_file_changes_no_record(d):
+    _save(1, d / "teams/wrk/ed/t.csv")
+    x = m.dw_sync_places(d / "teams/wrk/ED", verbose=False)
+    assert tuple(x.loc[0, ["file", "record"]]) == ("wrk/ed/t.csv", "same")
+    yml = d / "a/cso_project.yml"
+    yml.write_text(yml.read_text().replace("repo_wrk: 01/wrk", "repo_wrk: 01/WRK"))
+    m.dw_commit_manifests(verbose=False)
+    assert git(d / "a", "log", "-1", "--format=%s").strip().endswith("in wrk/ed")
+
+
+def test_a_first_commit_is_asked_for_and_git_that_does_not_answer_is_not_a_missing_manifest(d):
+    a = d / "a"
+    _save(1, d / "teams/wrk/ed/t.csv")
+    git(a, "checkout", "-q", "--orphan", "new")
+    with pytest.raises(RuntimeError, match="no commit yet"):
+        m.dw_commit_manifests(verbose=False)
+    (a / ".git").rename(a / ".git_away")
+    (a / ".git").write_text("gitdir: nowhere\n")
+    assert _manifest_state(str(d / "teams/wrk/ed/t.csv"))["status"] == "not known"

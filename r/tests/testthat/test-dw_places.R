@@ -180,3 +180,49 @@ test_that("the manifest's state is what a publisher and a reviewer need", {
   test_git(a, "rm", "-q", "--cached", "01/wrk/ed/t.csv.provenance.json")
   expect_identical(.dw_manifest_state(f)$status, "kept out of Git")
 })
+
+test_that("what a file placed by hand settles, and what it does not", {
+  d <- .sync_clone()
+  f <- file.path(d, "teams/raw/ed/t.csv"); .put(f)
+  writeLines("{\"user\": \"somebody\"}", paste0(f, ".provenance.json"))
+  # A record without a checksum may be of another file.
+  expect_identical(.sync(dirname(f))$record, "updated")
+  .sync(f, by_hand = "teams")
+  expect_identical(.rec(f)$record_origin, "by hand")
+  file.remove(f, paste0(f, ".provenance.json"))
+  expect_identical(suppressWarnings(.sync(dirname(f), by_hand = "repo"))$status, "deleted")
+  expect_false(file.exists(f))
+})
+
+test_that("a file that cannot be read is one failed file, and the folder goes on", {
+  d <- .sync_clone()
+  .put(file.path(d, "teams/raw/ed/a.csv")); .put(file.path(d, "teams/raw/ed/b.csv"))
+  read <- .dw_base_key
+  local_mocked_bindings(.dw_base_key = function(path, ...) if (endsWith(path, "/a.csv")) stop("[cso_toolkit.places] ", path, " cannot be read.") else read(path, ...))
+  expect_error(.sync(file.path(d, "teams/raw/ed"), by_hand = "teams"), "cannot be read")
+  expect_true(file.exists(file.path(d, "z/raw/ed/b.csv")))
+  expect_true("SAVE_COPY_FAILED" %in% .codes())
+})
+
+test_that("the letter case of a path or of cso_project.yml changes no record", {
+  skip_on_os(c("linux", "solaris", "mac"))
+  d <- .sync_clone(); a <- file.path(d, "a")
+  .save(1, file.path(d, "teams/wrk/ed/t.csv"))
+  x <- .sync(file.path(d, "teams/wrk/ED"))
+  expect_identical(c(x$file, x$record), c("wrk/ed/t.csv", "same"))
+  yml <- file.path(a, "cso_project.yml")
+  writeLines(sub("repo_wrk: 01/wrk", "repo_wrk: 01/WRK", readLines(yml)), yml)
+  dw_commit_manifests(verbose = FALSE)
+  expect_match(test_git(a, "log", "-1", "--format=%s"), "in wrk/ed$")
+})
+
+test_that("a run says nothing when git does not answer, and a first commit is asked for", {
+  d <- .sync_clone(); a <- file.path(d, "a")
+  .save(1, file.path(d, "teams/wrk/ed/t.csv")); dw_warnings(clear = TRUE)
+  test_git(a, "checkout", "-q", "--orphan", "new")
+  expect_error(dw_commit_manifests(verbose = FALSE), "no commit yet")
+  dw_warnings(clear = TRUE)
+  file.rename(file.path(a, ".git"), file.path(a, ".git_away")); writeLines("gitdir: nowhere", file.path(a, ".git"))
+  expect_null(.dw_manifests_waiting()); expect_length(.codes(), 0)
+  expect_identical(.dw_manifest_state(file.path(d, "teams/wrk/ed/t.csv"))$status, "not known")
+})

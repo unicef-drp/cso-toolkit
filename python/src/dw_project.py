@@ -684,8 +684,8 @@ def _git_settled(path: Union[str, Path], sidecar: Union[str, Path]) -> bool:
             return False
         return proc.returncode == 0
 
-    return (ok("ls-files", "--error-unmatch", "--", *files)
-            and ok("diff", "--quiet", "HEAD", "--", *files))
+    return (ok("--literal-pathspecs", "ls-files", "--error-unmatch", "--", *files)
+            and ok("--literal-pathspecs", "diff", "--quiet", "HEAD", "--", *files))
 
 
 _EOL_TEXT_EXTS = {"csv", "tsv", "txt", "json", "md", "tex", "yml", "yaml",

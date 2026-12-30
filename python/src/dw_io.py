@@ -1123,6 +1123,12 @@ def _git_would_track(path: str) -> bool:
 
     ``False`` also outside a repository and when git does not answer.
     """
+    return _git_ignored(path) is False
+
+
+def _git_ignored(path: str) -> Optional[bool]:
+    """Whether a rule leaves a file out of Git.  ``False`` also for a file Git
+    tracks already; ``None`` outside a repository and when git does not answer."""
     import subprocess
 
     from .dw_project import _git_timeout
@@ -1133,8 +1139,8 @@ def _git_would_track(path: str) -> bool:
         r = subprocess.run(["git", "-C", str(folder), "check-ignore", "-q", path], stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=_git_timeout())
     except (OSError, subprocess.SubprocessError):
-        return False
-    return r.returncode == 1
+        return None
+    return {0: True, 1: False}.get(r.returncode)
 
 
 def _git_ignores_all(paths: Sequence[str]) -> bool:

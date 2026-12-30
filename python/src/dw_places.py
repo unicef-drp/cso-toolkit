@@ -29,16 +29,16 @@ import pandas as pd
 from . import _state
 from .dw_api import _keep_copy, _keep_folder
 from .dw_download import _ext
-from .dw_io import (_content_sha256, _fits_record, _git_would_track, _is_workbook, _json_add, _normalize, _put_copy,
+from .dw_io import (_content_sha256, _fits_record, _git_ignored, _is_workbook, _json_add, _normalize, _put_copy,
                     _save_not_in_git, _text_places, _written_with)
 from .dw_project import (_base_get, _base_key, _base_set, _current_user, _find_project_file, _git_info, _git_settled,
                          _git_timeout, _iso, _now_iso, _read_project, _sha256_file, _str1, _where)
-from .dw_warnings import _record_of, _stop, _warn
+from .dw_warnings import _made_by_read, _record_of, _stop, _warn
 
 __all__ = ["dw_sync_places", "dw_commit_manifests"]
 
 _EXT = ".provenance.json"
-_STATUS = ("same", "copied", "replaced", "differs", "deleted", "changed", "failed")
+_STATUS = ("same", "copied", "replaced", "differs", "deleted", "changed", "only here", "failed")
 #: Files that are nobody's data: records, kept copies, hidden and unfinished files.
 _NOT_DATA = re.compile(r"(^|/)([.]|~[$])|(^|/)_superseded/|[.]provenance[.]json$|[.](tmp|part)$|(^|/)(Thumbs[.]db|desktop[.]ini)$",
                        re.IGNORECASE)
@@ -96,8 +96,9 @@ def dw_sync_places(path: Union[str, "os.PathLike[str]"], *, by_hand: Optional[st
         ``raw/ed/a.csv``), ``status``, ``record``, ``made`` (the places that
         got the file) and ``bytes``.  ``status`` is ``same``, ``copied``,
         ``replaced``, ``differs``, ``deleted`` (from the deposit),
-        ``changed`` (the file is not the one its record describes) or
-        ``failed``.  ``record`` is ``same``, ``updated``, ``by hand``,
+        ``changed`` (the file is not the one its record describes),
+        ``only here`` (in the repository, although its folder keeps its files
+        on Teams or Z:) or ``failed``.  ``record`` is ``same``, ``updated``, ``by hand``,
         ``none`` or ``not checked`` (of a file that was left alone).
 
     Raises
@@ -218,7 +219,11 @@ def _one(fn: str, name: str, found: Mapping[str, Any], by_hand: Optional[str], t
             break
     home = at["home"]
     every: Dict[str, str] = {k: at[k] for k in ("repo", "teams", "z") if at[k]}
-    key = {k: _base_key(p) for k, p in every.items()}
+    try:
+        key = {k: _base_key(p) for k, p in every.items()}
+    except Exception as exc:  # noqa: BLE001 - a file that cannot be read is one failed file, not the end of the folder
+        said_why = re.sub(r"^\[cso_toolkit[^]]*\] ", "", str(exc).split("\n")[0])
+        return {"file": name, "status": "failed", "record": "not checked", "made": "", "bytes": 0, "why": [said_why]}
     # The data of a file kept on Teams or Z: are not in the repository.
     if home != "repo" and by_hand != "repo":
         key["repo"] = ""
@@ -231,19 +236,29 @@ def _one(fn: str, name: str, found: Mapping[str, Any], by_hand: Optional[str], t
         return {"file": name, "status": status, "record": record, "made": " ".join(made),
                 "bytes": os.path.getsize(every[source]) if source else 0, "why": why}
 
+    # Only the repository has it, and its folder keeps its files elsewhere.
     if not has:
-        return row("deleted", "not checked")
+        return row("deleted" if base and not found["one"] else "only here", "not checked")
     hand = by_hand in has
     if by_hand is not None and not hand and found["one"]:
         raise _stop("FILE_NOT_FOUND", FileNotFoundError,
                     f"[cso_toolkit.{fn}] {name} is not in the place that `by_hand` names ({by_hand}).\n"
                     f" Fix: name the place where the file is: {', '.join(has)}.", path=name)
+    if hand and home == "z" and not at["z"]:
+        if found["one"]:
+            raise _stop("SAVE_PLACE_NOT_REACHED", OSError,
+                        f"[cso_toolkit.{fn}] The original of {name} is on Z:, which is not connected, so nothing was written.\n"
+                        " Why: the record would describe a file that Z: does not have.\n"
+                        " Fix: connect Z:, load the profile again, and call again.", path=name)
+        hand = False
+    # Only for one file does by_hand settle anything.
+    says = hand and found["one"]
     # The deposit decides, then the repository, then the other shared place.
     source = str(by_hand) if hand else next(k for k in (deposit, "repo", "teams", "z") if k in has)
     odd = [k for k in has if key[k] != key[source]]
-    if odd and not (hand and found["one"]):
+    if odd and not says:
         return row("differs", "not checked", source=source)
-    if not hand and not key[deposit] and base and not found["one"]:
+    if not key[deposit] and base and not found["one"]:
         return row("deleted", "not checked", source=source)
     overrode = None
     if deposit in odd and key[deposit] != base:
@@ -262,14 +277,18 @@ def _one(fn: str, name: str, found: Mapping[str, Any], by_hand: Optional[str], t
         rec = _record_of(every[k])
         if not rec:
             continue
-        # Without a checksum of the content nobody can tell for an Office file.
-        if _fits_record(every[source], rec, sha) == "no" and not (_OFFICE.search(name) and not _str1(rec.get("content_sha256"))):
+        # Without a checksum of the content nobody can tell for an Office file;
+        # then the producer who placed the file by hand decides.
+        fits = _fits_record(every[source], rec, sha)
+        if says and fits == "not known":
+            continue
+        if fits == "no" and not (not says and _OFFICE.search(name) and not _str1(rec.get("content_sha256"))):
             other = True
             continue
         txt = _text(every[k] + _EXT)
         break
     record = "none" if txt is None else "same"
-    if txt is None and not hand and other:
+    if txt is None and not says and other:
         return row("changed", "not checked", source=source)
 
     want = [k for k in ("repo", "teams", "z") if k in every and (k != "repo" or home == "repo")]
@@ -305,9 +324,11 @@ def _one(fn: str, name: str, found: Mapping[str, Any], by_hand: Optional[str], t
             places["z"] = had["z"]
     if record == "by hand":
         txt = _by_hand_record(name, every[source], sha, str(by_hand), overrode)
+    elif txt is not None and overrode is not None:
+        txt = _with_takeover(txt, overrode)
     if txt is not None:
         for k, p in every.items():
-            if k != "repo" and k not in good:
+            if k not in good and not (k == "repo" and home != "repo"):
                 continue
             f = Path(p + _EXT)
             now = f.read_bytes() if f.exists() else None
@@ -326,7 +347,9 @@ def _one(fn: str, name: str, found: Mapping[str, Any], by_hand: Optional[str], t
                 why.append(f"{f}: the record could not be written")
                 continue
             record = "updated" if record == "same" else record
-    if not failed and (hand or not base or "repo" in good):
+    # What this clone knows now: the file it has, placed or was told of.  A
+    # colleague's file that stays on Teams or Z: was not read by this.
+    if not failed and (says or record == "by hand" or "repo" in good or deposit in make):
         _base_set(at["root"], name, key[source])
     return row("failed" if failed else status, record, [k for k in make if k not in failed], source)
 
@@ -349,6 +372,18 @@ def _same_text(a: Optional[str], b: Optional[str]) -> bool:
         return {k: v for k, v in r.items() if k not in ("places", "path", "z_copy")} if isinstance(r, dict) else None
     one = read(a)
     return bool(one) and one == read(b)
+
+
+def _with_takeover(txt: str, overrode: str) -> str:
+    """A record's text with the block ``takeover``, instead of an earlier one."""
+    def q(x: Any) -> str:
+        return json.dumps(x, ensure_ascii=False)
+    new = f'"takeover": {{"user": {q(_current_user() or None)}, "at": {q(_now_iso())}, "overrode": [{q(overrode)}]}}'
+    out, n = re.subn(r'"takeover"\s*:\s*\{[^}]*\}', lambda _: new, txt, count=1)
+    if n:
+        return out
+    end = txt.rindex("}")
+    return f"{txt[:end].rstrip()},\n  {new}\n{txt[end:]}"
 
 
 def _with_places(txt: str, name: str, places: Mapping[str, str]) -> bytes:
@@ -408,6 +443,14 @@ def _say(fn: str, out: pd.DataFrame, path: str, why: Sequence[str], dry: bool, v
               why="nothing here says which version is right.",
               fix="read the file with dw_use(), which brings the deposit's newer version here; or name the one file and where the right "
                   'version is: dw_sync_places(<file>, by_hand="teams").')
+    here = of("only here")
+    if here:
+        _warn("PLACES_DIFFER", fn, path=here[0],
+              message=f"{len(here)} file(s) are only in the repository, although their folder keeps its files on Teams or Z:, and were left "
+                      f"there: {_some(here)}.",
+              why="a function of the toolkit would have saved them there, so something else wrote them.",
+              fix="save them with dw_save(), or name each file and say that the one in the repository is right: "
+                  'dw_sync_places(<file>, by_hand="repo").')
     gone = of("deleted")
     if gone:
         _warn("USE_LOCAL_COPY", fn, path=gone[0],
@@ -461,7 +504,7 @@ def dw_commit_manifests(message: Optional[str] = None, *, dry_run: bool = False,
     Returns
     -------
     dict
-        ``files`` (the records, from the repository's root), ``left_out``,
+        ``files`` (the records, from the project's folder), ``left_out``,
         ``branch``, and ``commit`` (``None`` when nothing was committed).
 
     Raises
@@ -469,8 +512,8 @@ def dw_commit_manifests(message: Optional[str] = None, *, dry_run: bool = False,
     PermissionError
         In a session that is not a producer's (``WRITE_NOT_ALLOWED``).
     RuntimeError
-        When git refuses or the repository is not on a branch
-        (``MANIFEST_NOT_COMMITTED``).
+        When git refuses, a merge is not finished, or the repository is not on
+        a branch that has a commit (``MANIFEST_NOT_COMMITTED``).
     ValueError
         When the project does not set ``places``.
 
@@ -511,22 +554,28 @@ def dw_commit_manifests(message: Optional[str] = None, *, dry_run: bool = False,
                      f"[cso_toolkit.{fn}] Nothing was committed: {what}\n"
                      f" Why: a commit here has the records of the data and nothing else, on a branch that keeps it.\n Fix: {fix}")
     if branch in (None, "HEAD"):
-        raise fail("the repository is not on a branch.", "switch to the branch of your work, and call again.")
+        raise fail("the repository is not on a branch, or has no commit yet.",
+                   "switch to the branch of your work, or make the first commit, and call again.")
+    if (any(_git(root, "rev-parse", "-q", "--verify", x)[0] for x in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"))
+            or _git(root, "ls-files", "-u")[1]):
+        raise fail("a merge is not finished in this repository.", "finish it or abort it, and call again.")
     if message is None:
         at = sorted({"/".join(n.split("/")[:-1][:2]) for _, n, ready in found["records"] if ready}, key=lambda x: x.encode("utf-8"))
         message = f"Provenance manifests: {len(files)} file(s) in {', '.join(at)}"
     tracked = set(_git(root, "-c", "core.quotePath=false", "ls-files")[1])
     new = [f for f in files if f not in tracked]
     with tempfile.TemporaryDirectory(prefix="dw_manifests_") as tmp:
-        these, said = Path(tmp) / "files", Path(tmp) / "message"
+        these, said, added = Path(tmp) / "files", Path(tmp) / "message", Path(tmp) / "new"
         these.write_bytes(("\n".join(files) + "\n").encode("utf-8"))
         said.write_bytes((message + "\n").encode("utf-8"))
-        ok, lines = _git(root, "--literal-pathspecs", "add", f"--pathspec-from-file={these}")
+        added.write_bytes(("\n".join(new) + "\n").encode("utf-8"))
+        # Only what Git does not track goes into the index first: the commit takes
+        # the others from the folder, and the index stays as it was if it fails.
+        ok, lines = _git(root, "--literal-pathspecs", "add", f"--pathspec-from-file={added}") if new else (True, [])
         if ok:
             ok, lines = _git(root, "--literal-pathspecs", "commit", "--quiet", "--only", f"--pathspec-from-file={these}", "-F", str(said))
-            if not ok and new:
-                these.write_bytes(("\n".join(new) + "\n").encode("utf-8"))
-                _git(root, "--literal-pathspecs", "reset", "--quiet", f"--pathspec-from-file={these}")
+        if not ok and new:
+            _git(root, "--literal-pathspecs", "reset", "--quiet", f"--pathspec-from-file={added}")
     if not ok:
         raise fail(f"git says: {' '.join(lines[-5:])}", "settle what git says, and call again.")
     out["commit"] = _git_info(Path(root) / "cso_project.yml")["commit"]
@@ -561,6 +610,8 @@ def _changed(fn: str) -> Dict[str, Any]:
     files: List[str] = []
     if here:
         quiet = ("-c", "core.quotePath=false")
+        # Git tells `Data` from `data`, and Windows does not.
+        here = [f":(icase){d}" for d in here]
         ok, lines = _git(root, *quiet, "ls-files", "-m", "-o", "--exclude-standard", "--", *here)
         if not ok:
             raise _stop("MANIFEST_NOT_COMMITTED", RuntimeError,
@@ -568,12 +619,16 @@ def _changed(fn: str) -> Dict[str, Any]:
                         " Why: the records are kept in the project's Git repository.\n"
                         " Fix: check that git is installed and that the folder is a repository.")
         staged, more = _git(root, *quiet, "diff", "--cached", "--name-only", "--relative", "--diff-filter=AMR", "--", *here)
+        # One that somebody is taking out of Git stays out, and so does a record
+        # that a read left: it says nothing of who saved the file.
+        read, gone = _git(root, *quiet, "diff", "--cached", "--name-only", "--relative", "--diff-filter=D", "--", *here)
         files = sorted({f for f in lines + (more if staged else []) if f.endswith(_EXT) and not re.search("(^|/)_superseded/", f)
-                        and os.path.isfile(f"{root}/{f}")}, key=lambda f: f.encode("utf-8"))
+                        and not (read and f in gone) and os.path.isfile(f"{root}/{f}")
+                        and not _made_by_read(f"{root}/{f}")}, key=lambda f: f.encode("utf-8"))
 
     def name(f: str) -> str:
         for k, d in dirs.items():
-            if f.startswith(f"{d}/"):
+            if f.lower().startswith(f"{d.lower()}/"):
                 return f"{k}/{f[len(d) + 1:]}"
         return f
 
@@ -594,8 +649,9 @@ def _manifest_state(path: str, git: bool = True) -> Optional[Dict[str, Any]]:
 
     ``None`` in a project without ``places``, or for a file of none of its
     data folders.  Else ``status`` (``same``, ``differs``, ``missing``, ``not
-    committed``, or ``kept out of Git`` when ``.gitignore`` leaves it out and
-    the repository does not have it), ``name``, ``branch`` and ``commit``.
+    committed``, ``kept out of Git`` when ``.gitignore`` leaves it out and the
+    repository does not have it, or ``not known`` when git does not answer),
+    ``name``, ``branch`` and ``commit``.
     """
     if not _state._get("rootFolder"):
         return None
@@ -607,17 +663,18 @@ def _manifest_state(path: str, git: bool = True) -> Optional[Dict[str, Any]]:
 
     def out(status: str) -> Dict[str, Any]:
         return {"status": status, "name": at["name"], **info}
-    ours = git and _git_would_track(mine)
+    if git:
+        ignored = _git_ignored(mine)
+        if ignored is not False:
+            return out("kept out of Git" if ignored else "not known")
     if not os.path.exists(mine):
-        return out("kept out of Git" if git and not ours else "missing")
+        return out("missing")
     shared = at["teams"] if at["teams"] and os.path.exists(at["teams"]) else at["z"] or at["teams"]
     theirs = _text(shared + _EXT) if shared else None
     if theirs is None or not _same_text(_text(mine), theirs):
         return out("differs")
     if not git:
         return out("same")
-    if not ours:
-        return out("kept out of Git")
     return out("same" if _git_settled(mine, mine) else "not committed")
 
 
@@ -627,6 +684,9 @@ def _manifest_look(fn: str, path: Optional[str]) -> None:
         return
     x = _manifest_state(path, git=False)
     if x is None or x["status"] != "differs":
+        return
+    at = _where(path, fn=fn)
+    if at is not None and _git_ignored(at["repo"] + _EXT):  # one that Git does not have cannot be pulled
         return
     _warn("REVIEW_MANIFEST_DIFFERS", fn, path=path,
           message=f"The deposit has another version of {x['name']} than the manifest of this branch describes.",

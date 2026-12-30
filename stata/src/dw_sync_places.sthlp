@@ -44,6 +44,12 @@ itself to put it back.{p_end}
 A file that no command of the toolkit wrote has no record. It is copied to the
 places that lack it, and the note {bf:PLACES_NO_RECORD} says so.{p_end}
 
+{pstd}
+A file name with a dollar sign or a backquote, which Stata reads as its own, is
+shown with a question mark in its place and counts as failed: rename the file,
+or synchronise the folder in R or Python. For a folder of hundreds of files R
+and Python are also faster: Stata needs two seconds or more for each file.{p_end}
+
 {marker options}{...}
 {title:Options}
 
@@ -74,13 +80,15 @@ it.{p_end}
 {p2colset 5 24 26 2}{...}
 {p2col:{cmd:r(n)}}the number of files{p_end}
 {p2col:{cmd:r(n_same)} ...}the number with each status: {cmd:same}, {cmd:copied},
-{cmd:replaced}, {cmd:differs}, {cmd:deleted}, {cmd:changed}, {cmd:failed}{p_end}
+{cmd:replaced}, {cmd:differs}, {cmd:deleted}, {cmd:changed}, {cmd:only_here}, {cmd:failed}{p_end}
 {p2col:{cmd:r(bytes}{it:#}{cmd:)}}the size of file {it:#}{p_end}
 
 {pstd}Macros, one of each for file {it:#}{p_end}
 {p2col:{cmd:r(file}{it:#}{cmd:)}}its name in the project, such as {bf:raw/ed/a.csv}{p_end}
-{p2col:{cmd:r(status}{it:#}{cmd:)}}its status: {cmd:deleted} is from the deposit, and
-{cmd:changed} means that the file is not the one its record describes{p_end}
+{p2col:{cmd:r(status}{it:#}{cmd:)}}its status: {cmd:deleted} is from the deposit,
+{cmd:changed} means that the file is not the one its record describes, and
+{cmd:only here} that only the repository has it, although its folder keeps its
+files on Teams or Z:{p_end}
 {p2col:{cmd:r(record}{it:#}{cmd:)}}{cmd:same}, {cmd:updated}, {cmd:by hand}, {cmd:none} or
 {cmd:not checked} (of a file that was left alone){p_end}
 {p2col:{cmd:r(made}{it:#}{cmd:)}}the places that got the file{p_end}

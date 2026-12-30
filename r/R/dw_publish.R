@@ -473,6 +473,7 @@ dw_publish <- function(path,
 	# In a project that sets `places`, Git has the record as well.
 	manifest <- if (exists(".dw_manifest_state", mode = "function")) .dw_manifest_state(path)
 	pull <- "the producer (dw_commit_manifests(), then push) or whoever publishes (pull the branch)"
+	if (identical(manifest$status, "not known")) add("PUBLISH_NOT_CHECKED", sprintf("git does not answer, so nothing says whether the manifest of %s is committed", file), "whoever publishes (check that git is installed and that the project is a Git repository)")
 	if (identical(manifest$status, "missing")) add("PUBLISH_MANIFEST_MISSING", sprintf("this branch has no manifest of %s", file), pull)
 	if (identical(manifest$status, "not committed")) add("PUBLISH_MANIFEST_MISSING", sprintf("the manifest of %s is not committed", file), pull)
 	if (identical(manifest$status, "differs")) add("PUBLISH_MANIFEST_DIFFERS", sprintf("the manifest of %s in this branch describes another version than the deposit has", file), pull)

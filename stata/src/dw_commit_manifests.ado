@@ -32,6 +32,7 @@ program define dw_commit_manifests, rclass
     local root `"`r(root)'"'
     local branch `"`r(branch)'"'
     local all = r(n)
+    local odd `"`r(odd)'"'
     local n 0
     local n_left 0
     forvalues i = 1/`all' {
@@ -55,6 +56,10 @@ program define dw_commit_manifests, rclass
             why("their copies are not finished: Teams does not have the file, so nobody else could find what the record describes.") ///
             fix("run dw_sync_places on the folder, then call again.")
     }
+    if `"`odd'"' != "" _dw_warn MANIFEST_NOT_FINISHED, fn(`fn') ///
+        message(`"These record(s) were left out: `odd'."') ///
+        why("their names have a dollar sign or a backquote (shown as ?), which Stata reads as its own.") ///
+        fix("rename the file, or commit them with dw_commit_manifests() in R or Python.")
     forvalues i = 1/`n' {
         return local file`i' `"`file`i''"'
     }
@@ -80,31 +85,40 @@ program define dw_commit_manifests, rclass
     }
     local what "a commit here has the records of the data and nothing else, on a branch that keeps it."
     if inlist(`"`branch'"', "", "HEAD") _dw_warn MANIFEST_NOT_COMMITTED, fn(`fn') rc(459) ///
-        message("Nothing was committed: the repository is not on a branch.") why("`what'") ///
-        fix("switch to the branch of your work, and call again.")
+        message("Nothing was committed: the repository is not on a branch, or has no commit yet.") why("`what'") ///
+        fix("switch to the branch of your work, or make the first commit, and call again.")
+    local g `"git -C "`root'""'
+    local head "rev-parse -q --verify"
+    quietly _dw_shell, cmd(`g' `head' MERGE_HEAD || `g' `head' CHERRY_PICK_HEAD || `g' `head' REVERT_HEAD)
+    local merging = r(ok) == 1
+    quietly _dw_shell, cmd(`g' ls-files -u)
+    if `merging' | `"`r(out1)'"' != "" _dw_warn MANIFEST_NOT_COMMITTED, fn(`fn') rc(459) ///
+        message("Nothing was committed: a merge is not finished in this repository.") why("`what'") ///
+        fix("finish it or abort it, and call again.")
 
-    tempfile list said
+    tempfile list said added
     mata: _dwcm_files(st_local("list"), st_local("n"), "", J(0, 1, ""))
     mata: _dwcm_message(st_local("said"))
-    foreach f in list said {
-        local `f' = subinstr(`"``f''"', "\", "/", .)
-    }
-    local g `"git -C "`root'""'
     quietly _dw_shell, cmd(`g' -c core.quotePath=false ls-files)
     mata: _dwcm_tracked = _dwcm_lines()
-    quietly _dw_shell, cmd(`g' --literal-pathspecs add --pathspec-from-file="`list'")
-    local ok = r(ok) == 1
-    mata: _dwcm_last()
+    * Only what Git does not track goes into the index first: the commit takes
+    * the others from the folder, and the index stays as it was if it fails.
+    mata: _dwcm_files(st_local("added"), st_local("n"), "new", _dwcm_tracked)
+    foreach f in list said added {
+        local `f' = subinstr(`"``f''"', "\", "/", .)
+    }
+    local ok 1
+    if `new' {
+        quietly _dw_shell, cmd(`g' --literal-pathspecs add --pathspec-from-file="`added'")
+        local ok = r(ok) == 1
+        mata: _dwcm_last()
+    }
     if `ok' {
         quietly _dw_shell, cmd(`g' --literal-pathspecs commit --quiet --only --pathspec-from-file="`list'" -F "`said'")
         local ok = r(ok) == 1
         mata: _dwcm_last()
-        if !`ok' {
-            * What was not in the index before leaves it again.
-            mata: _dwcm_files(st_local("list"), st_local("n"), "new", _dwcm_tracked)
-            if `new' quietly _dw_shell, cmd(`g' --literal-pathspecs reset --quiet --pathspec-from-file="`list'")
-        }
     }
+    if !`ok' & `new' quietly _dw_shell, cmd(`g' --literal-pathspecs reset --quiet --pathspec-from-file="`added'")
     mata: mata drop _dwcm_tracked
     if !`ok' _dw_warn MANIFEST_NOT_COMMITTED, fn(`fn') rc(459) ///
         message(`"Nothing was committed: git says: `macval(last)'"') why("`what'") ///

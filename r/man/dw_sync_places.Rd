@@ -41,7 +41,8 @@ Invisibly, a data frame with one row per file: `file` (its name in
   the project, such as `raw/ed/a.csv`), `status`, `record`, `made` (the
   places that got the file) and `bytes`. `status` is `same`, `copied`,
   `replaced`, `differs`, `deleted` (from the deposit), `changed` (the file is
-  not the one its record describes) or `failed`. `record` is `same`,
+  not the one its record describes), `only here` (in the repository, although
+  its folder keeps its files on Teams or Z:) or `failed`. `record` is `same`,
   `updated`, `by hand`, `none` or `not checked` (of a file that was left
   alone).
 }

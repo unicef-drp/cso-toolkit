@@ -4831,6 +4831,24 @@ program define case_places_sync
     _cert_pg_sync packed_again "`d'/a" "`b'"
     quietly copy "$CERT_FIX/workbook/one_cell.xlsx" "`b'/b.xlsx", replace
     _cert_pg_sync one_cell "`d'/a" "`b'"
+    _cert_pg_sync teams_home_colleague "`d'/b" "`d'/teams/raw/nt"
+    mata: st_local("s", (fileexists("`d'/a/.dw_base/raw/nt/big.csv.sha256") ? "TRUE" : "FALSE") + " " + (fileexists("`d'/b/.dw_base/raw/nt/big.csv.sha256") ? "TRUE" : "FALSE"))
+    global CERT_PS `"$CERT_PS"base_a_b": "`s'", "'
+    _cert_pg_put "`d'/a/01/raw/nt/c.csv" 1
+    _cert_pg_sync only_here "`d'/a" "`d'/teams/raw/nt"
+    _cert_pg_sync only_here_named "`d'/a" "`d'/teams/raw/nt/c.csv"
+    local m "`d'/`ed'/m.csv"
+    _cert_ps_save . "`d'" a 1 "`ed'" m.csv ""
+    _cert_pg_put "`m'" 5
+    _cert_pg_sync takeover_saved "`d'/a" "`d'/a/01/wrk/ed/m.csv", byhand(repo) takeover
+    _cert_ps_show takeover_saved_teams "`m'"
+    mata: _cert_put("`m'.provenance.json", "{}" + char(10))
+    _cert_pg_sync empty_record "`d'/a" "`m'"
+    _cert_ps_show empty_record_teams "`m'"
+    _cert_ps_save . "`d'" a 1 "`ed'" y.csv z
+    global dw_z_available "0"
+    _cert_pg_sync z_home_away "`d'/a" "`d'/`ed'/y.csv", byhand(teams)
+    global dw_z_available "1"
     mata: _cert_put("`d'/a/.gitignore", ".dw_base/" + char(10))
     _cert_pg_put "`d'/teams/raw/git/g.csv" 1
     _cert_pg_sync in_git "`d'/a" "`d'/teams/raw/git"
@@ -4930,7 +4948,21 @@ program define case_places_commit
     if c(os) != "Windows" quietly _dw_shell, cmd(chmod 755 "`d'/a/.git/hooks/pre-commit")
     _cert_pg_commit refused "`d'/a"
     _cert_pg_last refused_last "`d'/a"
+    _cert_ps_save . "`d'" a 5 "`ed'" t.csv ""
+    _cert_pg_commit refused_changed "`d'/a"
+    _cert_pg_last refused_changed_last "`d'/a"
     erase "`d'/a/.git/hooks/pre-commit"
+    quietly _dw_shell, cmd(git -C "`d'/a" rev-parse HEAD)
+    mata: _cert_put("`d'/a/.git/MERGE_HEAD", "`r(out1)'" + char(10))
+    _cert_pg_commit merging "`d'/a"
+    _cert_pg_last merging_last "`d'/a"
+    erase "`d'/a/.git/MERGE_HEAD"
+    mata: _cert_put("`d'/a/01/wrk/ed/r.csv.provenance.json", subinstr("{'record_origin': 'read'}", "'", char(34)) + char(10))
+    quietly _dw_shell, cmd(git -C "`d'/a" rm -q --cached 01/wrk/ed/w.csv.provenance.json)
+    _cert_pg_commit read_and_taken_out "`d'/a", dryrun
+    quietly _dw_shell, cmd(git -C "`d'/a" reset -q -- 01/wrk/ed/w.csv.provenance.json)
+    erase "`d'/a/01/wrk/ed/r.csv.provenance.json"
+    quietly _dw_shell, cmd(git -C "`d'/a" checkout -q -- 01/wrk/ed/t.csv.provenance.json)
     quietly _dw_shell, cmd(git -C "`d'/a" checkout -q --detach)
     _cert_pg_commit no_branch "`d'/a"
     quietly _dw_shell, cmd(git -C "`d'/a" checkout -q work)
@@ -5046,6 +5078,22 @@ program define case_places_publish
     _cert_pg_review review_b "`d'" b
     mata: _cert_put("`d'/b/.gitignore", subinstr("`ignore'01/wrk/**/*.provenance.json|", "|", char(10)))
     _cert_pg_publish kept_out "`d'" b publisher
+    _cert_ps_save . "`d'" a 3 "teams/wrk/ed" t.csv takeover
+    _cert_pg_publish kept_out_old "`d'" b publisher
+    _cert_pg_read kept_out_read "`d'" b reviewer
+    * git's own folder is away, so git does not answer.
+    local mv = cond(c(os) == "Windows", "attrib -h .git && ren .git .git_away", "mv .git .git_away")
+    quietly _dw_shell, cmd(cd "`d'/b" && `mv')
+    mata: _cert_put("`d'/b/.git", "gitdir: nowhere" + char(10))
+    _cert_rr_session "`d'" publisher
+    global rootFolder "`d'/b"
+    quietly dw_warnings, clear
+    capture noisily dw_publish "`d'/teams/wrk/ed/t.csv", indicator(ED_X) vintage(2026-12) sector(ed)
+    _cert_pg_codes no_git "`=cond(_rc, "stopped", "decision: `r(decision)'")'"
+    _cert_rr_session "`d'" producer
+    erase "`d'/b/.git"
+    local mv = cond(c(os) == "Windows", "ren .git_away .git", "mv .git_away .git")
+    quietly _dw_shell, cmd(cd "`d'/b" && `mv')
     mata: _cert_put("`d'/b/cso_project.yml", "schema: cso_project/1" + char(10))
     _cert_pg_publish no_places "`d'" b publisher
     _cert_pg_end `id' "`srec'" "`sroot'" "`sv'"
