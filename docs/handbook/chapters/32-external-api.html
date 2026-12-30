@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -971,7 +971,7 @@ _apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv.provenance.json</code
 <p>Because a copy never expires, the toolkit says how old it is, in four places:</p>
 <ul>
 <li><code>dw_api_inventory()</code> has the column <code>age_days</code>.</li>
-<li>A run of <code>dw_run()</code> that keeps records lists each copy it read, with its date and age, at the end of its log, in <code>run.json</code> and in <code>fetches.jsonl</code> (<a href="../chapters/running-the-pipeline.html">Running the pipeline</a>).</li>
+<li>A run of <code>dw_run()</code> that keeps records lists each copy it read or fetched, with its date and age, at the end of its log, in <code>run.json</code> and in <code>fetches.jsonl</code> (<a href="../chapters/running-the-pipeline.html#sec-run-files">The files a run read and fetched</a>).</li>
 <li>A read says when a copy is too old, or when a run mixes copies of different dates.</li>
 <li><code>dw_publish()</code> looks at the copies behind the file (<a href="../chapters/21-roles-and-modes.html#sec-publish-age">The publisher and <code>dw_publish</code></a>).</li>
 </ul>
