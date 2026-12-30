@@ -2,7 +2,7 @@
 
 A reproducible analysis must re-run today and produce the numbers it produced last month, even if a statistical agency has since revised its figures, renamed an indicator or gone down for maintenance. Most analytics code reaches for live data with bare calls to `jsonlite::fromJSON()`, `rsdmx::readSDMX()`, `wbstats::wb_data()`, `httr::GET()`, `requests.get()` or `wbgapi`. Each such call depends silently on the network and on whatever the server happens to serve at that moment. The external-API contract removes that dependency. It gives every consumer of `cso-toolkit` one mode-aware wrapper that fetches once, freezes the answer in a file with a provenance record, and reads that frozen copy from then on.
 
-Two session modes govern the network. A producer session may call the live API and freeze the answer; a reviewer session reads the frozen copy and may not touch the network at all. The Database Manager, the producer who owns the deposit, decides when a source is fetched again. [Roles and the mode contract](21-roles-and-modes.qmd) defines the roles; this chapter shows how the API wrapper enforces them.
+The session's mode governs the network. A producer session may call the live API and freeze the answer; a reviewer or publisher session reads the frozen copy and may not touch the network at all. The Database Manager, the producer who owns the deposit, decides when a source is fetched again. [Roles and the mode contract](21-roles-and-modes.qmd) defines the roles; this chapter shows how the API wrapper enforces them.
 
 ## Why a wrapper at all
 
