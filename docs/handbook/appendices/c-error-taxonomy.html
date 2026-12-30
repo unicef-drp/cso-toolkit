@@ -770,192 +770,198 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Connect the folder or the drive and call again.</td>
 </tr>
 <tr class="odd">
+<td><code>PUBLISH_RECORD_DIFFERS</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The file to publish is not the one its record describes: the record has another SHA-256, so the file was changed after it was saved. Not raised for an Office file, which SharePoint changes on upload.</td>
+<td>Find out who changed the file. The producer saves it again with <code>overwrite</code>, which writes the file and its record in both places.</td>
+</tr>
+<tr class="even">
 <td><code>PUBLISH_RECORD_MISSING</code></td>
 <td>warning; stop for a reviewer</td>
 <td>The record beside the file to publish (<code>&lt;file&gt;.provenance.json</code>) is not in the deposit, or not on Z:.</td>
 <td>Ask the producer to save the file again: a file with no record is not published.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>RECORD_NOT_READABLE</code></td>
 <td>stop</td>
 <td>The record that should be beside a file is missing, cannot be read, or is of another kind, so the file cannot be checked.</td>
 <td>Put the record back from the deposit or from version control, or write the file again.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>REGISTER_FINDINGS</code></td>
 <td>warning</td>
 <td>The indicator register has findings of a kind that warns. The message names the kind and lists the first five. Not raised in Python or Stata.</td>
 <td>Correct the register. To make a kind stop the run instead, set it to <code>error</code> in the register’s schema.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>REPORT_COLUMN_NOT_FOUND</code></td>
 <td>warning</td>
 <td><code>dw_generate_markdown_report</code> did not find the column of values, so the report has no summary statistics.</td>
 <td>Give the name of a column that the data have.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>REPORT_NOT_WRITTEN</code></td>
 <td>warning</td>
 <td>The file was saved, but the producer’s report in the folder for records could not be brought up to date.</td>
 <td>Check the folder <code>dw_records_dir</code> names, then save the file again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>REVIEW_CHECK_FAILED</code></td>
 <td>warning</td>
 <td>The file was saved or read, but it could not be checked against the deposit or Z:, or the review’s records could not be written.</td>
 <td>Compare the file with the deposit yourself, with <code>dw_compare</code>, or save it again.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>REVIEW_NO_FOLDER</code></td>
 <td>warning</td>
 <td>The folder for records in the project profile cannot be used, so no review file was written.</td>
 <td>Set <code>dw_records_dir</code> to one folder, and load the profile that says where the project is.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>REVIEW_Z_DIFFERS</code></td>
 <td>warning</td>
 <td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, but Z: has a different file or record at its place. Nothing on Z: is replaced, and the review’s verdict does not change.</td>
 <td>Ask the producer which one is right; saving the file again with <code>overwrite</code> writes both places.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>REVIEW_Z_FILLED</code></td>
 <td>warning</td>
 <td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, that was not on Z: or had no record there, so the deposit’s copy was added. Its record on Z: says so in the block <code>z_copy</code>.</td>
 <td>Nothing. Set <code>dw_fill_z</code> to <code>none</code> for a run that must add nothing to Z:.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>REVIEW_Z_NOT_FILLED</code></td>
 <td>warning</td>
 <td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, that is not complete on Z:, and the copy could not be added.</td>
 <td>Check that Z: can be written to and call again, or ask the producer to save the file again.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>RUN_OUTPUT_EMPTY</code></td>
 <td>warning</td>
 <td><code>dw_run</code>, asked to load outputs, found none in the plan for a part of the selection, or found no row of a code in a deposited file. Not raised in Python.</td>
 <td>Add the outputs to the plan, or check the codes.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>RUN_RECORD_INCOMPLETE</code></td>
 <td>warning</td>
 <td>The run finished, but its record could not be completed or copied. The outputs are not affected. Not raised in Python.</td>
 <td>Check that you can write to the run’s folder. The next run writes its own record.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>SAVE_ARGUMENT_IGNORED</code></td>
 <td>warning</td>
 <td>A save was given <code>mirror_to_z</code>, which has had no effect since v0.4.0: a producer’s copies are made by themselves. Not raised in Stata.</td>
 <td>Drop it from the call.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>SAVE_MIRROR_FAILED</code></td>
 <td>warning</td>
 <td>The file was saved, but its copy to the deposit or to Z:, or the copy of its record, failed.</td>
 <td>Save again with <code>overwrite</code> when the place can be reached.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>SAVE_RECORD_INCOMPLETE</code></td>
 <td>warning</td>
 <td>The file was written, but its provenance record was not, or lacks the file’s SHA-256.</td>
 <td>Correct what the message names, then save again with <code>overwrite</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>SOURCE_NO_ANSWER</code></td>
 <td>stop</td>
 <td>The source could not be reached or did not answer in time.</td>
 <td>Check the address and the network, then try again. The frozen copy, if there is one, can be read meanwhile.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>SOURCE_REFUSED</code></td>
 <td>stop</td>
 <td>The source answered with an error, such as 404 (not found), 401 or 403 (not allowed) or 429 (too many requests).</td>
 <td>Check the address and what the call asks for. After a 429, or a number from 500 up, wait and try again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>STAGE_SOURCE_CHANGED</code></td>
 <td>warning</td>
 <td>The deposited file changed after it was staged; the staged copy is the one read.</td>
 <td>Stage it again with <code>overwrite</code> to read the new version.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>SYNC_BEHIND_TARGET</code></td>
 <td>warning</td>
 <td>The vendored toolkit is older than the release the repository says it should have.</td>
 <td>In a producer’s session, run <code>cso_toolkit_sync</code> with that release.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>SYNC_FILES_REMOVED</code></td>
 <td>warning</td>
 <td>The new release no longer has some of the vendored files; they are kept.</td>
 <td>Read <code>NEWS.md</code> for the release, then delete the files and their entries in the manifest if nothing uses them.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>SYNC_NAMES_REMOVED</code></td>
 <td>warning</td>
 <td>Scripts of the repository call functions, or use arguments, that the newer release removes. Not raised in Stata.</td>
 <td>Rename each call before updating; <code>cso_toolkit_update</code> lists them too.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>SYNC_NEWER_RELEASE</code></td>
 <td>note</td>
 <td>A newer release of the toolkit than the vendored one is available. Shown only when <code>cso_toolkit_check</code> is asked to say what it finds.</td>
 <td>Nothing, to stay. To update, run <code>cso_toolkit_diff</code>, then <code>cso_toolkit_sync</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>SYNC_NO_YAML</code></td>
 <td>warning</td>
 <td>The package that reads YAML files is not installed, so the vendored copy was not checked. Not raised in Stata.</td>
 <td>Install <code>yaml</code> in R, or PyYAML in Python.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>SYNC_PINS_DIFFER</code></td>
 <td>warning</td>
 <td>The R, Python and Stata copies in the repository come from different releases of the toolkit.</td>
 <td>In a producer’s session, update the older ones to the same release.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>SYNC_TAG_MOVED</code></td>
 <td>warning</td>
 <td>The release the repository vendored now points to another commit.</td>
 <td>Compare with <code>cso_toolkit_diff</code> and ask the toolkit’s maintainers which commit is the release.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>USE_CELLS_AS_MISSING</code></td>
 <td>warning</td>
 <td>In a text file, a column of numbers held cells such as <code>NaN</code> or <code>#N/A</code>, which are read as missing.</td>
 <td>Nothing, if no value is what they mean. Otherwise correct them in the file, or where it comes from.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_COLS_NOT_MATCHED</code></td>
 <td>warning</td>
 <td>With <code>cols_lenient</code>, none of the columns asked for is in the file, or the file’s columns could not be listed first. Not raised in Python or Stata.</td>
 <td>Compare the names in <code>cols</code> with those of the file.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>USE_COPIES_DIFFER</code></td>
 <td>warning</td>
 <td>The deposited file and its copy on Z: are not the same, or the copy is missing. The deposited file is the one read.</td>
 <td>Find out which one is right, then ask the producer to save the file again.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_FILE_CHANGED</code></td>
 <td>warning</td>
 <td>The data are not those the file’s record describes: Stata’s data signature differs. Not raised in R or Python.</td>
 <td>Find out who changed the file; the producer can save it again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>USE_FROZEN_ROOT_NOT_SET</code></td>
 <td>warning</td>
 <td>The profile does not say where files frozen from the web are kept, so the working folder is used, where nobody else finds them. Not raised in Python.</td>
 <td>Set <code>dw_frozen_root</code> in the profile.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_LOCAL_COPY</code></td>
 <td>warning</td>
 <td>A reviewer’s session could not reach the deposit or Z:, and read a local copy that nothing confirms.</td>
 <td>Reconnect to Teams or Z: and run it again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>WRITE_NOT_ALLOWED</code></td>
 <td>stop</td>
 <td>The call would write where this session may not: in the deposit or on Z: from a reviewer’s session, or in something only a producer changes.</td>
