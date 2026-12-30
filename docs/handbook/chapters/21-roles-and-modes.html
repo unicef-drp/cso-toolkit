@@ -791,48 +791,54 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <td>reads the frozen copy; a live fetch is blocked</td>
 </tr>
 <tr class="even">
+<td><code>dw_use_fetch</code></td>
+<td>reads the frozen copy; never fetches</td>
+<td>reads the frozen copy</td>
+<td>reads the frozen copy</td>
+</tr>
+<tr class="odd">
 <td><code>dw_api_inventory</code></td>
 <td>audits how old the frozen copies are</td>
 <td>audits what is available</td>
 <td>audits provenance before publication</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_compare</code></td>
 <td>runs on every production run</td>
 <td>runs on every reviewer run</td>
 <td>reads compare reports as a publication gate</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_verify_z</code></td>
 <td>confirms the mirror landed after a canonical write</td>
 <td>verifies integrity on canonical reads</td>
 <td>final pre-publication check</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_fetch_inputs</code> / <code>dw_check_deposit</code></td>
 <td>fetch gitignored inputs from the deposit and verify them (read only on the deposit)</td>
 <td>same: reproduce from the deposited inputs, never write to Teams or Z:</td>
 <td>n/a</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_download_raw</code> / <code>dw_download_files</code></td>
 <td>download a source’s files into the deposit, with a copy on Z:</td>
 <td>download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops; adds the deposit’s copy of an equal file to Z: when it is missing</td>
 <td>n/a</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_unzip</code></td>
 <td>extracts a source’s zip into the deposit, with a copy on Z:</td>
 <td>extracts into the sandbox, and says whether the deposit has the same files</td>
 <td>refused</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_provenance_read</code> / <code>dw_provenance_diff</code></td>
 <td>check each run against the previous one</td>
 <td>confirm a reproduction is byte-identical</td>
 <td>read the sidecars as lineage evidence</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_publish</code></td>
 <td>dry run only; what would stop a publisher is a warning</td>
 <td>refused</td>

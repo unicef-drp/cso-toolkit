@@ -546,38 +546,42 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>obs <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">dw_api_fetch</span>(<span class="st">"wb"</span>, <span class="at">fetch_key =</span> <span class="st">"wb_example"</span>))</span>
 <span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>coded <span class="ot">&lt;-</span> <span class="fu">dw_warnings</span>()<span class="sc">$</span>code   <span class="co"># this copy was put there by hand: it has no record</span></span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>names_tbl <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="fu">file.path</span>(fixtures, <span class="st">"merge_right.csv"</span>))</span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Check the keys, then join (one name per country)</span></span>
-<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_isid</span>(obs, <span class="at">keys =</span> <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>), <span class="at">where =</span> <span class="st">"API download"</span>)</span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>joined <span class="ot">&lt;-</span> <span class="fu">dw_merge</span>(obs, names_tbl, <span class="at">by =</span> <span class="st">"REF_AREA"</span>, <span class="at">how =</span> <span class="st">"1:1"</span>)</span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="co"># A script that only uses the copy reads it with dw_use_fetch(), which never</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="co"># calls the API, and stops with the name of the script that fetches when there is none</span></span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>again <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">dw_use_fetch</span>(<span class="st">"wb"</span>, <span class="at">fetch_key =</span> <span class="st">"wb_example"</span>, <span class="at">script =</span> <span class="st">"01_fetch.R"</span>))</span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">identical</span>(again, obs))</span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>names_tbl <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="fu">file.path</span>(fixtures, <span class="st">"merge_right.csv"</span>))</span>
 <span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. Save: the sidecar is written and the file is copied to Z:</span></span>
-<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>saved <span class="ot">&lt;-</span> <span class="fu">dw_save</span>(joined, <span class="at">name =</span> <span class="st">"dw_xx_example.csv"</span>, <span class="at">sector =</span> <span class="st">"xx"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>,</span>
-<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>                 <span class="at">isid =</span> <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>),</span>
-<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>                 <span class="at">metadata =</span> <span class="fu">list</span>(<span class="at">title =</span> <span class="st">"Example indicator"</span>, <span class="at">vintage =</span> <span class="st">"2026-12"</span>))</span>
-<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. Compare with the previous vintage</span></span>
-<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a>previous <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="fu">file.path</span>(fixtures, <span class="st">"compare_reference.csv"</span>))</span>
-<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>cmp <span class="ot">&lt;-</span> <span class="fu">dw_compare</span>(<span class="fu">dw_use</span>(<span class="at">name =</span> <span class="st">"dw_xx_example.csv"</span>, <span class="at">sector =</span> <span class="st">"xx"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>),</span>
-<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a>                  previous, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>),</span>
-<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a>                  <span class="at">value_cols =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">numeric_value_cols =</span> <span class="st">"OBS_VALUE"</span>)</span>
-<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a><span class="co"># 7. Is the Z: copy the same file?</span></span>
-<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a>z <span class="ot">&lt;-</span> <span class="fu">dw_verify_z</span>(saved, <span class="at">compare =</span> <span class="st">"sha256"</span>)</span>
-<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span> <span class="fu">c</span>(<span class="st">"saved_where_resolved"</span>, <span class="st">"canonical"</span>, <span class="st">"rows_saved"</span>, <span class="st">"sidecar"</span>,</span>
-<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a>           <span class="st">"added"</span>, <span class="st">"removed"</span>, <span class="st">"changed"</span>, <span class="st">"z_status"</span>, <span class="st">"coded_warnings"</span>),</span>
-<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a>  <span class="at">value =</span> <span class="fu">c</span>(<span class="fu">tolower</span>(<span class="fu">normalizePath</span>(saved) <span class="sc">==</span> <span class="fu">normalizePath</span>(out_path)),</span>
-<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(<span class="fu">dw_is_canonical</span>(saved)), <span class="fu">nrow</span>(joined),</span>
-<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(<span class="fu">file.exists</span>(<span class="fu">paste0</span>(saved, <span class="st">".provenance.json"</span>))),</span>
-<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a>            cmp<span class="sc">$</span>summary<span class="sc">$</span>added, cmp<span class="sc">$</span>summary<span class="sc">$</span>removed, cmp<span class="sc">$</span>summary<span class="sc">$</span>changed,</span>
-<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a>            z<span class="sc">$</span>status, <span class="fu">paste</span>(coded, <span class="at">collapse =</span> <span class="st">","</span>)))</span>
-<span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(result)</span>
-<span id="cb2-78"><a href="#cb2-78" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nzchar</span>(<span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>))) {</span>
-<span id="cb2-79"><a href="#cb2-79" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(result, <span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb2-80"><a href="#cb2-80" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Check the keys, then join (one name per country)</span></span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_isid</span>(obs, <span class="at">keys =</span> <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>), <span class="at">where =</span> <span class="st">"API download"</span>)</span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>joined <span class="ot">&lt;-</span> <span class="fu">dw_merge</span>(obs, names_tbl, <span class="at">by =</span> <span class="st">"REF_AREA"</span>, <span class="at">how =</span> <span class="st">"1:1"</span>)</span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. Save: the sidecar is written and the file is copied to Z:</span></span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>saved <span class="ot">&lt;-</span> <span class="fu">dw_save</span>(joined, <span class="at">name =</span> <span class="st">"dw_xx_example.csv"</span>, <span class="at">sector =</span> <span class="st">"xx"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>,</span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a>                 <span class="at">isid =</span> <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>),</span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>                 <span class="at">metadata =</span> <span class="fu">list</span>(<span class="at">title =</span> <span class="st">"Example indicator"</span>, <span class="at">vintage =</span> <span class="st">"2026-12"</span>))</span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. Compare with the previous vintage</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a>previous <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="fu">file.path</span>(fixtures, <span class="st">"compare_reference.csv"</span>))</span>
+<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a>cmp <span class="ot">&lt;-</span> <span class="fu">dw_compare</span>(<span class="fu">dw_use</span>(<span class="at">name =</span> <span class="st">"dw_xx_example.csv"</span>, <span class="at">sector =</span> <span class="st">"xx"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>),</span>
+<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a>                  previous, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>),</span>
+<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a>                  <span class="at">value_cols =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">numeric_value_cols =</span> <span class="st">"OBS_VALUE"</span>)</span>
+<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a><span class="co"># 7. Is the Z: copy the same file?</span></span>
+<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a>z <span class="ot">&lt;-</span> <span class="fu">dw_verify_z</span>(saved, <span class="at">compare =</span> <span class="st">"sha256"</span>)</span>
+<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span> <span class="fu">c</span>(<span class="st">"saved_where_resolved"</span>, <span class="st">"canonical"</span>, <span class="st">"rows_saved"</span>, <span class="st">"sidecar"</span>,</span>
+<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a>           <span class="st">"added"</span>, <span class="st">"removed"</span>, <span class="st">"changed"</span>, <span class="st">"z_status"</span>, <span class="st">"coded_warnings"</span>),</span>
+<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a>  <span class="at">value =</span> <span class="fu">c</span>(<span class="fu">tolower</span>(<span class="fu">normalizePath</span>(saved) <span class="sc">==</span> <span class="fu">normalizePath</span>(out_path)),</span>
+<span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(<span class="fu">dw_is_canonical</span>(saved)), <span class="fu">nrow</span>(joined),</span>
+<span id="cb2-78"><a href="#cb2-78" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(<span class="fu">file.exists</span>(<span class="fu">paste0</span>(saved, <span class="st">".provenance.json"</span>))),</span>
+<span id="cb2-79"><a href="#cb2-79" aria-hidden="true" tabindex="-1"></a>            cmp<span class="sc">$</span>summary<span class="sc">$</span>added, cmp<span class="sc">$</span>summary<span class="sc">$</span>removed, cmp<span class="sc">$</span>summary<span class="sc">$</span>changed,</span>
+<span id="cb2-80"><a href="#cb2-80" aria-hidden="true" tabindex="-1"></a>            z<span class="sc">$</span>status, <span class="fu">paste</span>(coded, <span class="at">collapse =</span> <span class="st">","</span>)))</span>
+<span id="cb2-81"><a href="#cb2-81" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(result)</span>
+<span id="cb2-82"><a href="#cb2-82" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nzchar</span>(<span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>))) {</span>
+<span id="cb2-83"><a href="#cb2-83" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(result, <span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb2-84"><a href="#cb2-84" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 <div id="tabset-1-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-2-tab">
@@ -610,7 +614,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> (_state, dw_api_fetch, dw_compare, dw_is_canonical, dw_isid,</span>
 <span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>                         dw_map_drive, dw_merge, dw_mkdir, dw_resolve_path, dw_root, dw_save,</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>                         dw_use, dw_verbosity, dw_verify_z, dw_warnings)</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>                         dw_use, dw_use_fetch, dw_verbosity, dw_verify_z, dw_warnings)</span>
 <span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>fixtures <span class="op">=</span> Path(os.environ.get(<span class="st">"CSO_FIXTURES"</span>, <span class="st">"conformance/fixtures"</span>))</span>
 <span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a></span>
@@ -643,39 +647,43 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> warnings.catch_warnings():</span>
 <span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>    warnings.simplefilter(<span class="st">"ignore"</span>)</span>
 <span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>    obs <span class="op">=</span> dw_api_fetch(<span class="st">"wb"</span>, fetch_key<span class="op">=</span><span class="st">"wb_example"</span>)</span>
-<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>coded <span class="op">=</span> dw_warnings()[<span class="st">"code"</span>]  <span class="co"># this copy was put there by hand: it has no record</span></span>
-<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>names_tbl <span class="op">=</span> pd.read_csv(fixtures <span class="op">/</span> <span class="st">"merge_right.csv"</span>)</span>
-<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Check the keys, then join (one name per country)</span></span>
-<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>dw_isid(obs, keys<span class="op">=</span>[<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>], where<span class="op">=</span><span class="st">"API download"</span>)</span>
-<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>joined <span class="op">=</span> dw_merge(obs, names_tbl, by<span class="op">=</span>[<span class="st">"REF_AREA"</span>], how<span class="op">=</span><span class="st">"1:1"</span>)</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>    coded <span class="op">=</span> dw_warnings()[<span class="st">"code"</span>]  <span class="co"># this copy was put there by hand: it has no record</span></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>    <span class="co"># A script that only uses the copy reads it with dw_use_fetch(), which never</span></span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>    <span class="co"># calls the API, and stops with the name of the script that fetches when there is none</span></span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>    again <span class="op">=</span> dw_use_fetch(<span class="st">"wb"</span>, fetch_key<span class="op">=</span><span class="st">"wb_example"</span>, script<span class="op">=</span><span class="st">"01_fetch.py"</span>)</span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> again.equals(obs)</span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>names_tbl <span class="op">=</span> pd.read_csv(fixtures <span class="op">/</span> <span class="st">"merge_right.csv"</span>)</span>
 <span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. Save: the sidecar is written and the file is copied to Z:</span></span>
-<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a>saved <span class="op">=</span> dw_save(joined, name<span class="op">=</span><span class="st">"dw_xx_example.csv"</span>, sector<span class="op">=</span><span class="st">"xx"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>,</span>
-<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a>                isid<span class="op">=</span>[<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>],</span>
-<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a>                metadata<span class="op">=</span>{<span class="st">"title"</span>: <span class="st">"Example indicator"</span>, <span class="st">"vintage"</span>: <span class="st">"2026-12"</span>})</span>
-<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. Compare with the previous vintage</span></span>
-<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a>previous <span class="op">=</span> pd.read_csv(fixtures <span class="op">/</span> <span class="st">"compare_reference.csv"</span>)</span>
-<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a><span class="bu">cmp</span> <span class="op">=</span> dw_compare(dw_use(name<span class="op">=</span><span class="st">"dw_xx_example.csv"</span>, sector<span class="op">=</span><span class="st">"xx"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>),</span>
-<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a>                 previous, by<span class="op">=</span>[<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>],</span>
-<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a>                 value_cols<span class="op">=</span>[<span class="st">"OBS_VALUE"</span>], numeric_value_cols<span class="op">=</span>[<span class="st">"OBS_VALUE"</span>])</span>
-<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a><span class="co"># 7. Is the Z: copy the same file?</span></span>
-<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a>z <span class="op">=</span> dw_verify_z(saved, compare<span class="op">=</span><span class="st">"sha256"</span>)</span>
-<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a>summary <span class="op">=</span> <span class="bu">cmp</span>[<span class="st">"summary"</span>].iloc[<span class="dv">0</span>]</span>
-<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> pd.DataFrame({</span>
-<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a>    <span class="st">"step"</span>: [<span class="st">"saved_where_resolved"</span>, <span class="st">"canonical"</span>, <span class="st">"rows_saved"</span>, <span class="st">"sidecar"</span>,</span>
-<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a>             <span class="st">"added"</span>, <span class="st">"removed"</span>, <span class="st">"changed"</span>, <span class="st">"z_status"</span>, <span class="st">"coded_warnings"</span>],</span>
-<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a>    <span class="st">"value"</span>: [<span class="bu">str</span>(Path(saved).resolve() <span class="op">==</span> Path(out_path).resolve()).lower(),</span>
-<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a>              <span class="bu">str</span>(dw_is_canonical(saved)).lower(), <span class="bu">len</span>(joined),</span>
-<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a>              <span class="bu">str</span>(Path(saved <span class="op">+</span> <span class="st">".provenance.json"</span>).exists()).lower(),</span>
-<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a>              summary[<span class="st">"added"</span>], summary[<span class="st">"removed"</span>], summary[<span class="st">"changed"</span>], z[<span class="st">"status"</span>],</span>
-<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a>              <span class="st">","</span>.join(coded)]})</span>
-<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.to_string(index<span class="op">=</span><span class="va">False</span>))</span>
-<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> os.environ.get(<span class="st">"CSO_EXAMPLE_RESULT"</span>):</span>
-<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a>    result.to_csv(os.environ[<span class="st">"CSO_EXAMPLE_RESULT"</span>], index<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Check the keys, then join (one name per country)</span></span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a>dw_isid(obs, keys<span class="op">=</span>[<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>], where<span class="op">=</span><span class="st">"API download"</span>)</span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a>joined <span class="op">=</span> dw_merge(obs, names_tbl, by<span class="op">=</span>[<span class="st">"REF_AREA"</span>], how<span class="op">=</span><span class="st">"1:1"</span>)</span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. Save: the sidecar is written and the file is copied to Z:</span></span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>saved <span class="op">=</span> dw_save(joined, name<span class="op">=</span><span class="st">"dw_xx_example.csv"</span>, sector<span class="op">=</span><span class="st">"xx"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>,</span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a>                isid<span class="op">=</span>[<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>],</span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a>                metadata<span class="op">=</span>{<span class="st">"title"</span>: <span class="st">"Example indicator"</span>, <span class="st">"vintage"</span>: <span class="st">"2026-12"</span>})</span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. Compare with the previous vintage</span></span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a>previous <span class="op">=</span> pd.read_csv(fixtures <span class="op">/</span> <span class="st">"compare_reference.csv"</span>)</span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a><span class="bu">cmp</span> <span class="op">=</span> dw_compare(dw_use(name<span class="op">=</span><span class="st">"dw_xx_example.csv"</span>, sector<span class="op">=</span><span class="st">"xx"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>),</span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a>                 previous, by<span class="op">=</span>[<span class="st">"REF_AREA"</span>, <span class="st">"TIME_PERIOD"</span>],</span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a>                 value_cols<span class="op">=</span>[<span class="st">"OBS_VALUE"</span>], numeric_value_cols<span class="op">=</span>[<span class="st">"OBS_VALUE"</span>])</span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a><span class="co"># 7. Is the Z: copy the same file?</span></span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a>z <span class="op">=</span> dw_verify_z(saved, compare<span class="op">=</span><span class="st">"sha256"</span>)</span>
+<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a>summary <span class="op">=</span> <span class="bu">cmp</span>[<span class="st">"summary"</span>].iloc[<span class="dv">0</span>]</span>
+<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a>    <span class="st">"step"</span>: [<span class="st">"saved_where_resolved"</span>, <span class="st">"canonical"</span>, <span class="st">"rows_saved"</span>, <span class="st">"sidecar"</span>,</span>
+<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a>             <span class="st">"added"</span>, <span class="st">"removed"</span>, <span class="st">"changed"</span>, <span class="st">"z_status"</span>, <span class="st">"coded_warnings"</span>],</span>
+<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a>    <span class="st">"value"</span>: [<span class="bu">str</span>(Path(saved).resolve() <span class="op">==</span> Path(out_path).resolve()).lower(),</span>
+<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a>              <span class="bu">str</span>(dw_is_canonical(saved)).lower(), <span class="bu">len</span>(joined),</span>
+<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a>              <span class="bu">str</span>(Path(saved <span class="op">+</span> <span class="st">".provenance.json"</span>).exists()).lower(),</span>
+<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a>              summary[<span class="st">"added"</span>], summary[<span class="st">"removed"</span>], summary[<span class="st">"changed"</span>], z[<span class="st">"status"</span>],</span>
+<span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a>              <span class="st">","</span>.join(coded)]})</span>
+<span id="cb3-93"><a href="#cb3-93" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb3-94"><a href="#cb3-94" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> os.environ.get(<span class="st">"CSO_EXAMPLE_RESULT"</span>):</span>
+<span id="cb3-95"><a href="#cb3-95" aria-hidden="true" tabindex="-1"></a>    result.to_csv(os.environ[<span class="st">"CSO_EXAMPLE_RESULT"</span>], index<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 <div id="tabset-1-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-3-tab">
@@ -741,44 +749,49 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a><span class="st">copy "</span><span class="ot">`fixtures'</span>/compare_current.csv<span class="st">" "</span><span class="ot">$teamsRawData</span>/_apis/wb/wb_example.csv<span class="st">"</span></span>
 <span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a><span class="st">dw_api_fetch wb, fetchkey(wb_example)</span></span>
 <span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a><span class="st">local coded_warnings "</span><span class="ot">`r(warning_codes)'</span><span class="st">"    // copied by hand: it has no record</span></span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="st">* 3. Check the keys, then join (one name per country)</span></span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="st">dw_isid REF_AREA TIME_PERIOD, where("</span>API download<span class="st">")</span></span>
-<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a><span class="st">merge 1:1 REF_AREA using `names', keep(master match) nogenerate</span></span>
-<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a><span class="st">local rows_saved = _N</span></span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a><span class="st">* A do-file that only uses the copy reads it with dw_use_fetch, which never</span></span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="st">* calls the API, and stops with the name of the do-file that fetches when there is none</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="st">local rows = _N</span></span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a><span class="st">dw_use_fetch wb, fetchkey(wb_example) script(01_fetch.do)</span></span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a><span class="st">assert _N == `rows'</span></span>
 <span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a><span class="st">* 4. Save: the sidecar is written beside the file</span></span>
-<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="st">dw_save, filename(dw_xx_example) path("</span><span class="ot">$teamsWrkData</span>/xx<span class="st">") ///</span></span>
-<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a><span class="st">    idvars(REF_AREA TIME_PERIOD) title("</span>Example indicator<span class="st">") vintage("</span>2026-12<span class="st">")</span></span>
-<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a><span class="st">capture confirm file "</span><span class="ot">$teamsWrkData</span>/xx/dw_xx_example.dta.provenance.json<span class="st">"</span></span>
-<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a><span class="st">local sidecar = cond(_rc == 0, "</span>true<span class="st">", "</span>false<span class="st">")</span></span>
-<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a><span class="st">* 5. Compare with the previous vintage</span></span>
-<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a><span class="st">import delimited using "</span><span class="ot">`fixtures'</span>/compare_reference.csv<span class="st">", varnames(1) case(preserve) clear</span></span>
-<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a><span class="st">save "</span><span class="ot">`root'</span>/previous.dta<span class="st">"</span></span>
-<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a><span class="st">dw_use, filename("</span>dw_xx_example.dta<span class="st">") path("</span><span class="ot">$teamsWrkData</span>/xx<span class="st">")</span></span>
-<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a><span class="st">save "</span><span class="ot">`root'</span>/current.dta<span class="st">"</span></span>
-<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a><span class="st">dw_compare, current("</span><span class="ot">`root'</span>/current.dta<span class="st">") reference("</span><span class="ot">`root'</span>/previous.dta<span class="st">") ///</span></span>
-<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a><span class="st">    idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) tol(1e-5)</span></span>
-<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a><span class="st">local added = r(n_added)</span></span>
-<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a><span class="st">local removed = r(n_removed)</span></span>
-<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a><span class="st">local changed = r(n_changed_rows)</span></span>
-<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a><span class="st">* The result, as the R and Python twins write it (the steps Stata has)</span></span>
-<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a><span class="st">* The test suite names the file in $cso_example_result (Stata cannot set</span></span>
-<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a><span class="st">* an environment variable for itself); a shell can use CSO_EXAMPLE_RESULT.</span></span>
-<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a><span class="st">local out "</span><span class="ot">$cso_example_result</span><span class="st">"</span></span>
-<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`out'</span><span class="st">" == "" local out : env CSO_EXAMPLE_RESULT</span></span>
-<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a><span class="st">display as result "</span>rows_saved <span class="ot">`rows_saved'</span>; sidecar <span class="ot">`sidecar'</span>; added <span class="ot">`added'</span>; removed <span class="ot">`removed'</span>; changed <span class="ot">`changed'</span><span class="st">"</span></span>
-<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`out'</span><span class="st">" != "" {</span></span>
-<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a><span class="st">    tempname fh</span></span>
-<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a><span class="st">    file open `fh' using "</span><span class="ot">`out'</span><span class="st">", write text replace</span></span>
-<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a><span class="st">    file write `fh' `""step"</span>,<span class="st">"value""' _n</span></span>
-<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a><span class="st">    foreach s in rows_saved sidecar added removed changed coded_warnings {</span></span>
-<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a><span class="st">        file write `fh' `""`s'"</span>,<span class="st">"``s''""' _n</span></span>
-<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a><span class="st">    }</span></span>
-<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a><span class="st">    file close `fh'</span></span>
-<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a><span class="st">* 3. Check the keys, then join (one name per country)</span></span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="st">dw_isid REF_AREA TIME_PERIOD, where("</span>API download<span class="st">")</span></span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a><span class="st">merge 1:1 REF_AREA using `names', keep(master match) nogenerate</span></span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a><span class="st">local rows_saved = _N</span></span>
+<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a><span class="st">* 4. Save: the sidecar is written beside the file</span></span>
+<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a><span class="st">dw_save, filename(dw_xx_example) path("</span><span class="ot">$teamsWrkData</span>/xx<span class="st">") ///</span></span>
+<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a><span class="st">    idvars(REF_AREA TIME_PERIOD) title("</span>Example indicator<span class="st">") vintage("</span>2026-12<span class="st">")</span></span>
+<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a><span class="st">capture confirm file "</span><span class="ot">$teamsWrkData</span>/xx/dw_xx_example.dta.provenance.json<span class="st">"</span></span>
+<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a><span class="st">local sidecar = cond(_rc == 0, "</span>true<span class="st">", "</span>false<span class="st">")</span></span>
+<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a><span class="st">* 5. Compare with the previous vintage</span></span>
+<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a><span class="st">import delimited using "</span><span class="ot">`fixtures'</span>/compare_reference.csv<span class="st">", varnames(1) case(preserve) clear</span></span>
+<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a><span class="st">save "</span><span class="ot">`root'</span>/previous.dta<span class="st">"</span></span>
+<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a><span class="st">dw_use, filename("</span>dw_xx_example.dta<span class="st">") path("</span><span class="ot">$teamsWrkData</span>/xx<span class="st">")</span></span>
+<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a><span class="st">save "</span><span class="ot">`root'</span>/current.dta<span class="st">"</span></span>
+<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a><span class="st">dw_compare, current("</span><span class="ot">`root'</span>/current.dta<span class="st">") reference("</span><span class="ot">`root'</span>/previous.dta<span class="st">") ///</span></span>
+<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a><span class="st">    idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) tol(1e-5)</span></span>
+<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a><span class="st">local added = r(n_added)</span></span>
+<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a><span class="st">local removed = r(n_removed)</span></span>
+<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a><span class="st">local changed = r(n_changed_rows)</span></span>
+<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a><span class="st">* The result, as the R and Python twins write it (the steps Stata has)</span></span>
+<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a><span class="st">* The test suite names the file in $cso_example_result (Stata cannot set</span></span>
+<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a><span class="st">* an environment variable for itself); a shell can use CSO_EXAMPLE_RESULT.</span></span>
+<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a><span class="st">local out "</span><span class="ot">$cso_example_result</span><span class="st">"</span></span>
+<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`out'</span><span class="st">" == "" local out : env CSO_EXAMPLE_RESULT</span></span>
+<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a><span class="st">display as result "</span>rows_saved <span class="ot">`rows_saved'</span>; sidecar <span class="ot">`sidecar'</span>; added <span class="ot">`added'</span>; removed <span class="ot">`removed'</span>; changed <span class="ot">`changed'</span><span class="st">"</span></span>
+<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`out'</span><span class="st">" != "" {</span></span>
+<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a><span class="st">    tempname fh</span></span>
+<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a><span class="st">    file open `fh' using "</span><span class="ot">`out'</span><span class="st">", write text replace</span></span>
+<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a><span class="st">    file write `fh' `""step"</span>,<span class="st">"value""' _n</span></span>
+<span id="cb4-97"><a href="#cb4-97" aria-hidden="true" tabindex="-1"></a><span class="st">    foreach s in rows_saved sidecar added removed changed coded_warnings {</span></span>
+<span id="cb4-98"><a href="#cb4-98" aria-hidden="true" tabindex="-1"></a><span class="st">        file write `fh' `""`s'"</span>,<span class="st">"``s''""' _n</span></span>
+<span id="cb4-99"><a href="#cb4-99" aria-hidden="true" tabindex="-1"></a><span class="st">    }</span></span>
+<span id="cb4-100"><a href="#cb4-100" aria-hidden="true" tabindex="-1"></a><span class="st">    file close `fh'</span></span>
+<span id="cb4-101"><a href="#cb4-101" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
