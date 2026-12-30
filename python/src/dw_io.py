@@ -156,10 +156,11 @@ def _content_sha256(path: Union[str, Path]) -> Optional[str]:
     (sheets, shared texts, styles, the workbook) without the ``.rels`` files,
     in the order of their names: for each, its name, its length and its bytes.
     R (``.dw_content_sha256``) and Stata (``_dw_content_sha256``) agree.
-    ``None`` for a file that is not a workbook.
+    ``None`` for a file that is not a workbook, or is damaged.
     """
     import hashlib
     import zipfile
+    import zlib
     h = hashlib.sha256()
     try:
         with zipfile.ZipFile(path) as z:
@@ -171,7 +172,7 @@ def _content_sha256(path: Union[str, Path]) -> Optional[str]:
                 b = z.read(n)
                 h.update(f"{n}\n{len(b)}\n".encode("utf-8"))
                 h.update(b)
-    except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError):
+    except (OSError, EOFError, zipfile.BadZipFile, zlib.error, RuntimeError, NotImplementedError):
         return None
     return h.hexdigest()
 
@@ -813,7 +814,8 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
         ``"size_mismatch"``, ``"match_sha256"``, ``"sha256_mismatch"``,
         ``"verify_unavailable"``.  A provenance record
         (``.provenance.json``) that differs only by the block ``z_copy``, the
-        mark of a copy that a review added to Z:, matches.
+        mark of a copy that a review added to Z:, matches, and so does an
+        Excel workbook with the same content.
 
     Raises
     ------
@@ -2344,8 +2346,10 @@ def dw_use(
       reproduced or compared.
 
     When the file is not the one its record describes, the read warns with
-    the code ``USE_FILE_CHANGED``; Office files are left out, since
-    SharePoint changes them on upload.  What cannot be written warns with
+    the code ``USE_FILE_CHANGED``.  SharePoint changes Office files on
+    upload, so an Excel workbook is judged by the checksum of its content in
+    the record (``content_sha256``), and nothing is said of a workbook whose
+    record has none, or of another Office file.  What cannot be written warns with
     ``USE_RECORD_NOT_WRITTEN``, and the data are returned.
 
     Raises

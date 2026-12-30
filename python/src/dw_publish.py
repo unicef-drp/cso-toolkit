@@ -50,15 +50,18 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
 
     A file is ready to be published when the deposit and Z: both hold it and
     its record (``<file>.provenance.json``), and the two copies are the same:
-    the files byte for byte, the records apart from the mark of a copy that a
-    review added to Z: (``z_copy``). The script that made the file is not run
+    the files byte for byte, or two Excel files with the same content, and the
+    records apart from the mark of a copy that a review added to Z:
+    (``z_copy``). The script that made the file is not run
     again, and nothing is copied. The codes are ``PUBLISH_NOT_CHECKED``,
     ``PUBLISH_FILE_MISSING``, ``PUBLISH_RECORD_MISSING``,
     ``PUBLISH_COPIES_DIFFER`` and ``PUBLISH_RECORD_DIFFERS`` (the record has
     another SHA-256 than the file, so the file was changed after it was
-    saved). SharePoint changes an Office file, such as an .xlsx, on upload:
-    another SHA-256 does not stop such a file, and the report says so. A
-    session that names no Z: is checked in the deposit only, and the report
+    saved). SharePoint changes an Office file on upload. An Excel workbook is
+    therefore judged by the checksum of its content in the record
+    (``content_sha256``, from v0.23.0). For a record without one, and for other
+    Office files, another SHA-256 does not stop the file, and the report says
+    so. A session that names no Z: is checked in the deposit only, and the report
     says so too.
 
     In a publisher's session a problem stops. When ``dw_records_dir`` is set,
@@ -263,7 +266,8 @@ _ORDER = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING
 _ACCEPT = ("FETCH_OLD", "FETCH_DATES_MIXED")
 _FORMAT = "dw_publish.record/1"
 #: SharePoint changes an Office file when it is uploaded, with no change to its
-#: data, so another SHA-256 than the record's says nothing about such a file.
+#: data, so another SHA-256 than the record's says nothing about such a file,
+#: unless the record has the checksum of a workbook's content.
 _OFFICE = re.compile(r"[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", re.IGNORECASE)
 
 

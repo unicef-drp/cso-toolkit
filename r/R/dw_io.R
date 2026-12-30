@@ -1118,7 +1118,8 @@ dw_toolkit_version <- function(debug = NULL) {
 #' `"no_z_mirror"`, `"z_missing"`, `"match_size"`, `"size_mismatch"`,
 #' `"match_sha256"`, `"sha256_mismatch"`, or `"verify_unavailable"`.
 #' A provenance record (`.provenance.json`) that differs only by the block
-#' `z_copy`, the mark of a copy that a review added to Z:, matches.
+#' `z_copy`, the mark of a copy that a review added to Z:, matches, and so does
+#' an Excel workbook with the same content.
 #'
 #' @seealso [dw_save()] (carbon-copies on canonical writes) and [dw_use()]
 #' (runs an automatic size check on canonical reads).
@@ -2252,8 +2253,10 @@ dw_save <- function(x,
 #' or compared.
 #' }
 #' When the file is not the one its record describes, the read warns with the
-#' code `USE_FILE_CHANGED`; Office files are left out, since SharePoint changes
-#' them on upload. What cannot be written warns with `USE_RECORD_NOT_WRITTEN`,
+#' code `USE_FILE_CHANGED`. SharePoint changes Office files on upload, so an
+#' Excel workbook is judged by the checksum of its content in the record
+#' (`content_sha256`), and nothing is said of a workbook whose record has none,
+#' or of another Office file. What cannot be written warns with `USE_RECORD_NOT_WRITTEN`,
 #' and the data are returned.
 #'
 #' @examples

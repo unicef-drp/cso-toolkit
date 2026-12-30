@@ -337,7 +337,13 @@ program define   dw_use, rclass
                 local primary_size = r(filelen)
                 quietly checksum `"`z_path'"'
                 local z_size       = r(filelen)
-                if `primary_size' == `z_size' {
+                * An Excel file that SharePoint repackaged is the same file (#679).
+                local same = `primary_size' == `z_size'
+                if !`same' {
+                    _dw_same_record `"`resolved'"' `"`z_path'"'
+                    local same = r(same)
+                }
+                if `same' {
                     local z_status "match_size"
                 }
                 else {

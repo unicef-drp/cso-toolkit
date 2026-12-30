@@ -3532,6 +3532,62 @@ cases <- list(
 	},
 
 	# What a read leaves behind: records, reads.yml, the reports. See the case's notes.
+	places_setting = function(id) {
+		d <- .cert_fresh(id)
+		L <- readLines(fx("places_settings.txt"), encoding = "UTF-8")
+		at <- grep("^=== ", L)
+		names <- c("raw/nt/a.csv", "raw/nt/small/a.csv", "raw/NTX/a.csv", "wrk/ed/a.csv", "raw/educa\u00e7\u00e3o/a.csv")
+		res <- lapply(seq_along(at), function(i) {
+			f <- file.path(d, "cso_project.yml")
+			body <- L[seq_len(length(L)) > at[i] & seq_len(length(L)) < c(at, length(L) + 1L)[i + 1L]]
+			.cert_put(f, enc2utf8(paste0(paste(body, collapse = "\n"), "\n")))
+			tryCatch({
+				p <- .dw_read_project(f)$places
+				if (is.null(p)) "no places" else paste(c(p$repo_raw, p$repo_wrk, vapply(names, .dw_home_of, "", places = p)), collapse = "|")
+			}, error = function(e) "stop")
+		})
+		out_json(stats::setNames(res, sub("^=== ", "", L[at])), id)
+	},
+
+	same_content = function(id) {
+		d <- .cert_fresh(id)
+		plain()
+		on.exit({
+			dw_warnings(clear = TRUE)
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL)
+			.cert_publish_unset()
+			plain()
+		}, add = TRUE)
+		.cert_rr_session(d)("producer")
+		w <- function(n) fx(paste0("workbook/", n, ".xlsx"))
+		raw <- file.path(d, "teams/raw/src"); z <- file.path(d, "z/raw/src")
+		put <- function(name, on_teams, on_z) {
+			file.copy(w(on_teams), file.path(raw, name))
+			file.copy(w(on_z), file.path(z, name))
+		}
+		sha <- .dw_sha256_file(w("as_saved")); content <- .dw_content_sha256(w("as_saved"))
+		record <- function(folder, name, places, user = "ana", with = TRUE) .cert_put(file.path(folder, paste0(name, ".provenance.json")), paste0(
+			'{"path": "raw/src/', name, '", "user": "', user, '", "sha256": "', sha, '"', if (with) paste0(', "content_sha256": "', content, '"'),
+			', "places": {"repo": "manifest only", "teams": "original", "z": "', places, '"}}\n'))
+		both <- function(name, ...) { record(raw, name, "copy", ...); record(z, name, "pending", ...) }
+		read <- function(name) .cert_rr_codes(dw_use(file.path(raw, name)))
+		on_z <- function(name) dw_verify_z(file.path(raw, name), compare = "sha256", verbose = FALSE)$status
+		content_of <- function(f) { x <- .dw_content_sha256(f); if (is.na(x)) "" else x }
+		put("a.xlsx", "repackaged", "as_saved"); both("a.xlsx")
+		put("b.xlsx", "one_cell", "as_saved"); both("b.xlsx")
+		put("c.xlsx", "one_cell", "one_cell"); both("c.xlsx", with = FALSE)
+		put("n.xlsx", "repackaged", "repackaged")
+		.cert_put(file.path(d, "text.xlsx"), "id,v\n")
+		res <- list(as_saved = content_of(w("as_saved")), repackaged = content_of(w("repackaged")), one_cell = content_of(w("one_cell")),
+		            not_a_workbook = content_of(file.path(d, "text.xlsx")),
+		            repackaged_read = read("a.xlsx"), repackaged_on_z = on_z("a.xlsx"), record_places = on_z("a.xlsx.provenance.json"),
+		            changed_read = read("b.xlsx"), changed_on_z = on_z("b.xlsx"), changed_no_content = read("c.xlsx"), new_read = read("n.xlsx"))
+		res$new_record <- jsonlite::fromJSON(file.path(raw, "n.xlsx.provenance.json"))$content_sha256
+		record(z, "a.xlsx", "copy", user = "ben")
+		res$record_user <- on_z("a.xlsx.provenance.json")
+		out_json(res, id)
+	},
+
 	read_records = function(id) {
 		d <- .cert_fresh(id)
 		plain()

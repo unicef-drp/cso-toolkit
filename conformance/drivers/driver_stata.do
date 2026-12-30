@@ -3993,6 +3993,120 @@ program define _cert_rr_manifest, rclass
     return local s `"`s'"'
 end
 
+* The block places of cso_project.yml, read from settings good and bad.
+mata:
+/* Writes the i-th setting to a file and gives its name; "" after the last. */
+string scalar _cert_place_block(string scalar from, real scalar i, string scalar to)
+{
+    string colvector L
+    string scalar s, name
+    real scalar j, n
+    L = cat(from)
+    n = 0
+    s = name = ""
+    for (j = 1; j <= rows(L); j++) {
+        if (substr(L[j], 1, 4) == "=== ") {
+            n++
+            if (n == i) name = substr(L[j], 5, .)
+        }
+        else if (n == i) s = s + L[j] + char(10)
+    }
+    if (name != "") _cert_put(to, s)
+    return(name)
+}
+end
+program define case_places_setting
+    local id places_setting
+    _cert_fresh `id'
+    local f "`r(d)'/cso_project.yml"
+    local body ""
+    forvalues i = 1/99 {
+        mata: st_local("name", _cert_place_block("$CERT_FIX/places_settings.txt", `i', "`f'"))
+        if "`name'" == "" continue, break
+        capture _dw_homes using "`f'"
+        if _rc local s "stop"
+        else if !r(set) local s "no places"
+        else {
+            local s "`r(repo_raw)'|`r(repo_wrk)'"
+            foreach n in raw/nt/a.csv raw/nt/small/a.csv raw/NTX/a.csv wrk/ed/a.csv raw/educação/a.csv {
+                _dw_homes using "`f'", name("`n'")
+                local s "`s'|`r(home)'"
+            }
+        }
+        local body `"`body'`=cond(`i' == 1, "", ", ")'"`name'": "`s'""'
+    }
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* Files that differ in their bytes and say the same (issue 679): see the notes
+* of the case same_content.
+program define _cert_sc_put
+    args d name on_teams on_z
+    copy "$CERT_FIX/workbook/`on_teams'.xlsx" "`d'/teams/raw/src/`name'", replace
+    copy "$CERT_FIX/workbook/`on_z'.xlsx" "`d'/z/raw/src/`name'", replace
+    capture erase "`d'/teams/raw/src/`name'.provenance.json"
+    capture erase "`d'/z/raw/src/`name'.provenance.json"
+end
+program define _cert_sc_record
+    args to sha content places user
+    local c = cond("`content'" == "", "", `", "content_sha256": "`content'""')
+    local s `"{"path": "raw/src", "user": "`user'", "sha256": "`sha'"`c', "places": {"repo": "manifest only", "teams": "original", "z": "`places'"}}"'
+    mata: _cert_put(st_local("to") + ".provenance.json", st_local("s") + char(10))
+end
+program define case_same_content
+    local id same_content
+    _cert_fresh `id'
+    local d "`r(d)'"
+    local srec "$dw_records_dir"
+    _cert_rr_session "`d'" producer
+    local raw "`d'/teams/raw/src"
+    local z "`d'/z/raw/src"
+    local w "$CERT_FIX/workbook"
+    quietly _dw_sha256 using "`w'/as_saved.xlsx"
+    local sha "`r(sha256)'"
+    local body ""
+    foreach k in as_saved repackaged one_cell {
+        _dw_content_sha256 using "`w'/`k'.xlsx"
+        local c_`k' "`r(sha256)'"
+        local body `"`body'"`k'": "`c_`k''", "'
+    }
+    mata: _cert_put("`d'/text.xlsx", "id,v" + char(10))
+    _dw_content_sha256 using "`d'/text.xlsx"
+    local body `"`body'"not_a_workbook": "`r(sha256)'""'
+    _cert_sc_put "`d'" a.xlsx repackaged as_saved
+    _cert_sc_put "`d'" b.xlsx one_cell as_saved
+    _cert_sc_put "`d'" c.xlsx one_cell one_cell
+    _cert_sc_put "`d'" n.xlsx repackaged repackaged
+    foreach f in a b c {
+        local c = cond("`f'" == "c", "", "`c_as_saved'")
+        _cert_sc_record "`raw'/`f'.xlsx" `sha' "`c'" copy ana
+        _cert_sc_record "`z'/`f'.xlsx" `sha' "`c'" pending ana
+    }
+    _cert_rr_run dw_use, filename("`raw'/a.xlsx")
+    local body `"`body', "repackaged_read": "`r(codes)'""'
+    dw_verify_z "`raw'/a.xlsx", compare(sha256)
+    local body `"`body', "repackaged_on_z": "`r(status)'""'
+    dw_verify_z "`raw'/a.xlsx.provenance.json", compare(sha256)
+    local body `"`body', "record_places": "`r(status)'""'
+    _cert_rr_run dw_use, filename("`raw'/b.xlsx")
+    local body `"`body', "changed_read": "`r(codes)'""'
+    dw_verify_z "`raw'/b.xlsx", compare(sha256)
+    local body `"`body', "changed_on_z": "`r(status)'""'
+    _cert_rr_run dw_use, filename("`raw'/c.xlsx")
+    local body `"`body', "changed_no_content": "`r(codes)'""'
+    _cert_rr_run dw_use, filename("`raw'/n.xlsx")
+    local body `"`body', "new_read": "`r(codes)'""'
+    quietly _dw_json using "`raw'/n.xlsx.provenance.json", keys(content_sha256) any
+    local body `"`body', "new_record": "`r(v1)'""'
+    _cert_sc_record "`z'/a.xlsx" `sha' "`c_as_saved'" copy ben
+    dw_verify_z "`raw'/a.xlsx.provenance.json", compare(sha256)
+    local body `"`body', "record_user": "`r(status)'""'
+    _cert_unset dw_mode dw_apis_allowed teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData ///
+        teamsWrkDataCanonical dwZDrive dw_z_available
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
 program define case_read_records
     local id read_records
     _cert_fresh `id'
