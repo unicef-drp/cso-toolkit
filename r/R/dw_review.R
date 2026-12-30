@@ -679,6 +679,7 @@
 			if (rec$status %in% c("same", "same rows", "not deposited")) .dw_msg("dw_save", line, v = v)
 			else if (exists(".dw_log_lines", mode = "function")) .dw_log_lines("dw_save", line)
 			else .dw_msg("dw_save", line, v = TRUE)
+			if (exists(".dw_manifest_look", mode = "function")) .dw_manifest_look("dw_save", .dw_two_places(path)$teams)
 			rec$z <- if (rec$status %in% c("same", "same rows")) .dw_z_check("dw_save", path, rec$status, rec$reviewed$sha256, fill_z)
 			         else list(status = "not checked", filled_by = NA_character_)
 			dir <- .dw_records_dir()

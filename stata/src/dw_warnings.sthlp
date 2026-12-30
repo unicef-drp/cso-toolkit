@@ -210,6 +210,16 @@ country more than one UNICEF name; the first in byte order is used. A warning.{p
 not: several rows have the same values. A stop.{p_end}
 
 {phang}
+{cmd:MANIFEST_NOT_COMMITTED} {hline 2} {cmd:dw_commit_manifests} committed
+nothing: git did not answer or refused, or the repository is not on a branch.
+Always stops.{p_end}
+
+{phang}
+{cmd:MANIFEST_NOT_FINISHED} {hline 2} A record was left out of the commit of
+manifests, because Teams does not have the file it describes. Run
+{cmd:dw_sync_places} on the folder.{p_end}
+
+{phang}
 {cmd:MERGE_HOW_DIFFERS} {hline 2} In {cmd:dw_merge}, one side has repeated
 keys where {cmd:how} says that they are unique, or the reverse. A warning.{p_end}
 
@@ -221,6 +231,15 @@ without a stratum; their weight is 0. A warning.{p_end}
 {cmd:NETWORK_NOT_ALLOWED} {hline 2} This session may not reach the network or
 this address: it is not a producer's, {cmd:dw_apis_allowed} is not on, or the
 address is not in {cmd:dw_url_allowlist}. A stop.{p_end}
+
+{phang}
+{cmd:PLACES_DIFFER} {hline 2} {cmd:dw_sync_places} found files that are not
+the same in the repository, on Teams and on Z:, or are not the ones their
+records describe. They were left as they are.{p_end}
+
+{phang}
+{cmd:PLACES_NO_RECORD} {hline 2} A file has no record of who saved it: no
+function of the toolkit wrote it. A note.{p_end}
 
 {phang}
 {cmd:PROJECT_RECORD_NOT_UPDATED} {hline 2} {cmd:dw_set_collaboration} changed
@@ -240,6 +259,17 @@ session; a warning in a producer's.{p_end}
 {cmd:PUBLISH_FILE_MISSING} {hline 2} The file to publish is not in the
 deposit, or not on Z:. Stops a publisher's session; a warning in a
 producer's.{p_end}
+
+{phang}
+{cmd:PUBLISH_MANIFEST_DIFFERS} {hline 2} The manifest of the file in this
+branch describes another version than the deposit has. Only in a project that
+sets {cmd:places}. Stops a publisher's session; a warning in a
+producer's.{p_end}
+
+{phang}
+{cmd:PUBLISH_MANIFEST_MISSING} {hline 2} This branch has no committed manifest
+of the file to publish. Only in a project that sets {cmd:places}. Stops a
+publisher's session; a warning in a producer's.{p_end}
 
 {phang}
 {cmd:PUBLISH_NOT_CHECKED} {hline 2} One of the two places could not be
@@ -283,6 +313,10 @@ warning.{p_end}
 {cmd:REVIEW_CHECK_FAILED} {hline 2} The file was saved, but it could not be
 checked against the deposit, or the review file could not be written. A
 warning.{p_end}
+
+{phang}
+{cmd:REVIEW_MANIFEST_DIFFERS} {hline 2} The deposit has another version of a
+file than the manifest in this branch describes. Pull the branch.{p_end}
 
 {phang}
 {cmd:REVIEW_NO_FOLDER} {hline 2} The folder for records in the project profile

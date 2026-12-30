@@ -211,14 +211,6 @@
 	})
 }
 
-#' The end of a download's name: `csv.gz` for `population.csv.gz`
-#' @keywords internal
-#' @noRd
-.dw_download_ext <- function(name) {
-	at <- regexpr("(\\.[A-Za-z][A-Za-z0-9]{0,4})?\\.[Gg][Zz]$", name)
-	if (at > 1L) substring(name, at + 1L) else tools::file_ext(name)
-}
-
 #' The SHA-256 of a file that is there; `sha` when only SharePoint changed it
 #'
 #' SharePoint changes the bytes of an Excel file on upload, so a workbook with

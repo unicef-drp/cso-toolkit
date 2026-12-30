@@ -2668,6 +2668,8 @@ dw_use <- function(path = NULL,
 	}
 	.dw_msg("dw_use", "reading ", basename(resolved), v = v)
 	.dw_dbg("dw_use", "resolved=", resolved, d = d)
+	# A reviewer or a publisher: is the deposit's file the one of this branch?
+	if (exists(".dw_manifest_look", mode = "function") && !isTRUE(.dw_lists$off) && dw_is_canonical(resolved)) .dw_manifest_look("dw_use", resolved)
 
 	# Z: integrity check for canonical reads (non-blocking)
 	shared <- if (is.null(at)) resolved else at$shared
@@ -5596,6 +5598,14 @@ dw_current_user <- function() .dw_current_user()
 
 .dw_copy_file <- function(from, to) file.copy(from, to, overwrite = TRUE, copy.date = TRUE)
 
+#' The end of a download's name: `csv.gz` for `population.csv.gz`
+#' @keywords internal
+#' @noRd
+.dw_download_ext <- function(name) {
+	at <- regexpr("(\\.[A-Za-z][A-Za-z0-9]{0,4})?\\.[Gg][Zz]$", name)
+	if (at > 1L) substring(name, at + 1L) else tools::file_ext(name)
+}
+
 #' Copy a frozen copy or a download, and its record, to `_superseded/`
 #'
 #' A copy, not a move: until the new file takes its place, the current one is
@@ -5669,13 +5679,19 @@ dw_current_user <- function() .dw_current_user()
 	GROUP_COUNTRY_OUTSIDE       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	GROUP_SEVERAL_NAMES         = list(producer = "warning", reviewer = "warning", file = FALSE),
 	KEYS_NOT_UNIQUE             = list(producer = "stop",    reviewer = "stop",    file = FALSE),
+	MANIFEST_NOT_COMMITTED      = list(producer = "stop",    reviewer = "stop",    file = FALSE),
+	MANIFEST_NOT_FINISHED       = list(producer = "warning", reviewer = "warning", file = TRUE),
 	MERGE_HOW_DIFFERS           = list(producer = "warning", reviewer = "warning", file = FALSE),
 	NESTWEIGHT_MISSING_STRATUM  = list(producer = "warning", reviewer = "warning", file = FALSE),
 	NETWORK_NOT_ALLOWED         = list(producer = "stop",    reviewer = "stop",    file = FALSE),
+	PLACES_DIFFER               = list(producer = "warning", reviewer = "warning", file = TRUE),
+	PLACES_NO_RECORD            = list(producer = "note",    reviewer = "note",    file = TRUE),
 	PROJECT_RECORD_NOT_UPDATED  = list(producer = "warning", reviewer = "warning", file = TRUE),
 	PROVENANCE_OUTPUT_CHANGED   = list(producer = "warning", reviewer = "warning", file = FALSE),
 	PUBLISH_COPIES_DIFFER       = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	PUBLISH_FILE_MISSING        = list(producer = "warning", reviewer = "stop",    file = TRUE),
+	PUBLISH_MANIFEST_DIFFERS    = list(producer = "warning", reviewer = "stop",    file = TRUE),
+	PUBLISH_MANIFEST_MISSING    = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	PUBLISH_NOT_CHECKED         = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	PUBLISH_RECORD_DIFFERS      = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	PUBLISH_RECORD_MISSING      = list(producer = "warning", reviewer = "stop",    file = TRUE),
@@ -5684,6 +5700,7 @@ dw_current_user <- function() .dw_current_user()
 	REPORT_COLUMN_NOT_FOUND     = list(producer = "warning", reviewer = "warning", file = FALSE),
 	REPORT_NOT_WRITTEN          = list(producer = "warning", reviewer = "warning", file = TRUE),
 	REVIEW_CHECK_FAILED         = list(producer = "warning", reviewer = "warning", file = TRUE),
+	REVIEW_MANIFEST_DIFFERS     = list(producer = "warning", reviewer = "warning", file = TRUE),
 	REVIEW_NO_FOLDER            = list(producer = "warning", reviewer = "warning", file = FALSE),
 	REVIEW_Z_DIFFERS            = list(producer = "warning", reviewer = "warning", file = TRUE),
 	REVIEW_Z_FILLED             = list(producer = "warning", reviewer = "warning", file = TRUE),
