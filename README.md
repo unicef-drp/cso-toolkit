@@ -21,10 +21,10 @@ documents the contract once for all three languages.
 
 | Component | Folder | Version | Requires | README | Changelog |
 |---|---|---|---|---|---|
-| **R** package `csotoolkit` | [`r/`](r/) | 0.21.0 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
-| **Python** package `cso_toolkit` | [`python/`](python/) | 0.21.0 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
-| **Stata** commands | [`stata/`](stata/) | 0.21.0 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
-| **The CSO Handbook** | [`book/`](book/) | 0.21.0 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
+| **R** package `csotoolkit` | [`r/`](r/) | 0.22.0 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
+| **Python** package `cso_toolkit` | [`python/`](python/) | 0.22.0 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
+| **Stata** commands | [`stata/`](stata/) | 0.22.0 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
+| **The CSO Handbook** | [`book/`](book/) | 0.22.0 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
 
 The three libraries and the handbook ship together in one release and
 carry one version number. What each language implements is in the
@@ -333,7 +333,7 @@ sources itself; the others are fetched with R or Python.
 | `dw_api_fetch` | Fetch from one of the sources below: a producer's first call fetches and freezes, every later call and every reviewer reads the frozen copy; an overwrite keeps the copy it replaces | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
 | `dw_api_inventory` | List every frozen fetch under the canonical root | ✅ | ✅ | ✅ |
 | `dw_require_no_api` | Stop before a live API call unless this is a producer's session | ✅ | ✅ | ✅ |
-| `dw_publish` | Submit a deposit to the Helix data platform: a dry-run stub until live submission lands ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | ✅ |
+| `dw_publish` | Check a deposited file before it is published: in publisher mode, that the deposit and Z: hold the same file and record. Submission to the Helix data platform is still to come ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | ✅ |
 
 | `api =` value | Source | R | Python |
 |---|---|---|---|
@@ -603,7 +603,8 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.20.1` | 2026-12-28 | Patch: R's `dw_api_fetch()` passes `ref =` to the fetcher. `...` now comes straight after `cache_key`, so `refresh` and the other optional arguments are taken only when named in full; before, R read `ref = "<sha>"` as `refresh` and fetched `main` (R; [#609](https://github.com/unicef-drp/cso-toolkit/pull/609), for #606). An argument after `cache_key` with no name now stops. |
 | `v0.20.2` | 2026-12-29 | Patch: `dw_download_raw()` and `dw_download_files()` keep a gzip file made of several parts, such as the World Population Prospects 2024 files; before, they refused it although it was whole (R, Python, Stata; [#624](https://github.com/unicef-drp/cso-toolkit/pull/624) and [#626](https://github.com/unicef-drp/cso-toolkit/pull/626), for #620). `dw_map_drive()` gives up after 3 seconds on a drive that does not answer, or 15 for a share it has just mapped (R, Python, Stata; [#626](https://github.com/unicef-drp/cso-toolkit/pull/626), for #617). |
 | `v0.21.0` | 2026-12-29 | The frozen fetch. `dw_api_fetch()` keeps what it gets in an open format that R, Python and Stata share, checks the copy before it reads it, and keeps the copy an overwrite replaces ([#641](https://github.com/unicef-drp/cso-toolkit/pull/641) and [#643](https://github.com/unicef-drp/cso-toolkit/pull/643), for #307, #601, #607 and #616). A reviewer's session never replaces fetched data. **Rename before you update:** `cache_key` is `fetch_key`, and the arguments that replace data are `overwrite` ([#631](https://github.com/unicef-drp/cso-toolkit/pull/631)); `dw_api_cached()` was removed. Replacing a deposit needs `force`, and one rule for a missing cell and for `dw_merge()`'s column names, in every language ([#637](https://github.com/unicef-drp/cso-toolkit/pull/637), for #605 and #614). New: warnings with codes ([#635](https://github.com/unicef-drp/cso-toolkit/pull/635), for #602), a name of your choice in the records ([#633](https://github.com/unicef-drp/cso-toolkit/pull/633), for #261), a header with producer and reviewer in reports ([#639](https://github.com/unicef-drp/cso-toolkit/pull/639), for #615), stricter script checks ([#647](https://github.com/unicef-drp/cso-toolkit/pull/647), for #570) and one folder per language for the vendored copy ([#649](https://github.com/unicef-drp/cso-toolkit/pull/649), for #454). |
-| `v1.0.0` | _committed API_ | After the first sector pilot (met on 24 December 2026), a second repository vendors the helpers without modification, `dw_publish()` gains its publisher mode ([#604](https://github.com/unicef-drp/cso-toolkit/issues/604)), and the other gates in [#447](https://github.com/unicef-drp/cso-toolkit/issues/447) are met. |
+| `v0.22.0` | 2026-12-30 | The publisher. `dw_mode` can be `publisher`, and `dw_publish()` then stops unless the deposit and Z: hold the same file and record ([#675](https://github.com/unicef-drp/cso-toolkit/pull/675) and [#683](https://github.com/unicef-drp/cso-toolkit/pull/683), for #604). Each role keeps a report, and a reviewer's run adds a missing file to Z: ([#677](https://github.com/unicef-drp/cso-toolkit/pull/677) and [#681](https://github.com/unicef-drp/cso-toolkit/pull/681), for #663). A producer's Stata session writes to the deposit and to Z: ([#671](https://github.com/unicef-drp/cso-toolkit/pull/671) and [#673](https://github.com/unicef-drp/cso-toolkit/pull/673)). `dw_save()` and `dw_use()` say when only one of the two has the file, and a producer does not save straight on Z: ([#685](https://github.com/unicef-drp/cso-toolkit/pull/685)). A replaced download is kept ([#656](https://github.com/unicef-drp/cso-toolkit/pull/656), for #601), and every warning has a code ([#658](https://github.com/unicef-drp/cso-toolkit/pull/658) and [#660](https://github.com/unicef-drp/cso-toolkit/pull/660), for #602). `dw_api_fetch()` takes a source of your own, and the age of a frozen fetch is shown and checked ([#688](https://github.com/unicef-drp/cso-toolkit/pull/688), for #608 and #603). The three languages give the same results by default ([#665](https://github.com/unicef-drp/cso-toolkit/pull/665) and [#667](https://github.com/unicef-drp/cso-toolkit/pull/667)); in Python `wb` now returns countries only. See NEWS, Before you update. |
+| `v1.0.0` | _committed API_ | After the first sector pilot (met on 24 December 2026), `dw_publish()` gains its publisher mode (met in `v0.22.0`), a second repository vendors the helpers without modification, and the other gates in [#447](https://github.com/unicef-drp/cso-toolkit/issues/447) are met. |
 
 **Changelog.** Per-release notes — including breaking-change migration
 notes and per-PR provenance — live in [`NEWS.md`](NEWS.md) (the
@@ -687,7 +688,7 @@ give the detail.
 Code under [MIT](LICENSE); documentation under CC BY 4.0.
 
 > UNICEF Chief Statistician Office, *cso-toolkit: Shared helpers and
-> operating model for child-indicator data warehousing*, v0.21.0 (2026),
+> operating model for child-indicator data warehousing*, v0.22.0 (2026),
 > <https://github.com/unicef-drp/cso-toolkit>
 
 ---

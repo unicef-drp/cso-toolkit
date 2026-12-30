@@ -95,7 +95,7 @@ flowchart TD
 
 **Role acronyms:** **DBM** = Database Manager (PRODUCER) · **DBR** = Database Reviewer (REVIEWER) · **DBP** = Database Publisher (PUBLISHER).
 
-The session-level `dw_mode` setting in `~/.config/user_config.yml` controls the PRODUCER / REVIEWER split at the technical level. PUBLISHER is a third workflow not yet wired into the mode contract (future scope; see end).
+The session-level `dw_mode` setting in `~/.config/user_config.yml` controls the split at the technical level. Since v0.22.0 it takes the three roles: `producer`, `reviewer` and `publisher`.
 
 ## Folder layout — what each role touches
 
@@ -189,7 +189,7 @@ Anyone reproducing or validating. The audit / QA role.
 
 The warehouse publisher. Takes blessed outputs from 060 and pushes them into the canonical UNICEF data infrastructure.
 
-This role is only partly codified: `dw_publish()` exists as a dry-run stub in R, Python and Stata. Documenting the boundary today; live submission is future scope (#15).
+With `dw_mode` set to `publisher` (since v0.22.0), `dw_publish()` checks that the deposit and Z: hold the same file and record, in R, Python and Stata, and such a session writes no data. Live submission is future scope (#15).
 
 1. **Read from `060.DW-MASTER/01_dw_prep/013_wrkdata/dw_<sector>.csv`** — only after PRODUCER has promoted.
 2. **Pre-publication gates**:
@@ -206,7 +206,7 @@ This role is only partly codified: `dw_publish()` exists as a dry-run stub in R,
    - PRODUCER amends the source data → re-promotes
    - PUBLISHER re-publishes with a corrigendum note
    - SDMX endpoint version-bumps the dataflow
-5. **Helpers**: `dw_publish(path, indicator, vintage, sector, endpoint = "helix", dry_run = TRUE)` is a dry-run stub in all three languages and accepts only `endpoint = "helix"`. Live submission and the other targets wait on #15.
+5. **Helpers**: `dw_publish(path, indicator, vintage, sector, endpoint = "helix", dry_run = TRUE)` is a dry run in all three languages, with the check of the deposit and Z: in publisher mode, and accepts only `endpoint = "helix"`. Live submission and the other targets wait on #15.
 
 ## Boundaries — what each role MUST NOT do
 
