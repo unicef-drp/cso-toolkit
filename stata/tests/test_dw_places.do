@@ -271,6 +271,10 @@ dw_sync_places "$D/teams/wrk/ed"
 assert "`r(status1)'" == "same"
 _codes
 assert "`r(codes)'" == "SAVE_NO_Z_COPY"
+_run "$D/run.log" dw_sync_places "$D/teams/wrk/ed/none.csv"
+assert r(rc) == 601
+_codes
+assert "`r(codes)'" == "FILE_NOT_FOUND SAVE_NO_Z_COPY" | "`r(codes)'" == "FILE_NOT_FOUND"
 global dw_z_available "1"
 global dwZDrive "$D/z"
 dw_sync_places "$D/teams/wrk/ed"

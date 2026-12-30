@@ -500,7 +500,7 @@ dw_commit_manifests <- function(message = NULL, ..., dry_run = FALSE, verbose = 
 	}
 	ready <- vapply(file.path(root, files), function(f) {
 		rec <- tryCatch(jsonlite::read_json(f), error = function(e) NULL)
-		is.list(rec) && !.dw_str1(as.list(rec$places)$teams) %in% c("pending", "failed")
+		length(names(rec)) > 0L && !.dw_str1(as.list(rec$places)$teams) %in% c("pending", "failed")
 	}, NA, USE.NAMES = FALSE)
 	list(root = root, branch = .dw_git_info(file.path(root, "cso_project.yml"))$branch, files = files, names = names, ready = as.logical(ready))
 }

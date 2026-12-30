@@ -637,7 +637,7 @@ def _changed(fn: str) -> Dict[str, Any]:
             rec = json.loads(Path(root, f).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return False
-        if not isinstance(rec, dict):
+        if not isinstance(rec, dict) or not rec:
             return False
         said = rec.get("places")
         return not (isinstance(said, dict) and said.get("teams") in ("pending", "failed"))

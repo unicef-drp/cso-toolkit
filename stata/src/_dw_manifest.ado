@@ -177,7 +177,7 @@ program define _dw_manifest, rclass
             local ready = !_rc
             * A record that a read left says nothing of who saved the file.
             if `ready' & "`r(v2)'" == "read" continue
-            if `ready' local ready = r(ok) == 1 & r(top) == "object" & !inlist("`r(v1)'", "pending", "failed")
+            if `ready' local ready = r(ok) == 1 & r(top) == "object" & r(nvalues) > 0 & !inlist("`r(v1)'", "pending", "failed")
             local ++k
             return scalar ready`k' = `ready'
             return local name`k' `"`n`i''"'

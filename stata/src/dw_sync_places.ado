@@ -455,7 +455,8 @@ void _dwsy_case()
     if (rel == "") return
     for (i = 1; i <= 3; i++) {
         base = st_local(K[i])
-        if (base == "" | !(direxists(base) | fileexists(base))) continue
+        if (base == "") continue
+        if (!direxists(base)) if (!fileexists(base)) continue
         here = substr(base, 1, strlen(base) - strlen(rel) - 1)
         C = tokens(rel, "/")
         C = select(C, C :!= "/")
