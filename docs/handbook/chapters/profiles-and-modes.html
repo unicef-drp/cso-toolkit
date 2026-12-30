@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -1623,9 +1623,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>The name to record in place of your login: the <code>user</code> in every sidecar, which the multi-producer guards compare, <code>fetched_by</code>, <code>pulled_by</code>, the records of a run, and the user in report preambles and generated headers. The profile sets it from <code>dw_user_id</code> (<a href="#sec-recorded-name">The name that is recorded</a>). In Stata a global of the same name comes first.</td>
 </tr>
 <tr class="odd">
-<td><code>CSO_RUN_DIR</code></td>
-<td>the warnings with a code</td>
-<td>The folder of the run that is on; <code>dw_run()</code> sets it and puts it back. <code>fetches.jsonl</code> there gets one line for each frozen fetch that is read, and <code>warnings.jsonl</code> one for each warning or note (<a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a>). In Stata it is a global.</td>
+<td><code>CSO_RUN_DIR</code>, <code>CSO_RUN_NODE</code></td>
+<td>the warnings with a code, <code>dw_use</code>, the fetches and the downloads</td>
+<td>The folder of the run that is on, and the node that is running; <code>dw_run()</code> sets them and puts them back. <code>inputs.jsonl</code> there gets one line for each file read, <code>fetches.jsonl</code> one for each file fetched, and <code>warnings.jsonl</code> one for each warning or note (<a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a>). In Stata the folder is a global, and so is the node, <code>$DW_RUN_NODE</code>.</td>
 </tr>
 <tr class="even">
 <td><code>USERPROFILE</code>, <code>HOME</code></td>
