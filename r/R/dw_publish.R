@@ -56,9 +56,12 @@
 #' files byte for byte, the records apart from the mark of a copy that a
 #' review added to Z: (`z_copy`). The script that made the file is not run
 #' again, and nothing is copied. The codes are `PUBLISH_NOT_CHECKED`,
-#' `PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING` and
-#' `PUBLISH_COPIES_DIFFER`. A project whose profile names no Z: is checked in
-#' the deposit only, and the report says so.
+#' `PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING`, `PUBLISH_COPIES_DIFFER`
+#' and `PUBLISH_RECORD_DIFFERS` (the record has another SHA-256 than the
+#' file, so the file was changed after it was saved). SharePoint changes an
+#' Office file, such as an .xlsx, on upload: another SHA-256 does not stop such
+#' a file, and the report says so. A project whose profile names no Z: is
+#' checked in the deposit only, and the report says so too.
 #'
 #' @section By mode:
 #' \describe{
@@ -351,8 +354,8 @@ dw_publish <- function(path,
 # A file may be published when the deposit and Z: both have it and its record
 # (<file>.provenance.json), and the two copies are the same: the files byte
 # for byte, the records apart from the mark of a copy that a review added to
-# Z: (`z_copy`). The script that made the file is not run again. Nothing is
-# copied. In a publisher's session each check is kept in
+# Z: (`z_copy`). The record must be the file's own: the same SHA-256. The script
+# that made the file is not run again. Nothing is copied. In a publisher's session each check is kept in
 # <dw_records_dir>/<folder>/publish/<file>.json, also when it stops, and
 # <dw_records_dir>/<folder>/report_publisher.md is made from those files.
 # The same in Python (dw_publish.py) and Stata (_dw_publish_check.ado);
@@ -427,19 +430,26 @@ dw_publish <- function(path,
 	          if (is.na(.dw_str1(with$toolkit))) "" else paste("cso-toolkit", with$toolkit))
 	written <- .dw_parse_iso(.dw_str1(rec$written_at))
 	rec_sha <- tolower(.dw_str1(rec$sha256))
+	describes <- if (is.na(sha) || is.na(rec_sha)) "not known" else if (identical(sha, rec_sha)) "yes" else "no"
+	if (describes == "no" && !.dw_publish_office(at$key)) add("PUBLISH_RECORD_DIFFERS", sprintf("%s is not the file its record describes: the record has another SHA-256", file), "the producer")
 	review <- .dw_publish_review(at, sha)
 	codes <- unique(vapply(problems, `[[`, "", "code"))
 	list(file = at$key, folder = at$folder, decision = if (length(problems)) "stopped" else "ready",
 	     codes = codes[order(match(codes, .dw_publish_order))],
-	     sha256 = sha, record_describes_file = if (is.na(sha) || is.na(rec_sha)) "not known" else if (identical(sha, rec_sha)) "yes" else "no",
+	     sha256 = sha, record_describes_file = describes,
 	     produced_by = .dw_str1(rec$user), produced_at = if (is.na(written)) .dw_str1(rec$written_at) else .dw_iso(written),
 	     produced_with = { t <- paste(tool[nzchar(tool)], collapse = ", "); if (nzchar(t)) t else NA_character_ },
 	     review = review$status, reviewed_by = review$reviewer,
 	     teams = teams, z = z, same = same, problems = problems)
 }
 
+# SharePoint changes an Office file when it is uploaded, with no change to its
+# data, so another SHA-256 than the record's says nothing about such a file.
+.dw_publish_office <- function(file) grepl("[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", file, ignore.case = TRUE)
+
 # The order of the codes: the one that stops the call is the first.
-.dw_publish_order <- c("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER")
+.dw_publish_order <- c("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER",
+                       "PUBLISH_RECORD_DIFFERS")
 
 #' What the review file says about the file
 #' @keywords internal
@@ -524,7 +534,8 @@ dw_publish <- function(path,
 	odd <- Filter(function(r) identical(s(r, "record_describes_file"), "no"), records)
 	if (length(odd)) {
 		out <- c(out, "", "## Records that do not describe their file", "")
-		for (r in odd) out <- c(out, sprintf("- %s: its record has another SHA-256, so the file was changed after it was saved.", s(r, "file")))
+		for (r in odd) out <- c(out, sprintf("- %s: its record has another SHA-256%s.", s(r, "file"),
+			if (.dw_publish_office(s(r, "file"))) "; SharePoint changes an Office file on upload, so this does not stop it" else ", so the file was changed after it was saved"))
 	}
 	out <- c(out, "", "## Submitted", "")
 	for (r in records) out <- c(out, sprintf("- %s: %s; indicator %s, vintage %s, sector %s, endpoint %s", s(r, "file"),
@@ -546,7 +557,7 @@ dw_publish <- function(path,
 		p <- Filter(function(x) publisher || identical(x$code, code), check$problems)
 		text <- paste0(paste(vapply(p, `[[`, "", "text"), collapse = "; "), ".")
 		who <- paste(unique(vapply(p, `[[`, "", "who")), collapse = "; ")
-		why <- "a file is published only when the deposit and Z: hold the same file and the same record."
+		why <- "a file is published only when the deposit and Z: hold the same file and the same record, and the record is that file's."
 		fix <- paste0(who, " can settle it.", if (is.null(report)) "" else paste0(" The report is ", report, "."))
 		if (publisher) {
 			.dw_stop(code, sprintf("[cso_toolkit.dw_publish] Not published: %s\n  Why: %s\n  Fix: %s", text, why, fix), path = path)

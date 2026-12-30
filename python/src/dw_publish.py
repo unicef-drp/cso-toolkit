@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -51,9 +52,13 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
     the files byte for byte, the records apart from the mark of a copy that a
     review added to Z: (``z_copy``). The script that made the file is not run
     again, and nothing is copied. The codes are ``PUBLISH_NOT_CHECKED``,
-    ``PUBLISH_FILE_MISSING``, ``PUBLISH_RECORD_MISSING`` and
-    ``PUBLISH_COPIES_DIFFER``. A session that names no Z: is checked in the
-    deposit only, and the report says so.
+    ``PUBLISH_FILE_MISSING``, ``PUBLISH_RECORD_MISSING``,
+    ``PUBLISH_COPIES_DIFFER`` and ``PUBLISH_RECORD_DIFFERS`` (the record has
+    another SHA-256 than the file, so the file was changed after it was
+    saved). SharePoint changes an Office file, such as an .xlsx, on upload:
+    another SHA-256 does not stop such a file, and the report says so. A
+    session that names no Z: is checked in the deposit only, and the report
+    says so too.
 
     In a publisher's session a problem stops. When ``dw_records_dir`` is set,
     each check is kept, also when it stops, in
@@ -225,16 +230,20 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
 # A file may be published when the deposit and Z: both have it and its record
 # (<file>.provenance.json), and the two copies are the same: the files byte
 # for byte, the records apart from the mark of a copy that a review added to
-# Z: (z_copy). The script that made the file is not run again. Nothing is
-# copied. In a publisher's session each check is kept in
+# Z: (z_copy). The record must be the file's own: the same SHA-256. The script
+# that made the file is not run again. Nothing is copied. In a publisher's session each check is kept in
 # <dw_records_dir>/<folder>/publish/<file>.json, also when it stops, and
 # <dw_records_dir>/<folder>/report_publisher.md is made from those files.
 # The same in R (dw_publish.R) and Stata (_dw_publish_check.ado); parity
 # cases publish_check and publish_report.
 
 #: The order of the codes: the one that stops the call is the first.
-_ORDER = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER")
+_ORDER = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER",
+          "PUBLISH_RECORD_DIFFERS")
 _FORMAT = "dw_publish.record/1"
+#: SharePoint changes an Office file when it is uploaded, with no change to its
+#: data, so another SHA-256 than the record's says nothing about such a file.
+_OFFICE = re.compile(r"[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", re.IGNORECASE)
 
 
 def _hash(path: str) -> Optional[str]:
@@ -317,13 +326,16 @@ def _look(path: str) -> Dict[str, Any]:
     kit = _str1(made.get("toolkit"))
     written = _parse_iso(_str1(rec.get("written_at")))
     rec_sha = _str1(rec.get("sha256"))
+    describes = "not known" if sha is None or rec_sha is None else "yes" if rec_sha.lower() == sha else "no"
+    if describes == "no" and not _OFFICE.search(at["key"]):
+        add("PUBLISH_RECORD_DIFFERS",
+            f"{file} is not the file its record describes: the record has another SHA-256", "the producer")
     found = {p["code"] for p in problems}
     review, reviewer = _review_of(at, sha)
     return {
         "file": at["key"], "folder": at["folder"], "decision": "stopped" if problems else "ready",
         "codes": [c for c in _ORDER if c in found], "sha256": sha,
-        "record_describes_file": ("not known" if sha is None or rec_sha is None
-                                  else "yes" if rec_sha.lower() == sha else "no"),
+        "record_describes_file": describes,
         "produced_by": _str1(rec.get("user")),
         "produced_at": _iso(written) if written else _str1(rec.get("written_at")),
         "produced_with": ", ".join(x for x in (language, f"cso-toolkit {kit}" if kit else "") if x) or None,
@@ -414,7 +426,9 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
     odd = [r for r in records if s(r, "record_describes_file") == "no"]
     if odd:
         out += ["", "## Records that do not describe their file", ""]
-        out += [f"- {s(r, 'file')}: its record has another SHA-256, so the file was changed after it was saved."
+        out += [f"- {s(r, 'file')}: its record has another SHA-256"
+                + ("; SharePoint changes an Office file on upload, so this does not stop it."
+                   if _OFFICE.search(s(r, "file")) else ", so the file was changed after it was saved.")
                 for r in odd]
     out += ["", "## Submitted", ""]
     for r in records:
@@ -430,7 +444,8 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
 
 def _say_check(check: Dict[str, Any], path: str, publisher: bool, report: Optional[str]) -> None:
     """Say what the check found: a stop for a publisher, warnings for a producer."""
-    why = "a file is published only when the deposit and Z: hold the same file and the same record."
+    why = ("a file is published only when the deposit and Z: hold the same file and the same record, "
+           "and the record is that file's.")
     for code in check["codes"]:
         # A publisher's stop names everything, so that one call is enough.
         problems = [p for p in check["problems"] if publisher or p["code"] == code]

@@ -31,16 +31,31 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   update:** a do-file that fetches in producer mode starts to write to the
   folders `$teamsRawDataCanonical` and `$dwZDrive` point to.
 
+### `dw_use` in Stata looks where R and Python look
+
+- **`dw_use` in Stata finds a file as R and Python do.** Three things change.
+  Z: is read and compared only when `$dw_z_available` is set (1 or TRUE);
+  before, a session without Z: got the warning `USE_COPIES_DIFFER` for each
+  file of the deposit it read. A reviewer who gives a file's path in the
+  deposit gets the Z: copy when only Z: has the file; before, the call
+  stopped. A producer's read also falls back from `$teamsFolder` to
+  `$teamsFolderCanonical`, for a file outside the raw and the working data.
+  **Check before you update:** a profile that sets `$dwZDrive` and not
+  `$dw_z_available` no longer reads from Z:. The generated profiles set both.
+
 ### Added
 
 - **Publisher mode (R, Python, Stata; part of issue 604).** `dw_mode` can now
   be `publisher`. Such a session reads the deposit and writes no data: saving,
   staging, downloading, live API calls and runs stop. In that mode
   `dw_publish()` checks that the deposit and Z: both hold the file and its
-  record, and that the two copies are the same. It does not run the script
-  again and copies nothing. A problem stops it, with one of four new codes:
-  `PUBLISH_NOT_CHECKED`, `PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING` and
-  `PUBLISH_COPIES_DIFFER`. With `dw_records_dir` set, each check is kept in
+  record, that the two copies are the same, and that the record has the file's
+  SHA-256. It does not run the script again and copies nothing. A problem
+  stops it, with one of five new codes: `PUBLISH_NOT_CHECKED`,
+  `PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING`, `PUBLISH_COPIES_DIFFER`
+  and `PUBLISH_RECORD_DIFFERS`. An Office file (Excel, Word, PowerPoint) with
+  another SHA-256 than its record is only listed in the report, because
+  SharePoint changes such a file on upload. With `dw_records_dir` set, each check is kept in
   `<folder>/publish/`, and `report_publisher.md` is written from them. A
   producer's session gets the same problems as warnings. A project with no
   Z: is checked in the deposit only. Submission itself still waits for

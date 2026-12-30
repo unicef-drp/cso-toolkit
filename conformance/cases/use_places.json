@@ -1,0 +1,27 @@
+{
+  "id": "use_places",
+  "title": "dw_use finds a file in the same place in every language: with and without Z:, by the path in the deposit, and in the project's own folder",
+  "surface": [
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "z_away_in_deposit": "ok",
+    "z_away_only_on_z": "FILE_NOT_FOUND",
+    "z_here_not_on_z": "USE_COPIES_DIFFER",
+    "deposit_path_only_on_z": "ok",
+    "own_path_only_on_z": "ok",
+    "producer_own_folder": "ok",
+    "producer_no_fallback": "FILE_NOT_FOUND",
+    "reviewer_own_folder": "FILE_NOT_FOUND"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Each step is one read with the defaults, and gives the codes of its warnings or its stop, or ok. z_away: the session names a Z: folder and says that it is not connected, so nothing is read from it or said about it. producer_own_folder is a file under teamsFolder, outside the raw and the working data, that only teamsFolderCanonical has; producer_no_fallback asks for the same file without the fallback. A reviewer's read does not look for such a file (reviewer_own_folder).",
+  "gaps": {},
+  "divergences": {}
+}

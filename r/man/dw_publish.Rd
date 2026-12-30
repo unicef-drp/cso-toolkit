@@ -94,9 +94,12 @@ its record (`<file>.provenance.json`), and the two copies are the same: the
 files byte for byte, the records apart from the mark of a copy that a
 review added to Z: (`z_copy`). The script that made the file is not run
 again, and nothing is copied. The codes are `PUBLISH_NOT_CHECKED`,
-`PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING` and
-`PUBLISH_COPIES_DIFFER`. A project whose profile names no Z: is checked in
-the deposit only, and the report says so.
+`PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING`, `PUBLISH_COPIES_DIFFER`
+and `PUBLISH_RECORD_DIFFERS` (the record has another SHA-256 than the
+file, so the file was changed after it was saved). SharePoint changes an
+Office file, such as an .xlsx, on upload: another SHA-256 does not stop such
+a file, and the report says so. A project whose profile names no Z: is
+checked in the deposit only, and the report says so too.
 }
 
 \section{By mode}{

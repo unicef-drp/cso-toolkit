@@ -76,6 +76,7 @@ program define   _dw_warn
     local PUBLISH_COPIES_DIFFER       "warning stop    1"
     local PUBLISH_FILE_MISSING        "warning stop    1"
     local PUBLISH_NOT_CHECKED         "warning stop    1"
+    local PUBLISH_RECORD_DIFFERS      "warning stop    1"
     local PUBLISH_RECORD_MISSING      "warning stop    1"
     local RECORD_NOT_READABLE         "stop    stop    1"
     local REGISTER_FINDINGS           "warning warning 0"

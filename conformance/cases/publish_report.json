@@ -10,6 +10,7 @@
     "steps": [
       "ok",
       "PUBLISH_RECORD_MISSING",
+      "PUBLISH_RECORD_DIFFERS",
       "ok"
     ],
     "record": {
@@ -64,7 +65,7 @@
       "> - **Checked by:** (who and when)",
       "> - **Mode:** publisher",
       "",
-      "**Decision:** stopped: PUBLISH_RECORD_MISSING, PUBLISH_COPIES_DIFFER",
+      "**Decision:** stopped: PUBLISH_RECORD_MISSING, PUBLISH_COPIES_DIFFER, PUBLISH_RECORD_DIFFERS",
       "",
       "**Script rerun:** no (the check reads the two places)",
       "",
@@ -73,27 +74,32 @@
       "| a.csv | dd6f9e5bebcd | found | found | found | found | yes |",
       "| b.csv | 380516bf8d97 | found | found | found | missing | no |",
       "| sub/c.csv | a408075034be | found | found | found | found | yes |",
+      "| sub/d.xlsx | e70a55b8114e | found | found | found | found | yes |",
       "",
       "## Review",
       "",
       "- a.csv: same rows, by carla",
       "- b.csv: no review found",
       "- sub/c.csv: of another version, by dan",
+      "- sub/d.xlsx: no review found",
       "",
       "## Records that do not describe their file",
       "",
       "- sub/c.csv: its record has another SHA-256, so the file was changed after it was saved.",
+      "- sub/d.xlsx: its record has another SHA-256; SharePoint changes an Office file on upload, so this does not stop it.",
       "",
       "## Submitted",
       "",
       "- a.csv: not submitted (dry run); indicator IND_X, vintage 2026-01, sector s1, endpoint helix",
       "- b.csv: not submitted (stopped); indicator IND_X, vintage 2026-01, sector s1, endpoint helix",
-      "- sub/c.csv: not submitted (dry run); indicator IND_X, vintage 2026-01, sector s1, endpoint helix",
+      "- sub/c.csv: not submitted (stopped); indicator IND_X, vintage 2026-01, sector s1, endpoint helix",
+      "- sub/d.xlsx: not submitted (dry run); indicator IND_X, vintage 2026-01, sector s1, endpoint helix",
       "",
       "## What stops it, and who can settle it",
       "",
       "- PUBLISH_RECORD_MISSING: the record of s1/b.csv is not on Z:. Who can settle it: a reviewer's run, or the producer.",
-      "- PUBLISH_COPIES_DIFFER: the deposit and Z: hold different versions of s1/b.csv. Who can settle it: the producer."
+      "- PUBLISH_COPIES_DIFFER: the deposit and Z: hold different versions of s1/b.csv. Who can settle it: the producer.",
+      "- PUBLISH_RECORD_DIFFERS: s1/sub/c.csv is not the file its record describes: the record has another SHA-256. Who can settle it: the producer."
     ]
   },
   "languages": [
@@ -101,7 +107,7 @@
     "python",
     "stata"
   ],
-  "notes": "The files, their records and the review file have fixed bytes. a.csv is ready, and its record on Z: has the mark of a copy that a review added. b.csv has another version on Z: and no record there. c.csv has the same bytes in both places, but its record describes another file, and its review is of another version. record is the kept check of b.csv without who checked it, when and with what, which vary, as does the line Checked by of the report.",
+  "notes": "The files, their records and the review file have fixed bytes. a.csv is ready, and its record on Z: has the mark of a copy that a review added. b.csv has another version on Z: and no record there. c.csv has the same bytes in both places, but its record describes another file, which stops it, and its review is of another version. d.xlsx is the same for an Office file, which is only listed. record is the kept check of b.csv without who checked it, when and with what, which vary, as does the line Checked by of the report.",
   "gaps": {},
   "divergences": {}
 }

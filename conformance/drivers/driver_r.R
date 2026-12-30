@@ -110,6 +110,8 @@ roundtrip <- function(fixture, ext, id) {
 	for (p in c(teams, z)) {
 		.cert_put(file.path(p, "sub/c.csv"), k)
 		.cert_put(file.path(p, "sub/c.csv.provenance.json"), record(strrep("0", 64), "ana", "2026-12-27T10:00:00Z", "R"))
+		.cert_put(file.path(p, "sub/d.xlsx"), "id,v\nd,4\n")
+		.cert_put(file.path(p, "sub/d.xlsx.provenance.json"), record(strrep("0", 64), "ana", "2026-12-27T10:00:00Z", "R"))
 	}
 	set_state(teamsWrkData = file.path(w, "teams/wrk"), teamsWrkDataCanonical = file.path(w, "teams/wrk"),
 	          teamsFolderCanonical = file.path(w, "teams"), dwZDrive = file.path(w, "z"), dw_z_available = TRUE,
@@ -2997,6 +2999,8 @@ cases <- list(
 		both("files_differ", function(p) .cert_put(file.path(p$z, "a.csv"), "id,v\na,9\n"))
 		both("records_differ", function(p) .cert_put(file.path(p$z, "a.csv.provenance.json"), '{"user": "x"}\n'))
 		both("two_problems", path = at("teams/wrk/s1/b.csv"))
+		both("record_of_another_file", path = at("teams/wrk/s1/sub/c.csv"))
+		both("office_file_changed", path = at("teams/wrk/s1/sub/d.xlsx"))
 		both("z_away", function(p) set_state(dw_z_available = FALSE))
 		both("no_z", function(p) set_state(dwZDrive = NULL, dw_z_available = NULL))
 		both("no_place", function(p) .cert_put(at("alone.csv"), "a\n"), at("alone.csv"))
@@ -3019,6 +3023,35 @@ cases <- list(
 		out_json(res, id)
 	},
 
+	# Where dw_use finds a file: one read a step, and its codes.
+	use_places = function(id) {
+		w <- file.path(.cert_fresh(id), "p")
+		at <- function(...) file.path(w, ...)
+		plain()
+		on.exit({set_state(dw_mode = NULL, teamsFolder = NULL, teamsFolderCanonical = NULL, teamsWrkData = NULL,
+		                   teamsWrkDataCanonical = NULL, dwZDrive = NULL, dw_z_available = NULL); plain()}, add = TRUE)
+		for (d in c("box/wrk", "box/other", "teams/wrk", "teams/other", "z/wrk", "z/other")) dir.create(at(d), recursive = TRUE)
+		for (f in c("teams/wrk/t.csv", "z/wrk/z.csv", "teams/other/o.csv", "z/other/o.csv")) .cert_put(at(f), "id,v\na,1\n")
+		set_state(teamsFolder = at("box"), teamsFolderCanonical = at("teams"), teamsWrkData = at("box/wrk"),
+		          teamsWrkDataCanonical = at("teams/wrk"), teamsRawData = NULL, teamsRawDataCanonical = NULL, dwZDrive = at("z"))
+		step <- function(mode, z, path, ...) {
+			set_state(dw_mode = mode, dw_z_available = z)
+			dw_warnings(clear = TRUE)
+			ok <- tryCatch({suppressWarnings(suppressMessages(dw_use(at(path), ...))); TRUE}, error = function(e) FALSE)
+			codes <- paste(dw_warnings(clear = TRUE)$code, collapse = " ")
+			if (nzchar(codes)) codes else if (ok) "ok" else "refused"
+		}
+		out_json(list(
+			z_away_in_deposit = step("reviewer", FALSE, "box/wrk/t.csv"),
+			z_away_only_on_z = step("reviewer", FALSE, "box/wrk/z.csv"),
+			z_here_not_on_z = step("reviewer", TRUE, "box/wrk/t.csv"),
+			deposit_path_only_on_z = step("reviewer", TRUE, "teams/wrk/z.csv"),
+			own_path_only_on_z = step("reviewer", TRUE, "box/wrk/z.csv"),
+			producer_own_folder = step("producer", TRUE, "box/other/o.csv"),
+			producer_no_fallback = step("producer", TRUE, "box/other/o.csv", fallback_canonical = FALSE),
+			reviewer_own_folder = step("reviewer", TRUE, "box/other/o.csv")), id)
+	},
+
 	# The publisher's report, and the record it is made from (#604).
 	publish_report = function(id) {
 		w <- file.path(.cert_fresh(id), "p")
@@ -3031,7 +3064,7 @@ cases <- list(
 			'    deposited: {sha256: "', p$sha$a, '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n',
 			'  "sub/c.csv":\n    status: same\n    producer: "ana"\n    reviewer: "dan"\n',
 			'    deposited: {sha256: "', strrep("0", 64), '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n'))
-		steps <- vapply(c("a.csv", "b.csv", "sub/c.csv"), function(f) .cert_publish_step(file.path(p$teams, f), "publisher"), "")
+		steps <- vapply(c("a.csv", "b.csv", "sub/c.csv", "sub/d.xlsx"), function(f) .cert_publish_step(file.path(p$teams, f), "publisher"), "")
 		lines <- readLines(file.path(p$records, "report_publisher.md"), encoding = "UTF-8")
 		lines[startsWith(lines, "> - **Checked by:**")] <- "> - **Checked by:** (who and when)"
 		kept <- jsonlite::read_json(file.path(p$records, "publish/b.csv.json"))

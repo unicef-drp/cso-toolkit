@@ -4,6 +4,7 @@ publish_dry_run, publish_check and publish_report."""
 from __future__ import annotations
 
 import hashlib
+import importlib
 import importlib.util
 import json
 import re
@@ -235,12 +236,19 @@ def test_the_report_names_the_review_of_this_version_of_the_file(project):
     assert "- sub/x.csv: of another version, by r" in lines(publish(x.teams)["report"])
 
 
-def test_a_record_that_does_not_describe_its_file_is_said_in_the_report(project):
+def test_a_file_that_is_not_the_one_its_record_describes_stops(project):
     x = project()
     for f in (x.teams, x.z):
         f.write_text("v\n9\n")
-    out = publish(x.teams)
-    assert out["decision"] == "ready" and "## Records that do not describe their file" in lines(out["report"])
+    stopped(x, "PUBLISH_RECORD_DIFFERS", "s1/sub/x.csv is not the file its record describes")
+    assert "## Records that do not describe their file" in lines(x.report)
+
+
+@pytest.mark.parametrize("name, office", [("a.xlsx", True), ("a.XLSM", True), ("a.docx", True), ("a.pptx", True),
+                                          ("a.xls", True), ("a.csv", False), ("a.xlsx.csv", False), ("xlsx", False)])
+def test_an_office_file_is_told_by_its_name(name, office):
+    office_files = importlib.import_module("cso_toolkit.dw_publish")._OFFICE
+    assert bool(office_files.search(name)) is office
 
 
 def test_a_publisher_writes_no_data_and_an_unknown_mode_stops(project):
