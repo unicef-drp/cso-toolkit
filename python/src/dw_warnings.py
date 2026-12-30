@@ -82,6 +82,7 @@ _CODES = {
     "RUN_RECORD_INCOMPLETE": ("warning", "warning", False),
     "SAVE_ARGUMENT_IGNORED": ("warning", "warning", False),
     "SAVE_MIRROR_FAILED": ("warning", "warning", True),
+    "SAVE_NO_Z_COPY": ("warning", "warning", True),
     "SAVE_RECORD_INCOMPLETE": ("warning", "warning", True),
     "SOURCE_NO_ANSWER": ("stop", "stop", False),
     "SOURCE_REFUSED": ("stop", "stop", False),
@@ -99,6 +100,7 @@ _CODES = {
     "USE_FILE_CHANGED": ("warning", "warning", True),
     "USE_FROZEN_ROOT_NOT_SET": ("warning", "warning", False),
     "USE_LOCAL_COPY": ("warning", "warning", True),
+    "USE_Z_COPY": ("warning", "warning", True),
     "WRITE_NOT_ALLOWED": ("stop", "stop", False),
 }
 

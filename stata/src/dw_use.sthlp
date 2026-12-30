@@ -78,10 +78,11 @@ set, retry under the canonical equivalent
 {bf:$teamsFolderCanonical}).{p_end}
 
 {phang}
-{bf:Reviewer mode.} Network-first: try the Teams canonical equivalent
-first, then the Z: drive mirror (when {bf:$dw_z_available} is 1 or TRUE, and
-{bf:$dwZDrive} and {bf:$teamsFolderCanonical} are set), also for a file asked
-for by its path in the deposit, then fall back to the repo-local
+{bf:Reviewer and publisher mode.} Network-first: try the Teams canonical
+equivalent first, then the Z: drive mirror (when {bf:$dw_z_available} is 1 or
+TRUE, and {bf:$dwZDrive} and {bf:$teamsFolderCanonical} are set), also for a
+file asked for by its path in the deposit, with the warning {bf:USE_Z_COPY},
+then fall back to the repo-local
 literal path with an envelope-shaped provenance warning. If all four
 miss, the helper aborts with the "contact the sector producer"
 envelope (Stata error 601).{p_end}

@@ -1,4 +1,4 @@
-*! version 1.7 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.7 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
@@ -137,6 +137,7 @@ program define   dw_use, rclass
         local resolution "frozen_url"
     }
     else if inlist("$dw_mode", "reviewer", "publisher") {
+        local who = cond("$dw_mode" == "publisher", "Publisher", "Reviewer")
         * Network-first: Teams canonical -> Z: drive -> repo-local.
         * If the caller passed a path that is ALREADY canonical or Z:,
         * skip the prefix-swap and accept the literal first so a
@@ -171,6 +172,10 @@ program define   dw_use, rclass
         if "`resolved'" == "" & `"`z_alt'"' != "" {
             capture confirm file `"`z_alt'"'
             if _rc == 0 {
+                _dw_warn USE_Z_COPY, fn(dw_use) path(`"`z_alt'"') ///
+                    message(`"The deposit does not have `filename', or cannot be reached: its copy on Z: was read, `z_alt'."') ///
+                    why("the two shared stores should hold the same file, and only one has it.") ///
+                    fix("check that Teams is in sync; if the file is not in the deposit, ask the producer to save it again.")
                 local resolved `"`z_alt'"'
                 local resolution "z_mirror"
             }
@@ -181,7 +186,7 @@ program define   dw_use, rclass
             capture confirm file `"`fullpath'"'
             if _rc == 0 {
                 _dw_warn USE_LOCAL_COPY, fn(dw_use) path(`"`fullpath'"') ///
-                    message(`"Reviewer-mode canonical paths unavailable; falling back to repo-local copy at `fullpath'."') ///
+                    message(`"`who'-mode canonical paths unavailable; falling back to repo-local copy at `fullpath'."') ///
                     why("nothing says that this copy is the deposited file, so a result made from it is not a review.") ///
                     fix("reconnect to Teams or Z: and run it again.")
                 local resolved `"`fullpath'"'
@@ -192,7 +197,7 @@ program define   dw_use, rclass
         * 2d. Hard-stop
         if "`resolved'" == "" {
             _dw_warn FILE_NOT_FOUND, fn(dw_use) rc(601) path(`"`fullpath'"') ///
-                message("Reviewer-mode read: file `filename' not found on Teams, Z:, or in the repo.") ///
+                message("`who'-mode read: file `filename' not found on Teams, Z:, or in the repo.") ///
                 fix("the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.")
         }
     }

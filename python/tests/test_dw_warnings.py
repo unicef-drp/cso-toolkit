@@ -28,7 +28,7 @@ def raw(tmp_path, monkeypatch):
     (tmp_path / "_apis" / "csv" / "bare.csv").write_text("a\n1\n", encoding="utf-8")
     monkeypatch.delenv("CSO_RUN_DIR", raising=False)
     _state.configure(teamsRawData=str(tmp_path), teamsRawDataCanonical=str(tmp_path), dw_mode="producer",
-                     dw_apis_allowed=True, dw_z_available=False)
+                     dw_apis_allowed=True, dw_z_available=None)
     dw_warnings(clear=True)
     yield tmp_path
     dw_warnings(clear=True)

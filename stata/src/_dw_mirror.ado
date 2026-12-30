@@ -3,20 +3,22 @@
 
 * _dw_mirror -- copy a producer's file and its record to the deposit and to Z:.
 *
-*   _dw_mirror "<file>"
+*   _dw_mirror "<file>" [allowed]
 *
 * Internal: what R's and Python's dw_save do after a producer's write. The
 * places are those of _dw_places: the deposit, when the file is in the
 * sandbox, and Z:, when $dw_z_available is set. A copy that is there is
 * replaced: the caller decides before if it may be. Outside producer mode
-* nothing is copied, so a reviewer's file never reaches the shared stores.
+* nothing is copied, so a reviewer's file never reaches the shared stores,
+* unless the word allowed says that the file was written into the deposit
+* with -allow_canonical_write-.
 * A copy that fails warns (SAVE_MIRROR_FAILED) and stops nothing. Returns
 * r(teams) and r(z), the copies made.
 
 cap program drop _dw_mirror
 program define _dw_mirror, rclass
-    args file
-    if "$dw_mode" != "producer" exit
+    args file allowed
+    if "$dw_mode" != "producer" & "`allowed'" != "allowed" exit
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     _dw_places `"`file'"'
     local teams `"`r(teams)'"'

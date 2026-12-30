@@ -10,18 +10,20 @@
     "z_away_in_deposit": "ok",
     "z_away_only_on_z": "FILE_NOT_FOUND",
     "z_here_not_on_z": "USE_COPIES_DIFFER",
-    "deposit_path_only_on_z": "ok",
-    "own_path_only_on_z": "ok",
+    "deposit_path_only_on_z": "USE_Z_COPY",
+    "own_path_only_on_z": "USE_Z_COPY",
     "producer_own_folder": "ok",
     "producer_no_fallback": "FILE_NOT_FOUND",
-    "reviewer_own_folder": "FILE_NOT_FOUND"
+    "reviewer_own_folder": "FILE_NOT_FOUND",
+    "publisher_only_on_z": "USE_Z_COPY",
+    "z_path": "ok"
   },
   "languages": [
     "r",
     "python",
     "stata"
   ],
-  "notes": "Each step is one read with the defaults, and gives the codes of its warnings or its stop, or ok. z_away: the session names a Z: folder and says that it is not connected, so nothing is read from it or said about it. producer_own_folder is a file under teamsFolder, outside the raw and the working data, that only teamsFolderCanonical has; producer_no_fallback asks for the same file without the fallback. A reviewer's read does not look for such a file (reviewer_own_folder).",
+  "notes": "Each step is one read with the defaults, and gives the codes of its warnings or its stop, or ok. z_away: the session names a Z: folder and says that it is not connected, so nothing is read from it or said about it. producer_own_folder is a file under teamsFolder, outside the raw and the working data, that only teamsFolderCanonical has; producer_no_fallback asks for the same file without the fallback. A reviewer's read does not look for such a file (reviewer_own_folder). A read that finds the file only on Z: says so (USE_Z_COPY), a publisher's too; z_path asks for the path on Z: itself, and nothing is said.",
   "gaps": {},
   "divergences": {}
 }

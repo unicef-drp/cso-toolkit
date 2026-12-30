@@ -100,7 +100,9 @@ sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).}
 recorded in the sidecar and used by [dw_resolve_path()].}
 
 \item{allow_canonical_write}{Logical. Bypass the reviewer-mode guard
-that forbids writes to canonical / Z: roots. Default `FALSE`.}
+that forbids writes to canonical / Z: roots, and the producer-mode one
+that forbids a save straight on Z:. The file and its record are also
+copied to Z: when the path is in the deposit. Default `FALSE`.}
 
 \item{takeover}{Logical. Multi-producer projects only (see
 [dw_collaboration()]). Replace an existing output although it was
@@ -228,10 +230,13 @@ mode-aware in the profile).
 deposit OR under the configured Z: drive root stop unless
 `allow_canonical_write = TRUE` (Database Manager bootstrap).
 The Z: branch is new in v0.4.0; v0.3.0 only refused canonical writes.
-\item **Producer mode** -- at least one of Teams (preferred) or Z:
-drive must be available, otherwise `dw_save()` stops. Every
-successful producer write fans out redundantly to BOTH mirrors when
-both are configured.
+\item **Producer mode** -- the file must have a place in the deposit
+(Teams) or on Z:, otherwise `dw_save()` stops. Every successful
+producer write fans out redundantly to BOTH mirrors when both are
+configured. When the profile says that Z: is not connected
+(`dw_z_available` is `FALSE`), the save stands and warns
+(`SAVE_NO_Z_COPY`). A path on Z: itself stops (`WRITE_NOT_ALLOWED`)
+unless `allow_canonical_write = TRUE`: Z: is the copy of the deposit.
 }
 
 **Overwrite gate (v0.4.0 strict, v0.4.1 mode-aware)** -- `overwrite =
@@ -251,8 +256,8 @@ Teams canonical equivalent AND its Z: drive equivalent (whichever are
 available), along with the `.provenance.json` sidecar. Each mirror is
 non-blocking: failures emit envelope-shaped `warning()` lines tagged
 "Teams mirror" or "Z: mirror" but do NOT roll back the primary
-write. (The DBM bootstrap path, where the primary IS canonical, keeps
-the v0.3.0 Z:-only mirror semantics.)
+write. A write into the deposit itself, in producer mode or with
+`allow_canonical_write = TRUE`, is copied to Z: only.
 
 **Quality contract** -- `isid = c("col1","col2",...)` runs [dw_isid()]
 before writing.

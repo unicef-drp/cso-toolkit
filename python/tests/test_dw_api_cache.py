@@ -59,7 +59,7 @@ def producer(tmp_path, monkeypatch):
     _set_state(monkeypatch, teamsRawData=str(raw), teamsRawDataCanonical=str(raw),
                teamsWrkDataCanonical=str(raw), teamsFolderCanonical=None,
                dw_mode="producer", dw_apis_allowed=True,
-               dw_z_available=False, dwZDrive=None)
+               dw_z_available=None, dwZDrive=None)
     return raw
 
 

@@ -147,6 +147,14 @@ assert "`r(found)'" == "1"
 _log_has "`lf'" "Fix:"
 assert "`r(found)'" == "1"
 
+* ERR-05b. a publisher's read is not called a reviewer's
+global dw_mode "publisher"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
+assert r(rc) == 601
+_log_has "`lf'" "FILE_NOT_FOUND: Publisher-mode read: file f.dta not found"
+assert "`r(found)'" == "1"
+global dw_mode "reviewer"
+
 * DET-03. cols() reads only the variables named
 _mk 42 2 "`d'/can/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(off) cols(id)

@@ -559,6 +559,20 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
 # Z: drive mirror
 # ---------------------------------------------------------------------------
 
+def _dw_is_only_on_z(path: Union[str, Path]) -> bool:
+    """Whether ``path`` is on Z: and in no root of the deposit.
+
+    The deposit itself can be on a network drive.  Then a path under
+    ``dwZDrive`` is also under one of the ``*Canonical`` roots, and a
+    producer saves there.
+    """
+    if not _dw_path_is_under_z(path):
+        return False
+    pn = _normalize(path)
+    roots = (_state._get(g) for g in ("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical"))
+    return not any(r and _rel_form(pn, _normalize(r)) is not None for r in roots)
+
+
 def _dw_z_mirror_path(path: Union[str, Path]) -> Optional[str]:
     """Translate a Teams-canonical path to its Z: drive equivalent.
 
@@ -1181,9 +1195,13 @@ def dw_save(
     * **Reviewer mode** — writes resolving to canonical Teams paths OR
       Z: drive paths raise ``PermissionError`` unless
       ``allow_canonical_write=True`` (Database Manager bootstrap).
-    * **Producer mode** — at least one of Teams (preferred) or Z: drive
-      must be available; otherwise :func:`dw_save` hard-stops.  Every
+    * **Producer mode** — the file must have a place in the deposit
+      (Teams) or on Z:; otherwise :func:`dw_save` hard-stops.  Every
       successful write fans out to BOTH mirrors when both are available.
+      When the profile says that Z: is not connected (``dw_z_available``
+      is ``False``), the save stands and warns (``SAVE_NO_Z_COPY``).  A
+      path on Z: itself stops (``WRITE_NOT_ALLOWED``) unless
+      ``allow_canonical_write=True``: Z: is the copy of the deposit.
 
     Overwrite gate: ``overwrite=None`` (the default) means ``True`` in
     reviewer mode for a sandbox target, where re-running a write is safe,
@@ -1247,7 +1265,9 @@ def dw_save(
     vintage
         Optional vintage tag recorded in the sidecar.
     allow_canonical_write
-        Bypass the reviewer-mode guard.
+        Bypass the reviewer-mode guard, and the producer-mode one that
+        forbids a save straight on Z:.  The file and its record are also
+        copied to Z: when the path is in the deposit.
     takeover
         Multi-producer projects only: replace an existing output although
         it was changed outside ``dw_save`` or written by another user after
@@ -1375,6 +1395,18 @@ def dw_save(
             "pass `allow_canonical_write=True` to bypass the guard.", path=path
         )
 
+    # A producer saves in the deposit; Z: is its copy.  A file saved straight
+    # on Z: would not be in the deposit, or would differ from the one there,
+    # and nothing would say so.
+    if is_producer and not allow_canonical_write and _dw_is_only_on_z(path):
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
+            f"[cso_toolkit.dw_save] A producer's file is not saved straight on the Z: drive: {path}\n"
+            "  Why: Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there "
+            "is missing from the deposit, or differs from the one it has.\n"
+            "  Fix: save it at its place in the deposit (under teamsWrkData or teamsRawData), or pass "
+            "`allow_canonical_write=True` to write on Z: alone on purpose.", path=path
+        )
+
     # Compression: append .gz for CSV/TSV/TXT, and auto-enable
     # compression when the path ALREADY ends in .gz (no caller foot-gun).
     # Backported from DW-Production; see B2 in
@@ -1395,19 +1427,14 @@ def dw_save(
     if is_producer and not allow_canonical_write and not is_canon:
         if teams_mirror is None and z_mirror is None:
             raise PermissionError(
-                f"[cso_toolkit.dw_save] Producer-mode write requires at "
-                f"least one of Teams (preferred) or Z: drive to be "
-                f"available, but neither is configured / reachable "
-                f"for: {path}\n"
-                "  Producer outputs are redundant by design: every "
-                "deposit fans out to BOTH mirrors when possible, and "
-                "we refuse to ship a write that lives only on the "
-                "producer's laptop.\n"
-                "  Fix:\n"
-                "    1. Configure _state.teamsWrkDataCanonical / "
-                "teamsRawDataCanonical and ensure Teams is synced, AND/OR\n"
-                "    2. Mount the Z: drive and set _state.dwZDrive + "
-                "_state.dw_z_available=True, THEN re-run."
+                "[cso_toolkit.dw_save] A producer's file must also go to the "
+                f"deposit (Teams) or to Z:, and neither has a place for {path}\n"
+                "  Why: a producer's output that is only on one computer "
+                "cannot be reviewed or recovered.\n"
+                "  Fix: write under teamsWrkData or teamsRawData, with "
+                "teamsWrkDataCanonical or teamsRawDataCanonical set, and "
+                "dwZDrive with dw_z_available=True for Z:. For a scratch "
+                "file, use a plain writer such as DataFrame.to_csv()."
             )
 
     if isid is not None and isinstance(x, pd.DataFrame):
@@ -1584,6 +1611,16 @@ def dw_save(
                     why="Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder "
                         "cannot be written to.",
                     fix="check that Z: can be reached, then save again with overwrite=True.")
+    # Said only when the profile looked for Z: and did not find it: a project
+    # that sets no dw_z_available has no Z: to miss.
+    z_said = _state._get("dw_z_available")
+    if z_said is not None and not z_said and teams_mirror is not None and not _dw_is_only_on_z(path):
+        _warn("SAVE_NO_Z_COPY", "dw_save", path=path,
+            message=f"Z: is not connected, so {Path(path).name} was saved without its copy there.",
+            why="Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file "
+                "that Z: lacks.",
+            fix="connect Z: and load the profile again, then save the file again with overwrite=True (and "
+                "force=True in a script).")
     if produced is not None:
         dw_review._produced_after(path, produced, x, isid, psha)
 
@@ -2054,10 +2091,10 @@ def _resolve_for_read_producer(path: str, fallback_canonical: bool) -> str:
 
 
 def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
-    """Reviewer-mode read resolution — network-first.
+    """Reviewer- and publisher-mode read resolution — network-first.
 
-    Order (v0.4.0): Teams canonical → Z: drive mirror → repo-local
-    fallback (with provenance warning) → hard-stop with envelope-shaped
+    Order (v0.4.0): Teams canonical → Z: drive mirror (with
+    ``USE_Z_COPY``) → repo-local fallback (with provenance warning) → hard-stop with envelope-shaped
     ``FileNotFoundError``.  Reviewers should never silently pick up a
     local artefact that diverged from the canonical deposit; the
     warning makes the fallback auditable.
@@ -2068,6 +2105,8 @@ def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
     if dw_is_canonical(pn) and Path(pn).exists():
         return pn
 
+    mode = _state._mode("dw_use")
+    who = "Publisher" if mode == "publisher" else "Reviewer"
     mirrors = _dw_remote_mirrors(pn)
     teams_path = mirrors["teams"]
     z_path = mirrors["z"]
@@ -2078,22 +2117,26 @@ def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
     if teams_path is not None:
         attempted.append(teams_path)
         if Path(teams_path).exists():
-            _log.info("[dw_use:reviewer] Reading from Teams canonical: %s",
-                      teams_path)
+            _log.info("[dw_use:%s] Reading from Teams canonical: %s",
+                      mode, teams_path)
             return teams_path
 
     # 2. Z: drive mirror
     if z_path is not None:
         attempted.append(z_path)
         if Path(z_path).exists():
-            _log.info("[dw_use:reviewer] Reading from Z: drive mirror: %s",
-                      z_path)
+            _warn("USE_Z_COPY", "dw_use", path=z_path,
+                message=f"The deposit does not have {Path(path).name}, or cannot be reached: its copy on Z: was "
+                        f"read, {z_path}.",
+                why="the two shared stores should hold the same file, and only one has it.",
+                fix="check that Teams is in sync; if the file is not in the deposit, ask the producer to save it "
+                    "again.")
             return z_path
 
     # 3. Repo-local fallback (with warning)
     if fallback_canonical and Path(path).exists():
         _warn("USE_LOCAL_COPY", "dw_use", path=path,
-            message=f"Reviewer mode: falling back to local copy at {path}, because Teams "
+            message=f"{who} mode: falling back to local copy at {path}, because Teams "
                     f"({teams_path or '<not configured>'}) and Z: ({z_path or '<not configured>'}) are unavailable.",
             why="nothing says that this copy is the deposited file, so a result made from it is not a review.",
             fix="reconnect to Teams or Z: and run it again.")
@@ -2103,7 +2146,7 @@ def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
     attempted.append(path)
     attempted_str = "\n    ".join(attempted)
     raise _stop("FILE_NOT_FOUND", FileNotFoundError,
-        f"[cso_toolkit.dw_use] Reviewer mode could not resolve a read "
+        f"[cso_toolkit.dw_use] {who} mode could not resolve a read "
         f"path: file is missing in Teams, Z:, and locally.\n"
         f"  Attempted:\n    {attempted_str}\n"
         "  Fix: confirm the file exists on Teams / Z:, OR contact the "

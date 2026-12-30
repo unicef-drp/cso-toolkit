@@ -1,4 +1,4 @@
-*! version 1.13 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.13 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -66,7 +66,9 @@
 *   7. In producer mode, copy both files to the deposit and to Z:
 *      (_dw_mirror), whichever the profile sets. A copy that fails warns
 *      (SAVE_MIRROR_FAILED). With neither place set the save stops before it
-*      writes. In any other mode nothing is copied.
+*      writes, and with Z: not connected it warns (SAVE_NO_Z_COPY). In any
+*      other mode only a file written into the deposit with
+*      -allow_canonical_write- is copied, to Z:.
 *   8. In reviewer mode, check the file against the deposit and keep the
 *      review file (_dw_review), as R and Python do; -noreview- skips it.
 *
@@ -192,6 +194,18 @@ program define   dw_save, rclass
         }
     }
 
+    * A producer saves in the deposit; Z: is its copy. A file saved straight on
+    * Z: would not be in the deposit, or would differ from the one there, and
+    * nothing would say so.
+    local only_z = 0
+    if `is_canon' local only_z = (`"`r(where)'"' == "Z: drive")
+    if "$dw_mode" == "producer" & `only_z' & "`allow_canonical_write'" == "" {
+        _dw_warn WRITE_NOT_ALLOWED, fn(dw_save) rc(459) path(`"`path'/`filename'"') ///
+            message(`"A producer's file is not saved straight on the Z: drive [`r(root)']."') ///
+            why("Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there is missing from the deposit, or differs from the one it has.") ///
+            fix("save it at its place in the deposit (under teamsWrkData or teamsRawData), or pass -allow_canonical_write- to write on Z: alone on purpose.")
+    }
+
     *----------------------------------------------------------
     * 2. Validate path
     *----------------------------------------------------------
@@ -251,13 +265,16 @@ program define   dw_save, rclass
     * A producer's save also writes to the deposit and to Z:. A file that is
     * in neither, and can go to neither, would stay on this computer only.
     local is_prod = "$dw_mode" == "producer"
+    * Outside producer mode, a file written into the deposit itself with
+    * -allow_canonical_write- goes to Z: too.
+    local fan = `is_prod' | (`is_canon' & "`allow_canonical_write'" != "")
     local m_teams ""
     local m_z ""
-    if `is_prod' {
+    if `fan' {
         _dw_places `"`fullpath'"'
         local m_teams `"`r(teams)'"'
         local m_z `"`r(z)'"'
-        if `"`m_teams'`m_z'"' == "" & !`is_canon' & "`allow_canonical_write'" == "" {
+        if `"`m_teams'`m_z'"' == "" & !`is_canon' & `is_prod' & "`allow_canonical_write'" == "" {
             noi di as error `"{phang}[cso_toolkit.dw_save] A producer's file must also go to the deposit (Teams) or to Z:, and neither has a place for `fullpath'.{p_end}"'
             noi di as error "{phang}  Why: a producer's output that is only on one computer cannot be reviewed or recovered.{p_end}"
             noi di as error "{phang}  Fix: write under teamsWrkData or teamsRawData, with teamsWrkDataCanonical or teamsRawDataCanonical set, and dwZDrive with dw_z_available for Z:. For a scratch file, use Stata's save.{p_end}"
@@ -701,7 +718,18 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 8a. A producer's copies in the deposit and on Z: (_dw_mirror)
     *----------------------------------------------------------
-    if `is_prod' _dw_mirror `"`fullpath'"'
+    if `fan' {
+        _dw_mirror `"`fullpath'"' allowed
+        * Said only when the profile looked for Z: and did not find it: a
+        * project that sets no $dw_z_available has no Z: to miss.
+        local za = lower(strtrim("$dw_z_available"))
+        if "`za'" != "" & !inlist("`za'", "1", "true", "yes", "on", "t") & !`only_z' & (`is_canon' | `"`m_teams'"' != "") {
+            _dw_warn SAVE_NO_Z_COPY, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"Z: is not connected, so `filename' was saved without its copy there."') ///
+                why("Z: now has an earlier version of the file, or none, and dw_publish does not accept a file that Z: lacks.") ///
+                fix("connect Z: and load the profile again, then save the file again with overwrite (and force in a do-file).")
+        }
+    }
     if `produced' | "`not_produced'" != "" {
         local shaopt ""
         if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"

@@ -3049,7 +3049,9 @@ cases <- list(
 			own_path_only_on_z = step("reviewer", TRUE, "box/wrk/z.csv"),
 			producer_own_folder = step("producer", TRUE, "box/other/o.csv"),
 			producer_no_fallback = step("producer", TRUE, "box/other/o.csv", fallback_canonical = FALSE),
-			reviewer_own_folder = step("reviewer", TRUE, "box/other/o.csv")), id)
+			reviewer_own_folder = step("reviewer", TRUE, "box/other/o.csv"),
+			publisher_only_on_z = step("publisher", TRUE, "teams/wrk/z.csv"),
+			z_path = step("reviewer", TRUE, "z/wrk/z.csv")), id)
 	},
 
 	# The publisher's report, and the record it is made from (#604).
@@ -3173,9 +3175,30 @@ cases <- list(
 		res$scratch_wrote <- length(list.files(file.path(w, "scratch")))
 		step(at(2, "dep"), 5L)
 		res$allow <- values("dep")
-		set_state(dw_mode = "reviewer")
+		res$straight_on_z <- step(at(3, "sz"), 6L)
+		res$straight_on_z_wrote <- values("sz")
+		res$straight_on_z_allowed <- step(at(3, "sz"), 6L, allow_canonical_write = TRUE)
+		res$straight_on_z_values <- values("sz")
+		set_state(dw_z_available = FALSE)
+		res$z_away <- step(at(1, "away"), 1L)
+		res$z_away_values <- values("away")
+		res$z_away_in_deposit <- step(at(2, "away2"), 1L)
+		set_state(dw_z_available = NULL)
+		res$z_not_set <- step(at(1, "unset"), 1L)
+		set_state(dw_z_available = TRUE, dwZDrive = w)
+		res$deposit_on_z <- step(at(2, "dz"), 1L)
+		set_state(dwZDrive = file.path(w, "z"), dw_mode = "reviewer")
 		step(k, 3L)
 		res$reviewer <- values("k")
+		res$reviewer_allow <- step(at(2, "ra"), 7L, allow_canonical_write = TRUE)
+		file.copy(both(at(2, "ra")), both(at(1, "ra")))
+		res$reviewer_allow_values <- values("ra")
+		res$reviewer_allow_same <- same("ra")
+		drop("ra", 1:2)
+		res$reviewer_allow_z_only <- step(at(2, "ra"), 8L, allow_canonical_write = TRUE)
+		set_state(dw_mode = NULL)
+		step(at(2, "na"), 9L, allow_canonical_write = TRUE)
+		res$no_mode_allow <- values("na")
 		set_state(dw_mode = NULL)
 		step(at(1, "n"), 4L)
 		res$no_mode <- values("n")

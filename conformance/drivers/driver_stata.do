@@ -3098,7 +3098,8 @@ program define case_use_places
     foreach s in "z_away_in_deposit reviewer 0 box/wrk/t.csv" "z_away_only_on_z reviewer 0 box/wrk/z.csv" ///
         "z_here_not_on_z reviewer 1 box/wrk/t.csv" "deposit_path_only_on_z reviewer 1 teams/wrk/z.csv" ///
         "own_path_only_on_z reviewer 1 box/wrk/z.csv" "producer_own_folder producer 1 box/other/o.csv" ///
-        "producer_no_fallback producer 1 box/other/o.csv nofallback_canonical" "reviewer_own_folder reviewer 1 box/other/o.csv" {
+        "producer_no_fallback producer 1 box/other/o.csv nofallback_canonical" "reviewer_own_folder reviewer 1 box/other/o.csv" ///
+        "publisher_only_on_z publisher 1 teams/wrk/z.csv" "z_path reviewer 1 z/wrk/z.csv" {
         tokenize "`s'"
         global dw_mode "`2'"
         global dw_z_available "`3'"
@@ -3316,18 +3317,57 @@ program define case_save_places
     _cert_save_step "`w'/teams/wrk/ed" dep 5
     _cert_save_look "`w'" dep
     local allow "`r(values)'"
+    local more ""
+    _cert_save_step "`w'/z/wrk/ed" sz 6
+    local more `"`more', "straight_on_z": "`r(codes)'""'
+    _cert_save_look "`w'" sz
+    local more `"`more', "straight_on_z_wrote": "`r(values)'""'
+    _cert_save_step "`w'/z/wrk/ed" sz 6 allow_canonical_write
+    local more `"`more', "straight_on_z_allowed": "`r(codes)'""'
+    _cert_save_look "`w'" sz
+    local more `"`more', "straight_on_z_values": "`r(values)'""'
+    global dw_z_available "0"
+    _cert_save_step "`box'" away 1
+    local more `"`more', "z_away": "`r(codes)'""'
+    _cert_save_look "`w'" away
+    local more `"`more', "z_away_values": "`r(values)'""'
+    _cert_save_step "`w'/teams/wrk/ed" away2 1
+    local more `"`more', "z_away_in_deposit": "`r(codes)'""'
+    global dw_z_available ""
+    _cert_save_step "`box'" unset 1
+    local more `"`more', "z_not_set": "`r(codes)'""'
+    global dw_z_available "1"
+    global dwZDrive "`w'"
+    _cert_save_step "`w'/teams/wrk/ed" dz 1
+    local more `"`more', "deposit_on_z": "`r(codes)'""'
+    global dwZDrive "`w'/z"
     global dw_mode "reviewer"
     _cert_save_step "`box'" k 3
     _cert_save_look "`w'" k
     local reviewer "`r(values)'"
+    _cert_save_step "`w'/teams/wrk/ed" ra 7 allow_canonical_write
+    local more `"`more', "reviewer_allow": "`r(codes)'""'
+    foreach x in "" .provenance.json {
+        copy "`w'/teams/wrk/ed/ra.csv`x'" "`w'/sandbox/ed/ra.csv`x'"
+    }
+    _cert_save_look "`w'" ra
+    local more `"`more', "reviewer_allow_values": "`r(values)'""'
+    local same3 = r(same)
+    _cert_save_drop "`w'/sandbox/ed/ra.csv"
+    _cert_save_drop "`w'/teams/wrk/ed/ra.csv"
+    _cert_save_step "`w'/teams/wrk/ed" ra 8 allow_canonical_write
+    local more `"`more', "reviewer_allow_z_only": "`r(codes)'""'
     global dw_mode ""
+    _cert_save_step "`w'/teams/wrk/ed" na 9 allow_canonical_write
+    _cert_save_look "`w'" na
+    local more `"`more', "no_mode_allow": "`r(values)'""'
     _cert_save_step "`box'" n 4
     _cert_save_look "`w'" n
     local nomode "`r(values)'"
     quietly dw_warnings, clear
     _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available
-    _cert_flags first_same `same1' forced_same `same2' z_fails_deposited `there'
-    _cert_json, id(`id') body(`"{"first_files": `n', "second": "`second'", "deposit_only": "`dep'", "z_only": "`zonly'", "overwrite_no_force": "`noforce'", "left": "`left'", "forced": "`forced'", "forced_values": "`fvalues'", "z_fails": "`fails'", "scratch": "`scratch'", "scratch_wrote": `wrote', "reviewer": "`reviewer'", "no_mode": "`nomode'", "allow": "`allow'", `r(s)'}"')
+    _cert_flags first_same `same1' forced_same `same2' z_fails_deposited `there' reviewer_allow_same `same3'
+    _cert_json, id(`id') body(`"{"first_files": `n', "second": "`second'", "deposit_only": "`dep'", "z_only": "`zonly'", "overwrite_no_force": "`noforce'", "left": "`left'", "forced": "`forced'", "forced_values": "`fvalues'", "z_fails": "`fails'", "scratch": "`scratch'", "scratch_wrote": `wrote', "reviewer": "`reviewer'", "no_mode": "`nomode'", "allow": "`allow'"`more', `r(s)'}"')
 end
 
 * A producer's fetch reaches the deposit and Z:, a reviewer's does not.

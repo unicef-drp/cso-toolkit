@@ -926,7 +926,7 @@ dw_toolkit_version <- function(debug = NULL) {
 
 #' Carbon-copy a primary write to the Teams canonical equivalent
 #'
-#' Internal. Companion to [.dw_mirror_to_z()]. Non-blocking: warns
+#' Internal. Companion to [.dw_copy_to_z()]. Non-blocking: warns
 #' on copy failure, doesn't stop the primary write.
 #'
 #' @keywords internal
@@ -958,16 +958,13 @@ dw_toolkit_version <- function(debug = NULL) {
 #' Carbon-copy a primary write to a specific Z: drive path
 #'
 #' Internal.  Sibling of [.dw_mirror_to_teams()].  Used by `dw_save()`
-#' for the producer-mode Z: half of the v0.4.0 redundant-write
-#' contract, where the Z: destination has already been derived (via
-#' [.dw_remote_mirrors()]) -- this helper carbon-copies and emits "Z:
-#' mirror -> ..." log + warning lines, distinct from the Teams mirror
-#' label.
+#' for the Z: half of the redundant-write contract, where the Z:
+#' destination has already been derived (via [.dw_remote_mirrors()]) --
+#' this helper carbon-copies and emits "Z: mirror -> ..." log + warning
+#' lines, distinct from the Teams mirror label.
 #'
 #' Non-blocking: warns on copy failure, doesn't stop the primary
-#' write.  [.dw_mirror_to_z()] (no second argument) is the older
-#' helper used by the DBM-bootstrap canonical path; the two should
-#' converge once that path is reworked.
+#' write.
 #'
 #' @keywords internal
 #' @noRd
@@ -995,6 +992,24 @@ dw_toolkit_version <- function(debug = NULL) {
 	invisible(NA_character_)
 }
 
+
+#' Test whether a path is on Z: and in no root of the deposit
+#'
+#' The deposit itself can be on a network drive. Then a path under
+#' `dwZDrive` is also under one of the `*Canonical` roots, and a producer
+#' saves there.
+#'
+#' @keywords internal
+#' @noRd
+.dw_is_only_on_z <- function(path) {
+	if (!.dw_path_is_under_z(path)) return(FALSE)
+	for (g in c("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical")) {
+		root <- .try_get(g)
+		if (is.na(root) || !nzchar(root)) next
+		if (!is.na(.dw_rel_under(path, root))) return(FALSE)
+	}
+	TRUE
+}
 
 #' Test whether a path lies under the configured Z: drive root
 #'
@@ -1027,35 +1042,6 @@ dw_toolkit_version <- function(debug = NULL) {
 	z_root <- .try_get("dwZDrive")
 	if (is.na(teams_canon) || is.na(z_root)) return(NA_character_)
 	.dw_swap_root(path, teams_canon, z_root)
-}
-
-#' Carbon-copy a canonical write to the Z: drive
-#'
-#' Internal helper called by [dw_save()] after a successful primary write.
-#' Silent when Z: is not mapped; warns when the copy itself fails.
-#'
-#' @param primary_path Character. Path that was just written under canonical.
-#' @param verbose Logical. Whether to emit a `[dw_save] Z: mirror ->` message
-#' on success. Default `TRUE`.
-#'
-#' @return Invisibly, the Z: path on success, or `NA_character_` otherwise.
-#'
-#' @keywords internal
-#' @noRd
-.dw_mirror_to_z <- function(primary_path, verbose = TRUE) {
-	z_path <- .dw_z_mirror_path(primary_path)
-	if (is.na(z_path)) return(invisible(NA_character_))
-	dir.create(dirname(z_path), recursive = TRUE, showWarnings = FALSE)
-	ok <- file.copy(primary_path, z_path, overwrite = TRUE, copy.date = TRUE)
-	if (isTRUE(ok)) {
-		if (verbose) message("[dw_save] Z: mirror -> ", z_path)
-		return(invisible(z_path))
-	}
-	.dw_warn("SAVE_MIRROR_FAILED", "dw_save", path = primary_path,
-		message = sprintf("Z: mirror FAILED for: %s. The file in the deposit was written.", z_path),
-		why = "Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder cannot be written to.",
-		fix = "check that Z: can be reached, then save again with overwrite = TRUE.")
-	invisible(NA_character_)
 }
 
 #' Verify a canonical Teams file matches its Z: drive mirror
@@ -1239,10 +1225,13 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' deposit OR under the configured Z: drive root stop unless
 #' `allow_canonical_write = TRUE` (Database Manager bootstrap).
 #' The Z: branch is new in v0.4.0; v0.3.0 only refused canonical writes.
-#' \item **Producer mode** -- at least one of Teams (preferred) or Z:
-#' drive must be available, otherwise `dw_save()` stops. Every
-#' successful producer write fans out redundantly to BOTH mirrors when
-#' both are configured.
+#' \item **Producer mode** -- the file must have a place in the deposit
+#' (Teams) or on Z:, otherwise `dw_save()` stops. Every successful
+#' producer write fans out redundantly to BOTH mirrors when both are
+#' configured. When the profile says that Z: is not connected
+#' (`dw_z_available` is `FALSE`), the save stands and warns
+#' (`SAVE_NO_Z_COPY`). A path on Z: itself stops (`WRITE_NOT_ALLOWED`)
+#' unless `allow_canonical_write = TRUE`: Z: is the copy of the deposit.
 #' }
 #'
 #' **Overwrite gate (v0.4.0 strict, v0.4.1 mode-aware)** -- `overwrite =
@@ -1262,8 +1251,8 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' available), along with the `.provenance.json` sidecar. Each mirror is
 #' non-blocking: failures emit envelope-shaped `warning()` lines tagged
 #' "Teams mirror" or "Z: mirror" but do NOT roll back the primary
-#' write. (The DBM bootstrap path, where the primary IS canonical, keeps
-#' the v0.3.0 Z:-only mirror semantics.)
+#' write. A write into the deposit itself, in producer mode or with
+#' `allow_canonical_write = TRUE`, is copied to Z: only.
 #'
 #' **Quality contract** -- `isid = c("col1","col2",...)` runs [dw_isid()]
 #' before writing.
@@ -1335,7 +1324,9 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' @param vintage Character. Optional vintage tag (e.g. `"2026-05"`)
 #' recorded in the sidecar and used by [dw_resolve_path()].
 #' @param allow_canonical_write Logical. Bypass the reviewer-mode guard
-#' that forbids writes to canonical / Z: roots. Default `FALSE`.
+#' that forbids writes to canonical / Z: roots, and the producer-mode one
+#' that forbids a save straight on Z:. The file and its record are also
+#' copied to Z: when the path is in the deposit. Default `FALSE`.
 #' @param takeover Logical. Multi-producer projects only (see
 #' [dw_collaboration()]). Replace an existing output although it was
 #' changed outside `dw_save()` (its SHA-256 no longer matches its sidecar)
@@ -1566,6 +1557,16 @@ dw_save <- function(x,
 		}
 	}
 
+	# === A producer saves in the deposit; Z: is its copy ===
+	# A file saved straight on Z: would not be in the deposit, or would
+	# differ from the one there, and nothing would say so.
+	if (is_producer && !isTRUE(allow_canonical_write) && .dw_is_only_on_z(path)) {
+		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
+			"[cso_toolkit.dw_save] A producer's file is not saved straight on the Z: drive: %s\n Why: Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there is missing from the deposit, or differs from the one it has.\n Fix: save it at its place in the deposit (under teamsWrkData or teamsRawData), or pass `allow_canonical_write = TRUE` to write on Z: alone on purpose.",
+			path
+		), path = path)
+	}
+
 	# === Producer-mode pre-flight (v0.4.0: at least one remote required) ===
 	# When primary is a repo-local sandbox write (i.e. NOT itself the
 	# canonical artifact), at least one of Teams or Z: must be reachable
@@ -1574,14 +1575,14 @@ dw_save <- function(x,
 	if (is_producer && !isTRUE(allow_canonical_write) && !is_canon) {
 		if (is.na(teams_mirror) && is.na(z_mirror)) {
 			stop(
-				"[cso_toolkit.dw_save] Producer-mode write requires at least ",
-				"one of Teams (preferred) or Z: drive to be mounted and ",
-				"writable; currently neither is available on this machine.\n",
-				" Primary path: ", path, "\n",
-				" Fix: map at least one -- preferably both. See the profile's ",
-				"Z: mount + Teams sync instructions. Set `teamsWrkDataCanonical` ",
-				"/ `teamsRawDataCanonical` (Teams roots) and `dwZDrive` + ",
-				"`dw_z_available <- TRUE` (Z: drive) in the profile.",
+				"[cso_toolkit.dw_save] A producer's file must also go to the ",
+				"deposit (Teams) or to Z:, and neither has a place for ", path, "\n",
+				" Why: a producer's output that is only on one computer cannot be ",
+				"reviewed or recovered.\n",
+				" Fix: write under `teamsWrkData` or `teamsRawData`, with ",
+				"`teamsWrkDataCanonical` or `teamsRawDataCanonical` set, and ",
+				"`dwZDrive` with `dw_z_available <- TRUE` for Z:. For a scratch file, ",
+				"use a plain writer such as `write.csv()`.",
 				call. = FALSE
 			)
 		}
@@ -1731,7 +1732,9 @@ dw_save <- function(x,
 	# "Teams mirror -> ..." log + warning); Z: uses `.dw_copy_to_z()`
 	# so a Z: copy failure is labelled "Z: mirror -> ..." in logs and
 	# warnings.  Both helpers carbon-copy non-blocking.
-	if (is_producer) {
+	# A canonical primary has no Teams mirror, so only Z: gets a copy: a
+	# producer's usual save, and one with allow_canonical_write in any mode.
+	if (will_fan_out) {
 		sidecar <- paste0(path, ".provenance.json")
 		if (!is.na(teams_mirror)) {
 			.dw_mirror_to_teams(path, teams_mirror, verbose = v)
@@ -1748,14 +1751,15 @@ dw_save <- function(x,
 				 paste0(z_mirror, ".provenance.json"),
 				 verbose = FALSE)
 			}
+		} else if (identical(.try_get("dw_z_available"), FALSE) && !.dw_is_only_on_z(path) &&
+		           (is_canon || !is.na(teams_mirror))) {
+			# Said only when the profile looked for Z: and did not find it: a
+			# project that sets no `dw_z_available` has no Z: to miss.
+			.dw_warn("SAVE_NO_Z_COPY", "dw_save", path = path,
+				message = sprintf("Z: is not connected, so %s was saved without its copy there.", basename(path)),
+				why = "Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file that Z: lacks.",
+				fix = "connect Z: and load the profile again, then save the file again with overwrite = TRUE (and force = TRUE in a script).")
 		}
-	}
-
-	# === DBM bootstrap path: primary IS canonical ===
-	# When `allow_canonical_write = TRUE` and `is_canon`, the primary
-	# IS the canonical artifact; only Z: needs a separate mirror.
-	if (is_canon && isTRUE(allow_canonical_write)) {
-		.dw_mirror_to_z(path, verbose = v)
 	}
 	if (!is.null(produced)) .dw_produced_after(path, produced, if (is.data.frame(x)) nrow(x) else NA_real_, isid, prov_sha)
 
@@ -2086,9 +2090,9 @@ dw_save <- function(x,
 #' \item **Producer / unknown mode** (v0.3.0 preserved). Local-first:
 #' try the literal path; if missing and `fallback_canonical = TRUE`,
 #' walk the `teams*Data -> teams*DataCanonical` prefix map.
-#' \item **Reviewer mode** (network-first; new in v0.4.0). Tries the
-#' Teams canonical equivalent first, then the Z: drive mirror, then
-#' falls back to the repo-local copy with an envelope-shaped
+#' \item **Reviewer and publisher mode** (network-first; new in v0.4.0).
+#' Tries the Teams canonical equivalent first, then the Z: drive mirror
+#' (with the warning `USE_Z_COPY`), then falls back to the repo-local copy with an envelope-shaped
 #' `warning()` flagging the provenance gap. If the file is missing in
 #' all three locations, the helper raises an envelope-shaped `stop()`
 #' pointing the reviewer to the sector producer. Disable the local
@@ -3230,7 +3234,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	.resolve_for_read_producer(path, fallback_canonical)
 }
 
-#' Resolve a read path with NETWORK-FIRST order (reviewer mode)
+#' Resolve a read path with NETWORK-FIRST order (reviewer and publisher mode)
 #'
 #' v0.4.0 (issue #14): for reviewer-mode reads we try canonical
 #' destinations (Teams, then Z:) BEFORE falling back to the repo-local
@@ -3239,7 +3243,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #'
 #' Order:
 #' 1. Canonical Teams path (substitute sandbox root -> canonical root).
-#' 2. Z: drive mirror of the canonical Teams path.
+#' 2. Z: drive mirror of the canonical Teams path (with `USE_Z_COPY`).
 #' 3. Repo-local literal path (with `warning()` flagging provenance gap).
 #' 4. `stop()` with "contact the sector producer" message.
 #'
@@ -3255,6 +3259,8 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		return(path_n)
 	}
 
+	mode <- .dw_mode("dw_use")
+	who <- if (identical(mode, "publisher")) "Publisher" else "Reviewer"
 	mirrors <- .dw_remote_mirrors(path_n)
 	teams_alt <- mirrors$teams
 	z_alt <- mirrors$z
@@ -3264,7 +3270,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	if (!is.na(teams_alt) && nzchar(teams_alt)) {
 		attempted <- c(attempted, teams_alt)
 		if (file.exists(teams_alt)) {
-			message("[dw_use:reviewer] Reading canonical (Teams): ", teams_alt)
+			message("[dw_use:", mode, "] Reading canonical (Teams): ", teams_alt)
 			return(teams_alt)
 		}
 	}
@@ -3273,7 +3279,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	if (!is.na(z_alt) && nzchar(z_alt)) {
 		attempted <- c(attempted, z_alt)
 		if (file.exists(z_alt)) {
-			message("[dw_use:reviewer] Reading Z: mirror: ", z_alt)
+			.dw_warn("USE_Z_COPY", "dw_use", path = z_alt,
+				message = sprintf("The deposit does not have %s, or cannot be reached: its copy on Z: was read, %s.", basename(path), z_alt),
+				why = "the two shared stores should hold the same file, and only one has it.",
+				fix = "check that Teams is in sync; if the file is not in the deposit, ask the producer to save it again.")
 			return(z_alt)
 		}
 	}
@@ -3282,7 +3291,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	attempted <- c(attempted, path)
 	if (isTRUE(fallback_canonical) && file.exists(path)) {
 		.dw_warn("USE_LOCAL_COPY", "dw_use", path = path,
-			message = sprintf("Reviewer-mode canonical paths unavailable; falling back to repo-local copy at %s.", path),
+			message = sprintf("%s-mode canonical paths unavailable; falling back to repo-local copy at %s.", who, path),
 			why = "nothing says that this copy is the deposited file, so a result made from it is not a review.",
 			fix = "reconnect to Teams or Z: and run it again.")
 		return(path)
@@ -3290,8 +3299,8 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 
 	# 4. Hard-stop
 	.dw_stop_not_found(sprintf(
-		"[cso_toolkit.dw_use] Reviewer-mode read: file '%s' not found on Teams, Z:, or in the repo.\n Attempted:\n %s\n Fix: the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.",
-		basename(path),
+		"[cso_toolkit.dw_use] %s-mode read: file '%s' not found on Teams, Z:, or in the repo.\n Attempted:\n %s\n Fix: the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.",
+		who, basename(path),
 		paste(unique(attempted), collapse = "\n ")
 	), path = path)
 }
@@ -4743,6 +4752,7 @@ dw_current_user <- function() .dw_current_user()
 	RUN_RECORD_INCOMPLETE       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SAVE_ARGUMENT_IGNORED       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SAVE_MIRROR_FAILED          = list(producer = "warning", reviewer = "warning", file = TRUE),
+	SAVE_NO_Z_COPY              = list(producer = "warning", reviewer = "warning", file = TRUE),
 	SAVE_RECORD_INCOMPLETE      = list(producer = "warning", reviewer = "warning", file = TRUE),
 	SOURCE_NO_ANSWER            = list(producer = "stop",    reviewer = "stop",    file = FALSE),
 	SOURCE_REFUSED              = list(producer = "stop",    reviewer = "stop",    file = FALSE),
@@ -4760,6 +4770,7 @@ dw_current_user <- function() .dw_current_user()
 	USE_FILE_CHANGED            = list(producer = "warning", reviewer = "warning", file = TRUE),
 	USE_FROZEN_ROOT_NOT_SET     = list(producer = "warning", reviewer = "warning", file = FALSE),
 	USE_LOCAL_COPY              = list(producer = "warning", reviewer = "warning", file = TRUE),
+	USE_Z_COPY                  = list(producer = "warning", reviewer = "warning", file = TRUE),
 	WRITE_NOT_ALLOWED           = list(producer = "stop",    reviewer = "stop",    file = FALSE)
 )
 
