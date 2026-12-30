@@ -5426,6 +5426,73 @@ dw_warnings <- function(clear = FALSE) {
 	}
 }
 
+#' Check the `places` block of a cso_project.yml: where each folder's
+#' original is kept (from v0.23.0)
+#'
+#' `default` and the folders under `raw/` and `wrk/` name a home: `repo`,
+#' `teams` or `z`. `repo_raw` and `repo_wrk` are the repository's own folders,
+#' from its root. A mistake stops: read as something else, it would send data
+#' to the wrong place. Python (`_check_places`) and Stata (`_dw_homes`) apply
+#' the same rules.
+#' @param x The block as read.
+#' @param file The file it is from, for the messages.
+#' @return `NULL` without a block; else a list: `default`, `repo_raw`,
+#'   `repo_wrk` and `folders` (home by folder, a named character vector).
+#' @keywords internal
+#' @noRd
+.dw_check_places <- function(x, file) {
+	if (is.null(x)) return(NULL)
+	bad <- function(what, fix) stop(sprintf("[cso_toolkit.places] %s: %s\n Fix: %s", file, what, fix), call. = FALSE)
+	if (!is.list(x) || is.null(names(x)) || any(!nzchar(names(x)))) {
+		bad("`places` must be a list of `folder: home` lines.", "write one folder per line, indented, as templates/cso_project.yml shows.")
+	}
+	# YAML reads a lone "." as a missing number.
+	one <- function(v) { v <- unlist(v); paste(v[!is.na(v)], collapse = " ") }
+	val <- vapply(x, one, "")
+	for (k in c("default", "repo_raw", "repo_wrk")) {
+		if (!k %in% names(val) || !nzchar(val[[k]])) bad(sprintf("`places` has no `%s`.", k), "add the line; templates/cso_project.yml has an example.")
+	}
+	own <- c("repo_raw", "repo_wrk")
+	for (k in own) {
+		v <- gsub("\\", "/", val[[k]], fixed = TRUE)
+		v <- sub("/+$", "", sub("^(\\./)+", "", v))
+		if (!nzchar(v) || v == "." || grepl("^(/|~|[A-Za-z]:)", v) || ".." %in% strsplit(v, "/", fixed = TRUE)[[1]]) {
+			bad(sprintf("`%s: %s` is not a folder inside the repository.", k, val[[k]]), "give the path from the repository's root, such as 01_dw_prep/011_rawdata.")
+		}
+		val[[k]] <- v
+	}
+	a <- paste0(tolower(val[own]), "/")
+	if (startsWith(a[1], a[2]) || startsWith(a[2], a[1])) {
+		bad("`repo_raw` and `repo_wrk` are the same folder, or one is inside the other.", "give the raw and the working data a folder each.")
+	}
+	homes <- val[!names(val) %in% own]
+	for (k in names(homes)) if (!homes[[k]] %in% c("repo", "teams", "z")) {
+		bad(sprintf("`%s: %s` is not a home.", k, homes[[k]]), "use repo, teams or z.")
+	}
+	folders <- homes[names(homes) != "default"]
+	names(folders) <- sub("/+$", "", gsub("\\", "/", names(folders), fixed = TRUE))
+	for (k in names(folders)) if (!grepl("^(raw|wrk)/[^/]", k) || ".." %in% strsplit(k, "/", fixed = TRUE)[[1]]) {
+		bad(sprintf("`%s` is not a folder of the raw or the working data.", k), "start it with raw/ or wrk/, such as raw/surveys.")
+	}
+	twice <- names(folders)[duplicated(tolower(names(folders)))]
+	if (length(twice)) bad(sprintf("`%s` is there twice.", twice[1]), "keep one line for each folder.")
+	list(default = homes[["default"]], repo_raw = val[["repo_raw"]], repo_wrk = val[["repo_wrk"]], folders = folders)
+}
+
+#' The home of a file by its project name (`raw/...` or `wrk/...`)
+#'
+#' The longest folder that holds it decides, else `default`. Upper and lower
+#' case count as the same, as on Teams and Z:.
+#' @keywords internal
+#' @noRd
+.dw_home_of <- function(name, places) {
+	if (is.null(places)) return(NA_character_)
+	f <- names(places$folders)
+	hit <- f[startsWith(paste0(tolower(name), "/"), paste0(tolower(f), "/"))]
+	if (!length(hit)) return(places$default)
+	places$folders[[hit[which.max(nchar(hit))]]]
+}
+
 #' Read and validate a cso_project.yml
 #' @return A list (`schema`, `collaboration`, `collaboration_since`,
 #'   `members`, `file`, plus any other keys).
@@ -5459,6 +5526,7 @@ dw_warnings <- function(clear = FALSE) {
 	proj$collaboration <- collab
 	if (!is.null(proj$collaboration_since)) proj$collaboration_since <- as.character(proj$collaboration_since)
 	if (!is.null(proj$members)) proj$members <- as.character(unlist(proj$members))
+	proj$places <- .dw_check_places(proj$places, file)
 	proj$file <- file
 	proj
 }
