@@ -352,6 +352,17 @@ program define   _dw_publish_places, rclass
     local path = subinstr(`"`path'"', "\", "/", .)
     local teams ""
     local z ""
+    * A producer's file of the repository, in a project that sets places: a
+    * reviewer's sandbox may be a folder of the repository.
+    if "$dw_mode" == "producer" & strtrim(`"$rootFolder"') != "" {
+        _dw_swap_root `"`path'"' `"$rootFolder"'
+        if r(under) {
+            capture quietly _dw_where `"`path'"', fn(dw_use)
+            if !_rc {
+                if r(set) & `"`r(teams)'"' != "" local path `"`r(teams)'"'
+            }
+        }
+    }
     if strtrim(`"$dwZDrive"') != "" & strtrim(`"$teamsFolderCanonical"') != "" {
         _dw_swap_root `"`path'"' `"$dwZDrive"' `"$teamsFolderCanonical"'
         local teams `"`r(path)'"'

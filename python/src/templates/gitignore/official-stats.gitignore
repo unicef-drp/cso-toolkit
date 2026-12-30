@@ -43,12 +43,13 @@
 **/wrk/**
 **/013_wrkdata/**
 # PRIVATE REPOSITORY ONLY: to commit the sidecars of the work data as soon as
-# they are saved, take the "# " off the two lines below and set
+# they are saved, take the "# " off the three lines below and set
 # OUTPUT_ALLOW = "*.provenance.json" in tools/check.R. The data stay ignored.
 # Before such a repository is made public, remember that its history keeps
 # every sidecar (docs/gitignore_guidelines.md, "The embargo rule").
 # !**/013_wrkdata/**/
 # !**/013_wrkdata/**/*.provenance.json
+# **/013_wrkdata/**/_superseded/**
 
 
 # ---- 2. Input folders anywhere (e.g. 02_consultations/023_targets/inputs) --

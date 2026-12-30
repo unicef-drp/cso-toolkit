@@ -1,4 +1,4 @@
-*! version 1.0 07DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_preflight -- the multi-producer guards for replacing a file (#168, #178).
@@ -16,7 +16,10 @@
 * the file last (and the sidecar has no "baseline"), a lineage note is
 * returned. The lineage fields for the new sidecar come back too.
 *
-*   _dw_preflight , path(<file>) me(<user>) [start(<ISO time>) reviewer]
+*   _dw_preflight , path(<file>) me(<user>) [start(<ISO time>) reviewer based]
+*
+* based: the project sets places, so the base knows what this clone has read,
+* and the concurrent guard is left out.
 *
 * Returns r(fired) ("out_of_band", "concurrent", both or empty), r(nwhy) and
 * r(why1)..., r(note), r(previous_sha256), r(previous_user),
@@ -28,7 +31,7 @@
 cap program drop _dw_preflight
 program define _dw_preflight, rclass
     version 16
-    syntax , Path(string) Me(string) [START(string) REViewer]
+    syntax , Path(string) Me(string) [START(string) REViewer BASED]
 
     local sidecar `"`path'.provenance.json"'
     local file_sha ""
@@ -72,7 +75,7 @@ program define _dw_preflight, rclass
         local pa = r(ms)
         _dw_iso_ms `"`start'"'
         local sa = r(ms)
-        local later = (`"`prev_user'"' != "" & `"`prev_user'"' != `"`me'"' & !missing(`pa') & !missing(`sa') & `pa' > `sa')
+        local later = ("`based'" == "" & `"`prev_user'"' != "" & `"`prev_user'"' != `"`me'"' & !missing(`pa') & !missing(`sa') & `pa' > `sa')
         if `later' {
             quietly _dw_git settled using `"`path'"', sidecar(`"`sidecar'"')
             if r(settled) != 1 {

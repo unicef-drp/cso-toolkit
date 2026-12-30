@@ -80,6 +80,39 @@ roundtrip <- function(fixture, ext, id) {
 	I(if (short) x[grepl("^([*][*]|[|] a[.]csv|- )", x)] else x)
 }
 
+# Two clones, a and b, of a project that sets places, for places_save and
+# places_use: save() and show() add their answers to env$res.
+.CERT_PLACES <- "schema: cso_project/1\nplaces:\n  default: repo\n  repo_raw: 01/raw\n  repo_wrk: 01/wrk\n  raw/nt: teams\n"
+.cert_places <- function(d) {
+	.cert_rr_session(d)("producer")
+	for (k in c("a", "b")) {
+		dir.create(file.path(d, k))
+		system2("git", c("-C", shQuote(file.path(d, k)), "init", "-q"))
+		.cert_put(file.path(d, k, "cso_project.yml"), .CERT_PLACES)
+		.cert_put(file.path(d, k, ".gitignore"), "01/**/*.csv\n.dw_base/\n")
+	}
+	res <- list()
+	rec <- function(p) { f <- file.path(d, paste0(p, ".provenance.json")); if (file.exists(f)) .cert_bytes(f) }
+	save <- function(key, clone, v, path, how) {
+		set_state(rootFolder = file.path(d, clone))
+		dw_warnings(clear = TRUE)
+		yes <- how != "plain"
+		ok <- tryCatch({
+			suppressWarnings(suppressMessages(dw_save(data.frame(id = 1, v = v), file.path(d, path), isid = "id", overwrite = yes, force = yes,
+				takeover = how == "takeover", original = if (how %in% c("teams", "z", "repo")) how, provenance = how != "norecord", verbose = FALSE)))
+			"saved"
+		}, error = function(e) "stopped")
+		res[[key]] <<- trimws(paste(ok, paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")))
+	}
+	show <- function(key, path) {
+		f <- file.path(d, path)
+		v <- if (dir.exists(f) || !file.exists(f)) "no file" else sub("^1,", "", readLines(f)[2])
+		r <- if (!is.null(rec(path))) jsonlite::read_json(paste0(f, ".provenance.json"))
+		res[[key]] <<- paste(c(v, if (is.null(r)) "no record" else c(r$path, paste(unlist(r$places[c("repo", "teams", "z")]), collapse = ", "), unlist(r$takeover$overrode))), collapse = "|")
+	}
+	list(env = environment(), save = save, show = show, rec = rec)
+}
+
 # For read_records and unzip: a project's session in a role, the codes a call
 # gives, and a file's lines with the user and the times replaced.
 .cert_bytes <- function(f) readBin(f, "raw", file.size(f))
@@ -3549,6 +3582,222 @@ cases <- list(
 		out_json(stats::setNames(res, sub("^=== ", "", L[at])), id)
 	},
 
+	# What this clone last had decides what a read and a save do. See the case's notes.
+	places_base = function(id) {
+		d <- .cert_fresh(id)
+		x <- utils::read.csv(fx("places_decisions.csv"), colClasses = "character")
+		k <- function(v) if (v == "?") NA_character_ else sub("-", "", v, fixed = TRUE)
+		res <- lapply(seq_len(nrow(x)), function(i) paste(.dw_base_decide(k(x$base[i]), k(x$local[i]), k(x$deposit[i])), collapse = "|"))
+		names(res) <- x$case
+		a <- strrep("a", 64)
+		n <- "wrk/ed/educa\u00e7\u00e3o.csv"
+		same <- function(key) if (identical(.dw_base_get(d, n), key)) "same" else "another"
+		res[["_no_file"]] <- .dw_base_key(file.path(d, "none.csv"))
+		res[["_none"]] <- .dw_base_get(d, n)
+		.dw_base_set(d, n, strrep("b", 64))
+		res[["_kept"]] <- same(strrep("b", 64))
+		.dw_base_set(d, n, a)
+		res[["_replaced"]] <- same(a)
+		f <- .dw_base_file(d, n)
+		res[["_file"]] <- rawToChar(readBin(f, "raw", n = file.size(f)))
+		.cert_put(f, "abc\n")
+		res[["_broken"]] <- .dw_base_get(d, n)
+		res[["_csv"]] <- if (.dw_base_key(fx("indicators.csv")) == .dw_sha256_file(fx("indicators.csv"))) "sha256" else "other"
+		w <- vapply(c("as_saved", "repackaged", "one_cell"), function(k) .dw_base_key(fx(paste0("workbook/", k, ".xlsx"))), "")
+		res[["_excel"]] <- if (w[[1]] == w[[2]]) "same key" else "another key"
+		res[["_excel_changed"]] <- if (w[[1]] == w[[3]]) "same key" else "another key"
+		out_json(res, id)
+	},
+
+	# A path in any of the three places is the same file. See the case's notes.
+	places_where = function(id) {
+		d <- .cert_fresh(id)
+		on.exit({ set_state(rootFolder = NULL, teamsRawData = NULL, teamsRawDataCanonical = NULL); .cert_publish_unset(); plain() }, add = TRUE)
+		.cert_rr_session(d)("producer")
+		for (p in c("repo/.git", "repo/sub", "run/final")) dir.create(file.path(d, p), recursive = TRUE)
+		at <- .dw_path_form(d)
+		set_state(teamsWrkData = file.path(at, "run/final"), rootFolder = file.path(at, "repo"))
+		ask <- function(path, original = "") tryCatch({
+			w <- .dw_where(paste0(at, "/", path), if (nzchar(original)) original)
+			if (is.null(w)) "as today" else paste(c(w$name, w$home, vapply(w[c("repo", "teams", "z")], function(p) if (is.na(p)) "" else sub(at, "", p, fixed = TRUE), "")), collapse = "|")
+		}, error = function(e) "stop")
+		a <- "teams/wrk/ed/a.csv"
+		res <- list("_no_places" = ask(a), "_no_places_original" = ask(a, "z"))
+		.cert_put(file.path(d, "repo/cso_project.yml"), "schema: cso_project/1\nplaces:\n  default: repo\n  repo_raw: 01/raw\n  repo_wrk: 01/wrk\n  raw/nt: teams\n")
+		x <- utils::read.csv(fx("places_paths.csv"), colClasses = "character", encoding = "UTF-8")
+		for (i in seq_len(nrow(x))) {
+			set_state(dw_z_available = x$z[i] == "1")
+			res[[x$case[i]]] <- ask(x$path[i], x$original[i])
+		}
+		set_state(dw_z_available = TRUE, rootFolder = file.path(at, "repo/sub"))
+		res[["_root_below"]] <- ask(a)
+		here <- setwd(file.path(at, "repo"))
+		on.exit(setwd(here), add = TRUE)
+		set_state(rootFolder = NULL)
+		res[["_no_root"]] <- ask(a)
+		out_json(res, id)
+	},
+
+	# A producer's saves in a project that sets places. See the case's notes.
+	places_save = function(id) {
+		d <- .dw_path_form(.cert_fresh(id))
+		on.exit({ dw_warnings(clear = TRUE); set_state(rootFolder = NULL, teamsRawData = NULL, teamsRawDataCanonical = NULL); .cert_publish_unset(); plain() }, add = TRUE)
+		p <- .cert_places(d)
+		save <- p$save; show <- p$show; rec <- p$rec
+		kept <- function(key, path) p$env$res[[key]] <- if (identical(keep, rec(path))) "as it was" else "changed"
+		save("first", "a", 1, "teams/wrk/ed/t.csv", "")
+		show("first_repo", "a/01/wrk/ed/t.csv")
+		show("first_teams", "teams/wrk/ed/t.csv")
+		show("first_z", "z/wrk/ed/t.csv")
+		keep <- rec("a/01/wrk/ed/t.csv")
+		save("again", "a", 1, "a/01/wrk/ed/t.csv", "")
+		kept("again_record", "a/01/wrk/ed/t.csv")
+		save("not_asked", "a", 2, "teams/wrk/ed/t.csv", "plain")
+		save("never_read", "b", 2, "teams/wrk/ed/t.csv", "")
+		save("never_read_takeover", "b", 2, "teams/wrk/ed/t.csv", "takeover")
+		show("never_read_after", "teams/wrk/ed/t.csv")
+		save("theirs", "a", 3, "teams/wrk/ed/t.csv", "")
+		show("theirs_kept", "teams/wrk/ed/t.csv")
+		save("theirs_takeover", "a", 3, "teams/wrk/ed/t.csv", "takeover")
+		show("theirs_after", "teams/wrk/ed/t.csv")
+		.cert_put(file.path(d, "a/01/wrk/ed/t.csv"), "id,v\n1,9\n")
+		save("mine", "a", 4, "teams/wrk/ed/t.csv", "")
+		show("mine_after", "teams/wrk/ed/t.csv")
+		.cert_put(file.path(d, "b/01/wrk/ed/t.csv"), "id,v\n1,8\n")
+		save("both", "b", 5, "teams/wrk/ed/t.csv", "")
+		save("both_takeover", "b", 5, "teams/wrk/ed/t.csv", "takeover")
+		show("both_after", "teams/wrk/ed/t.csv")
+		invisible(file.remove(file.path(d, "teams/wrk/ed/t.csv")))
+		save("deleted", "b", 6, "teams/wrk/ed/t.csv", "")
+		save("deleted_takeover", "b", 6, "teams/wrk/ed/t.csv", "takeover")
+		show("deleted_after", "teams/wrk/ed/t.csv")
+		save("teams_home", "a", 1, "teams/raw/nt/big.csv", "")
+		show("teams_home_repo", "a/01/raw/nt/big.csv")
+		show("teams_home_teams", "teams/raw/nt/big.csv")
+		show("teams_home_z", "z/raw/nt/big.csv")
+		save("teams_home_b", "b", 2, "teams/raw/nt/big.csv", "")
+		save("z_path", "a", 1, "z/wrk/ed/z.csv", "")
+		show("z_path_repo", "a/01/wrk/ed/z.csv")
+		show("z_path_teams", "teams/wrk/ed/z.csv")
+		show("z_path_z", "z/wrk/ed/z.csv")
+		save("original_z", "a", 1, "teams/wrk/ed/y.csv", "z")
+		show("original_z_z", "z/wrk/ed/y.csv")
+		save("original_teams", "a", 1, "teams/wrk/ed/x.csv", "teams")
+		show("original_teams_teams", "teams/wrk/ed/x.csv")
+		save("original_bad", "a", 1, "teams/wrk/ed/w.csv", "repo")
+		save("in_git", "a", 1, "teams/wrk/ed/t.tsv", "")
+		show("in_git_teams", "teams/wrk/ed/t.tsv")
+		set_state(dw_z_available = FALSE)
+		save("no_z", "a", 1, "teams/wrk/ed/n.csv", "")
+		show("no_z_repo", "a/01/wrk/ed/n.csv")
+		save("no_z_z_path", "a", 1, "z/wrk/ed/v.csv", "")
+		set_state(dw_z_available = TRUE)
+		save("z_back", "a", 1, "teams/wrk/ed/n.csv", "")
+		show("z_back_z", "z/wrk/ed/n.csv")
+		set_state(dw_z_available = FALSE)
+		keep <- rec("a/01/wrk/ed/n.csv")
+		save("no_z_again", "a", 1, "teams/wrk/ed/n.csv", "")
+		kept("no_z_again_record", "a/01/wrk/ed/n.csv")
+		set_state(dw_z_available = TRUE)
+		set_state(teamsWrkDataCanonical = file.path(d, "gone/wrk"))
+		save("no_teams", "a", 1, "a/01/wrk/ed/q.csv", "")
+		show("no_teams_repo", "a/01/wrk/ed/q.csv")
+		set_state(teamsWrkDataCanonical = file.path(d, "teams/wrk"))
+		dir.create(file.path(d, "teams/wrk/ed/tb.csv"))
+		save("teams_fails", "a", 1, "teams/wrk/ed/tb.csv", "")
+		show("teams_fails_repo", "a/01/wrk/ed/tb.csv")
+		show("teams_fails_teams", "teams/wrk/ed/tb.csv")
+		dir.create(file.path(d, "z/wrk/ed/zb.csv"))
+		save("z_fails", "a", 1, "teams/wrk/ed/zb.csv", "")
+		show("z_fails_teams", "teams/wrk/ed/zb.csv")
+		save("no_record", "a", 1, "teams/wrk/ed/r.csv", "norecord")
+		show("no_record_repo", "a/01/wrk/ed/r.csv")
+		f <- list.files(d, recursive = TRUE, all.files = TRUE)
+		p$env$res[["_tmp_left"]] <- sum(endsWith(f, ".tmp"))
+		p$env$res[["_cr_in_records"]] <- sum(vapply(file.path(d, f[endsWith(f, ".provenance.json")]), function(x) any(.cert_bytes(x) == as.raw(13L)), NA))
+		p$env$res[["_git_lists"]] <- paste(sort(sub("^.. ", "", system2("git", c("-C", shQuote(file.path(d, "a")), "status", "--short", "-uall"), stdout = TRUE)), method = "radix"), collapse = " ")
+		p$env$res[["_in_the_report"]] <- any(grepl("t.csv", readLines(file.path(d, "records/ed/produced.yml")), fixed = TRUE))
+		out_json(p$env$res, id)
+	},
+
+	# A producer's reads in a project that sets places. See the case's notes.
+	places_use = function(id) {
+		d <- .dw_path_form(.cert_fresh(id))
+		on.exit({ dw_warnings(clear = TRUE); Sys.unsetenv("CSO_RUN_DIR"); set_state(rootFolder = NULL, teamsRawData = NULL, teamsRawDataCanonical = NULL); .cert_publish_unset(); plain() }, add = TRUE)
+		p <- .cert_places(d)
+		use <- function(key, clone, path, fallback = TRUE) {
+			set_state(rootFolder = file.path(d, clone))
+			dw_warnings(clear = TRUE)
+			v <- tryCatch(suppressWarnings(suppressMessages(dw_use(file.path(d, path), fallback_canonical = fallback, verbose = FALSE)))$v, error = function(e) "stopped")
+			p$env$res[[key]] <- trimws(paste(v, paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")))
+		}
+		p$save(".", "a", 1, "teams/wrk/ed/t.csv", "")
+		use("first", "b", "teams/wrk/ed/t.csv")
+		p$show("first_repo", "b/01/wrk/ed/t.csv")
+		use("again", "b", "b/01/wrk/ed/t.csv")
+		p$save(".", "a", 2, "teams/wrk/ed/t.csv", "")
+		use("updated", "b", "teams/wrk/ed/t.csv")
+		.cert_put(file.path(d, "b/01/wrk/ed/t.csv"), "id,v\n1,9\n")
+		use("changed_here", "b", "teams/wrk/ed/t.csv")
+		use("as_given", "b", "teams/wrk/ed/t.csv", FALSE)
+		p$save(".", "a", 3, "teams/wrk/ed/t.csv", "")
+		use("both_changed", "b", "teams/wrk/ed/t.csv")
+		invisible(file.remove(file.path(d, "b/01/wrk/ed/t.csv")))
+		use("deleted_here", "b", "teams/wrk/ed/t.csv")
+		p$save("saved_after_the_read", "b", 4, "teams/wrk/ed/t.csv", "")
+		use("back", "a", "a/01/wrk/ed/t.csv")
+		.cert_put(file.path(d, "b/01/wrk/ed/u.csv"), "id,v\n1,5\n")
+		p$save(".", "a", 6, "teams/wrk/ed/u.csv", "")
+		use("never_read", "b", "teams/wrk/ed/u.csv")
+		.cert_put(file.path(d, "b/01/wrk/ed/s.csv"), "id,v\n1,7\n")
+		p$save(".", "a", 7, "teams/wrk/ed/s.csv", "")
+		use("same_by_hand", "b", "teams/wrk/ed/s.csv")
+		invisible(file.remove(file.path(d, "teams/wrk/ed/s.csv")))
+		use("gone_from_the_deposit", "b", "teams/wrk/ed/s.csv")
+		.cert_put(file.path(d, "b/01/wrk/ed/q.csv"), "id,v\n1,8\n")
+		use("only_here", "b", "b/01/wrk/ed/q.csv")
+		use("nowhere", "b", "teams/wrk/ed/none.csv")
+		set_state(teamsWrkDataCanonical = file.path(d, "gone/wrk"))
+		use("no_teams", "b", "b/01/wrk/ed/t.csv")
+		use("no_teams_no_file", "b", "b/01/wrk/ed/none.csv")
+		set_state(teamsWrkDataCanonical = file.path(d, "teams/wrk"))
+		p$save(".", "a", 1, "teams/raw/nt/big.csv", "")
+		use("teams_home", "b", "b/01/raw/nt/big.csv")
+		p$show("teams_home_repo", "b/01/raw/nt/big.csv")
+		p$save("teams_home_save", "b", 2, "teams/raw/nt/big.csv", "")
+		p$save(".", "a", 1, "teams/wrk/ed/y.csv", "z")
+		.cert_put(file.path(d, "z/wrk/ed/y.csv"), "id,v\n1,7\n")
+		use("home_in_the_record", "a", "teams/wrk/ed/y.csv")
+		set_state(dw_z_available = FALSE)
+		use("home_not_connected", "a", "teams/wrk/ed/y.csv")
+		set_state(dw_z_available = TRUE)
+		.cert_put(file.path(d, "teams/wrk/ed/g.tsv"), "id,v\n1,1\n")
+		.cert_put(file.path(d, "z/wrk/ed/g.tsv"), "id,v\n1,1\n")
+		use("in_git", "b", "teams/wrk/ed/g.tsv")
+		.cert_put(file.path(d, "teams/wrk/ed/h.csv"), "id,v\n1,3\n")
+		.cert_put(file.path(d, "z/wrk/ed/h.csv"), "id,v\n1,3\n")
+		use("by_hand", "b", "teams/wrk/ed/h.csv")
+		p$env$res[["by_hand_records"]] <- paste(vapply(c("b/01/wrk/ed/h.csv", "teams/wrk/ed/h.csv", "z/wrk/ed/h.csv"), function(f) { x <- jsonlite::read_json(file.path(d, paste0(f, ".provenance.json"))); paste(x$path, x$record_origin) }, ""), collapse = ", ")
+		.cert_put(file.path(d, "z/wrk/ed/h.csv"), "id,v\n1,33\n")
+		use("z_differs", "b", "teams/wrk/ed/h.csv")
+		for (k in c("a", "b")) .cert_put(file.path(d, k, "cso_project.yml"), sub("\n", "\ncollaboration: multi-producer\n", .CERT_PLACES))
+		p$save(".", "a", 1, "teams/wrk/ed/m.csv", "")
+		use("multi_read", "b", "teams/wrk/ed/m.csv")
+		p$save("multi_save", "b", 2, "teams/wrk/ed/m.csv", "")
+		dir.create(file.path(d, "run")); Sys.setenv(CSO_RUN_DIR = file.path(d, "run"))
+		use("in_a_run", "b", "teams/wrk/ed/t.csv")
+		Sys.unsetenv("CSO_RUN_DIR")
+		p$env$res[["."]] <- NULL
+		for (k in c("a", "b")) {
+			f <- list.files(file.path(d, k, "01"), "^[a-z]+__.*[.]csv$", recursive = TRUE, full.names = TRUE)
+			p$env$res[[paste0("_kept_", k)]] <- paste(sort(vapply(f, function(x) sub("^1,", "", readLines(x)[2]), "")), collapse = " ")
+		}
+		p$env$res[["_in_the_run"]] <- paste(vapply(readLines(file.path(d, "run/inputs.jsonl")), function(x) jsonlite::fromJSON(x)$file, ""), collapse = " ")
+		p$env$res[["_in_reads"]] <- any(grepl("wrk/ed/t.csv", readLines(file.path(d, "records/ed/reads.yml")), fixed = TRUE))
+		p$env$res[["_tmp_left"]] <- sum(endsWith(list.files(d, recursive = TRUE, all.files = TRUE), ".tmp"))
+		out_json(p$env$res, id)
+	},
+
 	same_content = function(id) {
 		d <- .cert_fresh(id)
 		plain()
@@ -3580,6 +3829,7 @@ cases <- list(
 		.cert_put(file.path(d, "text.xlsx"), "id,v\n")
 		res <- list(as_saved = content_of(w("as_saved")), repackaged = content_of(w("repackaged")), one_cell = content_of(w("one_cell")),
 		            not_a_workbook = content_of(file.path(d, "text.xlsx")),
+		            part_outside = content_of(w("part_outside")), part_twice = content_of(w("part_twice")),
 		            repackaged_read = read("a.xlsx"), repackaged_on_z = on_z("a.xlsx"), record_places = on_z("a.xlsx.provenance.json"),
 		            changed_read = read("b.xlsx"), changed_on_z = on_z("b.xlsx"), changed_no_content = read("c.xlsx"), new_read = read("n.xlsx"))
 		res$new_record <- jsonlite::fromJSON(file.path(raw, "n.xlsx.provenance.json"))$content_sha256
@@ -3664,6 +3914,8 @@ cases <- list(
 		res$then_saved <- c(use("teams/wrk/ed/s.csv"), .cert_rr_codes(dw_save(data.frame(id = "x", v = 9L), file.path(d, "teams/wrk/ed/s.csv"), isid = "id", overwrite = TRUE, force = TRUE)))
 		x <- jsonlite::fromJSON(file.path(d, "teams/wrk/ed/s.csv.provenance.json"))
 		res$then_saved_record <- c(is.null(x$record_origin), identical(x$user, .dw_current_user()))
+		put("z/wrk/ed/s.csv", "id,v\nx,10\n")
+		res$then_z_differs <- c(use("teams/wrk/ed/s.csv"), yaml::read_yaml(file.path(d, "records/ed/reads.yml"))$files[["wrk/ed/s.csv"]]$z)
 		out_json(res, id)
 	},
 

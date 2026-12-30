@@ -338,6 +338,160 @@ def _home_of(name: str, places: Optional[Dict[str, Any]]) -> Optional[str]:
     return places["folders"][max(hit, key=len)] if hit else places["default"]
 
 
+def _where(path: Union[str, Path], original: Optional[str] = None, fn: str = "dw_save") -> Optional[Dict[str, Any]]:
+    """Where a file's original and its copies are, in a project that sets ``places``.
+
+    A path given to ``dw_save()`` or ``dw_use()`` is a name: the same file by
+    its path in the repository, on Teams or on Z:.  The name comes from the
+    ``*Canonical`` roots and from ``repo_raw`` and ``repo_wrk``, never from
+    ``teamsWrkData``: a conductor may point that at a run's own folder.
+
+    ``original`` is ``"teams"`` or ``"z"`` for this call only; a path on Z:
+    means ``"z"``.  ``None`` when the project has no ``places``, or the file
+    is in none of its data folders: nothing changes for it.  Else ``name``
+    (``wrk/ed/a.csv``), ``home`` (``repo``, ``teams`` or ``z``), ``root``, and
+    the paths ``repo``, ``teams`` and ``z`` (``None``: not set or not
+    connected).
+    """
+    from .dw_io import _dw_z_mirror_path, _normalize, _rel_under, _swap_root
+
+    def get(name: str) -> Optional[str]:
+        x = _state._get(name)
+        return str(x) if x not in (None, "") else None
+
+    root = get("rootFolder")
+    file = _find_project_file(root or os.getcwd())
+    # A project file without the block is not parsed: nothing changes for it.
+    has = file is not None and re.search(rb"^[\"']?places[\"']?[ \t]*:", Path(file).read_bytes(), re.M)
+    places = _read_project(file).get("places") if file and has else None
+    if places is None:
+        if original is None:
+            return None
+        raise ValueError(f'[cso_toolkit.{fn}] `original = "{original}"` needs the block `places` in cso_project.yml, and this project has none.\n'
+                         " Fix: add the block (templates/cso_project.yml has an example), or drop `original`.")
+    if root is None:
+        raise ValueError(f"[cso_toolkit.places] {file} sets `places`, and `rootFolder` is not set.\n"
+                         " Why: files are saved in the repository, and the working folder is no safe guide to where that is.\n"
+                         " Fix: run the project's profile first, which sets rootFolder.")
+    root = _normalize(os.path.dirname(str(file)))
+    canon = {"raw": get("teamsRawDataCanonical"), "wrk": get("teamsWrkDataCanonical")}
+    repo = {"raw": f"{root}/{places['repo_raw']}", "wrk": f"{root}/{places['repo_wrk']}"}
+
+    def under(p: Optional[Union[str, Path]], roots: Dict[str, Any]) -> Optional[Sequence[str]]:
+        for k, r in roots.items():
+            rel = _rel_under(p, r) if p and r else None
+            if rel:
+                return k, rel
+        return None
+
+    at = under(path, repo) or under(path, canon)
+    on_z = False
+    if at is None:
+        at = under(_swap_root(path, get("dwZDrive"), get("teamsFolderCanonical")), canon)
+        on_z = at is not None
+    if at is None:
+        return None
+    kind, rel = at
+    name = f"{kind}/{rel}"
+    teams = _swap_root(f"{repo[kind]}/{rel}", repo[kind], canon[kind])
+    return {"name": name, "home": original or ("z" if on_z else _home_of(name, places)), "root": root,
+            "repo": f"{repo[kind]}/{rel}", "teams": teams, "z": _dw_z_mirror_path(teams) if teams else None}
+
+
+def _base_decide(base: str, local: str, deposit: Optional[str]) -> Dict[str, str]:
+    """What a read and a save do, from the base, the local file and the deposit.
+
+    The base is what this clone last read or saved of a file
+    (:func:`_base_get`).  It decides; dates never do.  Each argument is a key
+    (:func:`_base_key`), ``""`` when there is none; ``deposit=None``: it
+    cannot be reached.  ``read`` is ``local``, ``local_warn``, ``copy``,
+    ``copy_keep`` (the local file is kept first), ``stop_unread``,
+    ``stop_both`` or ``none``; ``save`` is ``save``, ``stop_unread``,
+    ``stop_theirs``, ``stop_both`` or ``stop_cut_off``.  Shared table:
+    ``conformance/fixtures/places_decisions.csv`` (parity case ``places_base``).
+    """
+    if deposit is None:
+        return {"read": "local_warn" if local else "none", "save": "stop_cut_off"}
+    if local and local == deposit:
+        return {"read": "local", "save": "save"}
+    mine = bool(local) and local != base
+    theirs = deposit != base
+    if not deposit:
+        read = "local_warn" if local else "none"
+    elif not local:
+        read = "copy"
+    elif not base:
+        read = "stop_unread"
+    elif mine and theirs:
+        read = "stop_both"
+    else:
+        read = "copy_keep" if theirs else "local_warn"
+    if not theirs:
+        save = "save"
+    elif not base:
+        save = "stop_unread"
+    else:
+        save = "stop_both" if mine else "stop_theirs"
+    return {"read": read, "save": save}
+
+
+def _base_key(path: Union[str, Path], once: bool = False) -> str:
+    """What identifies a file's contents in the base.
+
+    Its SHA-256, or for an Excel workbook that of its contents, since
+    SharePoint rewrites the rest.  ``""`` when there is no file.  With
+    ``once``, for a read, the SHA-256 this session calculated is taken when
+    the file's size and time are the same; a save calculates it.
+    """
+    from .dw_io import _content_sha256, _is_workbook, _sha_once
+    p = Path(path)
+    if not p.is_file():
+        return ""
+    key = _content_sha256(p) if _is_workbook(p) else None
+    try:
+        return (key or (_sha_once(str(p)) if once else _sha256_file(p))).lower()
+    except OSError as e:
+        raise OSError(f"[cso_toolkit.places] {p} cannot be read, so it cannot be compared.\n"
+                      " Fix: close it in other programs, and run again.") from e
+
+
+def _base_file(root: Union[str, Path], name: str) -> Path:
+    """The base of one file: ``.dw_base/<project name>.sha256`` in the repository.
+
+    One small file for each data file, ignored by Git, so two sessions that
+    save different files never write the same one.
+    """
+    return Path(root) / ".dw_base" / f"{name}.sha256"
+
+
+def _base_get(root: Union[str, Path], name: str) -> str:
+    """The base, or ``""``.
+
+    One that cannot be read counts as none: a save then stops instead of
+    replacing.
+    """
+    try:
+        x = _base_file(root, name).read_bytes().split(b"\n", 1)[0].strip().decode("ascii")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return x if re.fullmatch(r"[0-9a-f]{64}", x) else ""
+
+
+def _base_set(root: Union[str, Path], name: str, key: str) -> Path:
+    """Record what this clone now has."""
+    f = _base_file(root, name)
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_bytes(f"{key}\n".encode("ascii"))
+        os.replace(tmp, f)
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        raise OSError(f"[cso_toolkit.places] {f} cannot be written.\n"
+                      " Fix: check that the repository's folder can be written to, and run again.") from e
+    return f
+
+
 def _read_project(file: Union[str, Path]) -> Dict[str, Any]:
     """Read and validate a ``cso_project.yml``."""
     try:
@@ -571,7 +725,8 @@ def _lone_lf_to_crlf(data: bytes) -> bytes:
 
 
 def _collab_preflight(path: str, takeover: bool = False,
-                      is_reviewer: bool = False) -> Optional[Dict[str, Any]]:
+                      is_reviewer: bool = False,
+                      based: bool = False) -> Optional[Dict[str, Any]]:
     """Multi-producer guards + lineage for :func:`cso_toolkit.dw_save`.
 
     Applies the out-of-band and concurrent-write guards (non-reviewer
@@ -624,7 +779,7 @@ def _collab_preflight(path: str, takeover: bool = False,
             _log.debug("[dw_save] %s: %s's write at %s is committed and "
                        "unmodified (arrived through git); not concurrent",
                        Path(path).name, prev_user, prev_at)
-        elif later:
+        elif later and not based:   # with `places`, the base knows what this clone has read
             fired.append("concurrent")
             why.append(
                 f"  Why (concurrent write): {prev_user} wrote it at {prev_at}, "

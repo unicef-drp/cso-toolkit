@@ -4038,6 +4038,409 @@ program define case_places_setting
     _cert_json, id(`id') body(`"{`body'}"')
 end
 
+* A producer's saves in a project that sets places: see the notes of the case
+* places_save. Each step adds its answer to the global CERT_PS.
+program define _cert_ps_save
+    args key d clone v folder name how
+    global rootFolder "`d'/`clone'"
+    quietly dw_warnings, clear
+    clear
+    quietly set obs 1
+    quietly gen id = 1
+    quietly gen v = `v'
+    local o = cond("`how'" == "plain", "", "overwrite force")
+    if "`how'" == "takeover" local o "`o' takeover"
+    if inlist("`how'", "teams", "z", "repo") local o "`o' original(`how')"
+    if "`how'" == "norecord" local o "`o' nosidecar"
+    capture noisily dw_save, filename("`name'") path("`d'/`folder'") idvars(id) `o'
+    local ok = cond(_rc, "stopped", "saved")
+    quietly dw_warnings, clear
+    local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    if "`key'" != "." global CERT_PS `"$CERT_PS"`key'": "`=strtrim("`ok' `codes'")'", "'
+end
+program define _cert_ps_show
+    args key f
+    local s "no file"
+    capture confirm file "`f'"
+    if !_rc {
+        tempname fh
+        file open `fh' using "`f'", read text
+        file read `fh' l
+        file read `fh' l
+        file close `fh'
+        local s = substr("`l'", 3, .)
+    }
+    capture confirm file "`f'.provenance.json"
+    if _rc local s "`s'|no record"
+    else {
+        quietly _dw_json using "`f'.provenance.json", keys(path places.repo places.teams places.z takeover.overrode[1] takeover.overrode[2])
+        local s "`s'|`r(v1)'|`r(v2)', `r(v3)', `r(v4)'"
+        if "`r(v5)'" != "" local s "`s'|`r(v5)'"
+        if "`r(v6)'" != "" local s "`s'|`r(v6)'"
+    }
+    global CERT_PS `"$CERT_PS"`key'": "`s'", "'
+end
+program define _cert_ps_kept
+    args key f was
+    mata: st_local("s", _cert_wholefile("`f'") == _cert_wholefile("`was'") ? "as it was" : "changed")
+    global CERT_PS `"$CERT_PS"`key'": "`s'", "'
+end
+* The two clones, a and b, of a project that sets places; more: lines for its
+* project file, with | for the line's end.
+program define _cert_ps_clones
+    args d more
+    foreach k in a b {
+        _cert_mkdirs "`d'/`k'"
+        quietly _dw_shell, cmd(git -C "`d'/`k'" init -q)
+        mata: _cert_put("`d'/`k'/cso_project.yml", subinstr("schema: cso_project/1|`more'places:|  default: repo|  repo_raw: 01/raw|  repo_wrk: 01/wrk|  raw/nt: teams|", "|", char(10)))
+        mata: _cert_put("`d'/`k'/.gitignore", "01/**/*.csv" + char(10) + ".dw_base/" + char(10))
+    }
+end
+program define _cert_ps_use
+    args key d clone folder name how
+    global rootFolder "`d'/`clone'"
+    quietly dw_warnings, clear
+    capture noisily dw_use, filename("`name'") path("`d'/`folder'") `=cond("`how'" == "", "", "nofallback_canonical")'
+    local v = cond(_rc, "stopped", strofreal(v[1]))
+    quietly dw_warnings, clear
+    local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    global CERT_PS `"$CERT_PS"`key'": "`=strtrim("`v' `codes'")'", "'
+end
+program define _cert_ps_made
+    args key f1 f2 f3
+    local s ""
+    forvalues i = 1/3 {
+        quietly _dw_json using "`f`i''.provenance.json", keys(path record_origin) any
+        local s "`s'`=cond(`i' == 1, "", ", ")'`r(v1)' `r(v2)'"
+    }
+    global CERT_PS `"$CERT_PS"`key'": "`s'", "'
+end
+program define case_places_save
+    local id places_save
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    preserve
+    _cert_rr_session "`d'" producer
+    _cert_ps_clones "`d'"
+    global CERT_PS ""
+    _cert_ps_save first "`d'" a 1 "teams/wrk/ed" "t.csv"
+    _cert_ps_show first_repo "`d'/a/01/wrk/ed/t.csv"
+    _cert_ps_show first_teams "`d'/teams/wrk/ed/t.csv"
+    _cert_ps_show first_z "`d'/z/wrk/ed/t.csv"
+    quietly copy "`d'/a/01/wrk/ed/t.csv.provenance.json" "`d'/kept", replace
+    _cert_ps_save again "`d'" a 1 "a/01/wrk/ed" "t.csv"
+    _cert_ps_kept again_record "`d'/a/01/wrk/ed/t.csv.provenance.json" "`d'/kept"
+    _cert_ps_save not_asked "`d'" a 2 "teams/wrk/ed" "t.csv" plain
+    _cert_ps_save never_read "`d'" b 2 "teams/wrk/ed" "t.csv"
+    _cert_ps_save never_read_takeover "`d'" b 2 "teams/wrk/ed" "t.csv" takeover
+    _cert_ps_show never_read_after "`d'/teams/wrk/ed/t.csv"
+    _cert_ps_save theirs "`d'" a 3 "teams/wrk/ed" "t.csv"
+    _cert_ps_show theirs_kept "`d'/teams/wrk/ed/t.csv"
+    _cert_ps_save theirs_takeover "`d'" a 3 "teams/wrk/ed" "t.csv" takeover
+    _cert_ps_show theirs_after "`d'/teams/wrk/ed/t.csv"
+    mata: _cert_put("`d'/a/01/wrk/ed/t.csv", "id,v" + char(10) + "1,9" + char(10))
+    _cert_ps_save mine "`d'" a 4 "teams/wrk/ed" "t.csv"
+    _cert_ps_show mine_after "`d'/teams/wrk/ed/t.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/t.csv", "id,v" + char(10) + "1,8" + char(10))
+    _cert_ps_save both "`d'" b 5 "teams/wrk/ed" "t.csv"
+    _cert_ps_save both_takeover "`d'" b 5 "teams/wrk/ed" "t.csv" takeover
+    _cert_ps_show both_after "`d'/teams/wrk/ed/t.csv"
+    erase "`d'/teams/wrk/ed/t.csv"
+    _cert_ps_save deleted "`d'" b 6 "teams/wrk/ed" "t.csv"
+    _cert_ps_save deleted_takeover "`d'" b 6 "teams/wrk/ed" "t.csv" takeover
+    _cert_ps_show deleted_after "`d'/teams/wrk/ed/t.csv"
+    _cert_ps_save teams_home "`d'" a 1 "teams/raw/nt" "big.csv"
+    _cert_ps_show teams_home_repo "`d'/a/01/raw/nt/big.csv"
+    _cert_ps_show teams_home_teams "`d'/teams/raw/nt/big.csv"
+    _cert_ps_show teams_home_z "`d'/z/raw/nt/big.csv"
+    _cert_ps_save teams_home_b "`d'" b 2 "teams/raw/nt" "big.csv"
+    _cert_ps_save z_path "`d'" a 1 "z/wrk/ed" "z.csv"
+    _cert_ps_show z_path_repo "`d'/a/01/wrk/ed/z.csv"
+    _cert_ps_show z_path_teams "`d'/teams/wrk/ed/z.csv"
+    _cert_ps_show z_path_z "`d'/z/wrk/ed/z.csv"
+    _cert_ps_save original_z "`d'" a 1 "teams/wrk/ed" "y.csv" z
+    _cert_ps_show original_z_z "`d'/z/wrk/ed/y.csv"
+    _cert_ps_save original_teams "`d'" a 1 "teams/wrk/ed" "x.csv" teams
+    _cert_ps_show original_teams_teams "`d'/teams/wrk/ed/x.csv"
+    _cert_ps_save original_bad "`d'" a 1 "teams/wrk/ed" "w.csv" repo
+    _cert_ps_save in_git "`d'" a 1 "teams/wrk/ed" "t.tsv"
+    _cert_ps_show in_git_teams "`d'/teams/wrk/ed/t.tsv"
+    global dw_z_available "0"
+    _cert_ps_save no_z "`d'" a 1 "teams/wrk/ed" "n.csv"
+    _cert_ps_show no_z_repo "`d'/a/01/wrk/ed/n.csv"
+    _cert_ps_save no_z_z_path "`d'" a 1 "z/wrk/ed" "v.csv"
+    global dw_z_available "1"
+    _cert_ps_save z_back "`d'" a 1 "teams/wrk/ed" "n.csv"
+    _cert_ps_show z_back_z "`d'/z/wrk/ed/n.csv"
+    global dw_z_available "0"
+    quietly copy "`d'/a/01/wrk/ed/n.csv.provenance.json" "`d'/kept", replace
+    _cert_ps_save no_z_again "`d'" a 1 "teams/wrk/ed" "n.csv"
+    _cert_ps_kept no_z_again_record "`d'/a/01/wrk/ed/n.csv.provenance.json" "`d'/kept"
+    global dw_z_available "1"
+    global teamsWrkDataCanonical "`d'/gone/wrk"
+    _cert_ps_save no_teams "`d'" a 1 "a/01/wrk/ed" "q.csv"
+    _cert_ps_show no_teams_repo "`d'/a/01/wrk/ed/q.csv"
+    global teamsWrkDataCanonical "`d'/teams/wrk"
+    mkdir "`d'/teams/wrk/ed/tb.csv"
+    _cert_ps_save teams_fails "`d'" a 1 "teams/wrk/ed" "tb.csv"
+    _cert_ps_show teams_fails_repo "`d'/a/01/wrk/ed/tb.csv"
+    _cert_ps_show teams_fails_teams "`d'/teams/wrk/ed/tb.csv"
+    mkdir "`d'/z/wrk/ed/zb.csv"
+    _cert_ps_save z_fails "`d'" a 1 "teams/wrk/ed" "zb.csv"
+    _cert_ps_show z_fails_teams "`d'/teams/wrk/ed/zb.csv"
+    _cert_ps_save no_record "`d'" a 1 "teams/wrk/ed" "r.csv" norecord
+    _cert_ps_show no_record_repo "`d'/a/01/wrk/ed/r.csv"
+    quietly _dw_files list "`d'"
+    local tmps 0
+    local crs 0
+    foreach f in `r(files)' {
+        if substr("`f'", -4, 4) == ".tmp" local ++tmps
+        if substr("`f'", -16, 16) != ".provenance.json" continue
+        mata: st_local("cr", strofreal(strpos(_cert_wholefile("`d'/`f'"), char(13)) > 0))
+        local crs = `crs' + `cr'
+    }
+    quietly _dw_shell, cmd(git -C "`d'/a" status --short -uall)
+    local lists ""
+    forvalues i = 1/`=r(n)' {
+        local lists `"`lists' `=substr("`r(out`i')'", 4, .)'"'
+    }
+    local lists : list sort lists
+    mata: st_local("in", strpos(_cert_wholefile("`d'/records/ed/produced.yml"), "t.csv") ? "true" : "false")
+    local body `"$CERT_PS"_tmp_left": `tmps', "_cr_in_records": `crs', "_git_lists": "`lists'", "_in_the_report": `in'"'
+    restore
+    global CERT_PS ""
+    quietly dw_warnings, clear
+    global rootFolder "`sroot'"
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* A producer's reads in a project that sets places: see the notes of the case
+* places_use.
+program define case_places_use
+    local id places_use
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    preserve
+    _cert_rr_session "`d'" producer
+    _cert_ps_clones "`d'"
+    global CERT_PS ""
+    _cert_ps_save . "`d'" a 1 "teams/wrk/ed" "t.csv"
+    _cert_ps_use first "`d'" b "teams/wrk/ed" "t.csv"
+    _cert_ps_show first_repo "`d'/b/01/wrk/ed/t.csv"
+    _cert_ps_use again "`d'" b "b/01/wrk/ed" "t.csv"
+    _cert_ps_save . "`d'" a 2 "teams/wrk/ed" "t.csv"
+    _cert_ps_use updated "`d'" b "teams/wrk/ed" "t.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/t.csv", "id,v" + char(10) + "1,9" + char(10))
+    _cert_ps_use changed_here "`d'" b "teams/wrk/ed" "t.csv"
+    _cert_ps_use as_given "`d'" b "teams/wrk/ed" "t.csv" nofallback
+    _cert_ps_save . "`d'" a 3 "teams/wrk/ed" "t.csv"
+    _cert_ps_use both_changed "`d'" b "teams/wrk/ed" "t.csv"
+    erase "`d'/b/01/wrk/ed/t.csv"
+    _cert_ps_use deleted_here "`d'" b "teams/wrk/ed" "t.csv"
+    _cert_ps_save saved_after_the_read "`d'" b 4 "teams/wrk/ed" "t.csv"
+    _cert_ps_use back "`d'" a "a/01/wrk/ed" "t.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/u.csv", "id,v" + char(10) + "1,5" + char(10))
+    _cert_ps_save . "`d'" a 6 "teams/wrk/ed" "u.csv"
+    _cert_ps_use never_read "`d'" b "teams/wrk/ed" "u.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/s.csv", "id,v" + char(10) + "1,7" + char(10))
+    _cert_ps_save . "`d'" a 7 "teams/wrk/ed" "s.csv"
+    _cert_ps_use same_by_hand "`d'" b "teams/wrk/ed" "s.csv"
+    erase "`d'/teams/wrk/ed/s.csv"
+    _cert_ps_use gone_from_the_deposit "`d'" b "teams/wrk/ed" "s.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/q.csv", "id,v" + char(10) + "1,8" + char(10))
+    _cert_ps_use only_here "`d'" b "b/01/wrk/ed" "q.csv"
+    _cert_ps_use nowhere "`d'" b "teams/wrk/ed" "none.csv"
+    global teamsWrkDataCanonical "`d'/gone/wrk"
+    _cert_ps_use no_teams "`d'" b "b/01/wrk/ed" "t.csv"
+    _cert_ps_use no_teams_no_file "`d'" b "b/01/wrk/ed" "none.csv"
+    global teamsWrkDataCanonical "`d'/teams/wrk"
+    _cert_ps_save . "`d'" a 1 "teams/raw/nt" "big.csv"
+    _cert_ps_use teams_home "`d'" b "b/01/raw/nt" "big.csv"
+    _cert_ps_show teams_home_repo "`d'/b/01/raw/nt/big.csv"
+    _cert_ps_save teams_home_save "`d'" b 2 "teams/raw/nt" "big.csv"
+    _cert_ps_save . "`d'" a 1 "teams/wrk/ed" "y.csv" z
+    mata: _cert_put("`d'/z/wrk/ed/y.csv", "id,v" + char(10) + "1,7" + char(10))
+    _cert_ps_use home_in_the_record "`d'" a "teams/wrk/ed" "y.csv"
+    global dw_z_available "0"
+    _cert_ps_use home_not_connected "`d'" a "teams/wrk/ed" "y.csv"
+    global dw_z_available "1"
+    mata: _cert_put("`d'/teams/wrk/ed/g.tsv", "id,v" + char(10) + "1,1" + char(10))
+    mata: _cert_put("`d'/z/wrk/ed/g.tsv", "id,v" + char(10) + "1,1" + char(10))
+    _cert_ps_use in_git "`d'" b "teams/wrk/ed" "g.tsv"
+    mata: _cert_put("`d'/teams/wrk/ed/h.csv", "id,v" + char(10) + "1,3" + char(10))
+    mata: _cert_put("`d'/z/wrk/ed/h.csv", "id,v" + char(10) + "1,3" + char(10))
+    _cert_ps_use by_hand "`d'" b "teams/wrk/ed" "h.csv"
+    _cert_ps_made by_hand_records "`d'/b/01/wrk/ed/h.csv" "`d'/teams/wrk/ed/h.csv" "`d'/z/wrk/ed/h.csv"
+    mata: _cert_put("`d'/z/wrk/ed/h.csv", "id,v" + char(10) + "1,33" + char(10))
+    _cert_ps_use z_differs "`d'" b "teams/wrk/ed" "h.csv"
+    _cert_ps_clones "`d'" "collaboration: multi-producer|"
+    _cert_ps_save . "`d'" a 1 "teams/wrk/ed" "m.csv"
+    _cert_ps_use multi_read "`d'" b "teams/wrk/ed" "m.csv"
+    _cert_ps_save multi_save "`d'" b 2 "teams/wrk/ed" "m.csv"
+    _cert_mkdirs "`d'/run"
+    global CSO_RUN_DIR "`d'/run"
+    _cert_ps_use in_a_run "`d'" b "teams/wrk/ed" "t.csv"
+    global CSO_RUN_DIR ""
+    quietly _dw_files list "`d'"
+    local all `"`r(files)'"'
+    local tmps 0
+    foreach k in a b {
+        local kept_`k' ""
+    }
+    foreach f of local all {
+        if substr("`f'", -4, 4) == ".tmp" local ++tmps
+        if !ustrregexm("`f'", "^([ab])/01/.*__.*[.]csv$") continue
+        local k = ustrregexs(1)
+        mata: st_local("l", cat("`d'/`f'")[2])
+        local kept_`k' "`kept_`k'' `=substr("`l'", 3, .)'"
+    }
+    mata: st_local("n", strofreal(rows(cat("`d'/run/inputs.jsonl"))))
+    mata: st_local("place", ustrregexm(cat("`d'/run/inputs.jsonl")[1], "^[{]" + char(34) + "file" + char(34) + ": ?" + char(34) + "([^" + char(34) + "]*)") ? ustrregexs(1) : "?")
+    if `n' != 1 local place "`n' lines"
+    mata: st_local("in", strpos(_cert_wholefile("`d'/records/ed/reads.yml"), "wrk/ed/t.csv") ? "true" : "false")
+    local body `"$CERT_PS"_kept_a": "`: list sort kept_a'", "_kept_b": "`: list sort kept_b'", "_in_the_run": "`place'", "_in_reads": `in', "_tmp_left": `tmps'"'
+    restore
+    global CERT_PS ""
+    quietly dw_warnings, clear
+    global rootFolder "`sroot'"
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* A path in any of the three places is the same file: see the notes of the case
+* places_where.
+program define _cert_where, rclass
+    args at path original
+    local o = cond("`original'" == "", "", "original(`original')")
+    capture _dw_where `"`at'/`path'"', `o'
+    if _rc {
+        return local s "stop"
+        exit
+    }
+    if !r(set) {
+        return local s "as today"
+        exit
+    }
+    local s `"`r(name)'|`r(home)'"'
+    foreach k in repo teams z {
+        local s `"`s'|`=subinstr(`"`r(`k')'"', "`at'", "", 1)'"'
+    }
+    return local s `"`s'"'
+end
+program define case_places_where
+    local id places_where
+    _cert_fresh `id'
+    local at "`r(d)'"
+    mata: _cert_rmtree("`at'")
+    _cert_mkdirs "`at'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    _cert_rr_session "`at'" producer
+    foreach p in repo/.git repo/sub run/final {
+        _cert_mkdirs "`at'/`p'"
+    }
+    global teamsWrkData "`at'/run/final"
+    global rootFolder "`at'/repo"
+    local a "teams/wrk/ed/a.csv"
+    _cert_where "`at'" "`a'"
+    local body `""_no_places": "`r(s)'", "'
+    _cert_where "`at'" "`a'" z
+    local body `"`body'"_no_places_original": "`r(s)'", "'
+    mata: _cert_put("`at'/repo/cso_project.yml", subinstr("schema: cso_project/1|places:|  default: repo|  repo_raw: 01/raw|  repo_wrk: 01/wrk|  raw/nt: teams|", "|", char(10)))
+    preserve
+    quietly import delimited using "$CERT_FIX/places_paths.csv", clear varnames(1) stringcols(_all) encoding("UTF-8") case(preserve)
+    local N = _N
+    forvalues i = 1/`N' {
+        global dw_z_available = z[`i']
+        local n = case[`i']
+        local o = original[`i']
+        mata: st_local("p", st_sdata(`i', "path"))
+        _cert_where "`at'" `"`macval(p)'"' `o'
+        local body `"`body'"`n'": "`r(s)'", "'
+    }
+    restore
+    global dw_z_available "1"
+    global rootFolder "`at'/repo/sub"
+    _cert_where "`at'" "`a'"
+    local body `"`body'"_root_below": "`r(s)'", "'
+    local here `"`c(pwd)'"'
+    quietly cd "`at'/repo"
+    global rootFolder ""
+    _cert_where "`at'" "`a'"
+    quietly cd `"`here'"'
+    local body `"`body'"_no_root": "`r(s)'""'
+    global rootFolder "`sroot'"
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* What this clone last had decides what a read and a save do: see the notes of
+* the case places_base.
+program define case_places_base
+    local id places_base
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local body ""
+    preserve
+    quietly import delimited using "$CERT_FIX/places_decisions.csv", clear varnames(1) stringcols(_all)
+    local N = _N
+    forvalues i = 1/`N' {
+        foreach v in case base local deposit {
+            local x_`v' = `v'[`i']
+            if "`v'" != "case" & "`x_`v''" == "-" local x_`v' ""
+        }
+        local cut = cond("`x_deposit'" == "?", "cutoff", "deposit(`x_deposit')")
+        _dw_base decide, base(`x_base') local(`x_local') `cut'
+        local body `"`body'"`x_case'": "`r(read)'|`r(save)'", "'
+    }
+    restore
+    local a = "a" * 64
+    local b = "b" * 64
+    local n "wrk/ed/educação.csv"
+    _dw_base key using "`d'/none.csv"
+    local body `"`body'"_no_file": "`r(key)'", "'
+    _dw_base get, root("`d'") name("`n'")
+    local body `"`body'"_none": "`r(key)'", "'
+    foreach k in b a {
+        _dw_base set, root("`d'") name("`n'") key(``k'')
+        _dw_base get, root("`d'") name("`n'")
+        local s_`k' = cond("`r(key)'" == "``k''", "same", "another")
+    }
+    local body `"`body'"_kept": "`s_b'", "_replaced": "`s_a'", "'
+    local f "`d'/.dw_base/`n'.sha256"
+    mata: st_local("s", subinstr(_cert_wholefile(st_local("f")), char(10), "\n"))
+    local body `"`body'"_file": "`s'", "'
+    mata: _cert_put(st_local("f"), "abc" + char(10))
+    _dw_base get, root("`d'") name("`n'")
+    local body `"`body'"_broken": "`r(key)'", "'
+    _dw_base key using "$CERT_FIX/indicators.csv"
+    local k "`r(key)'"
+    quietly _dw_sha256 using "$CERT_FIX/indicators.csv"
+    local body `"`body'"_csv": "`=cond("`k'" == "`r(sha256)'", "sha256", "other")'", "'
+    foreach w in as_saved repackaged one_cell {
+        _dw_base key using "$CERT_FIX/workbook/`w'.xlsx"
+        local w_`w' "`r(key)'"
+    }
+    local body `"`body'"_excel": "`=cond("`w_as_saved'" == "`w_repackaged'", "same key", "another key")'", "'
+    local body `"`body'"_excel_changed": "`=cond("`w_as_saved'" == "`w_one_cell'", "same key", "another key")'""'
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
 * Files that differ in their bytes and say the same (issue 679): see the notes
 * of the case same_content.
 program define _cert_sc_put
@@ -4073,6 +4476,10 @@ program define case_same_content
     mata: _cert_put("`d'/text.xlsx", "id,v" + char(10))
     _dw_content_sha256 using "`d'/text.xlsx"
     local body `"`body'"not_a_workbook": "`r(sha256)'""'
+    foreach k in part_outside part_twice {
+        _dw_content_sha256 using "`w'/`k'.xlsx"
+        local body `"`body', "`k'": "`r(sha256)'""'
+    }
     _cert_sc_put "`d'" a.xlsx repackaged as_saved
     _cert_sc_put "`d'" b.xlsx one_cell as_saved
     _cert_sc_put "`d'" c.xlsx one_cell one_cell
@@ -4190,6 +4597,11 @@ program define case_read_records
     local body `"`body', "then_saved": [`s', "`r(codes)'"]"'
     quietly _dw_json using "`d'/teams/wrk/ed/s.csv`x'", keys(record_origin user) any
     local body `"`body', "then_saved_record": [`=cond("`r(t1)'" == "", "true", "false")', `=cond("`r(v2)'" == "$CERT_ME", "true", "false")']"'
+    _cert_rf_put "`d'/z/wrk/ed/s.csv" "id,v;x,10"
+    _cert_rr_run dw_use, filename("`d'/teams/wrk/ed/s.csv")
+    local s "`r(codes)'"
+    mata: st_local("t", ustrregexm(_cert_wholefile("`d'/records/ed/reads.yml"), char(34) + "wrk/ed/s.csv" + char(34) + ": [{]z: " + char(34) + "([^" + char(34) + "]*)") ? ustrregexs(1) : "?")
+    local body `"`body', "then_z_differs": ["`s'", "`t'"]"'
     _cert_unset dw_mode dw_apis_allowed teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical dwZDrive dw_z_available CERT_ME
     global dw_records_dir "`srec'"
     _cert_json, id(`id') body(`"{`body'}"')

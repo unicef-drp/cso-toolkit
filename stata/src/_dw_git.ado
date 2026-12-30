@@ -1,4 +1,4 @@
-*! version 1.0 07DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_git -- what git says about a file, for dw_save's multi-producer guards.
@@ -17,6 +17,11 @@
 *       write arrived through git (#178). 0 otherwise, also when git or
 *       -shell- cannot run (fail closed).
 *
+*   _dw_git tracks using <file> , root(<folder of the repository>)
+*       r(tracks) = 1 when Git would track the file: it does already, or no
+*       rule ignores it. 0 also outside a repository, and when git or -shell-
+*       cannot run.
+*
 * Every call sets GIT_TERMINAL_PROMPT=0 and passes --no-optional-locks, so
 * git cannot wait on a prompt or a lock. Unlike R and Python, there is no
 * time limit: -shell- waits for the command, and Windows has no timeout
@@ -27,7 +32,7 @@ cap program drop _dw_git
 program define _dw_git, rclass
     version 16
     gettoken what 0 : 0
-    syntax using/ [, SIDECAR(string)]
+    syntax using/ [, SIDECAR(string) ROOT(string)]
 
     local p = subinstr(`"`using'"', "\", "/", .)
     local slash = strrpos(`"`p'"', "/")
@@ -69,6 +74,23 @@ program define _dw_git, rclass
         return local commit = cond(`ok2' & `k2' == 1, `"`v2'"', "")
         exit
     }
+    if "`what'" == "tracks" {
+        local g `"git -C "`root'" --no-optional-locks"'
+        local c `"`env'(`g' check-ignore "`p'" 2>`null')`and'echo __DW_SEP__`and'(`g' rev-parse --is-inside-work-tree 2>`null')"'
+        quietly _dw_shell, cmd(`c')
+        local n = r(n)
+        local sec 1
+        local ignored 0
+        local inside 0
+        forvalues i = 1/`n' {
+            local l = strtrim(`"`r(out`i')'"')
+            if `"`l'"' == "__DW_SEP__" local sec 2
+            else if `"`l'"' != "" & `sec' == 1 local ignored 1
+            else if `"`l'"' == "true" local inside 1
+        }
+        return scalar tracks = `inside' & !`ignored'
+        exit
+    }
     if "`what'" == "settled" {
         if `"`sidecar'"' == "" {
             di as error "{phang}[cso_toolkit._dw_git] settled needs -sidecar()-.{p_end}"
@@ -82,6 +104,6 @@ program define _dw_git, rclass
         return scalar settled = (r(ok) == 1)
         exit
     }
-    di as error `"{phang}[cso_toolkit._dw_git] Unknown question "`what'": use info or settled.{p_end}"'
+    di as error `"{phang}[cso_toolkit._dw_git] Unknown question "`what'": use info, settled or tracks.{p_end}"'
     error 198
 end

@@ -40,6 +40,7 @@ f src/_cso_vendor.ado
 f src/_cso_version_behind.ado
 f src/_dw_api_cache_path.ado
 f src/_dw_api_versions.ado
+f src/_dw_base.ado
 f src/_dw_fetch_age.ado
 f src/_dw_args.ado
 f src/_dw_content_sha256.ado
@@ -66,13 +67,16 @@ f src/_dw_resolve_read.ado
 f src/_dw_review.ado
 f src/_dw_run_list.ado
 f src/_dw_same_record.ado
+f src/_dw_save_places.ado
 f src/_dw_sha256.ado
 f src/_dw_shell.ado
 f src/_dw_swap_root.ado
 f src/_dw_url_allowed.ado
 f src/_dw_url_freeze.ado
+f src/_dw_use_places.ado
 f src/_dw_utc.ado
 f src/_dw_warn.ado
+f src/_dw_where.ado
 f src/_dw_written_with.ado
 f src/_dw_z_check.ado
 f src/create_dw_sector_script.ado

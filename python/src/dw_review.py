@@ -931,7 +931,7 @@ def _reads_report(base: str, folder: str, files: Dict[str, Dict[str, Optional[st
 
 
 def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
-                read: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Optional[str]]]:
+                read: Optional[Dict[str, Any]] = None, z_found: Optional[str] = None) -> Optional[Dict[str, Optional[str]]]:
     """List a file that was read, and look at Z: for it.
 
     Says nothing of a file outside the deposit.  What Z: has is not looked at
@@ -940,7 +940,9 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
     file can be read whatever this finds.  ``dir_`` is the folder for records;
     ``None`` looks it up.  ``read`` is what ``dw_use()`` found (``mode``,
     ``sha``, ``state``, and ``failed()`` to warn with); ``None`` for a read of
-    the toolkit's own and for a save.
+    the toolkit's own and for a save.  ``z_found`` is ``"same"`` or
+    ``"differs"`` when the read compared the copy on Z: with the deposit's
+    file; ``None`` when it did not, and the entry says ``there``.
     """
     from .dw_io import _place_name, _rel_under, _swap_root, _two_places
 
@@ -958,13 +960,15 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
             mine = _swap_root(teams, canon, local)
             if mine is not None and os.path.isfile(mine) and not os.path.isfile(f"{mine}.staged.json"):
                 own = True
-        z: Dict[str, Optional[str]] = {"status": "same" if seen else None, "filled_by": None}
+        z: Dict[str, Optional[str]] = {"status": "there" if seen else None, "filled_by": None}
         if seen and not os.path.exists(z_path):
             z["status"] = "missing"
         elif seen and os.path.exists(teams + _SIDE) and not os.path.exists(z_path + _SIDE):
             z["status"] = "no record"
         if not own and z["status"] in _READS and fill == "all":
             z = _z_check("dw_use", teams, "not reproduced", None, fill)
+        if z["status"] == "there" and z_found is not None:
+            z["status"] = z_found
         if _state._get("dw_records_dir") in (None, ""):
             return None
         if dir_ is None:
@@ -987,7 +991,7 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
                 e[read["mode"]] = f"{who}, {_now_iso()}"
         if own:
             e["status"] = e["filled_by"] = None
-        elif not (z["status"] == "same" and e["status"] == "filled"):
+        elif not (z["status"] in ("same", "there") and e["status"] == "filled"):
             e["status"], e["filled_by"] = z["status"], z["filled_by"]
         # Without a reader, an entry is there only for what Z: lacks.
         if any(e[r] is not None for r in _ROLES) or (not own and e["status"] in _READS):

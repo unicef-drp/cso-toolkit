@@ -59,6 +59,8 @@ working folder is synced to a team (OneDrive, Teams, a shared drive),
 | 6a–6c | git runs from Stata; `_dw_git` reads the branch and commit and tells a committed file from a changed one | The multi-producer guards cannot see git |
 | 7a–7c | `dw_collaboration` and two guarded `dw_save` writes in a multi-producer test project | The guarded save is broken on this computer |
 | 7d | After the file is changed outside `dw_save`, the next `dw_save` refuses with error 459 (the out-of-band guard) | The guard does not fire: report it |
+| 7e | A producer's save in a project that keeps its originals in the repository (`places`, from v0.23.0): the same file and a record in the three places. Teams and Z: are test folders here | Report it, with the log |
+| 7f, 7g | A newer file on Teams is not replaced before it is read; the read brings it into the repository and keeps the earlier one. Stata 16 cannot keep it, and stops | 7f: a colleague's work can be lost. Report it |
 | 8 | The test folder is gone (deleted through `shell`, or with Stata's own `erase` and `rmdir`) | A warning: delete the folder it names by hand |
 | stopped | An error or Break ended the check early; the items after it did not run | Send the log: the error above it says where |
 

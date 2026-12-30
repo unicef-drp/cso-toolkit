@@ -32,8 +32,8 @@ people may {it:produce} is a property of the project, committed as
         {bf:collaboration_since: 2026-11-20}
 
 {pstd}
-{cmd:dw_collaboration} finds the file by walking up from the working
-directory and stopping at the repository root (the first folder holding
+{cmd:dw_collaboration} finds the file by walking up from
+{cmd:$rootFolder}, else the working directory, and stopping at the repository root (the first folder holding
 {bf:.git}), validates it, and caches the result for the session in
 {bf:$dw_collaboration_model}, {bf:$dw_project_file} and
 {bf:$dw_session_start} (ISO-8601 UTC, read from the operating system
@@ -52,8 +52,8 @@ existing sidecars) is made in one reviewed pull request. Mirrors R/Python
 {title:Options}
 
 {phang}
-{cmd:root(}{it:string}{cmd:)} -- start the search there instead of the
-working directory; implies {cmd:reload}.{p_end}
+{cmd:root(}{it:string}{cmd:)} -- start the search there instead of at
+{cmd:$rootFolder} or the working directory; implies {cmd:reload}.{p_end}
 
 {phang}
 {cmd:reload} -- resolve again instead of returning the cached

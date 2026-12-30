@@ -313,9 +313,19 @@ completed or copied, or its lists lack a file that was read or fetched. The
 outputs are not affected. A warning.{p_end}
 
 {phang}
-{cmd:SAVE_ARGUMENT_IGNORED} {hline 2} A save was given {cmd:mirror_to_z},
-which has had no effect since v0.4.0: a producer's copies are made by
-themselves. A warning. R and Python only.{p_end}
+{cmd:SAVE_ARGUMENT_IGNORED} {hline 2} An option of a save had no effect: in a
+project whose {bf:cso_project.yml} sets {bf:places}, {cmd:nosidecar}; in R and
+Python also {cmd:mirror_to_z}. A warning.{p_end}
+
+{phang}
+{cmd:SAVE_COPY_FAILED} {hline 2} In a project whose {bf:cso_project.yml} sets
+{bf:places}, the file was saved where its original is kept, but the copy to the
+deposit on Teams failed. The original is kept. A stop.{p_end}
+
+{phang}
+{cmd:SAVE_FILE_IN_GIT} {hline 2} Git would commit the file: its folder in the
+repository is not in {bf:.gitignore}. Nothing was saved, or copied there from
+the deposit. A stop.{p_end}
 
 {phang}
 {cmd:SAVE_MIRROR_FAILED} {hline 2} The file was saved, but its copy to the
@@ -324,6 +334,11 @@ deposit or to Z:, or the copy of its record, failed. A warning.{p_end}
 {phang}
 {cmd:SAVE_NO_Z_COPY} {hline 2} The file was saved in the deposit, but Z: is not
 connected, so it has no copy there, or an earlier one. A warning.{p_end}
+
+{phang}
+{cmd:SAVE_PLACE_NOT_REACHED} {hline 2} A place that the file must be saved in
+cannot be reached: the deposit on Teams, or Z: when the original is kept there.
+Nothing was written. A stop.{p_end}
 
 {phang}
 {cmd:SAVE_RECORD_INCOMPLETE} {hline 2} The file was written, but its
@@ -393,6 +408,12 @@ not the same, or the copy is missing. The deposited file is the one read. A
 warning.{p_end}
 
 {phang}
+{cmd:USE_COPY_UPDATED} {hline 2} In a project that sets {cmd:places}, the
+deposit had a newer file than the one last read or saved in the repository. It
+was copied there and read, and the earlier one is kept in {cmd:_superseded}. A
+note.{p_end}
+
+{phang}
 {cmd:USE_FILE_CHANGED} {hline 2} The file is not the one its record describes:
 its SHA-256 differs, or Stata's data signature. The data were read. A
 warning.{p_end}
@@ -403,8 +424,15 @@ frozen from the web are kept, so the working folder is used, where nobody else
 finds them. A warning.{p_end}
 
 {phang}
-{cmd:USE_LOCAL_COPY} {hline 2} A reviewer's session could not reach the
-deposit or Z:, and read a local copy that nothing confirms. A warning.{p_end}
+{cmd:USE_LOCAL_CHANGED} {hline 2} In a project that sets {cmd:places}, another
+program changed the file in the repository since it was last read or saved. The
+changed file was read, and the deposit has the earlier one. A warning.{p_end}
+
+{phang}
+{cmd:USE_LOCAL_COPY} {hline 2} The place that has the original could not be
+reached, or does not have the file, and a copy that nothing confirms was read:
+a reviewer's local copy or, in a project that sets {cmd:places}, the producer's
+file in the repository or the copy on Teams. A warning.{p_end}
 
 {phang}
 {cmd:USE_RECORD_NOT_WRITTEN} {hline 2} {cmd:dw_use} read the file, but could
@@ -412,9 +440,8 @@ not write what a read leaves behind: the record of a file that has none, the
 list of the files read, or the report. A warning.{p_end}
 
 {phang}
-{cmd:USE_Z_COPY} {hline 2} A reviewer's or a publisher's session read the copy
-on Z:, because the deposit does not have the file or cannot be reached. A
-warning.{p_end}
+{cmd:USE_Z_COPY} {hline 2} The copy on Z: was read, because the deposit does
+not have the file or cannot be reached. A warning.{p_end}
 
 {phang}
 {cmd:WRITE_NOT_ALLOWED} {hline 2} The call would write where this session may

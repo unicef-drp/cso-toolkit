@@ -50,10 +50,42 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   record, `dw_use` warns with `USE_FILE_CHANGED`, and the publisher's check
   stops with `PUBLISH_RECORD_DIFFERS`, as for any other file. A record written
   before this version has no `content_sha256`, and nothing changes for it.
-- **The setting `places` in `cso_project.yml` is read and checked**, by the
-  same rules in the three languages; a mistake in it stops and names the line.
-  It says where the original of each folder is kept. It changes nothing yet:
-  the functions that save and read follow it in a later change of this release.
+- **`reads.yml` says `same` only when the copy on Z: was compared.** It said so
+  whenever Z: had the file. It now says `there` when nothing was compared, and
+  `differs` when the read found another size or content.
+- **A workbook with a part that would be saved elsewhere is not unpacked.** Its
+  content has no checksum then, by the rule `dw_unzip()` has for zip files.
+
+### Files in the repository first (#32)
+
+- **A project can say where the original of each data file is kept**, with the
+  block `places` in `cso_project.yml`: in the repository, on Teams or on Z:, by
+  folder. A mistake in it stops and names the line. **Without the block nothing
+  changes.** The same in R, Python and Stata; the handbook has the rules
+  (The IO contract, "Where a file lives").
+- **`dw_save()` saves the original there and copies it to the other places**,
+  checks each copy by SHA-256, and writes the same record in all three. The
+  record says where the original and the copies are, and its `path` is the
+  file's name in the project. `original` chooses another place for one file.
+- **A colleague's file is not replaced unread.** Each clone remembers which
+  version of a file it last read or saved. A save stops when the deposit has
+  another one, in single-producer projects too, unless you pass `takeover`.
+- **`dw_use()` reads the file of the repository, and brings the deposit's newer
+  one there first**, keeping the one it replaces in `_superseded`. It warns when
+  the file here was changed by another program, and stops when both changed.
+- **Data stay out of Git.** Both stop when Git would track the file.
+- New codes: `SAVE_COPY_FAILED`, `SAVE_FILE_IN_GIT`, `SAVE_PLACE_NOT_REACHED`,
+  `USE_COPY_UPDATED` and `USE_LOCAL_CHANGED`.
+- Fetches, downloads and `dw_unzip()` do not follow the setting yet.
+- The switch of a private repository in the official-statistics `.gitignore`
+  has a third line: the earlier files kept in `_superseded` stay out of Git.
+
+### Stata field check
+
+- **The field check (#334) passes again, and covers a save in the repository
+  first.** Three of its items failed on every computer: they expected the form
+  of the times before v0.21.0, and a second save without `overwrite`. A Stata
+  suite now runs the check, so that it stays up to date.
 
 ### Handbook
 

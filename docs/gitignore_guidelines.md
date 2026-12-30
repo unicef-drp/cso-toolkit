@@ -93,8 +93,9 @@ Everybody who can read a private repository works on the figures, so the
 sidecars tell them nothing new, and a reviewer can check the deposit against
 the commit. This is a choice, and it is off in the template. To turn it on:
 
-1. In `.gitignore`, block 1, take the `# ` off the two lines for
-   `013_wrkdata`. The data stay ignored; only `*.provenance.json` comes back.
+1. In `.gitignore`, block 1, take the `# ` off the three lines for
+   `013_wrkdata`. The data stay ignored; only `*.provenance.json` comes back,
+   and not those of the earlier files kept in `_superseded`.
 2. In `tools/check.R`, set `OUTPUT_ALLOW = "*.provenance.json"`.
 
 A public repository leaves both as they are and commits its sidecars with the

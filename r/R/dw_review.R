@@ -807,9 +807,11 @@
 #' @param dir The folder for records; `NULL` looks it up.
 #' @param read What `dw_use()` found (`mode`, `sha`, `state`, and `failed()` to
 #'   warn with); `NULL` for a read of the toolkit's own and for a save.
+#' @param z_found `"same"` or `"differs"`, when the read compared the copy on Z:
+#'   with the deposit's file; `NA` when it did not, and the entry says `there`.
 #' @keywords internal
 #' @noRd
-.dw_reads_note <- function(path, fill, dir = NULL, read = NULL) {
+.dw_reads_note <- function(path, fill, dir = NULL, read = NULL, z_found = NA_character_) {
 	tryCatch({
 		at <- .dw_two_places(path)
 		seen <- !is.na(at$z) && identical(at$z_state, "here")
@@ -822,10 +824,11 @@
 			if (!is.na(mine) && file.exists(mine) && !file.exists(paste0(mine, ".staged.json"))) own <- TRUE
 		}
 		side <- function(p) file.exists(paste0(p, ".provenance.json"))
-		z <- list(status = if (!seen) NA_character_ else if (!file.exists(at$z)) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "same",
+		z <- list(status = if (!seen) NA_character_ else if (!file.exists(at$z)) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "there",
 		          filled_by = NA_character_)
 		lacks <- function() z$status %in% c("missing", "no record", "differs", "filled")
 		if (!own && lacks() && identical(fill, "all")) z <- .dw_z_check("dw_use", at$teams, "not reproduced", NA_character_, fill)
+		if (identical(z$status, "there") && !is.na(z_found)) z$status <- z_found
 		if (!exists("dw_records_dir", envir = .GlobalEnv)) return(invisible(NULL))
 		if (is.null(dir)) {
 			# A folder that cannot be used is said only when there is a file to list.
@@ -847,7 +850,7 @@
 			who <- .dw_current_user()
 			if (is.na(e[[read$mode]]) || !startsWith(e[[read$mode]], paste0(who, ", "))) e[[read$mode]] <- paste0(who, ", ", .dw_now_iso())
 		}
-		if (own || !(identical(z$status, "same") && identical(e$status, "filled"))) e[c("status", "filled_by")] <- if (own) NA_character_ else z
+		if (own || !(z$status %in% c("same", "there") && identical(e$status, "filled"))) e[c("status", "filled_by")] <- if (own) NA_character_ else z
 		# Without a reader, an entry is there only for what Z: lacks.
 		keep <- !all(is.na(unlist(e[.dw_reads_roles]))) || (!own && e$status %in% c("missing", "no record", "differs", "filled"))
 		files[[key]] <- if (keep) e
