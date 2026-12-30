@@ -23,7 +23,8 @@ a message that says how many earlier ones there are and their size.}
 }
 \value{
 A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
-  `mtime`, `fetched_at`. Empty data frame when there are none. With
+  `mtime`, `fetched_at` and `age_days`, the whole days since then (`NA`
+  when the time is not known). Empty data frame when there are none. With
   `history = TRUE` also `fetched_by`, `sha256` (both from the record) and
   `current`, in the order of the fetch times. A fetch that brought the same
   data as the one after it has a row with size 0: only its record is kept,

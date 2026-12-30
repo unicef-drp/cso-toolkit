@@ -120,6 +120,23 @@ roundtrip <- function(fixture, ext, id) {
 }
 .cert_publish_unset <- function() set_state(teamsWrkData = NULL, teamsWrkDataCanonical = NULL, teamsFolderCanonical = NULL,
 	dwZDrive = NULL, dw_z_available = NULL, dw_records_dir = NULL, dw_mode = NULL)
+# Four copies of the source csv: old (400 days), new (100), near (40), bare (no time).
+.cert_aged <- function(raw) {
+	f <- file.path(raw, "_apis", "csv")
+	dir.create(f, recursive = TRUE)
+	days <- c(old = 400, new = 100, near = 40, bare = NA)
+	out <- list()
+	for (k in names(days)) {
+		body <- sprintf("id,v\na,%d\n", match(k, names(days)))
+		.cert_put(file.path(f, paste0(k, ".csv")), body)
+		at <- if (!is.na(days[[k]])) format(Sys.time() - days[[k]] * 86400 - 300, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+		out[[k]] <- list(sha = digest::digest(body, "sha256", serialize = FALSE), at = at)
+		jsonlite::write_json(list(sha256 = out[[k]]$sha, user = "ana",
+		                          metadata = if (is.null(at)) stats::setNames(list(), character(0)) else list(fetched_at = at)),
+		                     file.path(f, paste0(k, ".csv.provenance.json")), auto_unbox = TRUE)
+	}
+	out
+}
 # The codes of one call, sorted, each once; refused without a code.
 .cert_publish_step <- function(path, mode, ...) {
 	set_state(dw_mode = mode)
@@ -3072,7 +3089,7 @@ cases <- list(
 		kept <- jsonlite::read_json(file.path(p$records, "publish/b.csv.json"))
 		fields <- c("format", "file", "folder", "decision", "codes", "indicator", "vintage", "sector", "endpoint", "dry_run",
 		            "submitted", "sha256", "record_describes_file", "produced_by", "produced_at", "produced_with", "review",
-		            "reviewed_by", "teams", "z", "same", "problems")
+		            "reviewed_by", "teams", "z", "same", "inputs_named", "fetches", "acknowledged", "problems")
 		out_json(list(steps = I(unname(steps)), record = kept[fields], report = I(lines)), id)
 	},
 
@@ -3307,6 +3324,144 @@ cases <- list(
 			data_files = sum(endsWith(names, ".csv")), records = sum(endsWith(names, ".json")),
 			listed = nrow(dw_api_inventory(verbose = FALSE)), history = nrow(hist), history_current = I(hist$current),
 			history_first_at = hist$fetched_at[[1]], history_first_by = hist$fetched_by[[1]])), id)
+	},
+
+	# A source of the caller's own (#608): see the case's notes.
+	fetch_own_source = function(id) {
+		d <- .cert_fresh(id)
+		n <- 0
+		f <- function() {n <<- n + 1; data.frame(iso = c("AAA", "BBB"), v = c(1, 2.5))}
+		step <- function(key = "k", api = "my_source", fetch = f, ...) {
+			dw_warnings(clear = TRUE)
+			ok <- tryCatch({
+				x <- suppressWarnings(suppressMessages(dw_api_fetch(api, key, fetch = fetch, ...)))
+				identical(as.character(x$iso), c("AAA", "BBB")) && all(x$v == c(1, 2.5))
+			}, error = function(e) FALSE)
+			got <- dw_warnings(clear = TRUE)$code
+			if (length(got)) got[length(got)] else if (ok) "silent" else "refused"
+		}
+		ask <- list(year = 2025, token = "abc", geo = c("A", "B"))
+		plain()
+		on.exit({set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		folder <- file.path(d, "_apis", "my_source")
+		meta <- function(k) jsonlite::read_json(file.path(folder, paste0(k, ".csv.provenance.json")))$metadata
+		res <- list(defaults = step("plain"), defaults_again = step("plain"))
+		res$defaults_request <- meta("plain")$request
+		res$first <- step(request = ask)
+		res$again <- step(request = ask)
+		res$calls_1 <- n
+		rec <- meta("k")
+		res <- c(res, list(
+			request = rec$request, token = rec$fetch_args$token, request_sha256 = rec$request_sha256,
+			bytes = rawToChar(readBin(file.path(folder, "k.csv"), "raw", 1000)),
+			other_year = step(request = list(year = 2024, geo = c("A", "B"))), no_list = step(request = list(year = 2025)),
+			no_list_ignored = step(request = list(year = 2025), ignore_args = "geo"), no_request = step(),
+			request_only = step(fetch = NULL, request = ask), overwrite = step(request = ask, overwrite = TRUE)))
+		res$calls_2 <- n
+		res <- c(res, list(builtin = step(api = "uis"), bad_name = step(api = "a.b"), other_argument = step("n", url = "x"),
+		                   no_table = step("n", fetch = function() NULL)))
+		res$nothing_frozen <- !file.exists(file.path(folder, "n.csv"))
+		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		res$reviewer <- step(request = ask)
+		res$reviewer_no_copy <- step("n")
+		res$calls_3 <- n
+		out_json(res, id)
+	},
+
+	# How old a frozen fetch is (#603): see the case's notes.
+	fetch_age = function(id) {
+		d <- .cert_fresh(id)
+		made <- .cert_aged(d)
+		was <- Sys.getenv("CSO_RUN_DIR", unset = NA)
+		Sys.unsetenv("CSO_RUN_DIR")
+		plain()
+		on.exit({
+			if (is.na(was)) Sys.unsetenv("CSO_RUN_DIR") else Sys.setenv(CSO_RUN_DIR = was)
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL, dw_fetch_max_age = NULL, dw_fetch_max_spread = NULL); plain()
+		}, add = TRUE)
+		step <- function(key, mode = "producer", age = NULL, spread = NULL, ...) {
+			set_state(dw_mode = mode, dw_apis_allowed = mode == "producer", dw_fetch_max_age = age, dw_fetch_max_spread = spread)
+			dw_warnings(clear = TRUE)
+			ok <- tryCatch({suppressWarnings(suppressMessages(dw_api_fetch("csv", key, ...))); TRUE}, error = function(e) FALSE)
+			if (!ok) return("refused")
+			w <- dw_warnings(clear = TRUE)
+			if (nrow(w)) paste(w$code, w$level, collapse = " ") else "silent"
+		}
+		run <- function(name) {
+			dir.create(file.path(d, name))
+			Sys.setenv(CSO_RUN_DIR = file.path(d, name))
+			file.path(d, name, "fetches.jsonl")
+		}
+		set_state(teamsRawData = d, teamsRawDataCanonical = d)
+		inv <- dw_api_inventory(verbose = FALSE)
+		lim <- c(csv = 365)
+		res <- list(
+			keys = I(inv$fetch_key), ages = I(inv$age_days), defaults = step("old"), limit = step("old", age = lim),
+			limit_reviewer = step("old", "reviewer", age = lim), limit_new = step("new", age = lim), one_number = step("old", age = 365),
+			other_source = step("old", age = c(uis = 1)), chosen = step("old", age = lim, fetched_at = made$old$at),
+			no_time = step("bare", age = 1), bad_age = step("old", age = c(csv = "x")), bad_spread = step("old", spread = "x"))
+		f <- run("run1")
+		res$run <- vapply(c("new", "near", "old", "old"), step, "", USE.NAMES = FALSE)
+		lines <- lapply(readLines(f), jsonlite::fromJSON)
+		res$run_listed <- vapply(lines, function(x) sprintf("%s/%s %d %s", x$api, x$fetch_key, x$age_days, x$fetched_by), "")
+		res$run_fields <- names(lines[[1]])
+		run("run2")
+		res$run_spread <- vapply(c("new", "old"), step, "", spread = 400, USE.NAMES = FALSE)
+		run("run3")
+		res$run_reviewer <- vapply(c("new", "old"), step, "", mode = "reviewer", USE.NAMES = FALSE)
+		out_json(res, id)
+	},
+
+	# The age of the frozen fetches behind a file to publish (#603): see the case's notes.
+	publish_fetch_age = function(id) {
+		w <- .cert_fresh(id)
+		plain()
+		on.exit({
+			.cert_publish_unset()
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL, dw_fetch_max_age = NULL); plain()
+		}, add = TRUE)
+		made <- .cert_aged(file.path(w, "teams/raw"))
+		a <- file.path(w, "teams/wrk/s1")
+		dir.create(a, recursive = TRUE)
+		hand <- list(file = "hand.xlsx", sha256 = strrep("0", 64))
+		two <- lapply(c("old", "new"), function(k) list(file = paste0(k, ".csv"), sha256 = made[[k]]$sha))
+		apis <- file.path(w, "teams/raw/_apis/csv")
+		gone <- "gone__20251101T000000Z__aaaaaaaa.csv"
+		for (to in c(file.path("_superseded", gone), "sub/deep.csv")) {  # the bytes of old.csv, in the other places a copy can be
+			dir.create(dirname(file.path(apis, to)), showWarnings = FALSE)
+			for (tail in c("", ".provenance.json")) file.copy(file.path(apis, paste0("old.csv", tail)), file.path(apis, paste0(to, tail)))
+		}
+		other <- lapply(c(gone, "deep.csv"), function(f) list(file = f, sha256 = made$old$sha))
+		for (f in c("a", "b", "c", "d", "e")) {
+			body <- sprintf("id,v\n%s,1\n", f)
+			.cert_put(file.path(a, paste0(f, ".csv")), body)
+			rec <- list(user = "ana", sha256 = digest::digest(body, "sha256", serialize = FALSE),
+			            metadata = switch(f, a = list(inputs = c(two, list(hand))), b = , e = list(inputs = list(hand)), d = list(inputs = other), c = stats::setNames(list(), character(0))))
+			jsonlite::write_json(rec, file.path(a, paste0(f, ".csv.provenance.json")), auto_unbox = TRUE)
+		}
+		set_state(teamsWrkData = file.path(w, "teams/wrk"), teamsWrkDataCanonical = file.path(w, "teams/wrk"),
+		          teamsRawData = file.path(w, "teams/raw"), teamsRawDataCanonical = file.path(w, "teams/raw"),
+		          teamsFolderCanonical = file.path(w, "teams"), dw_records_dir = file.path(w, "records"))
+		both <- function(f = "a", ...) vapply(c("publisher", "producer"), function(m)
+			.cert_publish_step(file.path(a, paste0(f, ".csv")), m, ...), "", USE.NAMES = FALSE)
+		res <- list(defaults = both())
+		set_state(dw_fetch_max_age = c(csv = 365))
+		res <- c(res, list(
+			limit = both(), accept_one = both(acknowledge = "FETCH_OLD"), accept_other = both(acknowledge = "PUBLISH_FILE_MISSING"),
+			accept_both = both(acknowledge = c("FETCH_OLD", "FETCH_DATES_MIXED")), none_among = both("b"), no_inputs = both("c"), elsewhere = both("d")))
+		set_state(teamsRawDataCanonical = file.path(w, "teams/not_there"))
+		res$no_folder <- both("e")
+		kept <- jsonlite::read_json(file.path(w, "records/s1/publish/a.csv.json"))
+		lines <- readLines(file.path(w, "records/s1/report_publisher.md"), encoding = "UTF-8")
+		lines <- lines[match("## Frozen fetches behind the files", lines):(match("## Submitted", lines) - 1L)]
+		lines <- gsub("[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:]+Z)?", "DATE", lines)
+		lines <- sub("Accepted by .*, DATE", "Accepted by (who), DATE", lines)
+		res$record <- list(decision = kept$decision, inputs_named = kept$inputs_named,
+		                   fetches = vapply(kept$fetches, function(x) sprintf("%s/%s %d", x$api, x$fetch_key, x$age_days), ""),
+		                   acknowledged = vapply(kept$acknowledged, `[[`, "", "code"))
+		res$report <- lines
+		out_json(res, id)
 	},
 
 	# Text answers, kept as they were sent (#307).

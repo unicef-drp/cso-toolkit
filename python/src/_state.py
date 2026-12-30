@@ -174,6 +174,15 @@ dw_review_compare_max: Optional[float] = None
 #: R's ``dw_fill_z``.
 dw_fill_z: Optional[str] = None
 
+#: How old a frozen fetch may be, in days, before a read says so: a mapping
+#: of source to days (``{"uis": 365, "wb": 180}``), or one number for all;
+#: ``None`` means no limit.  Mirrors R's ``dw_fetch_max_age``.
+dw_fetch_max_age: Any = None
+
+#: How many days apart the frozen fetches of one source may be made before a
+#: run says so; ``None`` means 90.  Mirrors R's ``dw_fetch_max_spread``.
+dw_fetch_max_spread: Optional[float] = None
+
 
 # ---------------------------------------------------------------------------
 # Configure helper
@@ -191,7 +200,7 @@ _PUBLIC_KEYS = (
     "dw_session_start",
     "dw_verbose", "dw_debug", "dw_grouping_ref",
     "dw_records_dir", "dw_review_hash_max", "dw_review_compare_max",
-    "dw_fill_z",
+    "dw_fill_z", "dw_fetch_max_age", "dw_fetch_max_spread",
 )
 
 
@@ -284,6 +293,15 @@ def configure(**kwargs: Any) -> None:
                                                       add to Z:
                                                       (``None``:
                                                       ``"reproduced"``).
+    ``dw_fetch_max_age``         mapping or           Days before a frozen
+                                 ``float``            fetch is old, for each
+                                                      source or for all
+                                                      (``None``: no limit).
+    ``dw_fetch_max_spread``      ``float``            Days between the
+                                                      frozen fetches of one
+                                                      source before a run
+                                                      says so (``None``:
+                                                      90).
     ===========================  ===================  =====================
 
     Raises

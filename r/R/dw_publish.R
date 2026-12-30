@@ -63,6 +63,17 @@
 #' a file, and the report says so. A project whose profile names no Z: is
 #' checked in the deposit only, and the report says so too.
 #'
+#' @section How old the data behind the file are:
+#' When the record names inputs that are frozen fetches of [dw_api_fetch()],
+#' the check looks at their dates too: `FETCH_OLD` for one that is older than
+#' the project's limit for its source (`dw_fetch_max_age`; not set, no limit),
+#' and `FETCH_DATES_MIXED` when those of one source were fetched more than
+#' `dw_fetch_max_spread` days apart (90 when not set). They stop a publisher
+#' like the codes above, unless `acknowledge` names them. The report lists the
+#' fetches behind each file with their age, or says that the record names no
+#' inputs. When the project's raw data folder in the deposit is not there, the
+#' dates cannot be looked at: `PUBLISH_NOT_CHECKED`.
+#'
 #' @section By mode:
 #' \describe{
 #'   \item{publisher}{A problem stops. When the profile sets
@@ -100,6 +111,12 @@
 #'   stop until the v0.5.0 live-submission branch lands.  Note:
 #'   neither branch performs an actual reachability or credential
 #'   check in v0.4.0 -- that ships with the live branch in v0.5.0.
+#' @param acknowledge Character. Codes the publisher accepts for this file:
+#'   `"FETCH_OLD"`, `"FETCH_DATES_MIXED"` or both. Without it, a frozen fetch
+#'   older than the project's limit, or fetches of one source made far apart,
+#'   among the inputs the file's record names, stop a publisher's session. The
+#'   publication record and the report keep what was accepted, and by whom. No
+#'   other code can be accepted.
 #' @param ... Forwarded to the underlying HTTP client (currently
 #'   unused; reserved for the v0.5.0 live-submission branch).  Only
 #'   `path`, `indicator`, `vintage` and `sector` are read by position;
@@ -117,7 +134,8 @@
 #'       sha256)` triple returns an existing submission ID.}
 #'     \item{`decision`}{Character. `"ready"`, or `"stopped"` when a
 #'       publisher's session would stop.}
-#'     \item{`codes`}{Character vector. The codes of the problems found.}
+#'     \item{`codes`}{Character vector. The codes of the problems found, without
+#'       those that `acknowledge` accepted.}
 #'     \item{`report`}{Character. The publisher's report, or `NA` when none
 #'       was written.}
 #'   }
@@ -154,6 +172,7 @@ dw_publish <- function(path,
                        ...,
                        endpoint = "helix",
                        dry_run  = TRUE,
+                       acknowledge = NULL,
                        verbose  = NULL,
                        debug    = NULL) {
 
@@ -255,8 +274,14 @@ dw_publish <- function(path,
 		))
 	}
 
+	bad <- if (is.null(acknowledge)) character(0) else if (is.character(acknowledge)) setdiff(acknowledge, .dw_publish_accept) else "(not text)"
+	if (length(bad)) {
+		stop(sprintf("[cso_toolkit.dw_publish] acknowledge cannot accept %s.\n  Why: only the age of a frozen fetch is a matter of judgement; any other problem has to be settled.\n  Fix: use %s.",
+		             paste(bad, collapse = ", "), paste(.dw_publish_accept, collapse = ", ")), call. = FALSE)
+	}
+
 	# The deposit and Z: hold the same file and the same record
-	check <- .dw_publish_check(path)
+	check <- .dw_publish_check(path, acknowledge)
 	report <- NULL
 	if (publisher) {
 		report <- .dw_publish_keep(check, list(indicator = as.character(indicator), vintage = as.character(vintage),
@@ -367,9 +392,10 @@ dw_publish <- function(path,
 #'   `problems`, a list of `code`, `text` and `who` (who can settle it).
 #' @keywords internal
 #' @noRd
-.dw_publish_check <- function(path) {
+.dw_publish_check <- function(path, accept = NULL) {
 	at <- .dw_two_places(path)
 	problems <- list()
+	accepted <- list()
 	add <- function(code, text, who) problems[[length(problems) + 1L]] <<- list(code = code, text = text, who = who)
 	file <- if (identical(at$folder, "_root")) at$key else paste(at$folder, at$key, sep = "/")
 	side <- function(p) paste0(p, ".provenance.json")
@@ -432,6 +458,29 @@ dw_publish <- function(path,
 	rec_sha <- tolower(.dw_str1(rec$sha256))
 	describes <- if (is.na(sha) || is.na(rec_sha)) "not known" else if (identical(sha, rec_sha)) "yes" else "no"
 	if (describes == "no" && !.dw_publish_office(at$key)) add("PUBLISH_RECORD_DIFFERS", sprintf("%s is not the file its record describes: the record has another SHA-256", file), "the producer")
+	# How old the frozen fetches are that the record names as inputs (#603).
+	look <- if (!is.null(rec) && exists(".dw_fetch_behind", mode = "function")) .dw_fetch_behind(rec) else list(state = "no inputs", fetches = list())
+	behind <- look$fetches
+	if (look$state == "unreachable") {
+		add("PUBLISH_NOT_CHECKED", sprintf("the deposit's raw data folder was not found, so the age of the frozen fetches behind %s is not known", file), "whoever publishes: connect it and call again")
+	}
+	who <- "the producer (with a new fetch) or whoever publishes (with acknowledge)"
+	judge <- function(code, text) {
+		if (code %in% accept) accepted[[length(accepted) + 1L]] <<- list(code = code, text = text) else add(code, text, who)
+	}
+	spread <- if (length(behind)) .dw_fetch_max_spread("dw_publish")
+	for (f in behind) {
+		limit <- .dw_fetch_max_age(f$api, "dw_publish")
+		if (!is.na(f$age_days) && !is.na(limit) && f$age_days > limit) {
+			judge("FETCH_OLD", sprintf("the frozen fetch %s/%s behind %s is %d days old, and the project's limit for %s is %s", f$api, f$fetch_key, file, f$age_days, f$api, format(limit, digits = 15, scientific = FALSE)))
+		}
+	}
+	for (a in unique(vapply(behind, `[[`, "", "api"))) {
+		apart <- .dw_fetch_spread(Filter(function(f) identical(f$api, a), behind))
+		if (!is.null(apart) && apart$days > spread) {
+			judge("FETCH_DATES_MIXED", sprintf("the frozen fetches of %s behind %s were made %d days apart (%s)", a, file, apart$days, apart$text))
+		}
+	}
 	review <- .dw_publish_review(at, sha)
 	codes <- unique(vapply(problems, `[[`, "", "code"))
 	list(file = at$key, folder = at$folder, decision = if (length(problems)) "stopped" else "ready",
@@ -440,7 +489,9 @@ dw_publish <- function(path,
 	     produced_by = .dw_str1(rec$user), produced_at = if (is.na(written)) .dw_str1(rec$written_at) else .dw_iso(written),
 	     produced_with = { t <- paste(tool[nzchar(tool)], collapse = ", "); if (nzchar(t)) t else NA_character_ },
 	     review = review$status, reviewed_by = review$reviewer,
-	     teams = teams, z = z, same = same, problems = problems)
+	     teams = teams, z = z, same = same, inputs_named = look$state != "no inputs",
+	     fetches = if (look$state %in% c("no inputs", "checked")) behind else NA,
+	     acknowledged = accepted, problems = problems)
 }
 
 # SharePoint changes an Office file when it is uploaded, with no change to its
@@ -449,7 +500,9 @@ dw_publish <- function(path,
 
 # The order of the codes: the one that stops the call is the first.
 .dw_publish_order <- c("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER",
-                       "PUBLISH_RECORD_DIFFERS")
+                       "PUBLISH_RECORD_DIFFERS", "FETCH_OLD", "FETCH_DATES_MIXED")
+# The codes that `acknowledge` can accept.
+.dw_publish_accept <- c("FETCH_OLD", "FETCH_DATES_MIXED")
 
 #' What the review file says about the file
 #' @keywords internal
@@ -482,7 +535,9 @@ dw_publish <- function(path,
 	               sha256 = null(check$sha256), record_describes_file = check$record_describes_file,
 	               produced_by = null(check$produced_by), produced_at = null(check$produced_at),
 	               produced_with = null(check$produced_with), review = check$review, reviewed_by = null(check$reviewed_by),
-	               teams = check$teams, z = check$z, same = check$same, problems = check$problems)
+	               teams = check$teams, z = check$z, same = check$same, inputs_named = check$inputs_named,
+	               fetches = if (is.list(check$fetches)) lapply(check$fetches, function(f) f[!vapply(f, is.na, NA)]) else NA,
+	               acknowledged = check$acknowledged, problems = check$problems)
 	put <- function(file, text) {
 		dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
 		writeBin(charToRaw(enc2utf8(text)), file)
@@ -537,6 +592,20 @@ dw_publish <- function(path,
 		for (r in odd) out <- c(out, sprintf("- %s: its record has another SHA-256%s.", s(r, "file"),
 			if (.dw_publish_office(s(r, "file"))) "; SharePoint changes an Office file on upload, so this does not stop it" else ", so the file was changed after it was saved"))
 	}
+	out <- c(out, "", "## Frozen fetches behind the files", "")
+	for (r in records) {
+		if (!length(r$fetches)) {
+			out <- c(out, sprintf("- %s: %s.", s(r, "file"), if (!isTRUE(r$inputs_named)) "not known, its record names no inputs"
+			                                                         else if (is.null(r$fetches)) "not known, the deposit's raw data folder was not found"
+			                                                         else "none among the inputs its record names"))
+		}
+		for (f in r$fetches) out <- c(out, sprintf("- %s: %s/%s, %s.", s(r, "file"), s(f, "api"), s(f, "fetch_key"),
+			if (is.null(f$age_days)) "fetch time not known" else sprintf("fetched at %s, %d days old", s(f, "fetched_at"), as.integer(f$age_days))))
+	}
+	if (any(vapply(records, function(r) length(r$acknowledged) > 0L, NA))) {
+		out <- c(out, "", "## Accepted by the publisher", "")
+		for (r in records) for (p in r$acknowledged) out <- c(out, sprintf("- %s: %s. Accepted by %s, %s.", s(p, "code"), s(p, "text"), s(r, "checked_by"), s(r, "checked_at")))
+	}
 	out <- c(out, "", "## Submitted", "")
 	for (r in records) out <- c(out, sprintf("- %s: %s; indicator %s, vintage %s, sector %s, endpoint %s", s(r, "file"),
 		if (isTRUE(r$submitted)) "submitted" else if (identical(s(r, "decision"), "ready")) "not submitted (dry run)" else "not submitted (stopped)",
@@ -557,8 +626,9 @@ dw_publish <- function(path,
 		p <- Filter(function(x) publisher || identical(x$code, code), check$problems)
 		text <- paste0(paste(vapply(p, `[[`, "", "text"), collapse = "; "), ".")
 		who <- paste(unique(vapply(p, `[[`, "", "who")), collapse = "; ")
-		why <- "a file is published only when the deposit and Z: hold the same file and the same record, and the record is that file's."
-		fix <- paste0(who, " can settle it.", if (is.null(report)) "" else paste0(" The report is ", report, "."))
+		why <- if (code %in% .dw_publish_accept) "a frozen fetch never expires, so whether data of that age can go out is for a person to say."
+		       else "a file is published only when the deposit and Z: hold the same file and the same record, and the record is that file's."
+		fix <- paste0(who, " can settle it.", if (publisher && code %in% .dw_publish_accept) sprintf(" To accept it: acknowledge = c(%s).", paste0('"', check$codes, '"', collapse = ", ")), if (is.null(report)) "" else paste0(" The report is ", report, "."))
 		if (publisher) {
 			.dw_stop(code, sprintf("[cso_toolkit.dw_publish] Not published: %s\n  Why: %s\n  Fix: %s", text, why, fix), path = path)
 		}

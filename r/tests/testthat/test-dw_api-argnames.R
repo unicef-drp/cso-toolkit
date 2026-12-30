@@ -8,7 +8,7 @@
 test_that("`...` follows fetch_key, ahead of every optional argument", {
   expect_identical(
     names(formals(dw_api_fetch)),
-    c("api", "fetch_key", "...", "overwrite", "ext", "ignore_args", "fetched_at", "metadata", "takeover",
+    c("api", "fetch_key", "...", "overwrite", "ext", "ignore_args", "fetched_at", "fetch", "request", "metadata", "takeover",
       "verbose", "debug"))
 })
 

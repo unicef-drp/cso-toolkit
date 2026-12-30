@@ -184,7 +184,7 @@ test_that("the inventory lists earlier copies only when asked", {
   r <- kept_roots()
   for (i in 1:3) fetch(r, i, i)
   said <- testthat::capture_messages(inv <- dw_api_inventory(verbose = TRUE))
-  expect_named(inv, c("api", "fetch_key", "ext", "size_bytes", "mtime", "fetched_at"))
+  expect_named(inv, c("api", "fetch_key", "ext", "size_bytes", "mtime", "fetched_at", "age_days"))
   expect_identical(inv$fetched_at, T[[3]])
   expect_match(paste(said, collapse = ""), "2 earlier copies.*history = TRUE")
   inv <- dw_api_inventory("csv", history = TRUE)

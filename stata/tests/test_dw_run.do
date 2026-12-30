@@ -1136,7 +1136,7 @@ dw_run, sector(cpd) domain(pt)
 local rd "`r(run_dir)'"
 assert regexm("`rd'", "/work/records/cpd/runs/[0-9]+T[0-9]+Z_reviewer_tester$")
 assert "`r(log_file)'" == "`rd'/log.txt"
-mata: st_local("ok", strofreal(_tst_order("`rd'/run.json", "format run started finished call nodes folders mode user branch commit toolkit verdict node_verdicts steps files")))
+mata: st_local("ok", strofreal(_tst_order("`rd'/run.json", "format run started finished call nodes folders mode user branch commit toolkit verdict node_verdicts steps fetches files")))
 assert `ok'
 _has "`rd'/run.json" `""format": "dw_run.record/1""'
 _has "`rd'/run.json" `""call": "dw_run, sector(cpd) domain(pt)""'
@@ -1215,6 +1215,42 @@ dw_run, sector(gn) plan(p_warn.yml)
 _has "`r(run_dir)'/warnings.jsonl" `"{"code":"FETCH_NO_RECORD","level":"warning","function":"x""'
 _has "`r(run_dir)'/run.json" `""file": "warnings.jsonl""'
 assert "$CSO_RUN_DIR" == ""
+quietly dw_warnings, clear
+
+* META-04c. Does a run list the frozen fetches it read: in fetches.jsonl, in run.json and in the summary?
+_settings
+global dw_mode "producer"
+global dw_apis_allowed "true"
+global dw_records_dir "work/records_fetches"
+global dw_records_mirror "off"
+global CSO_RUN_DIR ""
+global teamsRawData "$P/raw"
+global teamsRawDataCanonical "$P/raw"
+foreach s in raw raw/_apis raw/_apis/csv {
+    capture mkdir "$P/`s'"
+}
+quietly _dw_utc
+quietly _dw_iso_ms "`r(now)'"
+local at = string(r(ms) - 10 * 86400000 - 300000, "%tcCCYY-NN-DD!THH:MM:SS") + "Z"
+foreach k in b a {
+    _put "$P/raw/_apis/csv/`k'.csv" "id,v" "x,1"
+    quietly _dw_sha256 using "$P/raw/_apis/csv/`k'.csv"
+    local m = cond("`k'" == "b", `""fetched_at": "`at'""', "")
+    _put "$P/raw/_apis/csv/`k'.csv.provenance.json" `"{"sha256": "`r(sha256)'", "user": "ana", "metadata": {`m'}}"'
+}
+_put "$P/code/gn/fetch.do" "dw_api_fetch csv, fetchkey(b)" "dw_api_fetch csv, fetchkey(a)" "dw_api_fetch csv, fetchkey(b)"
+_put "$P/p_fetch.yml" "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/fetch.do]"
+_said "Frozen fetches read: 2" dw_run, sector(gn) plan(p_fetch.yml)
+_in_log "csv/a: fetch time not known, by ana"
+_in_log "csv/b: fetched at `at', 10 days old, by ana"
+dw_run, sector(gn) plan(p_fetch.yml)
+_has "`r(run_dir)'/run.json" `""fetch_key":"b""'
+_has "`r(run_dir)'/run.json" `""file": "fetches.jsonl""'
+mata: st_local("n", strofreal(rows(cat("`r(run_dir)'/fetches.jsonl"))))
+assert `n' == 2
+foreach g in teamsRawData teamsRawDataCanonical dw_apis_allowed {
+    global `g' ""
+}
 quietly dw_warnings, clear
 
 * META-05a. Is a producer's run folder copied to the shared stores, and is a store brought up to date with the runs it lacks?

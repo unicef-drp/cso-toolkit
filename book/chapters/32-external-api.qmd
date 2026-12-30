@@ -10,7 +10,7 @@ A direct API call ties together three concerns that belong apart: *what* you wan
 
 ## The two entry points
 
-`dw_api_fetch(api, fetch_key, ...)` does the work. It looks for a frozen copy first; with none, it either fetches live (producer) or stops (reviewer). A producer and a reviewer make the same call. Besides `api` and `fetch_key` it takes `overwrite`, `ext`, `metadata`, `ignore_args` and `takeover` (the last only matters in multi-producer projects), and passes every other argument to the fetcher for that source.
+`dw_api_fetch(api, fetch_key, ...)` does the work. It looks for a frozen copy first; with none, it either fetches live (producer) or stops (reviewer). A producer and a reviewer make the same call. Besides `api` and `fetch_key` it takes `overwrite`, `ext`, `metadata`, `ignore_args` and `takeover` (the last only matters in multi-producer projects), `fetch` and `request` for [a source of your own](#sec-own-source), and passes every other argument to the fetcher for that source.
 
 {{< include ../_generated/badges/dw_api_fetch.md >}}
 
@@ -291,6 +291,36 @@ lp_data = dw_api_fetch(
 ```
 :::
 
+## A source of your own {#sec-own-source}
+
+For a source the toolkit does not know, pass the function that gets its data as `fetch`. `api` is then a name you choose, and the folder of the copies. The toolkit decides when the function runs: only in a producer's session that has no frozen copy, or with `overwrite = TRUE`. Everything else is as for any other source: the record, the checks before a read, the earlier copies, and a reviewer who reads the copy without a call.
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+births <- dw_api_fetch("my_source", "births_2025",
+                       fetch   = function() my_download(year = 2025),
+                       request = list(year = 2025))
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+births = dw_api_fetch("my_source", "births_2025",
+                      fetch=lambda: my_download(year=2025),
+                      request={"year": 2025})
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+* fetch() takes a command, or a program of yours, that leaves the data in memory
+dw_api_fetch my_source, fetchkey(births_2025) fetch(my_download 2025) request(year=2025)
+```
+:::
+
+- **`fetch` takes no arguments and gives a table.** Anything else stops, and nothing is frozen. An error of the function is shown as it is.
+- **`request` says what the function asks for.** The toolkit cannot read that out of the function. It is kept in the record, without credentials, and a later call with another request stops with `FETCH_REQUEST_DIFFERS`. A call without `request` has nothing to compare, so give it whenever the function asks for something that can change.
+- **`api` is a new name**: letters, digits, `-` and `_`, with a letter first. The name of a source above is refused, because a copy under `uis` must be what UIS sent.
+
 ## The frozen copy and its provenance
 
 Every fetch writes two files, at a fixed place keyed by `api` and `fetch_key`:
@@ -325,12 +355,50 @@ Frozen copies **never expire on their own**. One is replaced only by a producer'
 
 A record written before v0.21.0 has `cache_key` where a newer one has `fetch_key`. The toolkit reads both, because it finds a copy by its file name; a script of yours that reads the field from the records should look for either.
 
-Stata reads any copy that is a table, whichever language froze it, with the same checks and the same reviewer refusal. It keeps one table in memory and has no form for a JSON document or free text, so it stops on a `.json` or `.txt` copy and says to read it in R or Python. It fetches two sources itself, with Stata's `copy`: `csv` (`url()`) and `github_raw` (`ownerrepo()`, `ref()`, `path()`, a `.csv` or `.tsv` file). Any other source stops with error 198 and says to fetch it in R or Python. Its record has the same metadata:
+Stata reads any copy that is a table, whichever language froze it, with the same checks and the same reviewer refusal. It keeps one table in memory and has no form for a JSON document or free text, so it stops on a `.json` or `.txt` copy and says to read it in R or Python. It fetches two sources itself, with Stata's `copy`: `csv` (`url()`) and `github_raw` (`ownerrepo()`, `ref()`, `path()`, a `.csv` or `.tsv` file). Any other source in the table above stops with error 198 and says to fetch it in R or Python; one the toolkit does not know needs [`fetch()`](#sec-own-source). Its record has the same metadata:
 
 ```stata
 dw_api_fetch csv, fetchkey(ilo_rates) url("https://rplumber.ilo.org/data/indicator/?id=X&format=.csv")
 dw_api_fetch wb, fetchkey(wb_learning_poverty_primary)   // reads the copy R or Python froze
 ```
+
+## How old a copy is {#sec-fetch-age}
+
+Because a copy never expires, the toolkit says how old it is, in four places:
+
+- `dw_api_inventory()` has the column `age_days`.
+- A run of `dw_run()` that keeps records lists each copy it read, with its date and age, at the end of its log, in `run.json` and in `fetches.jsonl` ([Running the pipeline](running-the-pipeline.qmd)).
+- A read says when a copy is too old, or when a run mixes copies of different dates.
+- `dw_publish()` looks at the copies behind the file ([The publisher and `dw_publish`](21-roles-and-modes.qmd#sec-publish-age)).
+
+Two settings in the project's profile decide what is too old. Neither ever fetches anything.
+
+| Setting | What it says | Not set |
+|---|---|---|
+| `dw_fetch_max_age` | the days after which a copy is old, for each source or one number for all; an older copy gives `FETCH_OLD` | no limit, and nothing is said |
+| `dw_fetch_max_spread` | how many days apart the copies of one source may be fetched that one run reads, or that one file was made from; more gives `FETCH_DATES_MIXED` | 90 days |
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+dw_fetch_max_age    <- c(uis = 365, wb = 180)
+dw_fetch_max_spread <- 60
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+from cso_toolkit import _state
+_state.configure(dw_fetch_max_age={"uis": 365, "wb": 180}, dw_fetch_max_spread=60)
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+global dw_fetch_max_age "uis 365 wb 180"
+global dw_fetch_max_spread 60
+```
+:::
+
+Both codes are a warning for a producer, who can fetch again, and a note for a reviewer, who cannot. Dates far apart do not prove that the copies disagree: check whether the source had a release in between. A copy that `fetched_at` chose is listed and not warned about, because the call asked for that one. Outside a run that keeps records, reads are not compared with each other.
 
 ## Warnings a program can read {#sec-warning-codes}
 
@@ -405,20 +473,20 @@ Every warning the toolkit raises has a code, whatever the function: [Appendix C]
 
 ## Auditing what is frozen
 
-`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per frozen copy with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime` and `fetched_at`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), so old copies stand out. It lists the canonical root only, and returns an empty frame when nothing is frozen there. With `history = TRUE` (Stata: `history`) it also lists the [earlier copies](#sec-kept-copies), and adds the columns `fetched_by`, `sha256` and `current`.
+`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per frozen copy with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime`, `fetched_at` and `age_days`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), and `age_days` is the whole days since then, so old copies stand out. It lists the canonical root only, and returns an empty frame when nothing is frozen there. With `history = TRUE` (Stata: `history`) it also lists the [earlier copies](#sec-kept-copies), and adds the columns `fetched_by`, `sha256` and `current`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
 dw_api_inventory()
-#   api fetch_key                   ext size_bytes mtime               fetched_at
-# 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31Z
+#   api fetch_key                   ext size_bytes mtime               fetched_at           age_days
+# 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31Z      221
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
 inv = dw_api_inventory()
-# DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at
+# DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days
 ```
 :::
 

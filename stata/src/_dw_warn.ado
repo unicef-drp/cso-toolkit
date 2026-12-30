@@ -50,12 +50,14 @@ program define   _dw_warn
     local DRIVE_NOT_MAPPED            "warning warning 0"
     local FETCH_COPY_CHANGED          "stop    stop    1"
     local FETCH_COPY_NOT_CHECKED      "warning warning 1"
+    local FETCH_DATES_MIXED           "warning note    0"
     local FETCH_METADATA_RESERVED     "warning warning 0"
     local FETCH_METADATA_UNNAMED      "warning warning 0"
     local FETCH_NEW                   "note    warning 1"
     local FETCH_NOT_DEPOSITED         "warning warning 1"
     local FETCH_NOT_UTF8              "warning warning 0"
     local FETCH_NO_RECORD             "warning warning 1"
+    local FETCH_OLD                   "warning note    1"
     local FETCH_OLD_FORMAT            "note    warning 1"
     local FETCH_REPLACED              "note    note    1"
     local FETCH_REQUEST_DIFFERS       "stop    stop    1"
@@ -116,6 +118,7 @@ program define   _dw_warn
         exit 198
     }
     local level : word `=1 + inlist("$dw_mode", "reviewer", "publisher")' of ``code''
+    if `rc' local level "stop"
 
     * A command that deals itself with what an inner call finds sets
     * $DW_WARN_OFF around it: nothing is shown or kept, and a stop still stops.
@@ -142,15 +145,15 @@ program define   _dw_warn
         local prc = _rc
         global DW_WARN_OFF ""
         if !`prc' & r(found) == 1 {
-            local fetched_at `"`r(meta_fetched_at)'"'
-            if `"`fetched_at'"' == "" local fetched_at `"`r(written_at)'"'
+            local fetched_at `"`r(written_at)'"'
             local fetched_by `"`r(user)'"'
             local fetched_with "`r(written_with_language)'"
             * A copy converted to an open format was fetched by whoever wrote
             * the old one.
             * No such file when the path is itself a record.
-            capture quietly _dw_json using `"`path'.provenance.json"', keys(metadata.converted_from.user)
+            capture quietly _dw_json using `"`path'.provenance.json"', keys(metadata.converted_from.user metadata.fetched_at)
             if !_rc & `"`r(v1)'"' != "" local fetched_by `"`r(v1)'"'
+            if !_rc & "`r(t2)'" == "string" local fetched_at `"`r(v2)'"'
         }
         capture quietly _dw_sha256 using `"`path'"'
         if !_rc local sha256 "`r(sha256)'"

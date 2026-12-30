@@ -44,6 +44,9 @@
         "record": "missing"
       },
       "same": "no",
+      "inputs_named": false,
+      "fetches": [],
+      "acknowledged": [],
       "problems": [
         {
           "code": "PUBLISH_RECORD_MISSING",
@@ -87,6 +90,13 @@
       "",
       "- sub/c.csv: its record has another SHA-256, so the file was changed after it was saved.",
       "- sub/d.xlsx: its record has another SHA-256; SharePoint changes an Office file on upload, so this does not stop it.",
+      "",
+      "## Frozen fetches behind the files",
+      "",
+      "- a.csv: not known, its record names no inputs.",
+      "- b.csv: not known, its record names no inputs.",
+      "- sub/c.csv: not known, its record names no inputs.",
+      "- sub/d.xlsx: not known, its record names no inputs.",
       "",
       "## Submitted",
       "",

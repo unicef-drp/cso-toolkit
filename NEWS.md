@@ -13,8 +13,10 @@ The release of the publisher. `dw_mode` can be `publisher`, and in that mode
 same record. Each role keeps a report. A reviewer's run adds a reproduced
 file to Z: when it is missing there, and replaces nothing. A producer's Stata
 session writes to the deposit and to Z:, as R and Python do. A replaced
-download is kept, and every warning, and each error a script can act on, has a
-code. Called with their defaults, R, Python and Stata give the same results.
+download is kept, a source of your own can be fetched and frozen, the age of
+a frozen fetch is shown and checked, and every warning, and each error a
+script can act on, has a code. Called with their defaults, R, Python and
+Stata give the same results.
 
 **Before you update**, check these. Each has its entry below:
 
@@ -32,8 +34,50 @@ code. Called with their defaults, R, Python and Stata give the same results.
    or nothing is read from Z:.
 7. A script that looks for the words of a warning or an error: look for the
    code.
-8. A record of a CSV's SHA-256 kept outside the toolkit: a file saved again
-   from R or Python can get another one, once, with the same data.
+8. Code that reads the columns of `dw_api_inventory()` by position: there is
+   one more, `age_days`.
+9. A file made from fetches of one source more than 90 days apart: a
+   publisher's `dw_publish()` stops on it, when the file's record names them.
+   Accept it with `acknowledge`, or set `dw_fetch_max_spread`.
+10. A record of a CSV's SHA-256 kept outside the toolkit: a file saved again
+    from R or Python can get another one, once, with the same data.
+
+### Fetch from a source of your own, and see how old a frozen fetch is
+
+- **`dw_api_fetch()` takes a function of yours (R, Python, Stata; issue
+  608).** `fetch` gets the data and `request` says what it asks for, for a
+  source the toolkit does not know. The toolkit calls the function only for a
+  producer who has no copy, or with `overwrite`; the frozen copy then has the
+  same record, the same checks and the same earlier copies as any other. In
+  Stata, `fetch()` takes a command or a program that leaves the data in
+  memory. The name of a source the toolkit fetches itself is refused.
+- **The age of a frozen fetch is shown (R, Python, Stata; issue 603).**
+  `dw_api_inventory()` has a new last column, `age_days` (with `history`, before
+  `fetched_by`). A run that keeps records lists the copies it read with their
+  dates: at the end of the log, in `run.json` (`fetches`) and in
+  `fetches.jsonl`. **Check before you update:** code that reads the columns of
+  `dw_api_inventory()` by position, or compares all of them, finds one more.
+- **Two new codes say when the dates are a problem.** `FETCH_OLD`: the copy is
+  older than the project's limit for its source, which the profile sets in
+  `dw_fetch_max_age`; without the setting nothing is said. `FETCH_DATES_MIXED`:
+  the copies of one source that one run read were fetched more than
+  `dw_fetch_max_spread` days apart, 90 when not set. Both are warnings for a
+  producer and notes for a reviewer.
+- **`dw_publish()` checks the dates of the frozen fetches behind a file, and a
+  publisher can accept them with `acknowledge` (R, Python, Stata; issues 603
+  and 604).** It looks at the fetches among the inputs the file's record names.
+  Either code stops a publisher unless `acknowledge` names it; no other code
+  can be accepted. The kept check and the report say what was accepted and by
+  whom, and the report lists the fetches behind each file. When the project's
+  raw data folder in the deposit is not there, the dates cannot be looked at,
+  and `PUBLISH_NOT_CHECKED` stops a publisher. **Check before you
+  update:** the 90 days hold without any setting, so a publisher's
+  `dw_publish()` can stop on a file that passed before.
+- **A warning in Stata gives the time a copy was fetched.** `Fetched:` showed
+  when the record was written; the two differ for a converted copy.
+- **Stata writes a CSV from a table that has no rows.** `dw_save` stopped with
+  a Mata error (3200) on data with no observations; it now writes the names of
+  the variables, as R and Python do.
 
 ### A producer's Stata session now writes to the shared stores
 

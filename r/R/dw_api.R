@@ -229,6 +229,19 @@
 # How the request travels, not what is asked for.
 .dw_fetch_transport <- c("timeout", "config", "headers")
 
+#' The request arguments of a source, with their defaults
+#'
+#' The table above or, for a source of the caller's own (`fetch =`, #608), the
+#' names of its `request`, which have no defaults.
+#' @keywords internal
+#' @noRd
+.dw_fetch_spec <- function(api, args) {
+	spec <- .dw_fetch_args[[api]]
+	if (!is.null(spec) || !length(args)) return(spec)
+	k <- names(args)[!names(args) %in% .dw_fetch_transport & !.dw_redact_hit(names(args))]
+	stats::setNames(rep(NA_character_, length(k)), k)
+}
+
 #' A value of a request as text
 #'
 #' The rule is the same in Python: text as it is, `true` and `false`, numbers
@@ -294,7 +307,7 @@
 #' @keywords internal
 #' @noRd
 .dw_fetch_extra <- function(api, args) {
-	args[!names(args) %in% c(names(.dw_fetch_args[[api]]), .dw_fetch_transport) & !.dw_redact_hit(names(args))]
+	args[!names(args) %in% c(names(.dw_fetch_spec(api, args)), .dw_fetch_transport) & !.dw_redact_hit(names(args))]
 }
 
 #' Are the call's other arguments part of the request?
@@ -319,7 +332,7 @@
 #' @keywords internal
 #' @noRd
 .dw_fetch_request <- function(api, args, text = FALSE, lang = "r") {
-	spec <- .dw_fetch_args[[api]]
+	spec <- .dw_fetch_spec(api, args)
 	out <- list()
 	for (k in names(spec)) {
 		got <- .dw_request_flatten(args[[k]], k)
@@ -333,7 +346,7 @@
 		extra <- .dw_fetch_extra(api, args)
 		for (k in names(extra)) out <- c(out, .dw_request_flatten(extra[[k]], paste0(lang, ":", k)))
 	}
-	out[order(names(out), method = "radix")]
+	if (length(out)) out[order(names(out), method = "radix")] else out
 }
 
 #' SHA-256 of a request: one line `name<TAB>value` for each value
@@ -437,9 +450,10 @@
 	}
 
 	extra <- .dw_fetch_extra(api, args)
-	asks <- args[names(args) %in% names(.dw_fetch_args[[api]])]
+	spec <- .dw_fetch_spec(api, args)
+	asks <- args[names(args) %in% names(spec)]
 	if (.dw_is_request_extra(api, text)) asks <- c(asks, extra)
-	defaults <- .dw_fetch_args[[api]]
+	defaults <- spec
 	defaults <- names(defaults)[!is.na(defaults) & defaults != "<default>"]
 	if (!any(lengths(asks) > 0L | names(asks) %in% defaults)) return(invisible(rec))
 
@@ -457,12 +471,14 @@
 
 	# An option of a library is compared only with one of the same language.
 	other <- function(x) names(x)[grepl("^[a-z?]+:", names(x)) & !startsWith(names(x), "r:")]
-	skipped <- other(frozen)
+	# The names of an own source's request are the caller's: all are compared.
+	own <- is.null(.dw_fetch_args[[api]])
+	skipped <- if (own) character(0) else other(frozen)
 	mine <- if (is.list(rec$written_with)) identical(.dw_str1(rec$written_with$language), "R") else FALSE
-	if (!mine) skipped <- c(skipped, names(asked)[startsWith(names(asked), "r:")])
+	if (!mine && !own) skipped <- c(skipped, names(asked)[startsWith(names(asked), "r:")])
 	# Before v0.21.0 a record kept the values of a named vector and not the
 	# names.
-	for (k in names(.dw_fetch_args[[api]])) {
+	for (k in if (!own) names(spec)) {
 		if (k %in% names(frozen) && any(startsWith(names(asked), paste0(k, ".")))) {
 			skipped <- c(skipped, k, names(asked)[startsWith(names(asked), paste0(k, "."))])
 		}
@@ -473,8 +489,8 @@
 		if (identical(as.character(frozen[[k]]), as.character(asked[[k]])) && any(.dw_is_opaque(frozen[[k]])) ||
 		    old && "<redacted>" %in% frozen[[k]]) skipped <- c(skipped, k)
 	}
-	bare <- function(n) sub("^[a-z?]+:", "", n)
-	base <- function(n) .dw_arg_name(n, union(names(.dw_fetch_args[[api]]), names(args)))
+	bare <- function(n) if (own) n else sub("^[a-z?]+:", "", n)
+	base <- function(n) .dw_arg_name(n, union(names(spec), names(args)))
 	left_out <- function(n) bare(n) %in% ignore | base(n) %in% ignore
 	keys <- sort(setdiff(union(names(frozen), names(asked)), skipped), method = "radix")
 	keys <- keys[!left_out(keys)]
@@ -487,7 +503,7 @@
 			s <- paste(v, collapse = ", ")
 			if (nchar(s) > 80) paste0(substr(s, 1, 77), "...") else s
 		}
-		said <- vapply(differ, function(k) sprintf("%s: frozen %s, asked %s", sub("^r:", "", k),
+		said <- vapply(differ, function(k) sprintf("%s: frozen %s, asked %s", if (own) k else sub("^r:", "", k),
 		                                           show(frozen[[k]]), show(asked[[k]])), "")
 		.dw_warn("FETCH_REQUEST_DIFFERS", "dw_api_fetch",
 		         sprintf("The call asks %s for something other than what is frozen under the key %s. %s.",
@@ -694,6 +710,7 @@
 	path <- .dw_fetch_resolved(old)
 	old_text <- length(exts) == 1L && .dw_fetch_is_text(api, exts)
 	rec <- .dw_fetch_check(api, fetch_key, path, args, ignore = ignore, text = old_text)
+	.dw_fetch_note(api, fetch_key, path, rec)
 	x <- dw_use(old, verbose = FALSE, debug = d)
 	what <- sprintf("The frozen copy of %s/%s is an .rds, the format used before v0.21.0", api, fetch_key)
 	if (!identical(.dw_mode("dw_api_fetch"), "producer")) {
@@ -936,6 +953,7 @@
 	# The file the session reads for that path, against the chosen record.
 	.dw_fetch_check(api, fetch_key, .dw_fetch_resolved(path), args, ignore, text, earlier = x)
 	.dw_fetch_deposited(api, fetch_key, .dw_fetch_resolved(path), earlier = TRUE)
+	.dw_fetch_note(api, fetch_key, .dw_fetch_resolved(path), x$rec, earlier = TRUE)
 	if (old_format) dw_use(path, verbose = FALSE, debug = d) else .dw_fetch_read(path, api, args, d)
 }
 
@@ -984,6 +1002,264 @@
 	list(request = if (length(request)) lapply(request, function(v) if (length(v) == 1L) v else I(v))
 	               else structure(list(), names = character(0)),
 	     request_sha256 = .dw_request_sha256(request))
+}
+
+# ============================================================================
+# How old a frozen fetch is (#603)
+# ============================================================================
+# A frozen fetch never expires. What the toolkit does is say how old it is: in
+# dw_api_inventory(), in the list of the copies a run read, and, when the
+# project sets a limit for a source, with a warning. dw_publish() makes the same
+# two checks on the copies behind a file, and stops a publisher unless the call
+# accepts them by name. The same in Python (dw_api.py) and Stata
+# (_dw_fetch_age.ado); parity cases fetch_age and publish_fetch_age.
+
+#' The age of a fetch in whole days
+#' @param at Fetch times as text, as records hold them.
+#' @return Integer vector; `NA` for a time that is not known.
+#' @keywords internal
+#' @noRd
+.dw_age_days <- function(at) {
+	vapply(as.character(at), function(x) {
+		t <- if (is.na(x)) NA else .dw_parse_iso(x)
+		if (is.na(t)) NA_integer_ else as.integer(max(0, floor(as.numeric(difftime(Sys.time(), t, units = "days")))))
+	}, 0L, USE.NAMES = FALSE)
+}
+
+.dw_bad_setting <- function(fn, name, x, fix) {
+	stop(sprintf("[cso_toolkit.%s] The setting %s is not a number of days: %s.\n  Fix: %s", fn, name,
+	             paste(format(x), collapse = " "), fix), call. = FALSE)
+}
+
+#' The project's limit for the age of a source's copies, in days
+#'
+#' `dw_fetch_max_age` in the profile: a number for each source, by name
+#' (`c(uis = 365, wb = 180)`), or one number for all.
+#' @return Number, or `NA` when the project sets none for this source.
+#' @keywords internal
+#' @noRd
+.dw_fetch_max_age <- function(api, fn) {
+	x <- .try_get("dw_fetch_max_age")
+	if (is.null(x) || !length(x) || (length(x) == 1L && is.null(names(x)) && is.atomic(x) && is.na(x))) return(NA_real_)
+	fix <- "give days for each source by name, such as dw_fetch_max_age <- c(uis = 365, wb = 180), or one number for all."
+	if (is.list(x) && all(lengths(x) == 1L)) x <- unlist(x)
+	if (!is.numeric(x) || anyNA(x) || any(x < 0) || (is.null(names(x)) && length(x) > 1L)) .dw_bad_setting(fn, "dw_fetch_max_age", x, fix)
+	if (is.null(names(x))) return(as.numeric(x))
+	if (api %in% names(x)) as.numeric(x[[api]]) else NA_real_
+}
+
+#' How many days apart the copies of one source may be fetched
+#'
+#' `dw_fetch_max_spread` in the profile; 90 without it.
+#' @keywords internal
+#' @noRd
+.dw_fetch_max_spread <- function(fn) {
+	x <- .try_get("dw_fetch_max_spread")
+	if (is.null(x) || (length(x) == 1L && is.atomic(x) && is.na(x))) return(90)
+	if (!is.numeric(x) || length(x) != 1L || x < 0) .dw_bad_setting(fn, "dw_fetch_max_spread", x, "give one number of days, such as dw_fetch_max_spread <- 90.")
+	as.numeric(x)
+}
+
+#' The copies of one source that were fetched furthest apart
+#' @param f A list of fetches with `fetch_key` and `fetched_at`.
+#' @return `NULL` with fewer than two known times, else `days` and `text`.
+#' @keywords internal
+#' @noRd
+.dw_fetch_spread <- function(f) {
+	at <- lapply(f, function(x) .dw_parse_iso(.dw_str1(x$fetched_at)))
+	f <- f[!vapply(at, is.na, NA)]
+	at <- vapply(at[!vapply(at, is.na, NA)], as.numeric, 0)
+	if (length(at) < 2L) return(NULL)
+	a <- which.min(at); b <- which.max(at)
+	say <- function(i) sprintf("%s on %s", f[[i]]$fetch_key, format(as.POSIXct(at[[i]], origin = "1970-01-01", tz = "UTC"), "%Y-%m-%d", tz = "UTC"))
+	list(days = as.integer(floor((at[[b]] - at[[a]]) / 86400)), text = sprintf("%s, %s", say(a), say(b)))
+}
+
+#' The frozen fetches a run has read so far: `fetches.jsonl` in its folder
+#' @keywords internal
+#' @noRd
+.dw_run_fetches <- function(dir) {
+	file <- file.path(dir, "fetches.jsonl")
+	if (!nzchar(dir) || !file.exists(file)) return(list())
+	out <- lapply(readLines(file, encoding = "UTF-8", warn = FALSE), function(l)
+		tryCatch(jsonlite::fromJSON(l, simplifyVector = FALSE), error = function(e) NULL))
+	Filter(is.list, out)
+}
+
+#' Say how old the copy is that was just read, and list it for the run
+#'
+#' `FETCH_OLD` when it is older than the project's limit for its source. Inside
+#' a run that keeps records the copy is added to `fetches.jsonl`, once, and
+#' `FETCH_DATES_MIXED` says when the source's copies in that file were fetched
+#' far apart. A copy that `fetched_at` chose is listed and not warned about: the
+#' call asked for that one.
+#' @keywords internal
+#' @noRd
+.dw_fetch_note <- function(api, fetch_key, path, rec, earlier = FALSE) {
+	at <- .dw_record_time(rec)
+	age <- .dw_age_days(at)
+	limit <- .dw_fetch_max_age(api, "dw_api_fetch")
+	spread <- .dw_fetch_max_spread("dw_api_fetch")
+	if (!earlier && !is.na(age) && !is.na(limit) && age > limit) {
+		.dw_warn("FETCH_OLD", "dw_api_fetch",
+		         sprintf("The frozen copy of %s/%s is %d days old, and the project's limit for %s is %s.", api, fetch_key, age, api, format(limit, digits = 15, scientific = FALSE)),
+		         why = "a frozen fetch never expires, so nothing else says that the source may have moved on.",
+		         fix = "nothing, if this is the data the result should be made from; or, as the producer, fetch it again with overwrite = TRUE.",
+		         path = path)
+	}
+	run_dir <- Sys.getenv("CSO_RUN_DIR", unset = "")
+	if (!nzchar(run_dir) || !dir.exists(run_dir)) return(invisible(age))
+	before <- .dw_run_fetches(run_dir)
+	sha <- tolower(.dw_str1(rec$sha256))
+	if (is.na(sha)) sha <- tolower(.dw_sha256_file(path))
+	if (any(vapply(before, function(x) identical(x$api, api) && identical(x$fetch_key, fetch_key) && identical(x$sha256, sha), NA))) return(invisible(age))
+	mine <- list(api = api, fetch_key = fetch_key, fetched_at = at, fetched_by = .dw_str1(rec$user), age_days = age,
+	             sha256 = sha, chosen = isTRUE(earlier), language = "R")
+	tryCatch({
+		con <- file(file.path(run_dir, "fetches.jsonl"), open = "ab")
+		on.exit(close(con), add = TRUE)
+		writeLines(enc2utf8(as.character(jsonlite::toJSON(mine, auto_unbox = TRUE, na = "null"))), con, sep = "\n", useBytes = TRUE)
+	}, error = function(e) NULL)
+	if (earlier) return(invisible(age))
+	same <- Filter(function(x) identical(x$api, api) && !isTRUE(x$chosen), before)
+	was <- .dw_fetch_spread(same)
+	now <- .dw_fetch_spread(c(same, list(mine)))
+	if (!is.null(now) && now$days > spread && (is.null(was) || was$days <= spread)) {
+		.dw_warn("FETCH_DATES_MIXED", "dw_api_fetch",
+		         sprintf("The copies of %s this run has read were fetched %d days apart: %s.", api, now$days, now$text),
+		         why = "a source changes between two fetches, so the copies may not agree with each other.",
+		         fix = "check whether the source had a release in between; if it did, the producer fetches the older ones again with overwrite = TRUE.")
+	}
+	invisible(age)
+}
+
+#' The frozen fetches among the inputs that a file's record names
+#'
+#' An input is a frozen fetch when the deposit's `_apis/` has a copy of that
+#' file name with the same SHA-256: the current one or one an overwrite
+#' replaced, in a source's folder or, for a key with a slash in it, in a folder
+#' below it. An input whose path says `_apis/` and that the deposit does not
+#' have is listed too, with no time.
+#' @param rec The file's record.
+#' @return A list: `state` is `"no inputs"`, `"checked"`, `"unknown"` (the
+#'   project has no raw data folder in the deposit) or `"unreachable"` (it has
+#'   one, or an input is a fetch, and the folder is not there); `fetches` has
+#'   one entry per fetch: `api`, `fetch_key`, `fetched_at`, `age_days`.
+#' @keywords internal
+#' @noRd
+.dw_fetch_behind <- function(rec) {
+	found <- function(state, fetches = list()) list(state = state, fetches = fetches)
+	inputs <- if (is.list(rec$metadata)) rec$metadata$inputs
+	if (!is.list(inputs) || !length(inputs)) return(found("no inputs"))
+	inputs <- Filter(function(i) is.list(i) && !is.na(.dw_str1(i$file)), inputs)
+	files <- vapply(inputs, function(i) gsub("\\", "/", .dw_str1(i$file), fixed = TRUE), "")
+	is_fetch <- grepl("(^|/)_apis/[^/]+/.", files)
+	root <- .dw_str1(.try_get("teamsRawDataCanonical"))
+	base <- file.path(root, "_apis")
+	if (is.na(root) || !dir.exists(base)) {
+		if (any(is_fetch) || (!is.na(root) && !dir.exists(root))) return(found("unreachable"))
+		return(found(if (is.na(root)) "unknown" else "checked"))
+	}
+	folders <- setdiff(list.dirs(base, recursive = TRUE, full.names = FALSE), "")
+	folders <- sort(folders[!grepl(sprintf("(^|/)([.]|%s(/|$))", .DW_KEPT_DIR), folders)], method = "radix")
+	entry <- function(folder, key, at) {
+		parts <- strsplit(folder, "/", fixed = TRUE)[[1]]
+		list(api = parts[[1]], fetch_key = paste(c(parts[-1], key), collapse = "/"), fetched_at = at, age_days = .dw_age_days(at))
+	}
+	stem_of <- function(name) if (grepl(.DW_KEPT_RE, name)) sub(.DW_KEPT_RE, "\\1", name) else tools::file_path_sans_ext(name)
+	out <- list()
+	for (n in seq_along(inputs)) {
+		stem <- stem_of(basename(files[[n]]))
+		sha <- tolower(.dw_str1(inputs[[n]]$sha256))
+		there <- FALSE
+		if (!is.na(sha)) for (a in folders) {
+			hit <- Filter(function(x) identical(if (is.na(x$sha256) && x$there) tolower(.dw_sha256_file(x$path)) else x$sha256, sha),
+			              .dw_fetch_versions(file.path(base, a), stem))
+			if (!length(hit)) next
+			there <- TRUE
+			# The same bytes can have been fetched more than once: the last time counts.
+			x <- hit[[order(vapply(hit, function(h) h$stamp, ""), decreasing = TRUE, method = "radix")[[1]]]]
+			out[[length(out) + 1L]] <- entry(a, x$fetch_key, x$fetched_at)
+		}
+		if (!there && is_fetch[[n]]) {
+			at <- sub(sprintf("/%s$", .DW_KEPT_DIR), "", dirname(sub("^(.*/)?_apis/", "", files[[n]])))
+			out[[length(out) + 1L]] <- entry(at, stem, NA_character_)
+		}
+	}
+	found("checked", unique(out))
+}
+
+# ============================================================================
+# A source of the caller's own (#608)
+# ============================================================================
+
+#' Check `fetch` and `request`, and give the request as arguments
+#' @param dots The names of the other arguments of the call.
+#' @keywords internal
+#' @noRd
+.dw_own_source <- function(api, fetch, request, dots) {
+	halt <- function(...) stop(sprintf(paste0("[cso_toolkit.dw_api_fetch] ", ...)), call. = FALSE)
+	if (!is.character(api) || length(api) != 1L || is.na(api) || !grepl("^[A-Za-z][A-Za-z0-9_-]*$", api)) {
+		halt("api names your source, and the folder of its copies: letters, digits, - and _, with a letter first.\n  Fix: give it a short name, such as api = \"my_source\".")
+	}
+	# Windows does not look at the letter case of a folder.
+	if (tolower(api) %in% names(.dw_fetch_args)) {
+		api <- tolower(api)
+		stop(sprintf(paste0("[cso_toolkit.dw_api_fetch] %s is a source the toolkit fetches itself, so fetch and request do not go with it.\n",
+		                    "  Why: a copy under %s must be what that source sent.\n  Fix: give your source another name as api, or drop fetch and request."), api, api), call. = FALSE)
+	}
+	if (!is.null(fetch) && !is.function(fetch)) {
+		halt("fetch must be a function without arguments that returns the data.\n  Fix: fetch = function() my_download(year = 2025).")
+	}
+	if (length(dots)) {
+		stop(sprintf("[cso_toolkit.dw_api_fetch] Not an argument of a source of your own: %s.\n  Why: what the call asks for goes in request, and fetch is called without arguments.\n  Fix: request = list(%s = ...).",
+		             paste(dots, collapse = ", "), dots[[1]]), call. = FALSE)
+	}
+	if (is.null(request)) return(list())
+	if (!(is.list(request) || is.atomic(request)) || is.object(request) || (length(request) && (is.null(names(request)) || any(!nzchar(names(request)))))) {
+		halt("request must be a list in which every entry has a name.\n  Fix: request = list(year = 2025).")
+	}
+	twice <- unique(names(request)[duplicated(names(request))])
+	if (length(twice)) {
+		stop(sprintf("[cso_toolkit.dw_api_fetch] request has more than one entry with the name %s.\n  Fix: give the values together, such as request = list(%s = c(\"A\", \"B\")).",
+		             paste(twice, collapse = ", "), twice[[1]]), call. = FALSE)
+	}
+	.dw_redact_query(as.list(request))
+}
+
+#' A request without the credentials in its texts
+#'
+#' A text such as `"year=2025&api_key=..."` is read as the query of a URL. A
+#' value whose own name is a credential is left out later, as in any request.
+#' @keywords internal
+#' @noRd
+.dw_redact_query <- function(x) {
+	if (is.list(x) && !is.object(x)) {
+		x[] <- lapply(x, .dw_redact_query)
+		return(x)
+	}
+	if (!is.character(x) || is.object(x)) return(x)
+	i <- which(!is.na(x) & grepl("=", x, fixed = TRUE) & !grepl("^[A-Za-z][A-Za-z0-9+.-]*://", x))
+	x[i] <- vapply(x[i], function(s) {
+		mark <- if (startsWith(s, "?")) "" else "?"
+		substring(.dw_redact_url(paste0("q://", mark, s)), 5L + nchar(mark))
+	}, "", USE.NAMES = FALSE)
+	x
+}
+
+#' Call the caller's own function for the data
+#' @keywords internal
+#' @noRd
+.dw_own_fetch <- function(fetch, api) {
+	x <- fetch()
+	if (!is.data.frame(x)) {
+		stop(sprintf("[cso_toolkit.dw_api_fetch] The function in fetch gave an object of class %s for %s, not a table, so nothing was frozen.\n  Why: a copy is kept as a table that R, Python and Stata read.\n  Fix: return a data frame.",
+		             class(x)[[1]], api), call. = FALSE)
+	}
+	if (!length(x)) {
+		stop(sprintf("[cso_toolkit.dw_api_fetch] The function in fetch gave a table without columns for %s, so nothing was frozen.\n  Fix: return the data; when the source has none, stop with a message.", api), call. = FALSE)
+	}
+	x
 }
 
 # ============================================================================
@@ -1065,6 +1341,20 @@
 #' }
 #' See [dw_warnings()] for the codes.
 #'
+#' @section How old a copy is:
+#' A copy never expires, and [dw_api_inventory()] gives its age in days. Two
+#' settings of the project profile, also used by [dw_publish()]:
+#' \itemize{
+#'   \item `dw_fetch_max_age`: days for each source, such as
+#'         `c(uis = 365, wb = 180)`, or one number for all. A read of an older
+#'         copy gives `FETCH_OLD`: a warning for a producer, a note for a
+#'         reviewer. Not set, nothing is said.
+#'   \item `dw_fetch_max_spread`: in a run of [dw_run()] that keeps records,
+#'         `FETCH_DATES_MIXED` says when the copies of one source that the run
+#'         read were fetched more than this many days apart. 90 when not set.
+#' }
+#' Such a run lists every copy it read in `fetches.jsonl`, in its folder.
+#'
 #' @section Formats:
 #' A copy is in a format R, Python and Stata share. A table is a `.csv` (or
 #' `.tsv`, for a `github_raw` file that is one). `json_get` keeps the JSON text
@@ -1087,7 +1377,8 @@
 #' @param api Character. API identifier. One of `"uis"`, `"sdmx"`,
 #'   `"sdmx_codelist"`, `"wb"`, `"ilo"`, `"unsd_sdg"`, `"github_raw"`,
 #'   `"http"`, `"json_get"`, `"csv"`. See file header for details.
-#'   `"wb_indicators"` was removed in v0.21.0 and stops with a message.
+#'   `"wb_indicators"` was removed in v0.21.0 and stops with a message. With
+#'   `fetch`, a name of your own for the source.
 #' @param fetch_key Character. Short snake_case identifier used as the
 #'   file's basename. One key stands for one request.
 #' @param overwrite Logical. If `TRUE`, call the API even when a copy exists
@@ -1105,6 +1396,14 @@
 #'   the same second are told apart by the start of their SHA-256, after two
 #'   underscores: `"2026-12-29T05:31:00Z__4a7f58ea"`.
 #'   `dw_api_inventory(history = TRUE)` lists the times.
+#' @param fetch A function without arguments that returns a data frame, for a
+#'   source the toolkit does not know. It is called only where a live call is
+#'   allowed: in a producer's session that has no frozen copy, or with
+#'   `overwrite = TRUE`. The copy then follows the same rules as any other.
+#' @param request Named list: what `fetch` asks for, such as
+#'   `list(year = 2025)`. The toolkit cannot read it out of the function; it is
+#'   kept in the record, and a later call with another request stops with
+#'   `FETCH_REQUEST_DIFFERS`. Without it nothing is compared.
 #' @param metadata Named list merged into the copy's
 #'   `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
 #'   `fetch_key`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
@@ -1149,6 +1448,15 @@
 #'   params   = list(indicator = "299905"),
 #'   fetch_key = "uis_entrance_age_primary"
 #' )
+#'
+#' # A source of your own: the function is called only for a first fetch or
+#' # with overwrite = TRUE
+#' dw_api_fetch(
+#'   api       = "my_source",
+#'   fetch_key = "births_2025",
+#'   fetch     = function() read.csv("https://example.org/births.csv?year=2025"),
+#'   request   = list(year = 2025)
+#' )
 #' }
 #' @seealso [dw_api_inventory()] to list the frozen fetches; [dw_warnings()] for the codes;
 #'   [dw_save()] (used to write a copy) and [dw_use()] (used to read a table back).
@@ -1167,6 +1475,8 @@ dw_api_fetch <- function(api,
                          ext = NULL,
                          ignore_args = NULL,
                          fetched_at = NULL,
+                         fetch = NULL,
+                         request = NULL,
                          metadata = NULL,
                          takeover = FALSE,
                          verbose = NULL,
@@ -1182,7 +1492,9 @@ dw_api_fetch <- function(api,
 	.dw_reviewer_no_overwrite("dw_api_fetch", "a frozen fetch", overwrite)
 
 	if (identical(api, "wb_indicators")) .dw_wb_indicators_removed(fetch_key)
-	.dw_check_ignore_args(ignore_args, api, args)
+	own <- !is.null(fetch) || !is.null(request)
+	if (own) args <- .dw_own_source(api, fetch, request, names(args))
+	.dw_check_ignore_args(ignore_args, api, args, own)
 
 	exts <- .dw_fetch_ext(api, ext, args)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
@@ -1211,8 +1523,9 @@ dw_api_fetch <- function(api,
 		if (!is.na(hit)) {
 			.dw_msg("dw_api_fetch", api, "/", fetch_key, " frozen copy: ", hit, v = v)
 			text <- .dw_fetch_is_text(api, tolower(tools::file_ext(hit)))
-			.dw_fetch_check(api, fetch_key, .dw_fetch_resolved(hit), args, ignore_args, text)
+			rec <- .dw_fetch_check(api, fetch_key, .dw_fetch_resolved(hit), args, ignore_args, text)
 			.dw_fetch_deposited(api, fetch_key, .dw_fetch_resolved(hit))
+			.dw_fetch_note(api, fetch_key, .dw_fetch_resolved(hit), rec)
 			return(.dw_fetch_read(hit, api, args, d))
 		}
 		if (!is.na(hit_old)) return(.dw_fetch_old(hit_old, api, fetch_key, exts, args, ignore_args, d))
@@ -1250,7 +1563,7 @@ dw_api_fetch <- function(api,
 	# Producer mode: dispatch on api
 	.dw_msg("dw_api_fetch", api, "/", fetch_key, " fetching live...", v = v)
 	t0 <- Sys.time()
-	result <- switch(api,
+	result <- if (!is.null(fetch)) .dw_own_fetch(fetch, api) else switch(api,
 		"uis"            = do.call(.api_fetch_uis,            args),
 		"sdmx"           = do.call(.api_fetch_sdmx,           args),
 		"sdmx_codelist"  = do.call(.api_fetch_sdmx_codelist,  args),
@@ -1262,7 +1575,7 @@ dw_api_fetch <- function(api,
 		"json_get"       = do.call(.api_fetch_json_get,       args),
 		"csv"            = do.call(.api_fetch_csv,            args),
 		stop(sprintf(
-			"[cso_toolkit.dw_api_fetch] Unsupported api '%s'.\n  Supported: uis, sdmx, sdmx_codelist, wb, ilo, unsd_sdg, github_raw, http, json_get, csv\n  Fix: pass one of the supported strings as `api =`, or add a new branch to the switch() in dw_api.R.",
+			"[cso_toolkit.dw_api_fetch] Unsupported api '%s'.\n  Supported: uis, sdmx, sdmx_codelist, wb, ilo, unsd_sdg, github_raw, http, json_get, csv\n  Fix: pass one of the supported strings as `api =`; for another source, pass a function that returns its data as `fetch =`.",
 			api
 		), call. = FALSE)
 	)
@@ -1341,6 +1654,7 @@ dw_api_fetch <- function(api,
 		         path = cache_path)
 	}
 	.dw_fetch_deposited(api, fetch_key, cache_path)
+	.dw_fetch_note(api, fetch_key, cache_path, .dw_read_record(cache_path))
 	# The copy, not the answer: the first run and every later one compute from
 	# the same object (#607).
 	result <- .dw_fetch_read(cache_path, api, args, d)
@@ -1363,10 +1677,12 @@ dw_api_fetch <- function(api,
 #' Stop when `ignore_args` names something the call does not have
 #' @keywords internal
 #' @noRd
-.dw_check_ignore_args <- function(ignore, api, args) {
+.dw_check_ignore_args <- function(ignore, api, args, own = FALSE) {
 	if (is.null(ignore)) return(invisible())
 	known <- union(names(.dw_fetch_args[[api]]), names(args))
-	bad <- if (is.character(ignore)) ignore[!.dw_arg_name(ignore, known) %in% known] else "(not text)"
+	bad <- if (!is.character(ignore)) "(not text)"
+	       # The record of a source of the caller's own can have more names.
+	       else if (own) character(0) else ignore[!.dw_arg_name(ignore, known) %in% known]
 	if (length(bad)) {
 		stop(sprintf(
 			"[cso_toolkit.dw_api_fetch] ignore_args names %s, which is not an argument of %s.\n  Fix: use the names of request arguments: %s.",
@@ -1414,7 +1730,8 @@ dw_api_cached <- function(...) .dw_defunct("dw_api_cached", "dw_api_fetch",
 #' @param api Character. Optional API filter; default `NULL` lists all.
 #'
 #' @return A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
-#'   `mtime`, `fetched_at`. Empty data frame when there are none. With
+#'   `mtime`, `fetched_at` and `age_days`, the whole days since then (`NA`
+#'   when the time is not known). Empty data frame when there are none. With
 #'   `history = TRUE` also `fetched_by`, `sha256` (both from the record) and
 #'   `current`, in the order of the fetch times. A fetch that brought the same
 #'   data as the one after it has a row with size 0: only its record is kept,
@@ -1470,7 +1787,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 			}
 			row <- data.frame(
 				api = a, fetch_key = x$fetch_key, ext = x$ext, size_bytes = size,
-				mtime = format(fi$mtime), fetched_at = x$fetched_at, stringsAsFactors = FALSE)
+				mtime = format(fi$mtime), fetched_at = x$fetched_at, age_days = .dw_age_days(x$fetched_at),
+				stringsAsFactors = FALSE)
 			if (isTRUE(history)) row <- cbind(row, fetched_by = x$user, sha256 = x$sha256, current = x$current)
 			rows[[length(rows) + 1L]] <- row
 		}
