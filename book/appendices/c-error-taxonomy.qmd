@@ -129,6 +129,10 @@ dw_save, filename("dw_ed_edu.dta") path("$teamsWrkDataCanonical/ed") ///
 ```
 :::
 
+### Producer writing straight on Z:
+
+Since v0.22.0 a producer's `dw_save()` to a path under `dwZDrive` stops with `WRITE_NOT_ALLOWED` too. Z: holds the copy of the deposit, which `dw_save()` makes by itself; a file saved only there is missing from the deposit, or differs from the one it has. The fix is to save the file at its place in the deposit. `allow_canonical_write` writes on Z: alone, on purpose.
+
 ### Reviewer fetching from the network (frozen remote)
 
 `dw_use()` accepts HTTPS URLs since v0.4.0: a producer downloads once and freezes the response under a frozen root with a sidecar, and the reviewer reads only the frozen copy. If the frozen copy is missing, the reviewer cannot fetch it live, so the call stops. Since v0.4.x the envelope also names the resolution tier it chose — so you can tell whether the *path* is wrong or the *file* is genuinely absent:

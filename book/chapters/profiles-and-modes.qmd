@@ -576,7 +576,7 @@ Each icon means one thing:
 Three alerts use plain characters instead of an icon or a colour, so that they read the same in RStudio, in a terminal and in the log file:
 
 - A box of `!` rows that says `!!! PRODUCER MODE`: this session writes to the canonical deposit, not to a sandbox. The profile also raises an R warning, so the alert shows again when the profile finishes.
-- `[!] Network drive (Z:) not mounted — NON-BLOCKING`: the run goes on, without the Z: copy and the check against it.
+- `[!] Network drive (Z:) not mounted — NON-BLOCKING`: the run goes on, without the Z: copy and the check against it, and each producer's save says so (`SAVE_NO_Z_COPY`).
 - The end-of-run box of `!` rows around the verdicts above.
 
 RStudio adds some behaviour of its own:

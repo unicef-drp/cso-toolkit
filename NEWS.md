@@ -43,6 +43,32 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   **Check before you update:** a profile that sets `$dwZDrive` and not
   `$dw_z_available` no longer reads from Z:. The generated profiles set both.
 
+### `dw_save` and `dw_use` say when Z: and the deposit do not hold the same files
+
+- **A producer's save with Z: not connected says so (R, Python, Stata).** The
+  save stands and gives the new warning `SAVE_NO_Z_COPY`. Before, nothing was
+  said, and `dw_publish()` stopped later. It is given when the profile looked
+  for Z: and did not find it (`dw_z_available` is false), also for a fetched
+  copy that `dw_api_fetch()` deposits. A project that does not set
+  `dw_z_available` sees no change.
+- **A reviewer's or a publisher's read from Z: says so (R, Python, Stata).**
+  When the deposit does not have the file, `dw_use` reads the copy on Z: and
+  gives the new warning `USE_Z_COPY`. Messages of a publisher's read no longer
+  call the session a reviewer's.
+- **A producer no longer saves straight on Z: (R, Python, Stata).** Such a
+  save stops with `WRITE_NOT_ALLOWED`: the file would be missing from the
+  deposit, or differ from the one there. Save it in the deposit, and the copy
+  on Z: is made from there. **Check before you update:** a script that means
+  to write on Z: alone passes `allow_canonical_write`.
+- **`allow_canonical_write` outside producer mode copies the file and its
+  record to Z: in the three languages.** Before, R copied the file without its
+  record, so an earlier record on Z: could stay beside a new file, and Stata
+  copied nothing. In Stata a copy that is only on Z: now counts as an existing
+  file, as in R and Python.
+- **R and Python say why a producer's save outside the working folders
+  stops.** The message said that neither Teams nor Z: was available, also when
+  both were; it now says that neither has a place for the file, as in Stata.
+
 ### Added
 
 - **Publisher mode (R, Python, Stata; part of issue 604).** `dw_mode` can now

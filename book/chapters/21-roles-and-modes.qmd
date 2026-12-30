@@ -28,7 +28,7 @@ All three use the same helpers (`dw_save`, `dw_use`, `dw_api_fetch`, `dw_compare
 
 The deposit folders are numbered by lifecycle stage under one root, `060.DW-MASTER/01_dw_prep`: `011_rawdata` holds upstream pulls, including the frozen API fetches in `_apis/`, and `013_wrkdata` holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in [Profiles and the mode switch](profiles-and-modes.qmd).
 
-Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads fall back to the deposit (with a Z: integrity check), and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer's: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit's file and record there, with a mark that says who did it ([The copy on Z:](31-io.qmd#sec-review-z)). And the publisher consumes only blessed outputs from `013_wrkdata`, never raw or staging paths.
+Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads look in the deposit first, then on Z:, and only then in the sandbox, and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer's: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit's file and record there, with a mark that says who did it ([The copy on Z:](31-io.qmd#sec-review-z)). And the publisher consumes only blessed outputs from `013_wrkdata`, never raw or staging paths.
 
 ### What each role must not do
 
@@ -127,7 +127,7 @@ dw_save , filename("dw_im.dta") path("$teamsWrkDataCanonical") ///
 R, Python and Stata guard the same roots; the list is in [Appendix C](../appendices/c-error-taxonomy.qmd).
 
 ::: {.callout-note}
-In R and Python the same guard also runs a *producer-side* pre-flight: in producer mode, a non-canonical (sandbox) write needs at least one of the Teams or Z: mirrors to be reachable, so a deposit never ends up living only on the producer's laptop. Producer outputs are redundant by design. Every producer write fans out to both mirrors when they are available, and the Z: carbon copy is what later lets a reviewer check that Teams equals Z:.
+`dw_save` also checks a *producer's* write, in the three languages (in Stata since v0.22.0). The file must have a place in the deposit or on Z:, so that it never ends up only on the producer's laptop. And it goes to the deposit, not straight to Z: (since v0.22.0): Z: holds the copy, which `dw_save` makes by itself, and a file saved only there would be missing from the deposit. When Z: is not connected the save stands, with the warning `SAVE_NO_Z_COPY`, because `dw_publish` later needs both copies.
 :::
 
 ### Guard 2: reviewer mode forbids live API calls (`dw_require_no_api`)
@@ -193,7 +193,7 @@ The same functions serve all three roles, but each role uses a different subset 
 | Helper | PRODUCER | REVIEWER | PUBLISHER |
 |---|---|---|---|
 | `dw_save` | writes to the deposit (Z: mirror automatic) | sandbox writes only; canonical/Z: writes fail; adds the deposit's copy of a reproduced file to Z: when it is missing | refused |
-| `dw_use` | reads anywhere | reads sandbox with canonical fallback; Z: integrity check | reads the deposit; Z: integrity check |
+| `dw_use` | reads the path given, else the same file in the deposit; Z: integrity check | reads the deposit, else Z:, else the sandbox, with a warning for the last two; Z: integrity check | reads the deposit, else Z:, with a warning; Z: integrity check |
 | `dw_api_fetch` | fetches live and freezes in the deposit | reads the frozen copy; a live fetch is blocked | reads the frozen copy; a live fetch is blocked |
 | `dw_api_inventory` | audits how old the frozen copies are | audits what is available | audits provenance before publication |
 | `dw_compare` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
