@@ -136,12 +136,8 @@
 		return(invisible(got))
 	}
 	if (isTRUE(fetched)) return(invisible(got))
-	sidecar <- paste0(path, ".provenance.json")
-	recorded <- NULL
-	if (file.exists(sidecar)) {
-		.require("jsonlite")
-		recorded <- tryCatch(jsonlite::fromJSON(sidecar)$sha256, error = function(e) NULL)
-	}
+	.require("jsonlite")
+	recorded <- .dw_read_record(path)$sha256
 	if (!is.character(recorded) || length(recorded) != 1L || is.na(recorded) || !nzchar(recorded)) {
 		.dw_stop("RECORD_NOT_READABLE", sprintf(
 			"[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n  File: %s\n  The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the `sha256` in its .provenance.json, which is missing or cannot be read.\n  Fix: copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with overwrite = TRUE.",

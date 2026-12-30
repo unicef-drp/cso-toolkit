@@ -21,6 +21,7 @@
 | `dw_check_deposit` | Yes | Yes | Yes: the report in `r()` and, with `frame()`, a frame |
 | `dw_download_raw` | Yes | Yes | Yes: `dw_download_raw "address", to(path)`, the result in `r()`; needs Stata 17 or later (Java) and stops in Stata 16 |
 | `dw_download_files` | Yes | Yes | Yes: the list from a CSV file (`using`) or the data in memory; the statuses in `r()` and, with `frame()`, a frame; the same `download.json` |
+| `dw_unzip` | Yes | Yes | Yes: `dw_unzip "zip"`, the files in `r()`, numbered; needs Stata 17 or later (Java) and stops in Stata 16 |
 | `dw_provenance_read` | Yes | Yes | Yes: `dw_provenance_read "path"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison |
 | `dw_provenance_diff` | Yes | Yes | Yes: `dw_provenance_diff, previous() current()`, the same five statuses; `dw_save`'s `inputs()` records the input files and their SHA-256 |
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |

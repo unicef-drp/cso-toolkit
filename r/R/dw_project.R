@@ -32,7 +32,7 @@
 .dw_baseline_text <- function(txt, baseline) {
 	parsed <- tryCatch(jsonlite::fromJSON(txt, simplifyVector = FALSE), error = function(e) NULL)
 	if (!is.list(parsed) || (length(parsed) > 0 && is.null(names(parsed)))) return(NULL)
-	if (!is.null(parsed$baseline) || !is.null(parsed$collaboration)) return(NULL)
+	if (!is.null(parsed$baseline) || !is.null(parsed$collaboration) || .dw_made_by_read(parsed)) return(NULL)
 	pos <- max(gregexpr("}", txt, fixed = TRUE)[[1]])
 	if (pos < 1) return(NULL)
 	nl <- if (grepl("\r\n", txt, fixed = TRUE)) "\r\n" else "\n"

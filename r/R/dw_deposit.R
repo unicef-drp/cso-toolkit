@@ -70,6 +70,8 @@
 .dw_deposit_list <- function(dir, pattern = NULL) {
 	if (is.na(dir) || !dir.exists(dir)) return(character(0))
 	files <- list.files(dir, pattern = pattern, recursive = TRUE)
+	# A record that a read left beside an input is not an input.
+	files <- files[!vapply(files, function(f) endsWith(f, ".provenance.json") && .dw_made_by_read(file.path(dir, f)), NA)]
 	# never treat a folder placeholder, an interrupted fetch, or the earlier
 	# copies of a frozen fetch (dw_api_fetch(overwrite = TRUE)) as an input
 	files[!grepl("(^|/)\\.gitkeep$|\\.dw_fetch\\.tmp$|(^|/)_superseded/", files)]

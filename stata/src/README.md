@@ -146,6 +146,10 @@ the same behaviour, checked by the parity certificate:
   runs. Both need Stata 17 or later (Java). Companion help:
   [`dw_download_raw.sthlp`](dw_download_raw.sthlp),
   [`dw_download_files.sthlp`](dw_download_files.sthlp).
+- [`dw_unzip.ado`](dw_unzip.ado) — extract a zip of the raw data folder into
+  a folder beside it, with a record of each file and a list of all
+  (`unzip_manifest.json`). Stata 17 or later (Java). Companion help:
+  [`dw_unzip.sthlp`](dw_unzip.sthlp).
 - Internal: [`_dw_download.ado`](_dw_download.ado) (one download, returned
   without stopping, so that a list goes on with its other files).
 
@@ -160,7 +164,10 @@ the same behaviour, checked by the parity certificate:
   `dw_api_inventory` and `dw_publish` call as well, and
   [`_dw_run_list.ado`](_dw_run_list.ado), the lists of the files a run reads and
   fetches, which `dw_use`, `dw_merge`, `dw_download_raw`, `dw_groupings` and
-  `dw_run` call as well.
+  `dw_run` call as well. `dw_use` also needs
+  [`_dw_read_keep.ado`](_dw_read_keep.ado), what a read leaves behind (a record,
+  `reads.yml`, the report), and [`_dw_resolve_read.ado`](_dw_resolve_read.ado),
+  where a file is read from in each mode.
   Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
 - [`dw_default_unicef_allowlist.ado`](dw_default_unicef_allowlist.ado) —
   the two unicef-drp GitHub patterns; `set` puts them in

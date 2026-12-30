@@ -108,7 +108,11 @@
       "## Left for somebody",
       "",
       "- d.csv: on Z: it is missing.",
-      "- sub/b.csv: on Z: it is not connected."
+      "- sub/b.csv: on Z: it is not connected.",
+      "",
+      "## Files read",
+      "",
+      "Nothing."
     ],
     "no_z": [
       "# Producer's report: s2",
@@ -131,6 +135,10 @@
       "Nothing.",
       "",
       "## Left for somebody",
+      "",
+      "Nothing.",
+      "",
+      "## Files read",
       "",
       "Nothing."
     ]

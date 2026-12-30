@@ -63,6 +63,7 @@
 | `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | checked | checked |
 | `publish_fetch_age` | json | dw_publish stops a publisher on frozen fetches behind a file that are too old or were made far apart, unless the call accepts them by code, and the record and the report say so | checked | checked | checked |
 | `publish_report` | json | A publisher's checks of three files give the same report, and the same record of each check, in every language | checked | checked | checked |
+| `read_records` | json | A read leaves a record of a file of the deposit that has none, and lists the file in reads.yml and in the report of its role | checked | checked | checked |
 | `recorded_identity` | json | The recorded name: the identity when one is set, else the login; a changed name needs one takeover save | checked | checked | checked |
 | `region_fetch_commit_check` | json | dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused | checked | checked | gap |
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | checked | checked |
@@ -96,6 +97,7 @@
 | `time_window_warnings` | json | dw_apply_time_window warns when keeping one row per group is likely to drop another series: a group with more than one INDICATOR, or a kept group with more than one row in its latest year | checked | checked | checked |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
+| `unzip` | json | dw_unzip extracts a zip of the raw data folder beside it, with a record of each file and a list of all, and says when the files are of an earlier zip | checked | checked | checked |
 | `use_blank_text_cell` | json | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | checked | checked | checked |
 | `use_excel_codes` | json | dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is | checked | checked | checked |
 | `use_excel_missing` | json | dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else | checked | checked | checked |
@@ -114,7 +116,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-111 cases: 320 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+113 cases: 326 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

@@ -1,4 +1,5 @@
-*! version 1.4 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.5 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! v1.5: a record that dw_use made is none, unless any is given.
 *! v1.4: sameas() and without() compare two documents but for one field.
 *! v1.3: under() lists the keys of an object.
 *! v1.2: an array's value is its number of elements, so a caller can walk it.
@@ -21,7 +22,7 @@
 * Python's json.load() with encoding "utf-8" rejects it.
 *
 *   _dw_json using <file> , [keys(<key> [<key> ...]) under(<key>)
-*                            sameas(<file>) without(<key>)]
+*                            sameas(<file>) without(<key>) any]
 *
 * Returns r(ok) (1 when the file parsed), r(top) (the type of the document)
 * and, for the i-th requested key, r(t<i>) (its type: string, number, true,
@@ -33,6 +34,11 @@
 * is 1 when both are objects, at least one has the field without(), and all
 * the rest is the same, in any order.
 *
+* A record (<file>.provenance.json) that dw_use made for a file that had none
+* (its record_origin is "read") says nothing of who saved the file, so it is
+* none for every caller: r(ok) is 0, r(top) is "read" and no key is found. The
+* option any reads it as any other file.
+*
 * The Mata functions below are private to this file (Mata defined in an
 * ado-file is local to it), so other commands read JSON through
 * -_dw_json-. Inside, _dw_json_read(file) flattens the whole document into
@@ -42,7 +48,7 @@
 cap program drop _dw_json
 program define _dw_json, rclass
     version 16
-    syntax using/ [, Keys(string) UNDER(string) SAMEas(string) WITHOUT(string)]
+    syntax using/ [, Keys(string) UNDER(string) SAMEas(string) WITHOUT(string) ANY]
 
     confirm file `"`using'"'
     * Mata leaves the results in locals (__ok, __top, __n, __t<i>, __v<i>):
@@ -52,7 +58,7 @@ program define _dw_json, rclass
         mata: st_local("__same", strofreal(_dw_json_same(st_local("using"), st_local("sameas"), st_local("without"))))
         return scalar same = `__same'
     }
-    mata: _dw_json_publish(st_local("using"), tokens(st_local("keys")), st_local("under"))
+    mata: _dw_json_publish(st_local("using"), tokens(st_local("keys")), st_local("under"), st_local("any") != "")
     if "`under'" != "" return local under `"`macval(__under)'"'
     return scalar ok = `__ok'
     return local top "`__top'"
@@ -308,7 +314,7 @@ real scalar _dw_json_same(string scalar f1, string scalar f2, string scalar key)
     return(1)
 }
 
-void _dw_json_publish(string scalar path, string rowvector keys, string scalar under)
+void _dw_json_publish(string scalar path, string rowvector keys, string scalar under, real scalar any)
 {
     transmorphic A
     string rowvector tv
@@ -317,10 +323,18 @@ void _dw_json_publish(string scalar path, string rowvector keys, string scalar u
     real scalar k, ok
     A = _dw_json_read(path)
     tv = asarray(A, "")
-    st_local("__ok", strofreal(tv[1] != "invalid"))
+    if (!any & tv[1] == "object" & strlower(substr(path, -16, 16)) == ".provenance.json") {
+        if (asarray(A, "record_origin") == ("string", "read")) {
+            A = asarray_create("string", 1)
+            asarray_notfound(A, ("", ""))
+            tv = ("read", "")
+            asarray(A, "", tv)
+        }
+    }
+    st_local("__ok", strofreal(tv[1] != "invalid" & tv[1] != "read"))
     st_local("__top", tv[1])
     st_local("__n", strofreal(cols(keys)))
-    ok = (tv[1] != "invalid")
+    ok = (tv[1] != "invalid" & tv[1] != "read")
     for (k = 1; k <= cols(keys); k++) {
         tv = (ok ? asarray(A, keys[k]) : ("", ""))
         st_local("__t" + strofreal(k), tv[1])

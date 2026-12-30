@@ -265,24 +265,27 @@
     ],
     "read_complete": [
       "ok",
-      "no file",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
+      "files:",
+      "  \"wrk/s1/a.csv\": {z: \"same\", filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
     ],
     "read_missing": [
       "USE_COPIES_DIFFER",
-      "# Files of s1 that a review only read, and that were not complete on Z:.",
-      "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"wrk/s1/a.csv\": {z: \"missing\", filled_by: null}",
+      "  \"wrk/s1/a.csv\": {z: \"missing\", filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       ""
     ],
     "read_two": [
       "USE_COPIES_DIFFER",
-      "# Files of s1 that a review only read, and that were not complete on Z:.",
-      "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"raw/s1/b.csv\": {z: \"missing\", filled_by: null}",
-      "  \"wrk/s1/a.csv\": {z: \"missing\", filled_by: null}",
+      "  \"raw/s1/b.csv\": {z: \"missing\", filled_by: null, record: \"read\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
+      "  \"wrk/s1/a.csv\": {z: \"missing\", filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       ""
     ],
     "read_then_saved": [
@@ -299,10 +302,11 @@
     ],
     "read_after": [
       "REVIEW_Z_FILLED USE_COPIES_DIFFER",
-      "# Files of s1 that a review only read, and that were not complete on Z:.",
-      "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"raw/s1/b.csv\": {z: \"filled\", filled_by: \"<user>\"}",
+      "  \"raw/s1/b.csv\": {z: \"filled\", filled_by: \"<user>\", record: \"read\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
+      "  \"wrk/s1/a.csv\": {z: null, filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       "raw/s1/b.csv raw/s1/b.csv.provenance.json"
     ],
     "read_after_saved": [
@@ -319,18 +323,18 @@
     ],
     "read_no_record": [
       "ok",
-      "# Files of s1 that a review only read, and that were not complete on Z:.",
-      "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"wrk/s1/a.csv\": {z: \"no record\", filled_by: null}",
+      "  \"wrk/s1/a.csv\": {z: \"no record\", filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       "wrk/s1/a.csv"
     ],
     "read_all": [
       "REVIEW_Z_FILLED USE_COPIES_DIFFER",
-      "# Files of s1 that a review only read, and that were not complete on Z:.",
-      "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"wrk/s1/a.csv\": {z: \"filled\", filled_by: \"<user>\"}",
+      "  \"wrk/s1/a.csv\": {z: \"filled\", filled_by: \"<user>\", record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
     ],
     "read_all_record": [
@@ -362,28 +366,34 @@
     ],
     "read_again": [
       "ok",
-      "# Files of s1 that a review only read, and that were not complete on Z:.",
-      "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"wrk/s1/a.csv\": {z: \"filled\", filled_by: \"<user>\"}",
+      "  \"wrk/s1/a.csv\": {z: \"filled\", filled_by: \"<user>\", record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
     ],
     "read_told_all": [
       "REVIEW_Z_FILLED USE_COPIES_DIFFER",
-      "# Files of s1 that a review only read, and that were not complete on Z:.",
-      "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"wrk/s1/a.csv\": {z: \"filled\", filled_by: \"<user>\"}",
+      "  \"wrk/s1/a.csv\": {z: \"filled\", filled_by: \"<user>\", record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
     ],
     "read_own": [
       "USE_COPIES_DIFFER",
-      "no file",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
+      "files:",
+      "  \"wrk/s1/a.csv\": {z: null, filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       ""
     ],
     "read_z_away": [
       "ok",
-      "no file",
+      "# Files of s1 that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
+      "files:",
+      "  \"wrk/s1/a.csv\": {z: null, filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       ""
     ]
   },
@@ -392,7 +402,7 @@
     "python",
     "stata"
   ],
-  "notes": "Every call uses the defaults, except told_none and unknown_word, which give fill_z (fillz() in Stata). Each step starts from a deposit and a Z: with the same file and record, written as bytes, changes one thing, and saves the file in a reviewer's session. A step gives the codes (sorted, each once; ok is no code, refused a stop without one), the z line of the review file, and the files on Z: after it. The _record steps give the record on Z: line by line: the producer's lines as they were, then z_copy, with the checksums, the user, the times and what depends on the machine or the language replaced. again is a second save after file_missing. In no_record_anywhere neither place has a record; in same_rows the deposit has the rows in another order; in deposit_changed the deposited file is no longer the one its record describes. download and download_list are a reviewer's downloads of a file that is in the deposit and not on Z:, and give the result's z and z_filled_by in place of the line. <name>_report holds the lines of the reviewer's report about the file: the verdict, the copies on Z:, its row and what is said of it. The read_ steps read a file with dw_use instead, and give the codes, the lines of reads.yml and the files on Z:. read_two reads a raw file that has no record in the deposit; read_then_saved then saves a.csv, which is no longer only read; read_after adds the raw file to Z: with fill_z all; read_own is a file that the run has written itself. read_z_away switches dw_use's own comparison with Z: off (verify_z), so that it tests the list alone.",
+  "notes": "Every call uses the defaults, except told_none and unknown_word, which give fill_z (fillz() in Stata). Each step starts from a deposit and a Z: with the same file and record, written as bytes, changes one thing, and saves the file in a reviewer's session. A step gives the codes (sorted, each once; ok is no code, refused a stop without one), the z line of the review file, and the files on Z: after it. The _record steps give the record on Z: line by line: the producer's lines as they were, then z_copy, with the checksums, the user, the times and what depends on the machine or the language replaced. again is a second save after file_missing. In no_record_anywhere neither place has a record; in same_rows the deposit has the rows in another order; in deposit_changed the deposited file is no longer the one its record describes. download and download_list are a reviewer's downloads of a file that is in the deposit and not on Z:, and give the result's z and z_filled_by in place of the line. <name>_report holds the lines of the reviewer's report about the file: the verdict, the copies on Z:, its row and what is said of it. The read_ steps read a file with dw_use instead, and give the codes, the lines of reads.yml and the files on Z:. read_two reads a raw file that has no record in the deposit, so the read makes one, in the folder for records; read_then_saved then saves a.csv, which is no longer only read; read_after adds the raw file to Z: with fill_z all; read_own is a file that the run has written itself, so what Z: has is not looked at. read_z_away switches dw_use's own comparison with Z: off (verify_z), so that it tests the list alone. In the lines of reads.yml the SHA-256, the user and the time are replaced.",
   "gaps": {},
   "divergences": {}
 }

@@ -17,6 +17,10 @@
 *           r(warning) (a copy to a shared store that failed)
 *   when 0: r(rc) r(what) r(why) r(fix), the parts of the error envelope.
 *
+*   _dw_download keep "<file>" "<sha256>"
+*       Keeps a file that is about to be replaced (dw_unzip): r(kept_as), or
+*       r(why) when it could not be kept.
+*
 * The download, the server's size and checksum, and the reading of a gzip
 * or zip file use Java, which Stata has from version 17. In Stata 16 the
 * command refuses to download, because it could not check what it saved.
@@ -26,6 +30,12 @@
 cap program drop _dw_download
 program define _dw_download, rclass
     version 16
+    gettoken sub rest : 0
+    if `"`sub'"' == "keep" {
+        _dwdl_keep `rest'
+        return add
+        exit
+    }
     global DWDL_WHAT ""
     global DWDL_WHY ""
     global DWDL_FIX ""
@@ -654,6 +664,7 @@ string scalar _dwdl_record_problem(string scalar side)
     if (!fileexists(side)) return("")
     st_local("__dwdl_p", side)
     if (_stata("quietly _dw_json using " + char(96) + char(34) + char(96) + "__dwdl_p'" + char(34) + char(39) + ", keys(metadata)", 1)) return("it is not JSON")
+    if (st_global("r(top)") == "read") return("")      // a record that a read made is replaced
     if (st_numscalar("r(ok)") != 1) return("it is not JSON")
     if (st_global("r(top)") == "null") return("")
     if (st_global("r(top)") != "object") return("it is not a provenance record")
@@ -736,6 +747,7 @@ void _dwdl_write()
     for (i = 1; i <= np; i++) {
         if (!fileexists(st_local("side" + strofreal(i)))) continue
         top = _dwdl_split(_dwdl_read(st_local("side" + strofreal(i))))
+        if (_dwdl_unq(_dwdl_get(top, "record_origin")) == "read") continue
         if (rows(base) == 0 & rows(top) > 0) base = top
         d = _dwdl_downloads(top)
         for (j = 1; j <= rows(d); j++) if (!anyof(hist, d[j])) hist = hist \ d[j]

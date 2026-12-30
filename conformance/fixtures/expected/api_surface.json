@@ -551,6 +551,13 @@
     "dw_toolkit_version": [
       "debug = NULL"
     ],
+    "dw_unzip": [
+      "path",
+      "files = NULL",
+      "overwrite = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_use": [
       "path = NULL",
       "...",
@@ -565,6 +572,7 @@
       "stage = NULL",
       "overwrite = FALSE",
       "fill_z = NULL",
+      "record = NULL",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -1017,6 +1025,13 @@
       "verbose=None"
     ],
     "dw_toolkit_version": [],
+    "dw_unzip": [
+      "path",
+      "files=None",
+      "overwrite=False",
+      "verbose=None",
+      "debug=None"
+    ],
     "dw_use": [
       "path=None",
       "*",
@@ -1030,6 +1045,7 @@
       "stage=None",
       "overwrite=False",
       "fill_z=None",
+      "record=None",
       "**kwargs"
     ],
     "dw_verbosity": [
@@ -1098,7 +1114,8 @@
     "dw_stage": "syntax anything(name=path id=\"path\") [, OVERwrite]",
     "dw_test_scripts": "syntax anything(name=path id=\"path\") [, PATtern(string) noRECursive IGNOREFiles(string asis) IGNOREDirs(string asis) CUSTOMrules(string asis) ERRORonviolation CLEAR]",
     "dw_toolkit_version": "syntax",
-    "dw_use": "syntax , FILEname(string) [ Path(string) AS(string) COLs(string) VERIFY_z(string) CASE(string) FILLz(string) noFALLBACK_canonical ]",
+    "dw_unzip": "syntax anything(name=zip id=\"the zip\") [, FILES(string asis) OVERWRITE ]",
+    "dw_use": "syntax , FILEname(string) [ Path(string) AS(string) COLs(string) VERIFY_z(string) CASE(string) FILLz(string) noRECORD noFALLBACK_canonical ]",
     "dw_verbosity": "syntax [, noVERbose noDEBug] | syntax [, VERbose DEBug]",
     "dw_verify_z": "syntax [anything(name=p everything)] [, COMPare(string)]",
     "dw_warnings": "syntax [, CLEAR FROM(integer 0) ]"

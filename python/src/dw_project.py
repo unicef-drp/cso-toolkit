@@ -135,14 +135,9 @@ def _report_header(path: Union[str, os.PathLike, None]) -> List[str]:
     that they stay apart from the list that may follow, and so that a check
     can take them out: the rest of the report is the same for the same data.
     """
-    rec: Any = None
-    if path is not None:
-        try:
-            with open(f"{path}.provenance.json", encoding="utf-8") as f:
-                rec = json.load(f)
-        except (OSError, ValueError):
-            rec = None
-    rec = rec if isinstance(rec, dict) else {}
+    from .dw_warnings import _record_of
+
+    rec: Any = {} if path is None else _record_of(path)
 
     def text(d: Any, k: str) -> Optional[str]:
         x = d.get(k) if isinstance(d, dict) else None
@@ -509,14 +504,9 @@ def _collab_preflight(path: str, takeover: bool = False,
     prev: Optional[dict] = None
     if Path(path).exists():
         file_sha = _sha256_file(path)
-        if sidecar.exists():
-            try:
-                with open(sidecar, encoding="utf-8") as f:
-                    prev = json.load(f)
-            except (OSError, ValueError):
-                prev = None
-            if not isinstance(prev, dict):
-                prev = None
+        from .dw_warnings import _record_of
+
+        prev = _record_of(path) or None
     prev_sha = _str1(prev.get("sha256")) if prev else None
     prev_user = _str1(prev.get("user")) if prev else None
     prev_at = _str1(prev.get("written_at")) if prev else None
@@ -610,7 +600,9 @@ def _baseline_text(txt: str, baseline: Dict[str, str]) -> Optional[str]:
         return None
     if not isinstance(parsed, dict):
         return None
-    if "baseline" in parsed or "collaboration" in parsed:
+    from .dw_warnings import _made_by_read
+
+    if "baseline" in parsed or "collaboration" in parsed or _made_by_read(parsed):
         return None
     pos = txt.rfind("}")
     if pos < 0:

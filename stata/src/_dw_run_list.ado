@@ -27,6 +27,9 @@
 *       listed once for each node, and not after this run's own fetch of it.
 *       r(on): 0 outside a run. r(seen): 1 when the list had this content.
 *       r(was): the other copies of the source that were there, "key|time".
+*   _dw_run_list place "<file>"
+*       r(file), the whole path with /; r(place), its name from the project's
+*       folders, the same in every role.
 *   _dw_run_list summary "<run folder>"
 *       r(n_fetches), r(fetch1)..., r(n_inputs), r(input1)...: for the log.
 
@@ -34,9 +37,16 @@ cap program drop _dw_run_list
 program define   _dw_run_list, rclass
     version 16
     gettoken sub 0 : 0
-    if !inlist("`sub'", "input", "fetch", "summary") {
+    if !inlist("`sub'", "input", "fetch", "place", "summary") {
         noi di as error "{phang}[cso_toolkit._dw_run_list] Unknown subcommand `sub'.{p_end}"
         error 198
+    }
+    if "`sub'" == "place" {
+        gettoken file : 0
+        _dwrl_place `"`file'"'
+        return local file `"`file'"'
+        return local place `"`place'"'
+        exit
     }
     if "`sub'" == "summary" {
         gettoken dir 0 : 0
@@ -74,15 +84,13 @@ program define   _dw_run_list, rclass
     }
 end
 
-* What both lists need, as locals of the caller: file, whole and with /; place,
-* its name from the project's folders; its size, the node and its record.
-cap program drop _dwrl_file
-program define   _dwrl_file
-    args file record
+* The caller's file, whole and with /, and place, its name from the project's
+* folders.
+cap program drop _dwrl_place
+program define   _dwrl_place
+    args file
     local file = subinstr(`"`file'"', "\", "/", .)
     if !ustrregexm(`"`file'"', "^([A-Za-z]:|/|~)") local file = subinstr(`"`c(pwd)'"', "\", "/", .) + `"/`file'"'
-    local node `"$DW_RUN_NODE"'
-    if `"`node'"' == "" local node : env CSO_RUN_NODE
 
     * The same name in every role: wrk/, raw/, deposit/ or project/ and the
     * path below it, wherever the file is; the full path for another file.
@@ -99,6 +107,18 @@ program define   _dwrl_file
         if `"`r(rel)'"' != "" local place `"`word'/`r(rel)'"'
     }
     if `"`place'"' == "" local place `"`file'"'
+    c_local file `"`file'"'
+    c_local place `"`place'"'
+end
+
+* What both lists need, as locals of the caller: the file, its place and size,
+* the node and its record.
+cap program drop _dwrl_file
+program define   _dwrl_file
+    args file record
+    _dwrl_place `"`file'"'
+    local node `"$DW_RUN_NODE"'
+    if `"`node'"' == "" local node : env CSO_RUN_NODE
     quietly _dw_files size `"`file'"'
     local bytes = strofreal(r(size), "%20.0f")
 
@@ -126,8 +146,8 @@ program define   _dwrl_input
     local changed "`r(mtime)'"
     mata: _dwrl_known(st_local("dir") + "/inputs.jsonl")
     if "`sha'" == "" {
-        quietly _dw_sha256 using `"`file'"'
-        local sha = lower("`r(sha256)'")
+        quietly _dw_read_keep sha `"`file'"'
+        local sha "`r(sha256)'"
         mata: _dwrl_known(st_local("dir") + "/inputs.jsonl")
     }
     if "`listed'" == "1" exit

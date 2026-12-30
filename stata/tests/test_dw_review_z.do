@@ -307,7 +307,7 @@ _is_there "$Z" 0
 _use "REVIEW_Z_FILLED" "fillz(all)"
 _dw_json using "$Z.provenance.json", keys(z_copy.review z_copy.method z_copy.reviewed_sha256)
 assert "`r(v1)'" == "not reproduced" & "`r(v2)'" == "dw_use" & "`r(t3)'" == "null"
-* one that the run writes itself is not only read
+* for one that the run writes itself, what Z: has is not looked at
 erase "$Z"
 erase "$Z.provenance.json"
 _data
@@ -315,17 +315,20 @@ quietly replace V = V + 1
 quietly dw_save, filename(x.csv) path("$D/sand/wrk/s1/v 1") idvars(ISO3)
 _use "" "fillz(all)"
 _is_there "$Z" 0
-mata: assert(cat("$D/records/s1/reads.yml")[3] == "files: {}")
+mata: assert(ustrregexm(cat("$D/records/s1/reads.yml")[4], "^  " + char(34) + "wrk/s1/v 1/x.csv" + char(34) + ": [{]z: null, filled_by: null, record: " + char(34) + "found" + char(34)))
 capture dw_use, filename(x.csv) path("$D/sand/wrk/s1/v 1") fillz(yes)
 assert _rc == 198
 * the list cannot be written: a code, and the file is read
 erase "$D/sand/wrk/s1/v 1/x.csv"
 mata: _t_put("$D/shut", "a file")
 global dw_records_dir "$D/shut"
-_use "REVIEW_CHECK_FAILED"
-* a producer's read looks at nothing
+_use "USE_RECORD_NOT_WRITTEN"
+* the same for a producer's read, which looks at nothing on Z:
 global dw_mode "producer"
+_use "USE_RECORD_NOT_WRITTEN"
+global dw_records_dir "$D/records"
 _use ""
+_is_there "$Z" 0
 
 di as res "test_dw_review_z: all checks passed"
 global cert_suite_done 1

@@ -18,6 +18,7 @@ dw_use(
   stage = NULL,
   overwrite = FALSE,
   fill_z = NULL,
+  record = NULL,
   verbose = NULL,
   debug = NULL
 )
@@ -97,6 +98,10 @@ record and a mark that says it was not reproduced. `"reproduced"` and
 `dw_records_dir` and in the reviewer's report. `NULL` (the default) takes
 the session's `dw_fill_z`, and `"reproduced"` when that is not set.}
 
+\item{record}{`TRUE`, `FALSE` or `NULL`. Whether the read leaves a record of
+a file of the deposit; see the section on records. `NULL` (the default)
+takes the session's `dw_record_reads`, and `TRUE` when that is not set.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -136,6 +141,32 @@ pointing the reviewer to the sector producer. Disable the local
 fallback with `fallback_canonical = FALSE`.
 }
 }
+\section{What a read records}{
+
+In a session with a `dw_mode`, a read of a file of the deposit leaves:
+\itemize{
+\item **A record, when the file has none.** A producer's read writes
+`<file>.provenance.json` beside the file, and on Z: when the copy there is
+the same file. A reviewer or a publisher writes nothing in the deposit:
+theirs is `<dw_records_dir>/<folder>/read/<file>.json`. It has the file's
+SHA-256, size and date, its rows and columns (of the first sheet, for a
+workbook; not when the read passed options to the reader), and who read it,
+when and with what. Its `record_origin` is `"read"`, and `written_at` and
+`user` are empty: nobody recorded who saved the file. Such a record does not
+count as the producer's: [dw_publish()] still stops, and [dw_api_fetch()]
+still warns. A record that is there is never changed; [dw_save()], a
+download or a fetch writes its own in its place.
+\item **A line in `<dw_records_dir>/<folder>/reads.yml`**, and in the
+section "Files read" of that folder's report for the session's mode, which
+is written when it is not there. Neither says that the file was reproduced
+or compared.
+}
+When the file is not the one its record describes, the read warns with the
+code `USE_FILE_CHANGED`; Office files are left out, since SharePoint changes
+them on upload. What cannot be written warns with `USE_RECORD_NOT_WRITTEN`,
+and the data are returned.
+}
+
 \examples{
 teamsWrkData <- file.path(tempfile("use_"), "wrk")
 dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
@@ -181,6 +212,7 @@ Other io:
 \code{\link{dw_save}()},
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_verbosity}()},
 \code{\link{dw_verify_z}()},
 \code{\link{dw_warnings}()}

@@ -60,6 +60,11 @@ program define   dw_fetch_inputs, rclass
                 * The earlier copies of a frozen fetch (dw_api_fetch, overwrite)
                 * are never inputs.
                 if strpos(`"/`f'"', "/_superseded/") continue
+                * Nor is a record that a read left beside an input.
+                if substr(`"`f'"', -16, .) == ".provenance.json" {
+                    capture quietly _dw_json using `"`dir'/`f'"'
+                    if "`r(top)'" == "read" continue
+                }
                 if strpos(`"`f'"', " ") local `s'_rel `"``s'_rel' "`f'""'
                 else local `s'_rel `"``s'_rel' `f'"'
             }

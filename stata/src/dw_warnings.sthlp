@@ -87,8 +87,9 @@ download is incomplete, or the file does not match the checksum on record. A
 stop.{p_end}
 
 {phang}
-{cmd:DOWNLOAD_COPY_FAILED} {hline 2} A download is saved in the raw data
-folder, but its copy to the deposit or to Z: failed. A warning.{p_end}
+{cmd:DOWNLOAD_COPY_FAILED} {hline 2} A download, or a file {cmd:dw_unzip}
+extracted, is saved in the raw data folder, but its copy to the deposit or to
+Z: failed. A warning.{p_end}
 
 {phang}
 {cmd:DOWNLOAD_NO_MANIFEST} {hline 2} The files were downloaded, but the
@@ -99,8 +100,9 @@ manifest that lists them could not be written. A warning.{p_end}
 copied to a shared store. The files themselves are not affected. A warning.{p_end}
 
 {phang}
-{cmd:DOWNLOAD_REPLACED} {hline 2} A download with {cmd:overwrite} replaced a
-file that was different; the file it replaced is kept. A note.{p_end}
+{cmd:DOWNLOAD_REPLACED} {hline 2} A download, or {cmd:dw_unzip}, with
+{cmd:overwrite} replaced a file that was different; the file it replaced is
+kept. A note.{p_end}
 
 {phang}
 {cmd:DRIVE_NOT_MAPPED} {hline 2} {cmd:dw_map_drive} could not connect the
@@ -370,6 +372,11 @@ repository come from different releases of the toolkit. A warning.{p_end}
 to another commit. A warning.{p_end}
 
 {phang}
+{cmd:UNZIP_FILES_OLD} {hline 2} The zip was replaced since {cmd:dw_unzip}
+extracted some of the files in its folder, so those files are of the earlier
+zip. A warning.{p_end}
+
+{phang}
 {cmd:USE_CELLS_AS_MISSING} {hline 2} In a text file, a column of numbers held
 cells such as {cmd:NaN} or {cmd:#N/A}, which are read as missing. A
 warning.{p_end}
@@ -385,8 +392,9 @@ not the same, or the copy is missing. The deposited file is the one read. A
 warning.{p_end}
 
 {phang}
-{cmd:USE_FILE_CHANGED} {hline 2} The data are not those the file's record
-describes: Stata's data signature differs. A warning.{p_end}
+{cmd:USE_FILE_CHANGED} {hline 2} The file is not the one its record describes:
+its SHA-256 differs, or Stata's data signature. The data were read. A
+warning.{p_end}
 
 {phang}
 {cmd:USE_FROZEN_ROOT_NOT_SET} {hline 2} The profile does not say where files
@@ -396,6 +404,11 @@ finds them. A warning.{p_end}
 {phang}
 {cmd:USE_LOCAL_COPY} {hline 2} A reviewer's session could not reach the
 deposit or Z:, and read a local copy that nothing confirms. A warning.{p_end}
+
+{phang}
+{cmd:USE_RECORD_NOT_WRITTEN} {hline 2} {cmd:dw_use} read the file, but could
+not write what a read leaves behind: the record of a file that has none, the
+list of the files read, or the report. A warning.{p_end}
 
 {phang}
 {cmd:USE_Z_COPY} {hline 2} A reviewer's or a publisher's session read the copy

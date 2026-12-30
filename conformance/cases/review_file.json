@@ -131,7 +131,11 @@
       "- cols.csv: it differs from the deposit; 0 rows added, 0 removed, 0 changed; 0 columns added, 1 removed.",
       "- diff.csv: it differs from the deposit; 1 rows added, 1 removed, 1 changed.",
       "- new.csv: it is not in the deposit.",
-      "- v2/new.csv: it is not in the deposit."
+      "- v2/new.csv: it is not in the deposit.",
+      "",
+      "## Files read",
+      "",
+      "Nothing."
     ]
   },
   "languages": [

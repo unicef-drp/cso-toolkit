@@ -399,7 +399,8 @@ dw_publish <- function(path,
 	add <- function(code, text, who) problems[[length(problems) + 1L]] <<- list(code = code, text = text, who = who)
 	file <- if (identical(at$folder, "_root")) at$key else paste(at$folder, at$key, sep = "/")
 	side <- function(p) paste0(p, ".provenance.json")
-	there <- function(p) if (file.exists(p)) "found" else "missing"
+	# A record that a read made is not the producer's: nobody recorded who saved the file.
+	there <- function(p) if (!file.exists(p)) "missing" else if (endsWith(p, ".provenance.json") && .dw_made_by_read(p)) "made by a read" else "found"
 	teams <- z <- list(file = "not checked", record = "not checked")
 	if (identical(at$z_state, "none")) z <- list(file = "no Z:", record = "no Z:")
 	sha <- NA_character_
@@ -425,6 +426,9 @@ dw_publish <- function(path,
 	if (z$file == "missing") add("PUBLISH_FILE_MISSING", sprintf("%s is not on Z:", file), on_z)
 	if (teams$record == "missing") add("PUBLISH_RECORD_MISSING", sprintf("the record of %s is not in the deposit", file), "the producer")
 	if (z$record == "missing") add("PUBLISH_RECORD_MISSING", sprintf("the record of %s is not on Z:", file), on_z)
+	if ("made by a read" %in% c(teams$record, z$record)) {
+		add("PUBLISH_RECORD_MISSING", sprintf("the record of %s was made by a read, so nothing says who saved the file", file), "the producer")
+	}
 
 	hash <- function(p) tryCatch(tolower(.dw_sha256_file(p)), error = function(e) NA_character_)
 	if (teams$file == "found") {
@@ -549,7 +553,8 @@ dw_publish <- function(path,
 	records <- lapply(file.path(base, "publish", kept), function(f) tryCatch(jsonlite::read_json(f), error = function(e) NULL))
 	records <- Filter(function(r) is.list(r) && identical(r$format, "dw_publish.record/1"), records)
 	report <- file.path(base, "report_publisher.md")
-	put(report, paste0(paste(.dw_publish_report(check$folder, records), collapse = "\n"), "\n"))
+	reads <- .dw_reads_section(.dw_reads_read(file.path(base, "reads.yml")), "publisher")
+	put(report, paste0(paste(c(.dw_publish_report(check$folder, records), reads), collapse = "\n"), "\n"))
 	report
 }
 
