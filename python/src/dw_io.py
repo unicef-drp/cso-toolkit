@@ -2857,9 +2857,11 @@ def dw_use(
 
     # Z: integrity check (non-blocking)
     shared = resolved if at is None else at["shared"]
+    z_found = None
     if verify_z and shared is not None and dw_is_canonical(shared) and _state._get("dw_z_available"):
         cmp = "sha256" if verify_z == "sha256" else "size"
         res = dw_verify_z(shared, compare=cmp)
+        z_found = {"match_sha256": "same", "size_mismatch": "differs", "sha256_mismatch": "differs"}.get(res["status"])
         if res["status"] not in ("match_size", "match_sha256", "no_z_mirror"):
             _warn("USE_COPIES_DIFFER", "dw_use", path=res["path"],
                 message=f"Z: integrity check failed: {res['status']}. The Teams file was read; Z: {res.get('z_path')!s}",
@@ -2895,7 +2897,7 @@ def dw_use(
             "  Fix: ensure the file has one of the supported extensions.", path=resolved
         )
 
-    _read_keep(resolved, x, cols, not kwargs, fill_z, record, warned=bool(at and at.get("warned")))
+    _read_keep(resolved, x, cols, not kwargs, fill_z, record, warned=bool(at and at.get("warned")), z_found=z_found)
     _run_input(resolved)
     return x
 
@@ -3123,11 +3125,13 @@ def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]]
     }, indent=2, ensure_ascii=False) + "\n"
 
 
-def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool, warned: bool = False) -> None:
+def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool, warned: bool = False,
+               z_found: Optional[str] = None) -> None:
     """Keep what a read of a file of the deposit says about it.
 
     Never stops: the data were read.  In a session without a mode, nothing.
     ``warned``: the read said already that the file is not the recorded one.
+    ``z_found``: what the read found on Z: (``_reads_note``).
     """
     from . import dw_review
     from .dw_publish import _OFFICE
@@ -3137,7 +3141,7 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
         return
     if _UNLISTED or not record:
         if mode == "reviewer":
-            dw_review._reads_note(path, fill)
+            dw_review._reads_note(path, fill, z_found=z_found)
         return
 
     def failed(what: str, exc: Exception) -> None:
@@ -3204,7 +3208,7 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
     except Exception as exc:  # noqa: BLE001 - see the docstring
         failed("The record", exc)
     dw_review._reads_note(path, fill if mode == "reviewer" else "none",
-                          read={"mode": mode, "sha": sha, "state": state, "failed": failed})
+                          read={"mode": mode, "sha": sha, "state": state, "failed": failed}, z_found=z_found)
 
 
 def _age_days(at: Any) -> Optional[int]:

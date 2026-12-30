@@ -4593,6 +4593,11 @@ program define case_read_records
     local body `"`body', "then_saved": [`s', "`r(codes)'"]"'
     quietly _dw_json using "`d'/teams/wrk/ed/s.csv`x'", keys(record_origin user) any
     local body `"`body', "then_saved_record": [`=cond("`r(t1)'" == "", "true", "false")', `=cond("`r(v2)'" == "$CERT_ME", "true", "false")']"'
+    _cert_rf_put "`d'/z/wrk/ed/s.csv" "id,v;x,10"
+    _cert_rr_run dw_use, filename("`d'/teams/wrk/ed/s.csv")
+    local s "`r(codes)'"
+    mata: st_local("t", ustrregexm(_cert_wholefile("`d'/records/ed/reads.yml"), char(34) + "wrk/ed/s.csv" + char(34) + ": [{]z: " + char(34) + "([^" + char(34) + "]*)") ? ustrregexs(1) : "?")
+    local body `"`body', "then_z_differs": ["`s'", "`t'"]"'
     _cert_unset dw_mode dw_apis_allowed teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical dwZDrive dw_z_available CERT_ME
     global dw_records_dir "`srec'"
     _cert_json, id(`id') body(`"{`body'}"')

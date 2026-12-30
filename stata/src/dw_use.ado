@@ -413,12 +413,15 @@ program define   dw_use, rclass
     *     Without it, a reviewer's read still looks at Z: for the file
     *     (_dw_review reads).
     *---------------------------------------------------------------
+    local zfound ""
+    if "`z_status'" == "match_sha256" local zfound "same"
+    if inlist("`z_status'", "size_mismatch", "sha256_mismatch") local zfound "differs"
     if `keep' {
         _dw_read_keep read `"`resolved'"', rows(`n_rows') fill(`fillz') `=cond(`"`cols'"' == "", "", "cols")' ///
-            `=cond("`ext'" == "dta", "dta", "")' `=cond("`prov_status'" == "mismatch" | `warned', "warned", "")'
+            `=cond("`ext'" == "dta", "dta", "")' `=cond("`prov_status'" == "mismatch" | `warned', "warned", "")' zfound(`zfound')
     }
     else if "$dw_mode" == "reviewer" {
-        capture noisily _dw_review reads `"`resolved'"', fill(`fillz')
+        capture noisily _dw_review reads `"`resolved'"', fill(`fillz') zfound(`zfound')
         if _rc {
             local rc = _rc
             _dw_warn REVIEW_CHECK_FAILED, fn(dw_use) path(`"`resolved'"') ///

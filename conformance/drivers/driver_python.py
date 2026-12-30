@@ -3065,6 +3065,8 @@ def read_records(cid: str) -> None:
             pd.DataFrame({"id": ["x"], "v": [9]}), str(d / "teams/wrk/ed/s.csv"), isid=["id"], overwrite=True, force=True))]
         x = json.loads((d / "teams/wrk/ed/s.csv.provenance.json").read_text(encoding="utf-8"))
         res["then_saved_record"] = ["record_origin" not in x, x["user"] == _current_user()]
+        put("z/wrk/ed/s.csv", "id,v\nx,10\n")
+        res["then_z_differs"] = [use("teams/wrk/ed/s.csv"), *re.findall('"wrk/ed/s.csv": {z: "([^"]*)"', (d / "records/ed/reads.yml").read_text(encoding="utf-8"))]
         out_json(res, cid)
     finally:
         m.dw_warnings(clear=True)

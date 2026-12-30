@@ -3913,6 +3913,8 @@ cases <- list(
 		res$then_saved <- c(use("teams/wrk/ed/s.csv"), .cert_rr_codes(dw_save(data.frame(id = "x", v = 9L), file.path(d, "teams/wrk/ed/s.csv"), isid = "id", overwrite = TRUE, force = TRUE)))
 		x <- jsonlite::fromJSON(file.path(d, "teams/wrk/ed/s.csv.provenance.json"))
 		res$then_saved_record <- c(is.null(x$record_origin), identical(x$user, .dw_current_user()))
+		put("z/wrk/ed/s.csv", "id,v\nx,10\n")
+		res$then_z_differs <- c(use("teams/wrk/ed/s.csv"), yaml::read_yaml(file.path(d, "records/ed/reads.yml"))$files[["wrk/ed/s.csv"]]$z)
 		out_json(res, id)
 	},
 

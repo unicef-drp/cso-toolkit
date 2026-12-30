@@ -11,7 +11,7 @@
 *
 *   _dw_read_keep setting [, norecord]
 *       r(record): 1 or 0, from the option, else $dw_record_reads, else 1.
-*   _dw_read_keep read "<file>", rows(<#>) fill(<word>) [cols dta warned]
+*   _dw_read_keep read "<file>", rows(<#>) fill(<word>) [cols dta warned zfound(<word>)]
 *       The data that dw_use read are in memory. cols: only some variables of a
 *       .dta were read, so the names are read from the file. warned: dw_use
 *       said already that the file is not the one its record describes.
@@ -43,7 +43,7 @@ program define   _dw_read_keep, rclass
         return local sha256 "`sha'"
         exit
     }
-    syntax anything(name=path id="path"), ROWS(string) FILL(string) [ COLS DTA WARNED ]
+    syntax anything(name=path id="path"), ROWS(string) FILL(string) [ COLS DTA WARNED ZFOUND(string) ]
     local path `path'
     local mode "$dw_mode"
     if "`mode'" == "" exit
@@ -52,7 +52,7 @@ program define   _dw_read_keep, rclass
     capture noisily _dwrk_record `"`path'"' "`mode'" "`rows'" "`cols'" "`dta'" "`warned'"
     if _rc _dwrk_failed `"`path'"' "The record" `=_rc'
     if "`state'" == "" exit
-    capture noisily _dw_review reads `"`path'"', fill(`=cond("`mode'" == "reviewer", "`fill'", "none")') mode(`mode') sha(`sha') state(`state')
+    capture noisily _dw_review reads `"`path'"', fill(`=cond("`mode'" == "reviewer", "`fill'", "none")') mode(`mode') sha(`sha') state(`state') zfound(`zfound')
     if _rc _dwrk_failed `"`path'"' "The list of the files read, or the report, with a line" `=_rc'
 end
 

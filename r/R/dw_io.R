@@ -2610,10 +2610,12 @@ dw_use <- function(path = NULL,
 
 	# Z: integrity check for canonical reads (non-blocking)
 	shared <- if (is.null(at)) resolved else at$shared
+	z_found <- NA_character_
 	if (!is.na(shared) && (isTRUE(verify_z) || identical(verify_z, "sha256"))) {
 		if (dw_is_canonical(shared) && isTRUE(.try_get("dw_z_available"))) {
 			cmp <- if (identical(verify_z, "sha256")) "sha256" else "size"
 			res <- dw_verify_z(shared, compare = cmp, verbose = v, debug = d)
+			if (!is.null(res)) z_found <- switch(res$status, match_sha256 = "same", size_mismatch = , sha256_mismatch = "differs", NA_character_)
 			if (!is.null(res) && !res$status %in% c("match_size", "match_sha256", "no_z_mirror")) {
 				.dw_warn("USE_COPIES_DIFFER", "dw_use", path = res$path,
 					message = sprintf("Z: integrity check failed: %s. The Teams file was read; Z: %s", res$status, res$z_path %||% "<no z path>"),
@@ -2687,7 +2689,7 @@ dw_use <- function(path = NULL,
 		# frames -> coerce each; otherwise coerce the single frame.
 		x <- if (is.list(x) && !is.data.frame(x)) lapply(x, .coerce_as) else .coerce_as(x)
 	}
-	.dw_read_keep(resolved, x, cols, plain = ...length() == 0L, fill = fill_z, record = record, warned = isTRUE(at$warned))
+	.dw_read_keep(resolved, x, cols, plain = ...length() == 0L, fill = fill_z, record = record, warned = isTRUE(at$warned), z_found = z_found)
 	.dw_run_input(resolved)
 	.dw_msg("dw_use", "read ", if (is.data.frame(x)) paste0(nrow(x), " x ", ncol(x)) else class(x)[1], v = v)
 	x
@@ -3030,13 +3032,14 @@ assign("sha", list(), envir = .dw_lists)
 #' @param fill `.dw_fill_z()`, for a reviewer.
 #' @param record `.dw_record_reads()`.
 #' @param warned The read said already that the file is not the recorded one.
+#' @param z_found What the read found on Z: (`.dw_reads_note()`).
 #' @keywords internal
 #' @noRd
-.dw_read_keep <- function(path, x, cols, plain, fill, record, warned = FALSE) {
+.dw_read_keep <- function(path, x, cols, plain, fill, record, warned = FALSE, z_found = NA_character_) {
 	mode <- .dw_mode("dw_use")
 	if (is.na(mode)) return(invisible(NULL))
 	if (isTRUE(.dw_lists$off) || !record) {
-		if (identical(mode, "reviewer")) .dw_reads_note(path, fill)
+		if (identical(mode, "reviewer")) .dw_reads_note(path, fill, z_found = z_found)
 		return(invisible(NULL))
 	}
 	failed <- function(what, e) .dw_warn("USE_RECORD_NOT_WRITTEN", "dw_use", path = path,
@@ -3091,7 +3094,8 @@ assign("sha", list(), envir = .dw_lists)
 			state <- "read"
 		}
 	}, error = function(e) failed("The record", e))
-	.dw_reads_note(path, if (identical(mode, "reviewer")) fill else "none", read = list(mode = mode, sha = sha, state = state, failed = failed))
+	.dw_reads_note(path, if (identical(mode, "reviewer")) fill else "none", read = list(mode = mode, sha = sha, state = state, failed = failed),
+	               z_found = z_found)
 	invisible(NULL)
 }
 

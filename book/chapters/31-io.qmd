@@ -236,7 +236,7 @@ files:
   "raw/ed/schools.csv": {z: "missing", filled_by: null, record: "read", sha256: "9f2c…", producer: "ana, 2026-12-30T09:12:44Z", reviewer: null, publisher: null}
 ```
 
-The path is the one below the deposit's root. `record` is `found`, `read` (a read made it), `differs` (it describes another content) or `none`. `producer`, `reviewer` and `publisher` say who first read this content in each role; when the content changes, they start again. Neither the entry nor the report says that a file was reproduced or compared.
+The path is the one below the deposit's root. `z` is `missing` or `no record` when Z: lacks the file or its record, `differs` when the read found another size there, or with `verify_z = "sha256"` another content, `same` when that check found the same content, `filled` when a review added the file, and `there` when Z: has the file and its content was not compared. It is null when Z: is not connected. `record` is `found`, `read` (a read made it), `differs` (it describes another content) or `none`. `producer`, `reviewer` and `publisher` say who first read this content in each role; when the content changes, they start again. Neither the entry nor the report says that a file was reproduced or compared.
 
 When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. An Excel workbook is judged by the [checksum of its content](../appendices/b-provenance-schema.qmd#sec-content-sha256) (from v0.23.0), because SharePoint changes the file on upload and not its content. Nothing is said of other Office files, or of a workbook whose record has no such checksum. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
 
