@@ -80,6 +80,10 @@ The capability family that puts external data sources behind one mode-aware func
 
 A response of an upstream API as a producer fetched it, kept at `<rawdata>/_apis/<api>/<fetch_key>.<ext>` with a sidecar. Every later run reads it instead of calling the API, after checking that it is unchanged and that it answers the same request; a reviewer never calls the API, so a missing copy stops the call. "Frozen" means the response does not change under the reviewer, so a published figure can be reproduced later. See [The external-API contract](../chapters/32-external-api.qmd).
 
+## Home (of a file)
+
+The place where the original of a data file is kept: the repository, Teams or Z:. The other places hold copies. A project sets it by folder, with `places` in `cso_project.yml`, from v0.23.0. See [the setting `places`](../chapters/31-io.qmd#sec-places).
+
 ## HTTPS-URL freeze
 
 `dw_use()` accepting an HTTPS URL in place of a path: a producer's first read saves the file as `<host>/<path>` under the frozen-copy root, with a sidecar, and later reads use that copy. Only URLs matching the profile's `dw_url_allowlist` (empty by default) are accepted; a reviewer never downloads. The region release file is refused: `dw_groupings()` reads it. See [The IO contract](../chapters/31-io.qmd).

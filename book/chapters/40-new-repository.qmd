@@ -207,7 +207,7 @@ The `.gitignore`, the hook, the test helper and the workflows are the toolkit's 
 
 - **`tools/check.R`.** An official-statistics repository gets `OUTPUT_DIRS = "output outputs results wrk 013_wrkdata"` (the embargo: nothing tracked there), `011_rawdata` added to `DATA_DIRS`, and `AUDIT_PATHS = "01_dw_prep/012_codes"`. The contract audit is `AUDIT_MODE = "advisory"` in a research project, where it reports raw reads such as `haven::read_dta()` without failing the checks, and `"blocking"` in official statistics, where any of them fails. What each setting does is in [Checks and CI](checks-and-ci.qmd).
 - **`tests/testthat.R`.** Which folder of function files the tests source: `R/functions/` in a research project, none in official statistics.
-- **`cso_project.yml`.** The model, today's date as `collaboration_since`, and the members. It also has a commented `places` block, which will say where the original of each data file is kept; the toolkit reads it from v0.23.0.
+- **`cso_project.yml`.** The model, today's date as `collaboration_since`, and the members. It also has a commented `places` block, which says [where the original of each data file is kept](31-io.qmd#sec-places), from v0.23.0.
 
 ### The profile
 

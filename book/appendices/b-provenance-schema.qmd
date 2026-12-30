@@ -38,7 +38,7 @@ The following fields appear in every sidecar. The table gives the JSON key, its 
 
 | Key | Type | Meaning | Languages |
 |---|---|---|---|
-| `path` | string | Absolute path of the primary file the sidecar describes. | R / Py / Stata |
+| `path` | string | Absolute path of the primary file the sidecar describes. In a project that sets `places` (from v0.23.0), the file's name in the project, such as `wrk/ed/dw_ed_edu.csv`, the same in every clone and place. | R / Py / Stata |
 | `format` | string | In R/Python, the dispatch format of the primary file (`"csv"`, `"parquet"`, `"dta"`, …). In Stata, a literal schema-version tag `"dw_save.provenance/1"`. | R / Py / Stata (different meaning — see below) |
 | `written_at` | string | Write timestamp: ISO-8601 UTC, `YYYY-MM-DDTHH:MM:SSZ`, as every time in a record since v0.21.0; older records end in `+0000`, and both are read. Stata reads the UTC offset from the operating system through `shell` (#334); when `shell` cannot run, it writes its local `c(current_date) c(current_time)`, e.g. `28 Jun 2026 14:03:51`, which the concurrent-write guard cannot compare. | R / Py / Stata |
 | `user` | string | Who wrote the file: `CSO_USER_ID`, which the profile sets from `dw_user_id`; without one, the login (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating system's user). | R / Py / Stata |
@@ -189,7 +189,7 @@ The object is inserted as text, before the sidecar's closing brace, so `sha256` 
 
 ### The `z_copy` object {#sec-z-copy}
 
-From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposit's file, or only its record, missing on Z: and [added it](../chapters/31-io.qmd#sec-review-z). The rest of the record is the producer's, byte for byte, so the two records still count as the same. From v0.23.0 a block `places`, which will say where a file's original is kept, is left out of the comparison too.
+From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposit's file, or only its record, missing on Z: and [added it](../chapters/31-io.qmd#sec-review-z). The rest of the record is the producer's, byte for byte, so the two records still count as the same. From v0.23.0 the block [`places`](#sec-places-record) is left out of the comparison too.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -210,6 +210,30 @@ From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposi
 | `written_with` | object | the language, its version and the toolkit's |
 
 When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.
+
+### The `places` object {#sec-places-record}
+
+From v0.23.0, in the record of a producer's save in a project whose `cso_project.yml` sets [`places`](../chapters/31-io.qmd#sec-places). It says where the original of the file is, and what became of the copies:
+
+```json
+"places": {
+  "repo": "original",
+  "teams": "copy",
+  "z": "not connected"
+}
+```
+
+| Value | Meaning |
+|---|---|
+| `original` | the file was saved here first |
+| `copy` | a copy, whose checksum was compared with the original's |
+| `manifest only` | the repository has the record and not the file, because the original is on Teams or Z: |
+| `not connected` | Z: could not be reached when the file was saved, so it has no copy or an earlier one |
+| `not used` | the project has no Z: |
+| `failed` | the copy could not be made, and the save said so |
+| `pending` | the save ended before the copies were finished |
+
+These records have LF line ends in the three languages, since Git keeps them. A save that changes nothing leaves the earlier record as it was, so there is nothing to commit. In these projects `takeover.overrode` can also say `never_read`, `deposit_changed` or `local_changed`.
 
 ### A record that a read made {#sec-read-record}
 

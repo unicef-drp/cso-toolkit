@@ -28,6 +28,8 @@ All three use the same helpers (`dw_save`, `dw_use`, `dw_api_fetch`, `dw_compare
 
 The deposit folders are numbered by lifecycle stage under one root, `060.DW-MASTER/01_dw_prep`: `011_rawdata` holds upstream pulls, including the frozen API fetches in `_apis/`, and `013_wrkdata` holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in [Profiles and the mode switch](profiles-and-modes.qmd).
 
+From v0.23.0 a project can keep a producer's originals in the repository, in folders Git ignores, with copies on Teams and Z: ([Where a file lives](31-io.qmd#sec-places)). The other two roles then work as in the table.
+
 Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads look in the deposit first, then on Z:, and only then in the sandbox, and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer's: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit's file and record there, with a mark that says who did it ([The copy on Z:](31-io.qmd#sec-review-z)). And the publisher consumes only blessed outputs from `013_wrkdata`, never raw or staging paths.
 
 ### What each role must not do
