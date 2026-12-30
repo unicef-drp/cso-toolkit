@@ -140,7 +140,8 @@ program define   _dwrk_record
             local byread = `"`r(v2)'"' == "read"
         }
         c_local state = cond(`byread', "read", "found")
-        if "`said'" == "" | "`said'" == "`sha'" | ustrregexm(`"`path'"', "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) exit
+        _dw_fits_record `"`path'"', sha(`sha') record(`"`found'"')
+        if "`r(fits)'" != "no" | !r(judged) exit
         tempfile eol
         foreach crlf in 0 1 {
             mata: _dwrk_eol(st_local("path"), st_local("eol"), `crlf')
@@ -177,6 +178,11 @@ program define   _dwrk_record
     local now "`r(now)'"
     _dw_current_user me
     _dw_written_with ww
+    local content ""
+    if inlist("`format'", "xlsx", "xlsm") {
+        quietly _dw_content_sha256 using `"`path'"'
+        local content "`r(sha256)'"
+    }
     * The names in the file: a .dta read in part is described on disk, and the
     * header of a text or an Excel file is the label of a variable whose name
     * had to change.
@@ -289,6 +295,10 @@ string scalar _dwrk_make(string rowvector names)
     s = s + nl + _dwrk_js("written_at") + ": null" + nl + _dwrk_js("user") + ": null"
     s = s + nl + _dwrk_js("dw_mode") + ": " + _dwrk_js(st_local("mode"))
     s = s + nl + _dwrk_js("sha256") + ": " + _dwrk_js(st_local("sha"))
+    // an Excel file only: SharePoint changes its bytes on upload (issue 679)
+    if (anyof(("xlsx", "xlsm"), st_local("format"))) {
+        s = s + nl + _dwrk_js("content_sha256") + ": " + (st_local("content") == "" ? "null" : _dwrk_js(st_local("content")))
+    }
     s = s + nl + _dwrk_js("bytes") + ": " + st_local("bytes")
     s = s + nl + _dwrk_js("file_modified_at") + ": " + _dwrk_js(st_local("mtime"))
     c = ""

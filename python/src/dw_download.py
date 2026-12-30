@@ -495,6 +495,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any
 
         # Fields that this function does not set, such as a note, are kept.
         prov = dict(next((r for r in records.values() if r), {}))
+        prov.pop("content_sha256", None)   # of the earlier file
         prov.pop("z_copy", None)   # the mark of a copy that a review put on Z: this is the producer's file
         # Who saved these bytes, and when. Not known for a file placed by hand.
         # What saved them: a record from before v0.21.0 does not say (#600).

@@ -483,6 +483,7 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fi
 	fields <- list(path = dest, format = type, written_at = saved[[1]], user = saved[[2]], dw_mode = saved[[3]],
 								 written_with = with, vintage = text(vintage), sha256 = sha)
 	prov[names(fields)] <- fields
+	prov$content_sha256 <- NULL   # of the earlier file
 	prov$z_copy <- NULL   # the mark of a copy that a review put on Z: this is the producer's file
 	if (is.null(prov$metadata)) prov$metadata <- list()
 	prov$metadata$url <- url

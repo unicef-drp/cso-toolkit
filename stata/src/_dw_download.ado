@@ -774,8 +774,8 @@ void _dwdl_write()
         w_with = _dwdl_get(base, "written_with")
     }
     // z_copy is the mark of a copy that a review put on Z:, and this is the
-    // producer's file.
-    top = (rows(base) ? select(base, base[., 1] :!= "z_copy") : base)
+    // producer's file; content_sha256 is of the earlier file.
+    top = (rows(base) ? select(base, base[., 1] :!= "z_copy" :& base[., 1] :!= "content_sha256") : base)
     top = _dwdl_set(top, "path", _dwdl_js(st_local("dest")))
     top = _dwdl_set(top, "format", _dwdl_js(st_local("type")))
     if (st_local("same1") != "1") {

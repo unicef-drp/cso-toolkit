@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from . import _state
 from .dw_api import _fetch_behind, _fetch_max_age, _fetch_max_spread, _fetch_spread, _read_record
-from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _normalize, _rel_under, _same_record, _swap_root, _two_places, _written_with,
+from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _fits_record, _is_workbook, _normalize, _rel_under, _same_record, _swap_root, _two_places, _written_with,
                     dw_is_canonical)
 from .dw_project import _current_user, _iso, _now_iso, _parse_iso, _sha256_file, _str1
 from .dw_review import _dir, _read, _reads_read, _reads_section
@@ -337,7 +337,7 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
         if other is None:
             add("PUBLISH_NOT_CHECKED", f"{file} could not be read on Z:", busy)
         else:
-            same = "yes" if other == sha else "no"
+            same = "yes" if other == sha or _same_record(at["teams"], at["z"]) else "no"
             if same == "no":
                 add("PUBLISH_COPIES_DIFFER", f"the deposit and Z: hold different versions of {file}", "the producer")
     if teams["record"] == z["record"] == "found":
@@ -353,9 +353,9 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
     language = " ".join(x for x in (_str1(made.get("language")), _str1(made.get("version"))) if x)
     kit = _str1(made.get("toolkit"))
     written = _parse_iso(_str1(rec.get("written_at")))
-    rec_sha = _str1(rec.get("sha256"))
-    describes = "not known" if sha is None or rec_sha is None else "yes" if rec_sha.lower() == sha else "no"
-    if describes == "no" and not _OFFICE.search(at["key"]):
+    describes = _fits_record(at["teams"], rec, sha) if at["teams"] else "not known"
+    # Of an Office file, only a workbook whose record has the content's checksum can be judged.
+    if describes == "no" and (not _OFFICE.search(at["key"]) or (_is_workbook(at["key"]) and _str1(rec.get("content_sha256")))):
         add("PUBLISH_RECORD_DIFFERS",
             f"{file} is not the file its record describes: the record has another SHA-256", "the producer")
     # How old the frozen fetches are that the record names as inputs (#603).
@@ -484,7 +484,7 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
         out += ["", "## Records that do not describe their file", ""]
         out += [f"- {s(r, 'file')}: its record has another SHA-256"
                 + ("; SharePoint changes an Office file on upload, so this does not stop it."
-                   if _OFFICE.search(s(r, "file")) else ", so the file was changed after it was saved.")
+                   if _OFFICE.search(s(r, "file")) and "PUBLISH_RECORD_DIFFERS" not in (r.get("codes") or []) else ", so the file was changed after it was saved.")
                 for r in odd]
     out += ["", "## Frozen fetches behind the files", ""]
     for r in records:

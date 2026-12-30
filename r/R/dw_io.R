@@ -649,32 +649,59 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 	digest::digest(unlist(bytes), algo = "sha256", serialize = FALSE)
 }
 
-#' Whether two records say the same, apart from the mark of a copy to Z:
+#' Whether two files with different bytes say the same
 #'
-#' A copy that a review adds to Z: has one more block in its record
-#' (`.provenance.json`), `z_copy`, that says who copied it and why. The two
-#' records are still the same record. Only that block is left out: records
-#' that differ in anything else, or with no such block and different bytes,
-#' are different.
+#' Two records (`.provenance.json`) do when they differ only by `z_copy`, the
+#' mark of a copy that a review adds to Z:, or by `places`, where the original
+#' and the copies are: a place that was not connected cannot say so itself.
+#' Records that differ in anything else, or with neither block and different
+#' bytes, are different. Two Excel workbooks do when their contents are the
+#' same ([.dw_content_sha256()]): SharePoint changes the rest on upload.
 #'
 #' @param a,b Character. Two files.
-#' @return `TRUE` or `FALSE`; `FALSE` for files that are not records.
+#' @return `TRUE` or `FALSE`; `FALSE` for any other kind of file.
 #' @keywords internal
 #' @noRd
 .dw_same_record <- function(a, b) {
-	if (!all(endsWith(tolower(c(a, b)), ".provenance.json"))) return(FALSE)
 	if (!all(file.exists(c(a, b)))) return(FALSE)
+	if (all(.dw_is_workbook(c(a, b)))) {
+		x <- .dw_content_sha256(a)
+		return(!is.na(x) && identical(x, .dw_content_sha256(b)))
+	}
+	if (!all(endsWith(tolower(c(a, b)), ".provenance.json"))) return(FALSE)
 	read <- function(f) tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE), error = function(e) NULL)
 	ra <- read(a); rb <- read(b)
 	if (is.null(names(ra)) || is.null(names(rb))) return(FALSE)
-	if (!"z_copy" %in% c(names(ra), names(rb))) return(FALSE)
+	marks <- c("z_copy", "places")
+	if (!any(marks %in% c(names(ra), names(rb)))) return(FALSE)
 	# The order of the fields says nothing.
 	by_name <- function(x) {
 		if (!is.list(x)) return(x)
 		x <- lapply(x, by_name)
 		if (is.null(names(x))) x else x[order(names(x), method = "radix")]
 	}
-	identical(by_name(ra[names(ra) != "z_copy"]), by_name(rb[names(rb) != "z_copy"]))
+	identical(by_name(ra[!names(ra) %in% marks]), by_name(rb[!names(rb) %in% marks]))
+}
+
+.dw_is_workbook <- function(path) grepl("[.]xls[xm]$", path, ignore.case = TRUE)
+
+#' Whether a file is the one its record describes
+#'
+#' @param path The file.
+#' @param rec Its record, as read.
+#' @param sha The file's SHA-256.
+#' @return `"yes"`, `"same content"` (an Excel file whose packaging changed),
+#'   `"no"`, or `"not known"`: no checksum on one side, or an Office file whose
+#'   record has no checksum of the content, since SharePoint changes the file.
+#' @keywords internal
+#' @noRd
+.dw_fits_record <- function(path, rec, sha) {
+	said <- tolower(.dw_str1(rec$sha256))
+	if (is.na(sha) || is.na(said)) return("not known")
+	if (identical(said, tolower(sha))) return("yes")
+	content <- if (.dw_is_workbook(path)) tolower(.dw_str1(rec$content_sha256)) else NA_character_
+	if (!is.na(content)) return(if (identical(.dw_content_sha256(path), content)) "same content" else "no")
+	"no"
 }
 
 #' A file's place in the deposit and on Z:, and its folder in the records
@@ -2072,7 +2099,11 @@ dw_save <- function(x,
 			dw_mode = .try_get("dw_mode"),
 			written_with = .dw_written_with(),
 			vintage = vintage,
-			sha256 = sha,
+			sha256 = sha
+		),
+		# An Excel file only: SharePoint changes its bytes on upload (issue 679).
+		if (.dw_is_workbook(path)) list(content_sha256 = .dw_content_sha256(file)),
+		list(
 			# I(): a one-column key stays a JSON array under auto_unbox, as
 			# Python and Stata write it (review of #319).
 			isid = if (is.null(isid)) NULL else I(as.character(isid)),
@@ -2563,12 +2594,13 @@ assign("sha", list(), envir = .dw_lists)
 	names <- if (!is.data.frame(x) || !plain) NULL else if (is.null(cols)) names(x) else .dw_quiet(.dw_schema_cols(path, fmt))
 	schema <- if (is.null(names)) NA else c(list(rows = nrow(x), cols = length(names), columns = I(names)),
 	                                        if (fmt %in% c("xlsx", "xlsm")) list(sheet = 1L))
-	paste0(jsonlite::toJSON(list(
+	paste0(jsonlite::toJSON(c(list(
 		path = .dw_place_name(path), format = fmt, record_origin = "read", written_at = NA, user = NA, dw_mode = .dw_mode("dw_use"),
-		sha256 = sha, bytes = unname(file.size(path)), file_modified_at = .dw_iso(file.mtime(path)), schema = schema,
+		sha256 = sha), if (.dw_is_workbook(path)) list(content_sha256 = .dw_content_sha256(path)), list(
+		bytes = unname(file.size(path)), file_modified_at = .dw_iso(file.mtime(path)), schema = schema,
 		read_at = .dw_now_iso(), read_by = .dw_current_user(), read_with = .dw_written_with(),
 		note = "Made by dw_use() for a file that had no record: who saved the file, when and from what is not known."
-	), auto_unbox = TRUE, pretty = 2, na = "null", null = "null", digits = NA), "\n")
+	)), auto_unbox = TRUE, pretty = 2, na = "null", null = "null", digits = NA), "\n")
 }
 
 #' Keep what a read of a file of the deposit says about it
@@ -2613,7 +2645,8 @@ assign("sha", list(), envir = .dw_lists)
 			rec <- tryCatch(jsonlite::read_json(found[1]), error = function(e) NULL)
 			said <- tolower(.dw_str1(rec$sha256))
 			state <- if (.dw_made_by_read(rec)) "read" else "found"
-			if (!is.na(said) && !identical(said, sha) && !.dw_publish_office(path) && !said %in% .dw_sha256_eol_variants(path)) {
+			checked <- !.dw_publish_office(path) || (.dw_is_workbook(path) && !is.na(.dw_str1(rec$content_sha256)))
+			if (checked && identical(.dw_fits_record(path, rec, sha), "no") && !said %in% .dw_sha256_eol_variants(path)) {
 				state <- "differs"
 				.dw_warn("USE_FILE_CHANGED", "dw_use", path = path,
 					message = sprintf("%s is not the file its record describes: the SHA-256 differs. The data were read.", basename(path)),
