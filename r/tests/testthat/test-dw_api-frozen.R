@@ -79,7 +79,7 @@ test_that("a call that asks for something else stops and names the argument, in 
 test_that("one request has one form, whatever the types and the order", {
   a <- .dw_fetch_request("wb", list(indicator = c("X", "Y"), start_date = 2000L))
   expect_identical(a, .dw_fetch_request("wb", list(start_date = "2000", indicator = list("X", "Y"))))
-  expect_identical(a, list(end_date = "<default>", indicator = c("X", "Y"), start_date = "2000"))
+  expect_identical(a, list(country = "countries_only", end_date = "<default>", indicator = c("X", "Y"), start_date = "2000"))
   u <- function(p) .dw_fetch_request("uis", list(params = p))
   expect_identical(u(list(year = 2020, indicator = "a")), u(c(indicator = "a", year = "2020")))
   expect_identical(u(list()), list(endpoint = "indicators"))

@@ -1878,9 +1878,11 @@ dw_save <- function(x,
 #'   `deposit` (the shared file it was compared with), `teams_copy` and
 #'   `z_copy` (`NA`: none), `pending` (the block `places` while the copies are
 #'   being made) and `overrode` (what a takeover passed).
+#' @param compare `FALSE`: do not compare. For the downloads, which compare the
+#'   content of every place themselves and replace nothing without `overwrite`.
 #' @keywords internal
 #' @noRd
-.dw_save_at <- function(path, original = NULL, takeover = FALSE) {
+.dw_save_at <- function(path, original = NULL, takeover = FALSE, compare = TRUE) {
 	if (!is.null(original) && !(is.character(original) && length(original) == 1L && original %in% c("teams", "z"))) {
 		stop("[cso_toolkit.dw_save] `original` must be \"teams\" or \"z\".\n Fix: leave it out to use the folder's home in cso_project.yml.", call. = FALSE)
 	}
@@ -1911,7 +1913,7 @@ dw_save <- function(x,
 			at$repo), path = at$repo)
 	}
 	base <- .dw_base_get(at$root, at$name)
-	do <- .dw_base_decide(base, if (at$home == "repo") .dw_base_key(at$repo) else "", .dw_base_key(at$deposit))[["save"]]
+	do <- if (compare) .dw_base_decide(base, if (at$home == "repo") .dw_base_key(at$repo) else "", .dw_base_key(at$deposit))[["save"]] else "save"
 	at$overrode <- character(0)
 	if (do != "save") {
 		rec <- if (file.exists(at$deposit)) .dw_read_record(at$deposit)
