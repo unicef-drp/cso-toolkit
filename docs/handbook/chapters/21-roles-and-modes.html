@@ -839,8 +839,10 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <ul>
 <li>the deposit (Teams) has the file and its record, <code>&lt;file&gt;.provenance.json</code>;</li>
 <li>Z: has both too;</li>
-<li>the two copies are the same: the files byte for byte, the records apart from <code>z_copy</code>, the mark of a copy that a review added to Z:.</li>
+<li>the two copies are the same: the files byte for byte, the records apart from <code>z_copy</code>, the mark of a copy that a review added to Z:;</li>
+<li>the record is the file’s own: it holds the file’s SHA-256. A file that was changed after it was saved fails here, also when both places have the same changed file.</li>
 </ul>
+<p>The last rule leaves out Office files (Excel, Word, PowerPoint). SharePoint changes such a file when it is uploaded, with no change to its data, so its SHA-256 is no longer the one in the record. The report lists the file, and nothing stops. The first three rules still hold: when Z: has the file as it was before the upload, the two copies differ and the check stops. To avoid all of this, publish a CSV, and deposit an Excel source file as a zip.</p>
 <p>The script that made the file is not run again: the reviewer did that. Nothing is copied or repaired either. A publisher who finds something missing sends it back to the person the message names.</p>
 <table class="caption-top table">
 <colgroup>
@@ -874,6 +876,11 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <tr class="even">
 <td><code>PUBLISH_COPIES_DIFFER</code></td>
 <td>the two places hold different versions of the file or of its record</td>
+<td>the producer</td>
+</tr>
+<tr class="odd">
+<td><code>PUBLISH_RECORD_DIFFERS</code></td>
+<td>the file is not the one its record describes: the record has another SHA-256</td>
 <td>the producer</td>
 </tr>
 </tbody>
