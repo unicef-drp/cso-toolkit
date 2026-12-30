@@ -167,6 +167,11 @@ program define   dw_use, rclass
         local warned 0
         local shared `"`resolved'"'
     }
+    * A reviewer or a publisher: is the deposit's file the one of this branch?
+    if "`unlisted'" == "" & inlist("$dw_mode", "reviewer", "publisher") {
+        quietly dw_is_canonical `"`resolved'"'
+        if r(canonical) _dw_manifest look `"`resolved'"', fn(dw_use)
+    }
 
     *---------------------------------------------------------------
     * 3. Read sibling .provenance.json (if present) -- best effort

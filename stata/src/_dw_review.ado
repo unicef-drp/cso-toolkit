@@ -341,6 +341,8 @@ program define _dw_review, rclass
     *----------------------------------------------------------
     local z_status "not checked"
     local z_by ""
+    _dw_publish_check places `"`path'"'
+    if `"`r(teams)'"' != "" _dw_manifest look `"`r(teams)'"', fn(dw_save)
     if inlist("`status'", "same", "same rows") {
         _dw_z_check check `"`path'"', fn(dw_save) review(`status') sha(`sha') fill(`fill')
         local z_status "`r(status)'"

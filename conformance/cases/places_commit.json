@@ -7,7 +7,45 @@
   "surface_detail": "by a producer whose cso_project.yml sets places",
   "kind": "json",
   "fixtures": [],
-  "expect": {"todo": 1},
+  "expect": {
+    "nothing_yet": "||work|nothing",
+    "plan": "01/raw/src/été 1.csv.provenance.json, 01/wrk/ed/t.csv.provenance.json||work|nothing",
+    "plan_last": [
+      "start",
+      ".gitignore, cso_project.yml",
+      "notes.txt"
+    ],
+    "first": "01/raw/src/été 1.csv.provenance.json, 01/wrk/ed/t.csv.provenance.json||work|committed",
+    "first_last": [
+      "Provenance manifests: 2 file(s) in raw/src, wrk/ed",
+      "01/raw/src/été 1.csv.provenance.json, 01/wrk/ed/t.csv.provenance.json",
+      "notes.txt"
+    ],
+    "again": "||work|nothing",
+    "own_message": "01/wrk/ed/t.csv.provenance.json||work|committed",
+    "own_message_last": [
+      "The second round: \"v = 2\"",
+      "01/wrk/ed/t.csv.provenance.json",
+      "notes.txt"
+    ],
+    "not_finished": "01/wrk/ed/w.csv.provenance.json|01/wrk/ed/u.csv.provenance.json|work|committed MANIFEST_NOT_FINISHED",
+    "refused": "stopped MANIFEST_NOT_COMMITTED",
+    "refused_last": [
+      "Provenance manifests: 1 file(s) in wrk/ed",
+      "01/wrk/ed/w.csv.provenance.json",
+      "notes.txt"
+    ],
+    "no_branch": "stopped MANIFEST_NOT_COMMITTED",
+    "kept_out": "||work|nothing",
+    "subfolder": "01/wrk/sub/s.csv.provenance.json||work|committed",
+    "subfolder_last": [
+      "Provenance manifests: 1 file(s) in wrk/sub",
+      "p/01/wrk/sub/s.csv.provenance.json",
+      ""
+    ],
+    "reviewer": "stopped WRITE_NOT_ALLOWED",
+    "no_places": "stopped"
+  },
   "languages": [
     "r",
     "python",
