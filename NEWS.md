@@ -6,6 +6,35 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.22.0 (2026-12-30)
+
+The release of the publisher. `dw_mode` can be `publisher`, and in that mode
+`dw_publish()` stops unless the deposit and Z: hold the same file with the
+same record. Each role keeps a report. A reviewer's run adds a reproduced
+file to Z: when it is missing there, and replaces nothing. A producer's Stata
+session writes to the deposit and to Z:, as R and Python do. A replaced
+download is kept, and every warning, and each error a script can act on, has a
+code. Called with their defaults, R, Python and Stata give the same results.
+
+**Before you update**, check these. Each has its entry below:
+
+1. A do-file that saves or fetches in producer mode: it now writes to the
+   deposit and to Z:.
+2. A producer's script that saves straight to a path on Z:: save in the
+   deposit, or pass `allow_canonical_write`.
+3. A reviewer's session with Z: connected: it can add a missing file there.
+   Set `dw_fill_z` to `"none"` for a run that must not.
+4. A Python script that uses the World Bank's aggregates from
+   `dw_api_fetch("wb", ...)`: pass `country = "all"`.
+5. `dw_publish(dry_run = FALSE)`: only in publisher mode. A profile generated
+   by an earlier version does not accept `publisher`: generate it again.
+6. A Stata profile that sets `$dwZDrive` and not `$dw_z_available`: set both,
+   or nothing is read from Z:.
+7. A script that looks for the words of a warning or an error: look for the
+   code.
+8. A record of a CSV's SHA-256 kept outside the toolkit: a file saved again
+   from R or Python can get another one, once, with the same data.
+
 ### A producer's Stata session now writes to the shared stores
 
 - **`dw_save` in Stata copies a producer's file and its record to the
@@ -81,8 +110,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING`, `PUBLISH_COPIES_DIFFER`
   and `PUBLISH_RECORD_DIFFERS`. An Office file (Excel, Word, PowerPoint) with
   another SHA-256 than its record is only listed in the report, because
-  SharePoint changes such a file on upload. With `dw_records_dir` set, each check is kept in
-  `<folder>/publish/`, and `report_publisher.md` is written from them. A
+  SharePoint changes such a file on upload. With `dw_records_dir` set, each
+  check is kept in `<folder>/publish/`, and `report_publisher.md` is written
+  from them. A
   producer's session gets the same problems as warnings. A project with no
   Z: is checked in the deposit only. Submission itself still waits for
   issue 15.
@@ -248,7 +278,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   stays the same.
 - **A provenance record that differs only by a block `z_copy` is the same
   record (R, Python, Stata).** The block is for a copy that a review adds to
-  Z:, which a later change brings. `dw_check_deposit()`, `dw_fetch_inputs()`,
+  Z: (see Added). `dw_check_deposit()`, `dw_fetch_inputs()`,
   `dw_stage()` and `dw_verify_z()` leave it out when they compare two records,
   and `dw_download_raw()` does not carry it into the producer's record.
 
