@@ -13,6 +13,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   only, and the chapter on starting a repository said that a profile must
   refuse any other mode, although it accepts `publisher` since v0.22.0.
 
+### Templates
+
+- **A private repository can commit the sidecars of its work data.** The
+  official-statistics `.gitignore` has two commented lines for it, and
+  `tools/check.R` has a setting, `OUTPUT_ALLOW`. Both are off, so nothing
+  changes until a repository turns them on; the data stay ignored either way.
+- `cso_project.yml` has a commented `places` block (where the original of each
+  data file is kept), read from v0.23.0. Both `.gitignore` templates ignore
+  `.dw_base/`, which belongs to the same change.
+
 ## v0.22.0 (2026-12-30)
 
 The release of the publisher. `dw_mode` can be `publisher`, and in that mode

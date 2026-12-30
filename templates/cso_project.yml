@@ -35,6 +35,20 @@ collaboration: single-producer
 # Date the current setting took effect (YYYY-MM-DD).
 collaboration_since: 2026-11-20
 
+# Where the ORIGINAL of each data file is kept, from cso-toolkit v0.23.0;
+# earlier versions do not read it. Without this block nothing changes: a
+# producer saves on Teams, with a copy on Z:. With it, a file whose folder says
+# `repo` is saved in the repository first (ignored by git), then copied to
+# Teams and Z:; a folder can keep its originals on `teams` or `z` instead, with
+# a copy on the other. In both cases the repository has the file's
+# .provenance.json, which says where the original is. The longest matching
+# folder wins. Read .gitignore, block 1, before you commit those records.
+# places:
+#   default: repo                       # repo | teams | z
+#   repo_raw: 01_dw_prep/011_rawdata    # this repository's own folders
+#   repo_wrk: 01_dw_prep/013_wrkdata
+#   raw/surveys: teams                  # an exception: too large for a laptop
+
 # Optional, informational: the collaborators' user names or handles.
 # members:
 #   - jdoe
