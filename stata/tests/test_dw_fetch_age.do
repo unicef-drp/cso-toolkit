@@ -75,7 +75,7 @@ program define _behind
 end
 local publish `"dw_publish "$D/wrk/s1/out.csv", indicator(IND) vintage(2026) sector(s1)"'
 
-* AGE-01. Is the age whole days, never negative, and unknown without a time?
+* TRANS-01. Is the age whole days, never negative, and unknown without a time?
 _ago 3
 local a "`r(at)'"
 _ago 0
@@ -85,7 +85,7 @@ _dw_fetch_age days "`a'" "`b'" "`r(at)'" "" "last week"
 assert "`r(days1)' `r(days2)' `r(days3)'" == "3 0 0"
 assert "`r(days4)'`r(days5)'" == ""
 
-* AGE-02. Can the limit be one number, a number for each source, or not set?
+* DET-01. Can the limit be one number, a number for each source, or not set?
 foreach p in "|" "365|365" "csv 0|0" "uis 3 csv 12.5|12.5" "uis 1|" {
     gettoken set want : p, parse("|")
     if `"`p'"' == "|" local set ""
@@ -95,7 +95,7 @@ foreach p in "|" "365|365" "csv 0|0" "uis 3 csv 12.5|12.5" "uis 1|" {
     assert "`r(spread)'" == "90"
 }
 
-* AGE-03. Does a setting that is no number of days stop, by its name?
+* ERR-01. Does a setting that is no number of days stop, by its name?
 _copy k.csv 1 3
 foreach bad in "-1" "csv year" "csv 365 uis" "x" {
     global dw_fetch_max_age "`bad'"
@@ -114,7 +114,7 @@ foreach bad in "-1" "1 2" "x" {
 }
 global dw_fetch_max_spread ""
 
-* AGE-04. Does the warning give the age, the limit and the way out, and is a copy as old as the limit not too old?
+* DET-02. Does the warning give the age, the limit and the way out, and is a copy as old as the limit not too old?
 _copy k.csv 1 400
 _copy same.csv 1 365
 global dw_fetch_max_age "csv 365"
@@ -129,7 +129,7 @@ assert r(found) == "1"
 _log_has "`lf'" "fetch it again with overwrite"
 assert r(found) == "1"
 
-* AGE-05. Does a run list a copy once, and say once that the dates are mixed?
+* DET-03. Does a run list a copy once, and say once that the dates are mixed?
 global dw_fetch_max_age ""
 _copy a.csv 11 400
 _copy b.csv 12 100
@@ -149,7 +149,7 @@ mata: st_local("n", strofreal(rows(cat("$D/run/fetches.jsonl"))))
 assert `n' == 3
 assert 0$DW_WARN_N == 1 & "$DW_WARN1_code" == "FETCH_DATES_MIXED"
 
-* AGE-06. Is the copy behind a file the one with its SHA-256, also one that was replaced?
+* DET-04. Is the copy behind a file the one with its SHA-256, also one that was replaced?
 _copy k.csv 2 5
 local new "`r(sha)'"
 _copy _superseded/k__20251101T000000Z__aaaaaaaa.csv 1 400
@@ -165,7 +165,7 @@ _behind k.csv `=substr("0" * 64, 1, 64)'
 quietly `publish'
 assert `"`r(codes)'"' == ""
 
-* AGE-08. Is a copy found by its kept name, in a folder of the key, and when only a replaced one is left?
+* DET-05. Is a copy found by its kept name, in a folder of the key, and when only a replaced one is left?
 foreach s in raw/_apis/csv/sub/deep {
     _dw_files mkdir "$D/`s'"
 }
@@ -189,12 +189,12 @@ _behind z.csv `b'", "sha256": "`b'"}, {"file": "z.csv", "sha256": "`b'
 _dw_fetch_age behind "$D/wrk/s1/out.csv.provenance.json"
 assert r(n) == 1
 
-* AGE-09. Is a fetch that the deposit does not have listed without a time?
+* DISC-01. Is a fetch that the deposit does not have listed without a time?
 _behind raw/_apis/csv/sub/gone.csv `=substr("0" * 64, 1, 64)'
 _dw_fetch_age behind "$D/wrk/s1/out.csv.provenance.json"
 assert "`r(n)' `r(api1)' `r(key1)'|`r(at1)'`r(age1)'" == "1 csv sub/gone|"
 
-* AGE-10. Does a raw data folder that is not there stop the publisher, and only with a named fetch when the project has none?
+* ERR-02. Does a raw data folder that is not there stop the publisher, and only with a named fetch when the project has none?
 local zero = substr("0" * 64, 1, 64)
 _behind k.csv `zero'
 global teamsRawDataCanonical "$D/not_there"
@@ -219,7 +219,7 @@ quietly `publish'
 assert `"`r(codes)'"' == "PUBLISH_NOT_CHECKED"
 global teamsRawDataCanonical "$D/raw"
 
-* AGE-11. Is a broken line in the list of a run left out?
+* EDGE-01. Is a broken line in the list of a run left out?
 _dw_files mkdir "$D/run2"
 mata: _t_put("$D/run2/fetches.jsonl", `"{"api": "csv", "fetch"' + char(10) + char(255) + char(254) + char(10))
 _copy k.csv 1 3
@@ -229,7 +229,7 @@ global CSO_RUN_DIR ""
 mata: st_local("n", strofreal(sum(strpos(cat("$D/run2/fetches.jsonl"), `""fetch_key":"k""') :> 0) + sum(strpos(cat("$D/run2/fetches.jsonl"), `""fetch_key": "k""') :> 0)))
 assert `n' == 1
 
-* AGE-07. Is a publisher told how to accept, a producer only warned, and no other code accepted?
+* ERR-03. Is a publisher told how to accept, a producer only warned, and no other code accepted?
 _copy k.csv 1 400
 _behind k.csv `r(sha)'
 quietly `publish'

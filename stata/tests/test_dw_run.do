@@ -537,6 +537,13 @@ assert "$TRAIL" == ""
 quietly count if INDICATOR == "B"
 assert r(N) == 2
 
+* DET-07b. Does action(load) of a code read its rows only, from its own output or from the node's assembled output?
+dw_run, sector(gn) indicator(GN_B) action(load)
+assert _N == 2
+assert INDICATOR[1] == "GN_B" & INDICATOR[2] == "GN_B"
+dw_run, indicator(C) action(load)
+assert _N == 2 & "`r(files)'" == "CPD/cm/C.dta"
+
 * DET-07c. Is a node with no output in the plan said with a code, not silently empty (#602)?
 _put "$P/p_empty.yml" "code_root: code" "sectors:" "  cpd:" "    steps: [cpd/setup.do]" "  gn:" "    steps: [gn/01.do]" ///
     "    compare:" "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA]}"
@@ -545,13 +552,6 @@ dw_run, plan(p_empty.yml) sector(cpd gn) action(load)
 assert _N == 4 & "`r(warning_codes)'" == "RUN_OUTPUT_EMPTY"
 assert "$DW_WARN1_message" == "The plan lists no output for cpd, so nothing of it was read."
 assert "$DW_WARN1_fix" == "add a compare block with the outputs of the node to the plan."
-
-* DET-07b. Does action(load) of a code read its rows only, from its own output or from the node's assembled output?
-dw_run, sector(gn) indicator(GN_B) action(load)
-assert _N == 2
-assert INDICATOR[1] == "GN_B" & INDICATOR[2] == "GN_B"
-dw_run, indicator(C) action(load)
-assert _N == 2 & "`r(files)'" == "CPD/cm/C.dta"
 
 * DET-08. Does a run return its verdict, its counts, every step and every node?
 _settings

@@ -84,7 +84,7 @@ if c(stata_version) < 17 {
     exit
 }
 
-* a name that would save a file elsewhere, twice, or as a record is refused, and nothing is saved
+* ERR-01. a name that would save a file elsewhere, twice, or as a record is refused, and nothing is saved
 _session 1 names_outside.zip names_twice.zip names_kept.zip
 foreach x in "names_outside|outside the zip's folder" "names_twice|two files have the same name" "names_kept|for its own files" {
     gettoken zip message : x, parse("|")
@@ -106,7 +106,7 @@ assert r(there) == 0
 _there "$R/outside.csv"
 assert r(there) == 0
 
-* a zip with a password stops with COPY_DAMAGED, and a zip64 file is extracted
+* ERR-02. a zip with a password stops with COPY_DAMAGED, and a zip64 file is extracted
 _session 2 password.zip zip64.zip
 _run "`lf'" dw_unzip "src/password.zip"
 assert r(rc) == 459
@@ -118,7 +118,7 @@ dw_unzip "src/zip64.zip"
 assert "`r(status1)'" == "new" & "`r(bytes1)'" == "9" & "`r(same_as_deposit1)'" == "1"
 mata: assert(_t_get(st_global("r(path1)")) == "id,v" + char(10) + "x,1")
 
-* a file placed by hand with the same content is kept, and its record does not say who saved it
+* META-01. a file placed by hand with the same content is kept, and its record does not say who saved it
 _session 3 zip64.zip
 _dw_files mkdir "$R/src/zip64"
 mata: _t_put("$R/src/zip64/good.csv", "id,v" + char(10) + "x,1" + char(10))
@@ -130,7 +130,7 @@ assert "`r(v4)'" == "raw/src/zip64.zip"
 _there "$D/z/raw/src/zip64/good.csv"
 assert r(there) == 1
 
-* a zip whose record is of another content: a warning, and nothing is taken from that record
+* META-02. a zip whose record is of another content: a warning, and nothing is taken from that record
 _session 4 zip64.zip
 mata: _t_put("$R/src/zip64.zip.provenance.json", `"{"sha256": "00", "vintage": "2024", "metadata": {"url": "https://example.org/a.zip", "fetched_at": "2026-01-01T00:00:00Z"}}"')
 dw_unzip "src/zip64.zip"
@@ -138,7 +138,7 @@ assert "`r(warning_codes)'" == "USE_FILE_CHANGED"
 quietly _dw_json using "$R/src/zip64/good.csv.provenance.json", keys(vintage metadata.url)
 assert "`r(t1)'" == "null" & "`r(t2)'" == "null"
 
-* a copy to Z: that fails is a warning, and the next call completes it
+* ERR-03. a copy to Z: that fails is a warning, and the next call completes it
 _session 5 zip64.zip
 _dw_files mkdir "$D/z/raw/src"
 mata: _t_put("$D/z/raw/src/zip64", "a file where the folder should be")
@@ -152,7 +152,7 @@ foreach f in good.csv good.csv.provenance.json unzip_manifest.json {
     assert r(there) == 1
 }
 
-* the zip may be given by a full path in the raw data folder, and nowhere else
+* ERR-04. the zip may be given by a full path in the raw data folder, and nowhere else
 _session 6 zip64.zip
 dw_unzip "$R/src/zip64.zip"
 assert "`r(file1)'" == "src/zip64/good.csv"
@@ -165,7 +165,7 @@ foreach p in "$D/a.zip" "src/../../a.zip" {
     assert r(found) == "1"
 }
 
-* a session with no profile stops the command
+* ERR-05. a session with no profile stops the command
 _session 7 zip64.zip
 global teamsRawData ""
 _run "`lf'" dw_unzip "src/zip64.zip"

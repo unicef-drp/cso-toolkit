@@ -117,6 +117,7 @@ program define _is_there
     assert `x' == `yes'
 end
 
+* DET-01. Z: has the file and the record: same, nothing written
 di as txt "== 1. Z: has the file and the record: same, nothing written"
 _project 1
 mata: st_global("was", _t_get("$Z.provenance.json"))
@@ -124,6 +125,7 @@ _data
 _review same "" ""
 mata: assert(_t_get("$Z.provenance.json") == st_global("was"))
 
+* DET-02. not on Z:: the deposit's file and record are added, with the mark
 di as txt "== 2. not on Z:: the deposit's file and record are added, with the mark"
 erase "$Z"
 erase "$Z.provenance.json"
@@ -158,6 +160,7 @@ assert "`r(sha256)'" == "`sha'"
 mata: a = cat("$X.provenance.json"); b = cat("$Z.provenance.json")
 mata: assert(b[|1 \ rows(a) - 2|] == a[|1 \ rows(a) - 2|])
 
+* META-01. a second review: the entry comes from the mark, no code
 di as txt "== 3. a second review: the entry comes from the mark, no code"
 mata: st_global("was", _t_get("$Z.provenance.json"))
 _data
@@ -166,6 +169,7 @@ mata: assert(_t_get("$Z.provenance.json") == st_global("was"))
 dw_verify_z "$X.provenance.json", compare(sha256)
 assert "`r(status)'" == "match_sha256"
 
+* META-02. a record that is missing is added alone; with no record anywhere, the mark only
 di as txt "== 4. a record that is missing is added alone; with no record anywhere, the mark only"
 erase "$Z.provenance.json"
 _data
@@ -182,6 +186,7 @@ assert "`r(t1)'" == "object" & "`r(t2)'" == ""
 _data
 _review filled bob ""
 
+* DET-03. another file or record on Z: is said and never replaced
 di as txt "== 5. another file or record on Z: is said and never replaced"
 _project 2
 mata: _t_put("$Z", "other" + char(10))
@@ -197,6 +202,7 @@ _data
 _review differs "" REVIEW_Z_DIFFERS
 _is_there "$Z" 0
 
+* DET-04. nothing is added when the run says so, Z: is away, or the file is not reproduced
 di as txt "== 6. nothing is added when the run says so, Z: is away, or the file is not reproduced"
 _project 3
 erase "$Z"
@@ -229,6 +235,7 @@ capture noisily _review "" "" ""
 assert _rc == 198
 global dw_fill_z ""
 
+* ERR-01. a copy that fails warns; a deposit that is not its record's is not copied
 di as txt "== 7. a copy that fails warns; a deposit that is not its record's is not copied"
 _project 4
 erase "$Z"
@@ -243,6 +250,7 @@ _data
 _review missing "" REVIEW_Z_NOT_FILLED
 _is_there "$Z" 0
 
+* DET-05. a download that equals the deposit's file; a producer's save removes the mark
 di as txt "== 8. a download that equals the deposit's file; a producer's save removes the mark"
 if c(stata_version) >= 17 {
     _project 5
@@ -282,6 +290,7 @@ _data
 quietly dw_save, filename(x.csv) path("$D/Teams (CSO)/wrk/s1/v 1") idvars(ISO3) overwrite force
 mata: assert(_t_get("$X.provenance.json") == _t_get("$Z.provenance.json"))
 
+* DISC-01. a file only read is listed, or added with fillz(all), and a read never stops for it
 di as txt "== 9. a file only read is listed, or added with fillz(all), and a read never stops for it"
 _project 6
 capture program drop _use

@@ -142,7 +142,7 @@ dw_api_fetch csv, fetchkey(n) url("https://`who'@x.org/a@b")
 assert _N == 2
 
 *------------------------------------------------------------------
-* DET-06. a dollar sign in a URL is kept: fetched, recorded, compared and shown as it is
+* DET-03. a dollar sign in a URL is kept: fetched, recorded, compared and shown as it is
 *------------------------------------------------------------------
 * What a second expansion would ask for is there too, with other data.
 mata: _t_put("`d'/src/q" + char(36) + "zz.csv", "id,v`nl'1,1`nl'2,2`nl'3,3`nl'")
@@ -163,7 +163,7 @@ mata: assert(strpos(st_global("r(stop2_message)"), "asked u" + char(36) + "yy.")
 quietly dw_warnings, clear
 
 *------------------------------------------------------------------
-* ERR-04. a github_raw key is taken, whatever the type of the file
+* ERR-02. a github_raw key is taken, whatever the type of the file
 *------------------------------------------------------------------
 _copy "`d'/sandbox/_apis/github_raw/typ.csv" "'request': {'owner_repo': 'o/r', 'path': 'a.csv', 'ref': 'main'}"
 _run "`lf'" dw_api_fetch github_raw, fetchkey(typ) ownerrepo(o/r) path(b.json)
@@ -176,7 +176,7 @@ _log_has "`lf'" "is frozen as .csv, and this call asks for a .tsv."
 assert r(found) == "1"
 
 *------------------------------------------------------------------
-* DET-07. overwrite replaces a copy that is in the deposit only
+* DET-04. overwrite replaces a copy that is in the deposit only
 *------------------------------------------------------------------
 global teamsRawDataCanonical "`d'/canon"
 quietly dw_api_fetch csv, fetchkey(dep) url("`d'/src/a.csv")
@@ -189,7 +189,7 @@ assert "`r(status)'" == "fetched" & _N == 2
 confirm file "`d'/sandbox/_apis/csv/dep.csv"
 
 *------------------------------------------------------------------
-* DET-08. a copy the deposit does not have, or has in another version, is read with a warning
+* DET-05. a copy the deposit does not have, or has in another version, is read with a warning
 *------------------------------------------------------------------
 local mine "`d'/sandbox/_apis/csv/nd.csv"
 local theirs "`d'/canon/_apis/csv/nd.csv"
@@ -227,7 +227,7 @@ dw_api_fetch csv, fetchkey(nd)
 assert r(n_warnings) == 0
 
 *------------------------------------------------------------------
-* ERR-02. a copy that is not the file of its record stops; other line endings, and no record, do not
+* ERR-03. a copy that is not the file of its record stops; other line endings, and no record, do not
 *------------------------------------------------------------------
 local f "`d'/sandbox/_apis/csv/e.csv"
 _copy "`f'" "'request': {}"
@@ -245,7 +245,7 @@ dw_api_fetch csv, fetchkey(e)
 assert _N == 1 & "`r(warning_codes)'" == "FETCH_NO_RECORD"
 
 *------------------------------------------------------------------
-* DET-03. records from before v0.21.0 are compared when they can be
+* DET-06. records from before v0.21.0 are compared when they can be
 *------------------------------------------------------------------
 local f "`d'/sandbox/_apis/csv/o.csv"
 * Stata's own form, one line of text; then R's, an object.
@@ -275,7 +275,7 @@ assert "`r(warning_codes)'" == "FETCH_REQUEST_NOT_COMPARED"
 global dw_mode "producer"
 
 *------------------------------------------------------------------
-* ERR-03. the copies Stata cannot read stop, say why, and nothing is fetched
+* ERR-04. the copies Stata cannot read stop, say why, and nothing is fetched
 *------------------------------------------------------------------
 mata: _t_put("`d'/sandbox/_apis/http/h.txt", "one`nl'")
 _run "`lf'" dw_api_fetch http, fetchkey(h)
@@ -300,7 +300,7 @@ dw_api_fetch github_raw, fetchkey(two) ext(csv)
 assert _N == 2
 
 *------------------------------------------------------------------
-* DET-04. a caller's metadata() is kept; the toolkit's keys are not replaced
+* DET-07. a caller's metadata() is kept; the toolkit's keys are not replaced
 *------------------------------------------------------------------
 _run "`lf'" dw_api_fetch csv, fetchkey(m) url("`d'/src/a.csv") metadata("my_note hello there; api other")
 assert r(rc) == 0
@@ -310,7 +310,7 @@ quietly _dw_json using "`d'/sandbox/_apis/csv/m.csv.provenance.json", keys(metad
 assert "`r(v1)'" == "hello there" & "`r(v2)'" == "csv" & `"`r(under)'"' == `""url""'
 
 *------------------------------------------------------------------
-* DET-05. dw_save: the current file name, and a failed save puts the old record back
+* DET-08. dw_save: the current file name, and a failed save puts the old record back
 *------------------------------------------------------------------
 clear
 quietly set obs 2

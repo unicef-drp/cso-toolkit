@@ -126,7 +126,7 @@ assert !strpos(`"`f'"', "baseline")
 global rootFolder ""
 
 *------------------------------------------------------------------
-* ERR-03. A record that cannot be replaced is left as it was, with a warning (#602)
+* META-02. A record that cannot be replaced is left as it was, with a warning (#602)
 *------------------------------------------------------------------
 if "`c(os)'" == "Windows" {
     local ro = subinstr("`d'/out/f.csv.provenance.json", "/", "\", .)

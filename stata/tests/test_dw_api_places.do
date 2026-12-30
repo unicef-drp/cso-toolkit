@@ -76,7 +76,7 @@ global dw_mode "producer"
 global dw_apis_allowed "true"
 
 *------------------------------------------------------------------
-* PLACE-01. a fetch writes the copy and its record in the three places
+* DET-01. a fetch writes the copy and its record in the three places
 *------------------------------------------------------------------
 _fetch k 1
 assert "`r(note_codes)'" == "FETCH_NEW" & r(n_warnings) == 0
@@ -87,7 +87,7 @@ foreach s in sandbox teams/raw z/raw {
 di as result "PLACE-01 PASS"
 
 *------------------------------------------------------------------
-* PLACE-02. an overwrite keeps the copy of each place where it is
+* DET-02. an overwrite keeps the copy of each place where it is
 *------------------------------------------------------------------
 _fetch k 2 overwrite
 assert "`r(note_codes)'" == "FETCH_REPLACED" & r(n_warnings) == 0
@@ -111,7 +111,7 @@ foreach s in sandbox teams/raw z/raw {
 di as result "PLACE-02 PASS"
 
 *------------------------------------------------------------------
-* PLACE-03. a copy on Z: alone stops a fetch without overwrite, before the API
+* ERR-01. a copy on Z: alone stops a fetch without overwrite, before the API
 *------------------------------------------------------------------
 mata: _t_put("`d'/z/raw/_apis/csv/only.csv", "id,v" + char(10) + "a,5" + char(10))
 capture _fetch only 6
@@ -126,7 +126,7 @@ assert r(n) == 1
 di as result "PLACE-03 PASS"
 
 *------------------------------------------------------------------
-* PLACE-04. a store that cannot be written warns, and the others are written
+* ERR-02. a store that cannot be written warns, and the others are written
 *------------------------------------------------------------------
 _dw_files mkdir "`d'/z2/raw"
 mata: _t_put("`d'/z2/raw/_apis", "a file")
@@ -149,7 +149,7 @@ global teamsFolderCanonical "`d'/teams"
 di as result "PLACE-04 PASS"
 
 *------------------------------------------------------------------
-* PLACE-05. raw data folder and deposit in one: only Z: gets a copy; no Z:, none
+* EDGE-01. raw data folder and deposit in one: only Z: gets a copy; no Z:, none
 *------------------------------------------------------------------
 global teamsRawData "`d'/teams/raw"
 _fetch one 5
@@ -167,7 +167,7 @@ global dw_z_available "true"
 di as result "PLACE-05 PASS"
 
 *------------------------------------------------------------------
-* PLACE-06. outside producer mode the helper copies nothing
+* DET-03. outside producer mode the helper copies nothing
 *------------------------------------------------------------------
 mata: _t_put("`d'/sandbox/_apis/csv/mine.csv", "id,v" + char(10) + "a,1" + char(10))
 foreach mode in reviewer "" {
