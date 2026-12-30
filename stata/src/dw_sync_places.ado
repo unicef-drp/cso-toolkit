@@ -52,8 +52,10 @@ program define dw_sync_places, rclass
     mata: st_local("z_here", strofreal(st_local("z") != "" & direxists(st_global("dwZDrive"))))
     if !`z_here' local z ""
     mata: _dwsy_list(st_local("name"), (st_local("repo"), st_local("teams"), st_local("z")))
+    local looked `"`repo'; `teams'"'
+    if `"`z'"' != "" local looked `"`looked'; `z'"'
     if "`one'" == "" _dw_warn FILE_NOT_FOUND, fn(`fn') rc(601) path(`"`path'"') ///
-        message(`"`name' was not found. Looked in: `repo'; `teams'`=cond(`"`z'"' == "", "", `"; `z'"')'."') ///
+        message(`"`name' was not found. Looked in: `looked'."') ///
         fix("check the name, and that the Teams folder is synchronised on this computer.")
     if `"$dwZDrive"' != "" & !`z_here' _dw_warn SAVE_NO_Z_COPY, fn(`fn') path(`"`path'"') ///
         message("Z: is not connected, so nothing was compared with it or copied to it.") ///
@@ -69,7 +71,9 @@ program define dw_sync_places, rclass
         }
         local bytes`i' = r(bytes)
         local size = `size' + `bytes`i'' * `: word count `made`i'''
-        if `"`r(why)'"' != "" local whys `"`whys'`=cond(`"`whys'"' == "", "", "; ")'`r(why)'"'
+        local why `"`r(why)'"'
+        if `"`why'"' != "" & `"`whys'"' != "" local whys `"`whys'; "'
+        local whys `"`whys'`why'"'
         return scalar bytes`i' = `bytes`i''
         return local made`i' "`made`i''"
         return local record`i' "`record`i''"
@@ -124,7 +128,8 @@ program define _dwsy_one, rclass
     local name `name'
     local ext ".provenance.json"
     local canon = cond(substr(`"`name'"', 1, 4) == "raw/", `"$teamsRawDataCanonical"', `"$teamsWrkDataCanonical"')
-    _dw_where `"`canon'/`=substr(`"`name'"', 5, .)'"', fn(dw_sync_places)
+    local below = substr(`"`name'"', 5, .)
+    _dw_where `"`canon'/`below'"', fn(dw_sync_places)
     foreach k in home root repo teams z {
         local `k' `"`r(`k')'"'
     }
@@ -259,7 +264,8 @@ program define _dwsy_one, rclass
         }
         if `"`bad'"' == "" continue
         local failed "`failed' `k'"
-        local why `"`why'`=cond(`"`why'"' == "", "", "; ")'``k'': `bad'"'
+        if `"`why'"' != "" local why `"`why'; "'
+        local why `"`why'``k'': `bad'"'
     }
     local good : list has | make
     local good : list good - failed
@@ -295,12 +301,14 @@ program define _dwsy_one, rclass
                 _dw_manifest same `"`rec'"' `"`txt'"'
                 if r(same) local use `"`rec'"'
             }
-            capture quietly _dw_files mkdir `"`=substr(`"`rec'"', 1, strrpos(`"`rec'"', "/") - 1)'"'
+            local folder = substr(`"`rec'"', 1, strrpos(`"`rec'"', "/") - 1)
+            capture quietly _dw_files mkdir `"`folder'"'
             local done 0
             capture mata: st_local("done", strofreal(_dwsy_record(st_local("use"), st_local("rec"), st_local("name"), (st_local("p_repo"), st_local("p_teams"), st_local("p_z")))))
             if _rc {
                 if !`: list k in failed' local failed "`failed' `k'"
-                local why `"`why'`=cond(`"`why'"' == "", "", "; ")'`rec': the record could not be written"'
+                if `"`why'"' != "" local why `"`why'; "'
+                local why `"`why'`rec': the record could not be written"'
             }
             else if `done' & "`record'" == "same" local record "updated"
         }

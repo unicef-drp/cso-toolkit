@@ -66,6 +66,13 @@ the same. For a record without one, and for other Office files, another SHA-256
 does not stop the file, and the report says so.{p_end}
 
 {pstd}
+In a project that sets {bf:places} (from v0.23.0) the branch must have the file's
+manifest, committed, and it must say the same as the deposit's record:
+{bf:PUBLISH_MANIFEST_MISSING} and {bf:PUBLISH_MANIFEST_DIFFERS}. See
+{helpb dw_commit_manifests}. A manifest that {bf:.gitignore} leaves out is not
+asked for.{p_end}
+
+{pstd}
 When the record names inputs that are frozen fetches of {helpb dw_api_fetch},
 their dates are looked at too: {bf:FETCH_OLD} for one that is older than the
 project's limit for its source ({cmd:$dw_fetch_max_age}; not set, no limit), and

@@ -111,6 +111,12 @@ of its content in the record (`content_sha256`, from v0.23.0). For a record
 without one, and for other Office files, another SHA-256 does not stop the
 file, and the report says so. A project whose profile names no Z: is checked
 in the deposit only, and the report says so too.
+
+In a project that sets `places` (from v0.23.0) the branch must also have the
+file's manifest, committed, and it must say the same as the deposit's record:
+`PUBLISH_MANIFEST_MISSING` and `PUBLISH_MANIFEST_DIFFERS`. See
+[dw_commit_manifests()]. A manifest that `.gitignore` leaves out is not asked
+for.
 }
 
 \section{How old the data behind the file are}{

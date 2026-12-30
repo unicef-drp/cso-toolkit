@@ -269,6 +269,8 @@ run-level comparison of two outputs from their sidecars.
 | `dw_download_raw` | Download a file a source publishes into the raw data folder: checked before it is saved, never replaced by a different file unless asked, a replaced file kept, every download recorded | ✅ | ✅ | ✅ |
 | `dw_download_files` | The same for a list of files, with a manifest of the download (`download.json`) beside the records of the runs | ✅ | ✅ | ✅ |
 | `dw_unzip` | Extract a zip of the raw data folder into a folder beside it, with a record of each file and a list of all; says when the files are of an earlier zip | ✅ | ✅ | ✅ |
+| `dw_sync_places` | In a project that keeps its data in the repository first: bring the repository, Teams and Z: in step, for a file or a folder | ✅ | ✅ | ✅ |
+| `dw_commit_manifests` | Commit the records of the data files, and nothing else | ✅ | ✅ | ✅ |
 | `dw_provenance_read` | Read an output's `.provenance.json` sidecar | ✅ | ✅ | ✅ |
 | `dw_provenance_diff` | Compare two runs' sidecars: did this run reproduce the last one? | ✅ | ✅ | ✅ |
 

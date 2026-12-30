@@ -65,6 +65,12 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
     so. A session that names no Z: is checked in the deposit only, and the report
     says so too.
 
+    In a project that sets ``places`` (from v0.23.0) the branch must also have
+    the file's manifest, committed, and it must say the same as the deposit's
+    record: ``PUBLISH_MANIFEST_MISSING`` and ``PUBLISH_MANIFEST_DIFFERS``. See
+    ``dw_commit_manifests()``. A manifest that ``.gitignore`` leaves out is not
+    asked for.
+
     In a publisher's session a problem stops. When ``dw_records_dir`` is set,
     each check is kept, also when it stops, in
     ``<dw_records_dir>/<folder>/publish/<file>.json``, and

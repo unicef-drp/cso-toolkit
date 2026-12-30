@@ -65,6 +65,12 @@
 #' file, and the report says so. A project whose profile names no Z: is checked
 #' in the deposit only, and the report says so too.
 #'
+#' In a project that sets `places` (from v0.23.0) the branch must also have the
+#' file's manifest, committed, and it must say the same as the deposit's record:
+#' `PUBLISH_MANIFEST_MISSING` and `PUBLISH_MANIFEST_DIFFERS`. See
+#' [dw_commit_manifests()]. A manifest that `.gitignore` leaves out is not asked
+#' for.
+#'
 #' @section How old the data behind the file are:
 #' When the record names inputs that are frozen fetches of [dw_api_fetch()],
 #' the check looks at their dates too: `FETCH_OLD` for one that is older than
