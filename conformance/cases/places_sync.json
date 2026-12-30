@@ -1,0 +1,23 @@
+{
+  "id": "places_sync",
+  "title": "dw_sync_places() brings a folder's files and records into the repository, Teams and Z:, and says what it leaves alone",
+  "surface": [
+    "dw_sync_places"
+  ],
+  "surface_detail": "by a producer whose cso_project.yml sets places",
+  "kind": "json",
+  "fixtures": [
+    "workbook/as_saved.xlsx",
+    "workbook/repackaged.xlsx",
+    "workbook/one_cell.xlsx"
+  ],
+  "expect": {"todo": 1},
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Two clones of one project, a and b, share a deposit on Teams with a copy on Z:. Each answer of a call has, for each file, its project name, status, record, the places that got it and its size, then the codes; or stopped and the codes. The answers that end in a place (_repo, _teams, _z) are the value in the file there, the path and the places in its record, and what a takeover passed. no_z and late: saved and synchronised without Z:, then with it. differs: somebody changed the copy on Z:; only a call with that one file and by_hand settles it. by_hand: a file that somebody placed on Teams; by_hand_names has the names in its record, in order. deleted: the deposit's file is gone, so a folder's call leaves it, and a call with the file's name puts it back. changed: the file is the same in the three places and is not the one its record describes. old_record: a record of an earlier version, with CRLF and without places. which_files: hidden, unfinished, kept and lock files are left out. packed_again: SharePoint changed the workbook's bytes, not its content. in_git: Git would track the data.",
+  "gaps": {},
+  "divergences": {}
+}

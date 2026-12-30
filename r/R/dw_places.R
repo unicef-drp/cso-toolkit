@@ -59,7 +59,8 @@
 #'   places that got the file) and `bytes`. `status` is `same`, `copied`,
 #'   `replaced`, `differs`, `deleted` (from the deposit), `changed` (the file is
 #'   not the one its record describes) or `failed`. `record` is `same`,
-#'   `updated`, `by hand` or `none`.
+#'   `updated`, `by hand`, `none` or `not checked` (of a file that was left
+#'   alone).
 #'
 #' @examples
 #' \dontrun{
@@ -168,7 +169,7 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 	deposit <- if (at$home == "z" && !is.na(at$z)) "z" else "teams"
 	row <- function(status, record = "same", made = character(0), from = has[1]) list(file = name, status = status, record = record,
 		made = paste(made, collapse = " "), bytes = if (is.na(from)) 0 else as.numeric(file.size(all[[from]])))
-	if (!length(has)) return(row("deleted", from = NA_character_))
+	if (!length(has)) return(row("deleted", "not checked", from = NA_character_))
 
 	hand <- !is.null(by_hand) && by_hand %in% has
 	if (!is.null(by_hand) && !hand && set$one) .dw_stop_not_found(sprintf(
@@ -176,8 +177,8 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 	# The deposit decides, then the repository, then the other shared place.
 	from <- if (hand) by_hand else intersect(c(deposit, "repo", "teams", "z"), has)[1]
 	odd <- has[key[has] != key[[from]]]
-	if (length(odd) && !(hand && set$one)) return(row("differs", from = from))
-	if (!hand && !nzchar(key[[deposit]]) && nzchar(base) && !set$one) return(row("deleted", from = from))
+	if (length(odd) && !(hand && set$one)) return(row("differs", "not checked", from = from))
+	if (!hand && !nzchar(key[[deposit]]) && nzchar(base) && !set$one) return(row("deleted", "not checked", from = from))
 	overrode <- character(0)
 	if (deposit %in% odd && !identical(key[[deposit]], base)) {
 		if (!takeover) .dw_stop("FILE_DIFFERS", sprintf(
@@ -201,7 +202,7 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 		break
 	}
 	record <- if (is.null(txt)) "none" else "same"
-	if (is.null(txt) && !hand && other) return(row("changed", "none", from = from))
+	if (is.null(txt) && !hand && other) return(row("changed", "not checked", from = from))
 
 	want <- c(if (at$home == "repo") "repo", "teams", if (!is.na(at$z)) "z")
 	make <- setdiff(want, c(setdiff(has, odd), from))
@@ -319,7 +320,7 @@ dw_sync_places <- function(path, ..., by_hand = NULL, takeover = FALSE, dry_run 
 	if (length(gone)) .dw_warn("USE_LOCAL_COPY", fn, path = gone[1],
 		message = sprintf("%d file(s) were deleted from the deposit since they were last read or saved here, and were not put back: %s.", length(gone), some(gone)),
 		why = "somebody may have meant to delete them.", fix = "to put one back, name the file itself: dw_sync_places(<file>).")
-	bare <- out$file[out$record == "none" & !out$status %in% c("changed", "failed")]
+	bare <- out$file[out$record == "none" & out$status != "failed"]
 	if (length(bare)) .dw_warn("PLACES_NO_RECORD", fn, path = bare[1],
 		message = sprintf("%d file(s) have no record of who saved them: %s.", length(bare), some(bare)),
 		why = "no function of the toolkit wrote them, so nothing says where they come from, and dw_publish() stops on them.",

@@ -92,7 +92,7 @@ test_that("a file changed after its record is left alone", {
   .sync(f, by_hand = "teams")
   for (p in c("a/01/raw", "teams/raw", "z/raw")) .put(file.path(d, p, "ed/t.csv"), 7)
   x <- suppressWarnings(.sync(dirname(f)))
-  expect_identical(c(x$status, x$record), c("changed", "none"))
+  expect_identical(c(x$status, x$record), c("changed", "not checked"))
   expect_true("PLACES_DIFFER" %in% .codes())
 })
 

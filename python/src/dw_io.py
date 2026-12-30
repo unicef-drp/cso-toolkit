@@ -2961,6 +2961,10 @@ def dw_use(
     else:
         at = _use_at(path, fallback_canonical)
         resolved = _resolve_for_read(path, fallback_canonical=fallback_canonical) if at is None else at["path"]
+    # A reviewer or a publisher: is the deposit's file the one of this branch?
+    if not _UNLISTED and dw_is_canonical(resolved):
+        from .dw_places import _manifest_look
+        _manifest_look("dw_use", resolved)
 
     # Z: integrity check (non-blocking)
     shared = resolved if at is None else at["shared"]

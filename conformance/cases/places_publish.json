@@ -1,0 +1,21 @@
+{
+  "id": "places_publish",
+  "title": "In a project that sets places, a publisher needs the committed manifest of the deposit's file, and a reviewer hears when the branch has another one",
+  "surface": [
+    "dw_publish",
+    "dw_use",
+    "dw_save"
+  ],
+  "surface_detail": "by a reviewer and a publisher whose cso_project.yml sets places",
+  "kind": "json",
+  "fixtures": [],
+  "expect": {"todo": 1},
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Two clones of one project, a and b. Each answer is the decision of dw_publish, the value read, or stopped, and the codes; a producer's call to dw_publish gives warnings where a publisher's stops. _record is what the publication record says of the manifest, _report its line in the publisher's report. other_branch: b has no manifest of the file that a saved. newer_deposit: b replaced the deposit's file after a committed. review: a reviewer's save that reproduces the deposit, while the manifest of a is another one. kept_out: .gitignore of b leaves out the records of the working data, so there is nothing to commit. no_places: the project does not set places, so nothing is said of a manifest.",
+  "gaps": {},
+  "divergences": {}
+}

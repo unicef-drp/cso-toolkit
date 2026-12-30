@@ -1,0 +1,19 @@
+{
+  "id": "places_commit",
+  "title": "dw_commit_manifests() commits the records of the data files, and nothing else",
+  "surface": [
+    "dw_commit_manifests"
+  ],
+  "surface_detail": "by a producer whose cso_project.yml sets places",
+  "kind": "json",
+  "fixtures": [],
+  "expect": {"todo": 1},
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Each answer of a call has the records, those left out, the branch and whether the last commit is the one it made, then the codes; or stopped and the codes. The answers that end in _last have the last commit's subject, its files and what is staged. notes.txt is staged from the start and stays staged. not_finished: the record of u.csv says that its copy on Teams failed. refused: a hook of the repository refuses the commit, and nothing more is staged than before. kept_out: .gitignore leaves out the records of the working data, as in a public repository. subfolder: the project is a folder of a larger repository.",
+  "gaps": {},
+  "divergences": {}
+}

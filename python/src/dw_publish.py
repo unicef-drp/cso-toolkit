@@ -27,6 +27,7 @@ from . import _state
 from .dw_api import _fetch_behind, _fetch_max_age, _fetch_max_spread, _fetch_spread, _read_record
 from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _fits_record, _is_workbook, _normalize, _rel_under, _same_record, _swap_root, _two_places, _written_with,
                     dw_is_canonical)
+from .dw_places import _manifest_state
 from .dw_project import _current_user, _iso, _now_iso, _parse_iso, _sha256_file, _str1
 from .dw_review import _dir, _read, _reads_read, _reads_section
 from .dw_warnings import _made_by_read, _quiet, _stop, _warn
@@ -261,7 +262,7 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
 
 #: The order of the codes: the one that stops the call is the first.
 _ORDER = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER",
-          "PUBLISH_RECORD_DIFFERS", "FETCH_OLD", "FETCH_DATES_MIXED")
+          "PUBLISH_RECORD_DIFFERS", "PUBLISH_MANIFEST_MISSING", "PUBLISH_MANIFEST_DIFFERS", "FETCH_OLD", "FETCH_DATES_MIXED")
 #: The codes that ``acknowledge`` can accept.
 _ACCEPT = ("FETCH_OLD", "FETCH_DATES_MIXED")
 _FORMAT = "dw_publish.record/1"
@@ -362,6 +363,16 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
     if describes == "no" and (not _OFFICE.search(at["key"]) or (_is_workbook(at["key"]) and _str1(rec.get("content_sha256")))):
         add("PUBLISH_RECORD_DIFFERS",
             f"{file} is not the file its record describes: the record has another SHA-256", "the producer")
+    # In a project that sets `places`, Git has the record as well.
+    manifest = _manifest_state(path)
+    git = manifest["status"] if manifest else None
+    pull = "the producer (dw_commit_manifests(), then push) or whoever publishes (pull the branch)"
+    if git == "missing":
+        add("PUBLISH_MANIFEST_MISSING", f"this branch has no manifest of {file}", pull)
+    if git == "not committed":
+        add("PUBLISH_MANIFEST_MISSING", f"the manifest of {file} is not committed", pull)
+    if git == "differs":
+        add("PUBLISH_MANIFEST_DIFFERS", f"the manifest of {file} in this branch describes another version than the deposit has", pull)
     # How old the frozen fetches are that the record names as inputs (#603).
     state, behind = _fetch_behind(rec)
     if state == "unreachable":
@@ -387,7 +398,7 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
     found = {p["code"] for p in problems}
     review, reviewer = _review_of(at, sha)
     return {
-        "file": at["key"], "folder": at["folder"], "decision": "stopped" if problems else "ready",
+        "file": at["key"], "folder": at["folder"], "manifest": manifest, "decision": "stopped" if problems else "ready",
         "codes": [c for c in _ORDER if c in found], "sha256": sha,
         "record_describes_file": describes,
         "produced_by": _str1(rec.get("user")),
@@ -429,6 +440,8 @@ def _keep_check(check: Dict[str, Any], call: Dict[str, Any]) -> Optional[str]:
     record["fetches"] = None if check["fetches"] is None else [
         {k: v for k, v in f.items() if v is not None} for f in check["fetches"]]
     record.update({k: check[k] for k in ("acknowledged", "problems")})
+    if check["manifest"]:
+        record["manifest"] = {k: check["manifest"][k] for k in ("status", "branch", "commit")}
     base = Path(root) / check["folder"]
 
     def put(file: Path, text: str) -> None:
@@ -490,6 +503,13 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
                 + ("; SharePoint changes an Office file on upload, so this does not stop it."
                    if _OFFICE.search(s(r, "file")) and "PUBLISH_RECORD_DIFFERS" not in (r.get("codes") or []) else ", so the file was changed after it was saved.")
                 for r in odd]
+    if any(isinstance(r.get("manifest"), dict) for r in records):
+        out += ["", "## Manifests in Git", ""]
+        for r in records:
+            x = r.get("manifest")
+            if isinstance(x, dict):
+                on = [f"branch {s(x, 'branch')}"] * bool(s(x, "branch")) + [f"commit {s(x, 'commit')[:8]}"] * bool(s(x, "commit"))
+                out.append(f"- {s(r, 'file')}: {', '.join([s(x, 'status'), *on])}.")
     out += ["", "## Frozen fetches behind the files", ""]
     for r in records:
         if not r.get("fetches"):

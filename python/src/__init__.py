@@ -61,6 +61,9 @@ from .dw_api import (
     dw_use_fetch,
 )
 
+# The places of a file, and its record in Git (dw_places.py)
+from .dw_places import dw_commit_manifests, dw_sync_places
+
 # Helix submission, dry run only (dw_publish.py)
 from .dw_publish import dw_publish
 
@@ -147,6 +150,7 @@ __all__ = [
     # Deposit inputs and run provenance
     "dw_fetch_inputs", "dw_check_deposit", "dw_provenance_read", "dw_provenance_diff",
     "dw_download_raw", "dw_download_files", "dw_unzip",
+    "dw_sync_places", "dw_commit_manifests",
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration", "dw_current_user",
     # API
