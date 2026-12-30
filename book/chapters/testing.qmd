@@ -157,7 +157,7 @@ Each check of a Stata suite begins with a comment line that names it, `FAMILY-NN
 - A suite passes only with return code 0 and its last line, `global cert_suite_done 1`, reached. A suite that left no result file failed.
 - A full run appends one stanza to `stata/qa/test_history.txt`: the date, the branch and commit, the toolkit's version, Stata's, the checks by family, and a line per suite. Red runs are recorded too, and the file is never edited.
 
-These are the rules `sh tools/certify` follows when it runs the same suites for the parity certificate (@sec-parity). A release needs both. GitHub cannot run Stata, so `tools/stata_qa.py --verify` reads the history instead: a pull request into `main` fails unless the last full run of exactly its Stata code, with its version and from a clean checkout, is green. The folder `stata/qa/` holds the guide (`TESTING_GUIDE.md`) and the protocol for a change and for a release (`test_protocol.md`).
+These are the rules `sh tools/certify` follows when it runs the same suites for the parity certificate (@sec-parity). A release needs both. GitHub cannot run Stata, so `tools/stata_qa.py --verify` reads the history instead: a pull request into `main` fails unless the last full run of exactly its Stata code, with its version and from a clean checkout, is green. It also fails when the toolkit's code has changed and the version is not higher than the one on `main`. The results of the latest run are in the [test report](../appendices/g-test-report.qmd). The folder `stata/qa/` holds the guide (`TESTING_GUIDE.md`) and the protocol for a change and for a release (`test_protocol.md`).
 
 ## Rules for a new test
 

@@ -8,8 +8,8 @@ name: Python tests
 # `sh tools/certify` locally for it.
 #
 # Python 3.11 on each system: the version Stata 17's Python integration
-# supports. No check is required by branch protection, so a skipped run
-# blocks nothing.
+# supports. Branch protection does not require these checks, so a skipped
+# run blocks nothing.
 #
 # The suites read most of the repository: the version check reads the stamps
 # in R, Python, the handbook, README.md, CITATION.cff and .zenodo.json; the
