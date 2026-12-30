@@ -307,7 +307,7 @@ Called with their defaults, R, Python and Stata give the same results.
   it.
 
 - **A check that each function gives the same result by default in the three
-  languages.** `conformance/defaults.json` names, for each of the 52 functions
+  languages.** `conformance/defaults.json` names, for each of the 53 functions
   that R, Python and Stata share, the parity case that calls it with no
   options, and `sh tools/certify --lint` fails when a function has none. Two
   new cases, `defaults_files` and `defaults_analysis`, call the functions that

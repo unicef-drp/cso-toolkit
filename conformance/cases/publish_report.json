@@ -109,7 +109,11 @@
       "",
       "- PUBLISH_RECORD_MISSING: the record of s1/b.csv is not on Z:. Who can settle it: a reviewer's run, or the producer.",
       "- PUBLISH_COPIES_DIFFER: the deposit and Z: hold different versions of s1/b.csv. Who can settle it: the producer.",
-      "- PUBLISH_RECORD_DIFFERS: s1/sub/c.csv is not the file its record describes: the record has another SHA-256. Who can settle it: the producer."
+      "- PUBLISH_RECORD_DIFFERS: s1/sub/c.csv is not the file its record describes: the record has another SHA-256. Who can settle it: the producer.",
+      "",
+      "## Files read",
+      "",
+      "Nothing."
     ]
   },
   "languages": [
