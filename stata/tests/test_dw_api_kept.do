@@ -78,7 +78,7 @@ program define _kept, rclass
 end
 
 *------------------------------------------------------------------
-* KEPT-01. an overwrite keeps the copy and its record, and the new record names it
+* DET-01. an overwrite keeps the copy and its record, and the new record names it
 *------------------------------------------------------------------
 _fetch 1
 assert "`r(warning1_code)'`r(note_codes)'" != ""
@@ -102,7 +102,7 @@ assert strpos(`"`r(note2_message)'`r(warning2_message)'"', "2026-12-01T05:31:00Z
 di as result "KEPT-01 PASS"
 
 *------------------------------------------------------------------
-* KEPT-02. an earlier copy is read by its time, in any mode, without the API
+* DET-02. an earlier copy is read by its time, in any mode, without the API
 *------------------------------------------------------------------
 _dated "`rec'" "2026-12-02T05:31:00Z"
 _fetch 3 overwrite
@@ -133,7 +133,7 @@ foreach s in "no frozen copy fetched at 2025-01-01" "2026-12-01T05:31:00Z by ana
 di as result "KEPT-02 PASS"
 
 *------------------------------------------------------------------
-* KEPT-03. a time that names several copies, or is none, stops
+* ERR-01. a time that names several copies, or is none, stops
 *------------------------------------------------------------------
 foreach t in 2026-12 yesterday 2026-12-01T05:31:00+0200 {
     capture dw_api_fetch csv, fetchkey(k) fetchedat(`t')
@@ -151,7 +151,7 @@ erase "`f'"
 di as result "KEPT-03 PASS"
 
 *------------------------------------------------------------------
-* KEPT-04. the same answer keeps the record only, and its time still reads
+* DET-03. the same answer keeps the record only, and its time still reads
 *------------------------------------------------------------------
 _fetch 3 overwrite
 _dated "`rec'" "2026-12-04T05:31:00Z"
@@ -170,7 +170,7 @@ assert v[1] == 3
 di as result "KEPT-04 PASS"
 
 *------------------------------------------------------------------
-* KEPT-05. the inventory lists earlier copies only when asked
+* DISC-01. the inventory lists earlier copies only when asked
 *------------------------------------------------------------------
 dw_api_inventory
 assert r(N) == 1 & r(n_earlier) == 4 & r(bytes_earlier) > 0
@@ -186,7 +186,7 @@ forvalues i = 1/5 {
 di as result "KEPT-05 PASS"
 
 *------------------------------------------------------------------
-* KEPT-06. an earlier copy is checked against its own record
+* META-01. an earlier copy is checked against its own record
 *------------------------------------------------------------------
 capture dw_api_fetch csv, fetchkey(k) url(other.csv) fetchedat(2026-12-01)
 assert _rc == 459
@@ -197,7 +197,7 @@ assert _rc == 459
 di as result "KEPT-06 PASS"
 
 *------------------------------------------------------------------
-* KEPT-07. nothing is replaced when the copy cannot be kept
+* ERR-02. nothing is replaced when the copy cannot be kept
 *------------------------------------------------------------------
 _dw_files mkdir "`d'/sandbox/_apis/github_raw"
 _dw_files mkdir "`d'/sandbox/_apis/csv2"
@@ -224,7 +224,7 @@ foreach s in secondb secondcanon {
 di as result "KEPT-07 PASS"
 
 *------------------------------------------------------------------
-* KEPT-08. a copy with no record, one in the deposit only, and none at all
+* EDGE-01. a copy with no record, one in the deposit only, and none at all
 *------------------------------------------------------------------
 global teamsRawData "`d'/third"
 global teamsRawDataCanonical "`d'/third"
@@ -251,7 +251,7 @@ assert "`r(note_codes)'" == "FETCH_NEW"
 di as result "KEPT-08 PASS"
 
 *------------------------------------------------------------------
-* KEPT-09. an empty time stops, and does not read the current copy
+* ERR-03. an empty time stops, and does not read the current copy
 *------------------------------------------------------------------
 local nothing ""
 capture dw_api_fetch csv, fetchkey(k) fetchedat(`nothing')
@@ -269,7 +269,7 @@ program define _copy_of
 end
 
 *------------------------------------------------------------------
-* KEPT-10. a reviewer reads the deposit's copies, a sandbox one never in their place
+* DET-04. a reviewer reads the deposit's copies, a sandbox one never in their place
 *------------------------------------------------------------------
 global teamsRawData "`d'/five"
 global teamsRawDataCanonical "`d'/fivecanon"
@@ -286,7 +286,7 @@ assert v[1] == 1
 di as result "KEPT-10 PASS"
 
 *------------------------------------------------------------------
-* KEPT-11. two copies of the same second are told apart by their SHA-256
+* EDGE-02. two copies of the same second are told apart by their SHA-256
 *------------------------------------------------------------------
 _copy_of "`d'/fivecanon/_apis/csv" k.csv 2 2026-12-01T05:31:00Z
 quietly _dw_sha256 using "`d'/fivecanon/_apis/csv/k.csv"
@@ -303,7 +303,7 @@ assert v[1] == 2
 di as result "KEPT-11 PASS"
 
 *------------------------------------------------------------------
-* KEPT-12. a damaged copy does not hide a good one of the same fetch
+* EDGE-03. a damaged copy does not hide a good one of the same fetch
 *------------------------------------------------------------------
 _copy_of "`d'/fivecanon/_apis/csv" k.csv 1 2026-12-01T05:31:00Z
 mata: _t_put("`d'/five/_apis/csv/k.csv", "id,v" + char(10) + "a,9" + char(10))
@@ -315,7 +315,7 @@ assert _rc == 459
 di as result "KEPT-12 PASS"
 
 *------------------------------------------------------------------
-* KEPT-13. the sandbox's and the deposit's copies are each kept where they are
+* DET-05. the sandbox's and the deposit's copies are each kept where they are
 *------------------------------------------------------------------
 global teamsRawData "`d'/six"
 global teamsRawDataCanonical "`d'/sixcanon"
@@ -339,7 +339,7 @@ assert r(n) == 2 & strpos(`"`r(files)'"', "k__20261202T053100Z__") > 0
 di as result "KEPT-13 PASS"
 
 *------------------------------------------------------------------
-* KEPT-14. a kept file with another extension reads; the letter case is Windows'
+* EDGE-04. a kept file with another extension reads; the letter case is Windows'
 *------------------------------------------------------------------
 _dw_files mkdir "`d'/six/_apis/wb"
 clear
@@ -357,7 +357,7 @@ if c(os) == "Windows" {
 di as result "KEPT-14 PASS"
 
 *------------------------------------------------------------------
-* KEPT-15. the earlier copies are never inputs of dw_fetch_inputs
+* DET-06. the earlier copies are never inputs of dw_fetch_inputs
 *------------------------------------------------------------------
 _dw_files mkdir "`d'/inlocal"
 dw_fetch_inputs, localroot("`d'/inlocal") reldir("_apis") teamsroot("`d'/six")

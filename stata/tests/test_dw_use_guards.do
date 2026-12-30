@@ -235,7 +235,7 @@ global teamsWrkDataCanonical ""
 global teamsFolderCanonical  ""
 global dwZDrive              ""
 
-* NA-01. a spelling of no number is missing in a number column, with a warning;
+* DATA-01. a spelling of no number is missing in a number column, with a warning;
 * in a text column it is text. The parity case is use_number_spellings.
 tempname fh
 file open `fh' using "`d'/n.csv", write text replace
@@ -251,7 +251,7 @@ confirm numeric variable n
 assert n[1] == 1.5 & missing(n[2]) & missing(n[3]) & missing(n[4])
 assert s[2] == "NaN" & near[2] == "nAn"
 
-* XL-01. an Excel column with a text cell is text, and its other cells are
+* DATA-02. an Excel column with a text cell is text, and its other cells are
 * written as in R and Python. The parity case is use_excel_codes.
 dw_use, filename(excel_codes.xlsx) path("`repo'/conformance/fixtures")
 assert code[1] == "01" & code[3] == "010"
@@ -260,7 +260,7 @@ assert with_date[1] == "43832" & with_date[2] == "n/a" & with_date[4] == "1.5"
 assert with_flag[1] == "TRUE" & with_flag[2] == "yes" & with_flag[3] == "FALSE"
 confirm numeric variable number number_blank error
 
-* XL-02. how a number of a text column is written
+* DATA-03. how a number of a text column is written
 local nums ".5 -.25 0 100000 1e20 1e-7 .0001 .000015 1234567.891"
 local want "0.5 -0.25 0 100000 1e+20 1e-07 0.0001 1.5e-05 1234567.891"
 quietly putexcel set "`d'/nums.xlsx", replace

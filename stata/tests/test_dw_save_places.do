@@ -71,7 +71,7 @@ global dw_z_available "true"
 global dw_mode "producer"
 
 *------------------------------------------------------------------
-* SPLACE-01. the folders are made, for each format, from either root
+* DET-01. the folders are made, for each format, from either root
 *------------------------------------------------------------------
 _row 1
 foreach f in a.dta b.csv c.csv.gz {
@@ -99,7 +99,7 @@ assert _N == 1 & v[1] == 1
 di as result "SPLACE-01 PASS"
 
 *------------------------------------------------------------------
-* SPLACE-02. without a record, only the file is copied
+* DET-02. without a record, only the file is copied
 *------------------------------------------------------------------
 dw_save, filename(n) path("`d'/box/ed") idvars(id) nosidecar
 foreach s in teams/wrk z/wrk {
@@ -109,7 +109,7 @@ foreach s in teams/wrk z/wrk {
 di as result "SPLACE-02 PASS"
 
 *------------------------------------------------------------------
-* SPLACE-03. a copy in one store alone asks for overwrite and force
+* ERR-01. a copy in one store alone asks for overwrite and force
 *------------------------------------------------------------------
 foreach s in teams/wrk z/wrk {
     local k = cond("`s'" == "z/wrk", "z1", "t1")
@@ -130,7 +130,7 @@ foreach s in teams/wrk z/wrk {
 di as result "SPLACE-03 PASS"
 
 *------------------------------------------------------------------
-* SPLACE-04. a producer's file with no place in a store stops, and writes nothing
+* ERR-02. a producer's file with no place in a store stops, and writes nothing
 *------------------------------------------------------------------
 _row 1
 capture dw_save, filename(x) path("`d'/elsewhere") idvars(id)
@@ -159,7 +159,7 @@ global dw_z_available "true"
 di as result "SPLACE-04 PASS"
 
 *------------------------------------------------------------------
-* SPLACE-05. a save into the deposit goes to Z: too; one straight on Z: stops,
+* DET-03. a save into the deposit goes to Z: too; one straight on Z: stops,
 * and with -allow_canonical_write- goes nowhere else
 *------------------------------------------------------------------
 _row 3
@@ -178,7 +178,7 @@ assert r(f) == 0
 di as result "SPLACE-05 PASS"
 
 *------------------------------------------------------------------
-* SPLACE-06. a store that cannot be written warns, and the save stands
+* ERR-03. a store that cannot be written warns, and the save stands
 *------------------------------------------------------------------
 mata: _t_put("`d'/teams/wrk/shut", "a file")
 _dw_files mkdir "`d'/box/shut"
@@ -192,7 +192,7 @@ assert r(f) == 1 & r(rec) == 1
 di as result "SPLACE-06 PASS"
 
 *------------------------------------------------------------------
-* SPLACE-07. outside producer mode nothing is copied
+* DET-04. outside producer mode nothing is copied
 *------------------------------------------------------------------
 foreach mode in reviewer "" {
     global dw_mode "`mode'"
@@ -214,7 +214,7 @@ assert r(f) == 1 & r(rec) == 1
 di as result "SPLACE-07 PASS"
 
 *------------------------------------------------------------------
-* SPLACE-08. the producer's report, and a report that cannot be written
+* META-01. the producer's report, and a report that cannot be written
 *------------------------------------------------------------------
 global dw_mode "producer"
 global dw_records_dir "`d'/records"

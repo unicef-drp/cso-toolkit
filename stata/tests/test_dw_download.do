@@ -207,7 +207,7 @@ foreach root in "`T'" "`Z'" {
 }
 
 *------------------------------------------------------------------
-* DET-11. the replaced file is kept, with its record, in every place: the note names it, r() returns it, and a file that cannot be kept is not replaced
+* DET-03a. the replaced file is kept, with its record, in every place: the note names it, r() returns it, and a file that cannot be kept is not replaced
 * REG-601
 *------------------------------------------------------------------
 foreach root in "`T'" "`Z'" {

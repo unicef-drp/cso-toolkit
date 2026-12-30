@@ -75,7 +75,7 @@ program define _there, rclass
     return scalar n = `n'
 end
 
-* a file with the other line endings is the same file
+* EDGE-01. a file with the other line endings is the same file
 _session 1 producer
 mata: _t_put("$D/other.csv", "id,v" + char(13) + char(10) + "x,1" + char(13) + char(10))
 quietly _dw_sha256 using "$D/other.csv"
@@ -93,20 +93,20 @@ dw_use, filename("$D/teams/raw/ed/a.xlsx")
 assert "`r(warning_codes)'" == ""
 mata: assert(strpos(_t_get("$D/records/ed/reads.yml"), `""raw/ed/a.xlsx": {z: null, filled_by: null, record: "found""'))
 
-* a workbook's record gives the rows and columns of its first sheet, and says so
+* META-01. a workbook's record gives the rows and columns of its first sheet, and says so
 erase "$D/teams/raw/ed/a.xlsx.provenance.json"
 dw_use, filename("$D/teams/raw/ed/a.xlsx")
 quietly _dw_json using "$D/teams/raw/ed/a.xlsx.provenance.json", keys(schema.rows schema.cols schema.sheet) any
 assert "`r(v1)'" == "2" & "`r(v2)'" == "2" & "`r(v3)'" == "1"
 
-* a record that cannot be read is left as it is
+* EDGE-02. a record that cannot be read is left as it is
 _session 2 producer
 mata: _t_put("$F.provenance.json", "not a record")
 dw_use, filename("$F")
 assert "`r(warning_codes)'" == ""
 mata: assert(_t_get("$F.provenance.json") == "not a record")
 
-* a record or a list that cannot be written is a warning, and the data are returned
+* ERR-01. a record or a list that cannot be written is a warning, and the data are returned
 _session 3 reviewer
 mata: _t_put("$D/records", "a file where the folder should be")
 dw_use, filename("$F")
@@ -117,7 +117,7 @@ assert _N == 1 & id[1] == "x"
 _there "$F.provenance.json"
 assert r(n) == 0
 
-* a records folder given by a relative path is below the project's folder
+* DET-01. a records folder given by a relative path is below the project's folder
 _session 4 reviewer
 global dw_records_dir "records"
 global projectFolder "$D/project"
@@ -127,7 +127,7 @@ assert r(n) == 3
 _there "$F.provenance.json"
 assert r(n) == 0
 
-* dw_record_reads and the option turn it off, and another value stops
+* DET-02. dw_record_reads and the option turn it off, and another value stops
 _session 5 producer
 global dw_record_reads "0"
 dw_use, filename("$F")
@@ -143,7 +143,7 @@ dw_use, filename("$F")
 _there "$F.provenance.json" "$D/records/ed/reads.yml"
 assert r(n) == 2
 
-* a session with no mode, and a file outside the deposit, leave nothing
+* DET-03. a session with no mode, and a file outside the deposit, leave nothing
 _session 6 producer
 mata: _t_put("$D/project/a.csv", "id,v" + char(10) + "x,1" + char(10))
 dw_use, filename("$D/project/a.csv")
@@ -152,7 +152,7 @@ dw_use, filename("$F")
 _there "$F.provenance.json" "$D/project/a.csv.provenance.json" "$D/records"
 assert r(n) == 0
 
-* the SHA-256 of a file is calculated once in a session, and again when the file changes
+* DET-04. the SHA-256 of a file is calculated once in a session, and again when the file changes
 _session 7 producer
 quietly _dw_files mtime "$F"
 if "`r(mtime)'" != "" {
