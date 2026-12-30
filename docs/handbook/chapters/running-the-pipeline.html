@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -458,7 +458,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </ul></li>
   <li><a href="#the-console-the-log-and-the-verdict" id="toc-the-console-the-log-and-the-verdict" class="nav-link" data-scroll-target="#the-console-the-log-and-the-verdict"><span class="header-section-number">11.7</span> The console, the log and the verdict</a>
   <ul class="collapse">
-  <li><a href="#what-a-run-records-and-how-it-ends" id="toc-what-a-run-records-and-how-it-ends" class="nav-link" data-scroll-target="#what-a-run-records-and-how-it-ends"><span class="header-section-number">11.7.1</span> What a run records, and how it ends</a></li>
+  <li><a href="#sec-run-files" id="toc-sec-run-files" class="nav-link" data-scroll-target="#sec-run-files"><span class="header-section-number">11.7.1</span> The files a run read and fetched</a></li>
+  <li><a href="#what-a-run-records-and-how-it-ends" id="toc-what-a-run-records-and-how-it-ends" class="nav-link" data-scroll-target="#what-a-run-records-and-how-it-ends"><span class="header-section-number">11.7.2</span> What a run records, and how it ends</a></li>
   </ul></li>
   <li><a href="#the-indicator-register-and-the-run" id="toc-the-indicator-register-and-the-run" class="nav-link" data-scroll-target="#the-indicator-register-and-the-run"><span class="header-section-number">11.8</span> The indicator register and the run</a></li>
   <li><a href="#moving-a-sector-from-its-sector-conductor-to-dw_run" id="toc-moving-a-sector-from-its-sector-conductor-to-dw_run" class="nav-link" data-scroll-target="#moving-a-sector-from-its-sector-conductor-to-dw_run"><span class="header-section-number">11.9</span> Moving a sector from its sector conductor to <code>dw_run()</code></a></li>
@@ -819,18 +820,71 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         run.json                         who, when, which commit, the verdict, the files
         log.txt
         warnings.jsonl                   the warnings and notes with a code, if any
-        fetches.jsonl                    the frozen API fetches it read, with their dates, if any
+        inputs.jsonl                     every file dw_use() read, if any
+        fetches.jsonl                    every file fetched, or read from a frozen copy, if any
         compare/                         the reports of the run's comparisons
         records/&lt;folder&gt;/                manifest.yml, review.yml, reads.yml, produced.yml
                                          and the two reports as the run left them
   _all/runs/&lt;run&gt;/                       a run of more than one sector</code></pre>
 <p>The two kinds of folder are usually one: a sector writes its working data into the folder of its own name, so <code>records/gn/</code> holds both <code>review.yml</code> and <code>runs/</code>. They differ when a sector writes into a folder of another name. A run keeps the records of every folder it writes to: the sector’s own, and the first folder of each output the plan lists for the nodes that ran. <code>run.json</code> names them in <code>folders</code>.</p>
-<p>A run of one domain writes to its sector’s folder. <code>run.json</code> is written when the run ends, also when an error ended it (its verdict is then <code>STOPPED</code>); it lists every other file of the folder with its SHA-256, so a copy of the folder can be checked. <code>review.yml</code> is the file a reviewer’s <code>dw_save()</code> keeps (see <a href="../chapters/31-io.html#the-reviewers-check">the reviewer’s check</a>). With <code>log_file</code>, or without the setting, there is no folder for the run.</p>
+<p>A run of one domain writes to its sector’s folder. <code>run.json</code> is written when the run ends, also when an error ended it (its verdict is then <code>STOPPED</code>); it lists every other file of the folder with its SHA-256, so a copy of the folder can be checked. <code>review.yml</code> is the file a reviewer’s <code>dw_save()</code> keeps (see <a href="../chapters/31-io.html#the-reviewers-check">the reviewer’s check</a>). The two lists of files are described in <a href="#sec-run-files">The files a run read and fetched</a>. With <code>log_file</code>, or without the setting, there is no folder for the run.</p>
 <p>The folder of a producer’s finished run is then copied to the shared stores, to the same path as under the repository root: under <code>teamsFolderCanonical</code>, and under <code>dwZDrive</code> when <code>dw_z_available</code> is <code>TRUE</code>. Run folders are only added: a store keeps a run’s folder as it first received it, and a store that could not be reached gets the folders it lacks from the next run that reaches it. A run counts as finished when its <code>run.json</code> reads, with the time it ended, so a run whose <code>run.json</code> a crash cut short stays out of the stores. The run also copies the <code>manifest.yml</code> of each folder it writes to, which describes the deposit it wrote, in place of the store’s copy: under another name first and then renamed, so a store never holds half a manifest. A reviewer’s run copies nothing to the stores, as <code>dw_save()</code> writes nothing there in reviewer mode: its records stay in the repository. A copy that fails is said and stops nothing. Set <code>dw_records_mirror &lt;- FALSE</code> in the profile to keep the records in the repository only.</p>
 <p>A run with many differences writes large files of the rows that differ, so clear old run folders from time to time. A log holds the user’s name and local paths, so keep the <code>runs</code> folders out of version control. <code>manifest.yml</code> and <code>review.yml</code> hold no path and can be committed, though <code>review.yml</code> names the producer and the reviewer of each file.</p>
 <p>While a run is on, it binds its own <code>log_message()</code> in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its <code>log_message()</code> is still in the session and writes to a log it has closed, and R gives that log’s connection number to the next file opened, so its lines would land in another file. With <code>verbose = FALSE</code> the console shows only errors and the verdict; the log gets every line.</p>
-<section id="what-a-run-records-and-how-it-ends" class="level3" data-number="11.7.1">
-<h3 data-number="11.7.1" class="anchored" data-anchor-id="what-a-run-records-and-how-it-ends"><span class="header-section-number">11.7.1</span> What a run records, and how it ends</h3>
+<section id="sec-run-files" class="level3" data-number="11.7.1">
+<h3 data-number="11.7.1" class="anchored" data-anchor-id="sec-run-files"><span class="header-section-number">11.7.1</span> The files a run read and fetched</h3>
+<p>A run that keeps records also keeps two lists, one line of JSON for each file. Both are in <code>run.json</code> too, as <code>inputs</code> and <code>fetches</code>, and the end of the log gives a line for each file.</p>
+<ul>
+<li><strong><code>inputs.jsonl</code> has every file <code>dw_use()</code> read</strong>, and the file <code>dw_merge()</code> reads with <code>using</code>. One line for each file, content and node: a file that is read again unchanged is listed once, and a file that was rewritten during the run is listed again with its new SHA-256.</li>
+<li><strong><code>fetches.jsonl</code> has every file fetched</strong>: each answer of an API, each download of <code>dw_download_raw()</code> or <code>dw_download_files()</code>, each web address <code>dw_use()</code> froze and the region release. A frozen copy that was read instead of fetched is listed as well, with <code>status</code> <code>frozen</code>.</li>
+</ul>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field of <code>inputs</code></th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>file</code></td>
+<td>The file’s name from the project’s folders: <code>wrk/</code>, <code>raw/</code>, <code>deposit/</code> or <code>project/</code> and the path below. It is the same in the deposit, on Z: and in a reviewer’s sandbox, so a producer’s list and a reviewer’s can be compared. A file in none of them has its full path.</td>
+</tr>
+<tr class="even">
+<td><code>path</code></td>
+<td>The file that was read, in full.</td>
+</tr>
+<tr class="odd">
+<td><code>bytes</code>, <code>sha256</code></td>
+<td>Its size and SHA-256.</td>
+</tr>
+<tr class="even">
+<td><code>recorded_sha256</code>, <code>saved_at</code>, <code>saved_by</code></td>
+<td>What the record beside the file says; null when it has none. A <code>recorded_sha256</code> that is not <code>sha256</code> is a file that was changed after it was saved.</td>
+</tr>
+<tr class="odd">
+<td><code>fetched_at</code>, <code>source</code></td>
+<td>When the data were fetched and from where, when the record says so.</td>
+</tr>
+<tr class="even">
+<td><code>node</code></td>
+<td>The node of the plan that read it.</td>
+</tr>
+<tr class="odd">
+<td><code>read_at</code>, <code>modified_at</code>, <code>language</code></td>
+<td>When it was read and last changed (UTC), and the language that read it.</td>
+</tr>
+</tbody>
+</table>
+<p><code>fetches</code> has <code>api</code>, <code>fetch_key</code>, <code>file</code>, <code>url</code>, <code>bytes</code>, <code>sha256</code>, <code>fetched_at</code>, <code>fetched_by</code>, <code>age_days</code>, <code>chosen</code> (whether the call asked for that copy with <code>fetched_at</code>), <code>status</code> (<code>fetched</code>, <code>new</code>, <code>same</code>, <code>replaced</code> or <code>frozen</code>), <code>function</code>, <code>node</code> and <code>language</code>.</p>
+<p>Not listed: a file the toolkit reads for itself, such as the reference of a comparison; a file a script reads without <code>dw_use()</code>; and anything read outside a run. The SHA-256 of a file is calculated once in a run, so a large file takes a little longer the first time it is read. When a line cannot be written the read still succeeds, and the warning <code>RUN_RECORD_INCOMPLETE</code> names the file.</p>
+</section>
+<section id="what-a-run-records-and-how-it-ends" class="level3" data-number="11.7.2">
+<h3 data-number="11.7.2" class="anchored" data-anchor-id="what-a-run-records-and-how-it-ends"><span class="header-section-number">11.7.2</span> What a run records, and how it ends</h3>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R. Python: Planned (#462): after the DW-Production pilot; Stata: Planned (#462): after Python. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
