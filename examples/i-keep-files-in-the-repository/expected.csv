@@ -1,0 +1,16 @@
+step,value
+dry_run,copied
+copied_by_dry_run,false
+placed,copied
+placed_record,by hand
+copied_to,repo z
+in_repository,true
+saved_in,repo teams z
+record_path,wrk/ed/dw_ed_targets.csv
+z_missing,copied
+z_back,z
+then,same
+to_commit,2
+committed,2
+data_committed,0
+left,0

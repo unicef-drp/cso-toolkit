@@ -95,6 +95,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   (`PUBLISH_MANIFEST_MISSING`) or one of another version
   (`PUBLISH_MANIFEST_DIFFERS`). A reviewer is warned of the second
   (`REVIEW_MANIFEST_DIFFERS`).
+- **A ninth worked example**, "Keep the files in the repository", shows the
+  whole route in R, Python and Stata (`examples/i-keep-files-in-the-repository`).
 - Other new codes: `MANIFEST_NOT_COMMITTED`, `MANIFEST_NOT_FINISHED`,
   `PLACES_DIFFER` and `PLACES_NO_RECORD`.
 - The switch of a private repository in the official-statistics `.gitignore`

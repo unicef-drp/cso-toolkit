@@ -76,13 +76,20 @@ unless `takeover = TRUE`, which the record keeps.
 }
 
 \examples{
-\dontrun{
-# After a day without Z:
-dw_sync_places(file.path(teamsWrkData, "ed"))
+# A project whose files are kept in the repository, in temporary folders
+root <- tempfile("project_"); teams <- tempfile("teams_")
+dir.create(root); dir.create(file.path(teams, "raw/ed"), recursive = TRUE)
+writeLines(c("schema: cso_project/1", "places:", "  default: repo",
+             "  repo_raw: raw", "  repo_wrk: wrk"), file.path(root, "cso_project.yml"))
+rootFolder <- root; dw_mode <- "producer"; teamsFolderCanonical <- teams
+teamsRawDataCanonical <- file.path(teams, "raw")
+teamsWrkDataCanonical <- file.path(teams, "wrk")
 
-# A small table that the producer edits by hand at each round
-dw_sync_places(file.path(teamsRawData, "ed/targets.csv"), by_hand = "teams")
-}
+# A small table that the producer placed on Teams by hand
+writeLines(c("id,v", "1,2"), file.path(teams, "raw/ed/targets.csv"))
+x <- dw_sync_places(file.path(teams, "raw/ed"), by_hand = "teams", verbose = FALSE)
+x[c("file", "status", "record", "made")]
+rm(rootFolder, dw_mode, teamsFolderCanonical, teamsRawDataCanonical, teamsWrkDataCanonical)
 }
 \seealso{
 [dw_commit_manifests()] to commit the records; [dw_save()].

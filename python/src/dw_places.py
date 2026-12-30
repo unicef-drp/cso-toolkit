@@ -118,8 +118,20 @@ def dw_sync_places(path: Union[str, "os.PathLike[str]"], *, by_hand: Optional[st
 
     Examples
     --------
-    >>> dw_sync_places("teams/wrk/ed")                            # doctest: +SKIP
-    >>> dw_sync_places("teams/raw/ed/targets.csv", by_hand="teams")  # doctest: +SKIP
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_sync_places
+    >>> root = Path(tempfile.mkdtemp())
+    >>> (root / "repo").mkdir()
+    >>> _ = (root / "repo/cso_project.yml").write_text(
+    ...     "schema: cso_project/1\\nplaces:\\n  default: repo\\n  repo_raw: raw\\n  repo_wrk: wrk\\n")
+    >>> _state.configure(dw_mode="producer", rootFolder=str(root / "repo"), teamsFolderCanonical=str(root / "teams"),
+    ...                  teamsRawDataCanonical=str(root / "teams/raw"), teamsWrkDataCanonical=str(root / "teams/wrk"))
+    >>> (root / "teams/raw/ed").mkdir(parents=True)
+    >>> _ = (root / "teams/raw/ed/targets.csv").write_text("id,v\\n1,2\\n")   # somebody placed it by hand
+    >>> x = dw_sync_places(root / "teams/raw/ed", by_hand="teams", verbose=False)
+    >>> x[["file", "status", "record", "made"]].values.tolist()
+    [['raw/ed/targets.csv', 'copied', 'by hand', 'repo']]
 
     See Also
     --------
@@ -519,7 +531,18 @@ def dw_commit_manifests(message: Optional[str] = None, *, dry_run: bool = False,
 
     Examples
     --------
-    >>> dw_commit_manifests(dry_run=True)["files"]          # doctest: +SKIP
+    >>> import subprocess, tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_commit_manifests
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _ = subprocess.run(["git", "init", "-q", str(root)], check=True)
+    >>> _ = (root / "cso_project.yml").write_text(
+    ...     "schema: cso_project/1\\nplaces:\\n  default: repo\\n  repo_raw: raw\\n  repo_wrk: wrk\\n")
+    >>> (root / "wrk").mkdir()
+    >>> _ = (root / "wrk/t.csv.provenance.json").write_text('{"user": "ana"}')
+    >>> _state.configure(dw_mode="producer", rootFolder=str(root))
+    >>> dw_commit_manifests(dry_run=True, verbose=False)["files"]
+    ['wrk/t.csv.provenance.json']
     >>> dw_commit_manifests("Manifests of the 2026 round")  # doctest: +SKIP
 
     See Also

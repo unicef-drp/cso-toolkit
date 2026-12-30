@@ -51,8 +51,18 @@ leaves what is staged as it was. The function stops while a merge is not
 finished, and on a branch that has no commit yet.
 }
 \examples{
+if (nzchar(Sys.which("git"))) {
+  # A project under Git, with the record of one data file
+  root <- tempfile("project_"); dir.create(file.path(root, "wrk"), recursive = TRUE)
+  system2("git", c("init", "-q", shQuote(root)))
+  writeLines(c("schema: cso_project/1", "places:", "  default: repo",
+               "  repo_raw: raw", "  repo_wrk: wrk"), file.path(root, "cso_project.yml"))
+  writeLines('{"user": "ana"}', file.path(root, "wrk/t.csv.provenance.json"))
+  rootFolder <- root; dw_mode <- "producer"
+  print(dw_commit_manifests(dry_run = TRUE, verbose = FALSE)$files)   # which ones
+  rm(rootFolder, dw_mode)
+}
 \dontrun{
-dw_commit_manifests(dry_run = TRUE)   # which ones
 dw_commit_manifests("Manifests of the 2026 round")
 }
 }
