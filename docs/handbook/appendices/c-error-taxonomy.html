@@ -615,40 +615,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Call again when no other program holds the file, or check it with <code>dw_api_fetch</code> in R or Python.</td>
 </tr>
 <tr class="odd">
+<td><code>FETCH_DATES_MIXED</code></td>
+<td>warning; note for a reviewer</td>
+<td>The copies of one source that a run read, or that a file to publish was made from, were fetched far apart: more than <code>dw_fetch_max_spread</code> days, 90 when the project does not set it. A rule of thumb, not proof that they disagree. A publisher’s <code>dw_publish()</code> stops on it, unless the call accepts it in <code>acknowledge</code>.</td>
+<td>Check whether the source had a release in between. If it did, the producer fetches the older copies again with <code>overwrite</code>.</td>
+</tr>
+<tr class="even">
 <td><code>FETCH_METADATA_RESERVED</code></td>
 <td>warning</td>
 <td><code>metadata</code> uses a name that the toolkit sets itself; the record keeps the toolkit’s value.</td>
 <td>Rename your entry.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_METADATA_UNNAMED</code></td>
 <td>warning</td>
 <td>An entry of <code>metadata</code> has no name, so the record leaves it out. Not raised in Stata.</td>
 <td>Name every entry.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_NEW</code></td>
 <td>note; warning for a reviewer</td>
 <td>No frozen copy existed: the call reached the API and froze the answer.</td>
 <td>Nothing, for a series you are adding. For one that was fetched before, correct the key and delete the new copy.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_NOT_DEPOSITED</code></td>
 <td>warning</td>
 <td>The session read a copy from its own raw data folder that the deposit does not have, or has in another version, so a reviewer gets other data or none.</td>
 <td>Copy the file and its record to the deposit, with the folder <code>_superseded</code>. If the deposit’s copy is the right one, delete yours.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_NOT_UTF8</code></td>
 <td>warning</td>
 <td>The source sent text that is not valid UTF-8; it is read as Latin-1. Not raised in Stata.</td>
 <td>Check accented names. If the source uses another encoding, fetch the text with the source <code>http</code> and convert it.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_NO_RECORD</code></td>
 <td>warning</td>
 <td>The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since.</td>
 <td>Ask the producer to fetch it again with <code>overwrite</code>, which writes the record.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_OLD</code></td>
+<td>warning; note for a reviewer</td>
+<td>The frozen copy is older than the project’s limit for its source (<code>dw_fetch_max_age</code>). Without that setting nothing is said. A publisher’s <code>dw_publish()</code> stops on it, unless the call accepts it in <code>acknowledge</code>.</td>
+<td>Nothing, if this is the data the result should be made from. Otherwise the producer fetches it again with <code>overwrite</code>.</td>
 </tr>
 <tr class="odd">
 <td><code>FETCH_OLD_FORMAT</code></td>
@@ -767,7 +779,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>PUBLISH_NOT_CHECKED</code></td>
 <td>warning; stop for a reviewer</td>
-<td>One of the two places could not be checked: the deposit or Z: cannot be reached, the file cannot be read, or the file has no place there.</td>
+<td>One of the two places could not be checked: the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, or the file has no place there.</td>
 <td>Connect the folder or the drive and call again.</td>
 </tr>
 <tr class="odd">

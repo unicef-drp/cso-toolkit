@@ -454,8 +454,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#the-publisher-and-dw_publish" id="toc-the-publisher-and-dw_publish" class="nav-link" data-scroll-target="#the-publisher-and-dw_publish"><span class="header-section-number">3.6</span> The publisher and <code>dw_publish</code></a>
   <ul class="collapse">
   <li><a href="#sec-publish-check" id="toc-sec-publish-check" class="nav-link" data-scroll-target="#sec-publish-check"><span class="header-section-number">3.6.1</span> What is checked</a></li>
-  <li><a href="#what-is-kept" id="toc-what-is-kept" class="nav-link" data-scroll-target="#what-is-kept"><span class="header-section-number">3.6.2</span> What is kept</a></li>
-  <li><a href="#what-does-not-work-yet" id="toc-what-does-not-work-yet" class="nav-link" data-scroll-target="#what-does-not-work-yet"><span class="header-section-number">3.6.3</span> What does not work yet</a></li>
+  <li><a href="#sec-publish-age" id="toc-sec-publish-age" class="nav-link" data-scroll-target="#sec-publish-age"><span class="header-section-number">3.6.2</span> How old the data behind the file are</a></li>
+  <li><a href="#what-is-kept" id="toc-what-is-kept" class="nav-link" data-scroll-target="#what-is-kept"><span class="header-section-number">3.6.3</span> What is kept</a></li>
+  <li><a href="#what-does-not-work-yet" id="toc-what-does-not-work-yet" class="nav-link" data-scroll-target="#what-does-not-work-yet"><span class="header-section-number">3.6.4</span> What does not work yet</a></li>
   </ul></li>
   <li><a href="#collaboration-model-single--and-multi-producer-projects" id="toc-collaboration-model-single--and-multi-producer-projects" class="nav-link" data-scroll-target="#collaboration-model-single--and-multi-producer-projects"><span class="header-section-number">3.7</span> Collaboration model: single- and multi-producer projects</a>
   <ul class="collapse">
@@ -860,7 +861,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <tbody>
 <tr class="odd">
 <td><code>PUBLISH_NOT_CHECKED</code></td>
-<td>the deposit or Z: cannot be reached, the file cannot be read, or the file has no place there</td>
+<td>the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, or the file has no place there</td>
 <td>whoever publishes, by connecting the folder or the drive; the producer, when the file has no place</td>
 </tr>
 <tr class="even">
@@ -883,6 +884,16 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <td>the file is not the one its record describes: the record has another SHA-256</td>
 <td>the producer</td>
 </tr>
+<tr class="even">
+<td><code>FETCH_OLD</code></td>
+<td>a frozen fetch behind the file is older than the project’s limit</td>
+<td>the producer, with a new fetch; or whoever publishes, by accepting it</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_DATES_MIXED</code></td>
+<td>the frozen fetches of one source behind the file were made far apart</td>
+<td>the same</td>
+</tr>
 </tbody>
 </table>
 <p>A project whose profile names no Z: is checked in the deposit only, and the report says so. A file that nobody reviewed can be published; the report then says “no review found”.</p>
@@ -893,8 +904,15 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <li><strong>A reviewer’s session is refused</strong> before anything else (<code>Reviewer mode forbids API submissions to 'helix'.</code>).</li>
 </ul>
 </section>
-<section id="what-is-kept" class="level3" data-number="3.6.2">
-<h3 data-number="3.6.2" class="anchored" data-anchor-id="what-is-kept"><span class="header-section-number">3.6.2</span> What is kept</h3>
+<section id="sec-publish-age" class="level3" data-number="3.6.2">
+<h3 data-number="3.6.2" class="anchored" data-anchor-id="sec-publish-age"><span class="header-section-number">3.6.2</span> How old the data behind the file are</h3>
+<p>A file can pass every rule above and still be made from old data. So the check also looks at the frozen API fetches among the inputs that the file’s record names (<code>dw_save(..., metadata = list(inputs = ...))</code>). It finds them by their name and SHA-256 anywhere in the deposit’s <code>_apis</code> folder, earlier copies included, and compares their dates with the project’s two settings, <code>dw_fetch_max_age</code> and <code>dw_fetch_max_spread</code> (<a href="../chapters/32-external-api.html#sec-fetch-age">How old a copy is</a>).</p>
+<p>Old data can be the right data: the source may have published nothing since. That is for a person to say, so the publisher can accept these two codes, and no others, by name:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_publish</span>(f, <span class="st">"U5MR"</span>, <span class="st">"2025"</span>, <span class="st">"hva"</span>, <span class="at">acknowledge =</span> <span class="st">"FETCH_OLD"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The check that is kept and the report then say what was accepted, by whom and when. For every file the report lists the fetches behind it with their age. When the record names no inputs it says “not known”, and nothing stops: the toolkit cannot judge what it was not told. When the project’s raw data folder in the deposit is not there, the dates cannot be looked at, and the check stops with <code>PUBLISH_NOT_CHECKED</code>. An input whose path says <code>_apis/</code> and that the deposit does not have is listed with “fetch time not known”.</p>
+</section>
+<section id="what-is-kept" class="level3" data-number="3.6.3">
+<h3 data-number="3.6.3" class="anchored" data-anchor-id="what-is-kept"><span class="header-section-number">3.6.3</span> What is kept</h3>
 <p>When the profile sets <code>dw_records_dir</code>, a publisher’s session keeps each check, also one that stopped, in the project’s folder for records:</p>
 <pre><code>records/
   &lt;folder&gt;/
@@ -902,8 +920,8 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
     report_publisher.md        written again from all of these after each check</code></pre>
 <p>The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people. The producer and the reviewer have <a href="../chapters/31-io.html#sec-role-reports">a report each</a>, kept by <code>dw_save</code>.</p>
 </section>
-<section id="what-does-not-work-yet" class="level3" data-number="3.6.3">
-<h3 data-number="3.6.3" class="anchored" data-anchor-id="what-does-not-work-yet"><span class="header-section-number">3.6.3</span> What does not work yet</h3>
+<section id="what-does-not-work-yet" class="level3" data-number="3.6.4">
+<h3 data-number="3.6.4" class="anchored" data-anchor-id="what-does-not-work-yet"><span class="header-section-number">3.6.4</span> What does not work yet</h3>
 <p><code>dw_publish</code> does not submit. <code>dry_run = TRUE</code> returns <code>status = "dry_run"</code> with the payload a live submission would send, including the file’s <code>sha256</code>; <code>dry_run = FALSE</code> in a publisher’s session stops with an envelope pointing at issue #15, where the Helix endpoint contract is being negotiated with sector leads. <code>path</code>, <code>indicator</code>, <code>vintage</code> and <code>sector</code> must each be a single non-empty string, and the only endpoint is <code>"helix"</code>. Stata’s <code>dw_publish "path", indicator() vintage() sector()</code> makes the same checks in the same order and returns the payload in <code>r()</code> (<code>r(response_body)</code> is the payload as JSON); its <code>live</code> option stops with error 498. The other downstream surfaces (SDMX, the data portal, the SoWC tables) are still updated by procedure.</p>
 </section>
 </section>
@@ -949,12 +967,12 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 </tbody>
 </table>
 <p>A missing <code>cso_project.yml</code> means <code>single-producer</code>, so existing projects need no change. The file is short (template: <code>templates/cso_project.yml</code>):</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">schema</span><span class="kw">:</span><span class="at"> cso_project/1</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">collaboration</span><span class="kw">:</span><span class="at"> multi-producer</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">collaboration_since</span><span class="kw">:</span><span class="at"> 2026-11-20</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="fu">members</span><span class="kw">:</span><span class="co">          # optional, informational</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> jdoe</span></span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> kbarnes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">schema</span><span class="kw">:</span><span class="at"> cso_project/1</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">collaboration</span><span class="kw">:</span><span class="at"> multi-producer</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="fu">collaboration_since</span><span class="kw">:</span><span class="at"> 2026-11-20</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="fu">members</span><span class="kw">:</span><span class="co">          # optional, informational</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> jdoe</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> kbarnes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The toolkit finds it by walking up from a starting folder and stops at the repository root, so a repository without the file never picks up a parent folder’s. In R and Python the starting folder is the <code>root</code> you pass, else the profile’s <code>rootFolder</code>, else the working directory. Stata’s <code>dw_collaboration</code> does not read <code>rootFolder</code>: it starts from <code>root()</code>, else the working directory (<code>c(pwd)</code>), so a Stata profile should pass <code>root()</code>. A new repository chooses its model when it is created (<a href="../chapters/40-new-repository.html">Starting a repository</a>).</p>
 <p>The model is resolved once per session and cached: <code>dw_collaboration()</code> returns the cached value (<code>dw_collaboration_model</code>, with the file it came from in <code>dw_project_file</code>) until you pass <code>root</code> or <code>reload = TRUE</code> (Stata: <code>root()</code> or <code>reload</code>). The generated profiles call <code>dw_collaboration(root = rootFolder, reload = TRUE)</code> when they load, so re-sourcing the profile re-reads the file.</p>
 <p>The same first call records the <strong>session start</strong>, <code>dw_session_start</code>: the time, in UTC and in the sidecar’s <code>written_at</code> format, when this session first asked for the model (in practice, when the profile loaded). It is set once and never moves while the session lives (Stata: the global <code>$dw_session_start</code>). The concurrent-write guard below compares sidecars against it, so a session left open for days treats every write by someone else in those days as concurrent unless it arrived through git. Re-sourcing the profile does not reset it; a new R, Python or Stata session does.</p>
@@ -988,44 +1006,44 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-3" role="tab" aria-controls="tabset-3-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-3-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-3-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_collaboration</span>()</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "multi-producer"</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Karen changed the file by hand after her last dw_save():</span></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_save</span>(df, <span class="at">path =</span> <span class="st">"outputs/table2.csv"</span>, <span class="at">overwrite =</span> <span class="cn">TRUE</span>, <span class="at">force =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Error: [cso_toolkit.dw_save] Multi-producer project: refusing to replace outputs/table2.csv.</span></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  Why (out-of-band change): the file's SHA-256 (5e1f0c...) no longer matches its</span></span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  provenance sidecar (a07c9b...): someone changed it without dw_save(), so</span></span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  replacing it now would discard a change nobody recorded.</span></span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  Fix:</span></span>
-<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1. Reconcile first: sync or pull the other change, check the file's history</span></span>
-<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     (git log, the sidecar's user and written_at), and re-run, OR</span></span>
-<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2. If you have checked it and mean to replace it, pass `takeover = TRUE`;</span></span>
-<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     the takeover is recorded in the new sidecar.</span></span>
-<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_save</span>(df, <span class="at">path =</span> <span class="st">"outputs/table2.csv"</span>, <span class="at">overwrite =</span> <span class="cn">TRUE</span>, <span class="at">force =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>        <span class="at">takeover =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_collaboration</span>()</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "multi-producer"</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Karen changed the file by hand after her last dw_save():</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_save</span>(df, <span class="at">path =</span> <span class="st">"outputs/table2.csv"</span>, <span class="at">overwrite =</span> <span class="cn">TRUE</span>, <span class="at">force =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Error: [cso_toolkit.dw_save] Multi-producer project: refusing to replace outputs/table2.csv.</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  Why (out-of-band change): the file's SHA-256 (5e1f0c...) no longer matches its</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  provenance sidecar (a07c9b...): someone changed it without dw_save(), so</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  replacing it now would discard a change nobody recorded.</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  Fix:</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1. Reconcile first: sync or pull the other change, check the file's history</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     (git log, the sidecar's user and written_at), and re-run, OR</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2. If you have checked it and mean to replace it, pass `takeover = TRUE`;</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     the takeover is recorded in the new sidecar.</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_save</span>(df, <span class="at">path =</span> <span class="st">"outputs/table2.csv"</span>, <span class="at">overwrite =</span> <span class="cn">TRUE</span>, <span class="at">force =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>        <span class="at">takeover =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>dw_collaboration()</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 'multi-producer'</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>dw_save(df, path<span class="op">=</span><span class="st">"outputs/table2.csv"</span>, overwrite<span class="op">=</span><span class="va">True</span>, force<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co"># PermissionError: [cso_toolkit.dw_save] Multi-producer project: refusing to</span></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   replace outputs/table2.csv.</span></span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   Why (out-of-band change): ...</span></span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   Fix: ... pass `takeover=True`; the takeover is recorded in the new sidecar.</span></span>
-<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>dw_save(df, path<span class="op">=</span><span class="st">"outputs/table2.csv"</span>, overwrite<span class="op">=</span><span class="va">True</span>, force<span class="op">=</span><span class="va">True</span>, takeover<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dw_collaboration()</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 'multi-producer'</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>dw_save(df, path<span class="op">=</span><span class="st">"outputs/table2.csv"</span>, overwrite<span class="op">=</span><span class="va">True</span>, force<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="co"># PermissionError: [cso_toolkit.dw_save] Multi-producer project: refusing to</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   replace outputs/table2.csv.</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   Why (out-of-band change): ...</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   Fix: ... pass `takeover=True`; the takeover is recorded in the new sidecar.</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>dw_save(df, path<span class="op">=</span><span class="st">"outputs/table2.csv"</span>, overwrite<span class="op">=</span><span class="va">True</span>, force<span class="op">=</span><span class="va">True</span>, takeover<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>* The same guards (the OS hasher and git through -shell-, #334):</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>dw_collaboration                       <span class="co">// $dw_collaboration_model, once per session</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>dw_save, filename(table2) path(<span class="st">"outputs"</span>) idvars(iso3 <span class="fu">year</span>) overwrite <span class="kw">force</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>* [cso_toolkit.dw_save] Multi-producer project: refusing to <span class="kw">replace</span> ...</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>*   Fix: ... pass -takeover-; the takeover is recorded <span class="kw">in</span> the <span class="kw">new</span> sidecar.</span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>dw_save, filename(table2) path(<span class="st">"outputs"</span>) idvars(iso3 <span class="fu">year</span>) overwrite <span class="kw">force</span> takeover</span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>* Where -shell- cannot <span class="kw">run</span>, a multi-producer write stops unless -takeover-.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>* The same guards (the OS hasher and git through -shell-, #334):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>dw_collaboration                       <span class="co">// $dw_collaboration_model, once per session</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>dw_save, filename(table2) path(<span class="st">"outputs"</span>) idvars(iso3 <span class="fu">year</span>) overwrite <span class="kw">force</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>* [cso_toolkit.dw_save] Multi-producer project: refusing to <span class="kw">replace</span> ...</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>*   Fix: ... pass -takeover-; the takeover is recorded <span class="kw">in</span> the <span class="kw">new</span> sidecar.</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>dw_save, filename(table2) path(<span class="st">"outputs"</span>) idvars(iso3 <span class="fu">year</span>) overwrite <span class="kw">force</span> takeover</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>* Where -shell- cannot <span class="kw">run</span>, a multi-producer write stops unless -takeover-.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1040,17 +1058,17 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_set_collaboration</span>(<span class="st">"multi-producer"</span>, <span class="at">root =</span> rootFolder,</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>                     <span class="at">members =</span> <span class="fu">c</span>(<span class="st">"jdoe"</span>, <span class="st">"kbarnes"</span>))</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [cso_toolkit.dw_set_collaboration] wrote .../cso_project.yml: collaboration = multi-producer</span></span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [cso_toolkit.dw_set_collaboration] baselined 37 of 37 provenance sidecar(s) under ...</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_set_collaboration</span>(<span class="st">"multi-producer"</span>, <span class="at">root =</span> rootFolder,</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>                     <span class="at">members =</span> <span class="fu">c</span>(<span class="st">"jdoe"</span>, <span class="st">"kbarnes"</span>))</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [cso_toolkit.dw_set_collaboration] wrote .../cso_project.yml: collaboration = multi-producer</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [cso_toolkit.dw_set_collaboration] baselined 37 of 37 provenance sidecar(s) under ...</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>dw_set_collaboration(<span class="st">"multi-producer"</span>, root<span class="op">=</span>root_folder,</span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>                     members<span class="op">=</span>[<span class="st">"jdoe"</span>, <span class="st">"kbarnes"</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>dw_set_collaboration(<span class="st">"multi-producer"</span>, root<span class="op">=</span>root_folder,</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>                     members<span class="op">=</span>[<span class="st">"jdoe"</span>, <span class="st">"kbarnes"</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>dw_set_collaboration multi-producer, root(<span class="st">"$rootFolder"</span>) members(jdoe kbarnes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>dw_set_collaboration multi-producer, root(<span class="st">"$rootFolder"</span>) members(jdoe kbarnes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>

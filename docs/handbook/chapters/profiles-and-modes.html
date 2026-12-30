@@ -1538,6 +1538,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>no</td>
 </tr>
 <tr class="even">
+<td><code>dw_fetch_max_age</code>, <code>dw_fetch_max_spread</code></td>
+<td>the profile, optional</td>
+<td><code>dw_api_fetch</code>, <code>dw_run</code> and <code>dw_publish</code>: the days after which a frozen fetch is old, and how far apart those of one source may be (<a href="../chapters/32-external-api.html#sec-fetch-age">How old a copy is</a>)</td>
+<td>no</td>
+</tr>
+<tr class="odd">
 <td><code>dw_collaboration_model</code>, <code>dw_project_file</code>, <code>dw_session_start</code></td>
 <td><code>dw_collaboration()</code>; never set them by hand</td>
 <td><code>dw_save</code>’s multi-producer guards (<a href="../chapters/21-roles-and-modes.html#modes-are-per-session-the-collaboration-model-is-per-project">Roles and the mode contract</a>)</td>
@@ -1619,7 +1625,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>CSO_RUN_DIR</code></td>
 <td>the warnings with a code</td>
-<td>The folder of the run that is on; <code>dw_run()</code> sets it and puts it back. <code>warnings.jsonl</code> there gets one line for each warning or note (<a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a>). In Stata it is a global.</td>
+<td>The folder of the run that is on; <code>dw_run()</code> sets it and puts it back. <code>fetches.jsonl</code> there gets one line for each frozen fetch that is read, and <code>warnings.jsonl</code> one for each warning or note (<a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a>). In Stata it is a global.</td>
 </tr>
 <tr class="even">
 <td><code>USERPROFILE</code>, <code>HOME</code></td>
