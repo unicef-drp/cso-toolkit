@@ -4038,6 +4038,71 @@ program define case_places_setting
     _cert_json, id(`id') body(`"{`body'}"')
 end
 
+* A path in any of the three places is the same file: see the notes of the case
+* places_where.
+program define _cert_where, rclass
+    args at path original
+    local o = cond("`original'" == "", "", "original(`original')")
+    capture _dw_where `"`at'/`path'"', `o'
+    if _rc {
+        return local s "stop"
+        exit
+    }
+    if !r(set) {
+        return local s "as today"
+        exit
+    }
+    local s `"`r(name)'|`r(home)'"'
+    foreach k in repo teams z {
+        local s `"`s'|`=subinstr(`"`r(`k')'"', "`at'", "", 1)'"'
+    }
+    return local s `"`s'"'
+end
+program define case_places_where
+    local id places_where
+    _cert_fresh `id'
+    local at "`r(d)'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    _cert_rr_session "`at'" producer
+    foreach p in repo/.git repo/sub run/final {
+        _cert_mkdirs "`at'/`p'"
+    }
+    global teamsWrkData "`at'/run/final"
+    global rootFolder "`at'/repo"
+    local a "teams/wrk/ed/a.csv"
+    _cert_where "`at'" "`a'"
+    local body `""_no_places": "`r(s)'", "'
+    _cert_where "`at'" "`a'" z
+    local body `"`body'"_no_places_original": "`r(s)'", "'
+    mata: _cert_put("`at'/repo/cso_project.yml", subinstr("schema: cso_project/1|places:|  default: repo|  repo_raw: 01/raw|  repo_wrk: 01/wrk|  raw/nt: teams|", "|", char(10)))
+    preserve
+    quietly import delimited using "$CERT_FIX/places_paths.csv", clear varnames(1) stringcols(_all) encoding("UTF-8") case(preserve)
+    local N = _N
+    forvalues i = 1/`N' {
+        global dw_z_available = z[`i']
+        local n = case[`i']
+        local o = original[`i']
+        mata: st_local("p", st_sdata(`i', "path"))
+        _cert_where "`at'" `"`macval(p)'"' `o'
+        local body `"`body'"`n'": "`r(s)'", "'
+    }
+    restore
+    global dw_z_available "1"
+    global rootFolder "`at'/repo/sub"
+    _cert_where "`at'" "`a'"
+    local body `"`body'"_root_below": "`r(s)'", "'
+    local here `"`c(pwd)'"'
+    quietly cd "`at'/repo"
+    global rootFolder ""
+    _cert_where "`at'" "`a'"
+    quietly cd `"`here'"'
+    local body `"`body'"_no_root": "`r(s)'""'
+    global rootFolder "`sroot'"
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
 * What this clone last had decides what a read and a save do: see the notes of
 * the case places_base.
 program define case_places_base

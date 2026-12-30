@@ -2687,6 +2687,41 @@ def places_base(cid: str) -> None:
     out_json(res, cid)
 
 
+def places_where(cid: str) -> None:
+    """A path in any of the three places is the same file: see the case's notes."""
+    from cso_toolkit.dw_project import _where
+    d = _fresh(cid).resolve()
+    _rr_session(d)("producer")
+    for p in ("repo/.git", "repo/sub", "run/final"):
+        (d / p).mkdir(parents=True)
+    at = str(d).replace("\\", "/")
+    state.configure(teamsWrkData=f"{at}/run/final", rootFolder=f"{at}/repo")
+
+    def ask(path: str, original: str = "") -> str:
+        try:
+            w = _where(f"{at}/{path}", original or None)
+        except ValueError:
+            return "stop"
+        return "as today" if w is None else "|".join([w["name"], w["home"], *((w[k] or "").replace(at, "") for k in ("repo", "teams", "z"))])
+    a = "teams/wrk/ed/a.csv"
+    res = {"_no_places": ask(a), "_no_places_original": ask(a, "z")}
+    (d / "repo/cso_project.yml").write_bytes(b"schema: cso_project/1\nplaces:\n  default: repo\n  repo_raw: 01/raw\n  repo_wrk: 01/wrk\n  raw/nt: teams\n")
+    for r in csv.DictReader(Path(fx("places_paths.csv")).open(encoding="utf-8")):
+        state.configure(dw_z_available=r["z"] == "1")
+        res[r["case"]] = ask(r["path"], r["original"])
+    state.configure(dw_z_available=True, rootFolder=f"{at}/repo/sub")
+    res["_root_below"] = ask(a)
+    here = os.getcwd()
+    try:
+        os.chdir(d / "repo")
+        state.configure(rootFolder=None)
+        res["_no_root"] = ask(a)
+    finally:
+        os.chdir(here)
+        plain()
+    out_json(res, cid)
+
+
 def same_content(cid: str) -> None:
     """Files that differ in their bytes and say the same (issue 679): see the case's notes."""
     from cso_toolkit.dw_io import _content_sha256, _sha256_file
@@ -4469,6 +4504,7 @@ CASES = {
     "fetch_age": fetch_age,
     "run_files_read": run_files_read,
     "places_base": places_base,
+    "places_where": places_where,
     "places_setting": places_setting,
     "same_content": same_content,
     "read_records": read_records,

@@ -5548,7 +5548,9 @@ dw_warnings <- function(clear = FALSE) {
 .dw_where <- function(path, original = NULL, fn = "dw_save") {
 	root <- .dw_str1(.try_get("rootFolder"))
 	file <- .dw_find_project_file(if (is.na(root)) getwd() else root)
-	places <- if (is.na(file)) NULL else .dw_read_project(file)$places
+	# A project file without the block is not parsed: nothing changes for it.
+	has <- !is.na(file) && any(grepl("^[\"']?places[\"']?[[:space:]]*:", readLines(file, warn = FALSE), useBytes = TRUE))
+	places <- if (has) .dw_read_project(file)$places
 	if (is.null(places)) {
 		if (is.null(original)) return(NULL)
 		stop(sprintf(paste0("[cso_toolkit.%s] `original = \"%s\"` needs the block `places` in cso_project.yml, and this project has none.\n",

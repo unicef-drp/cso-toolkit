@@ -338,6 +338,66 @@ def _home_of(name: str, places: Optional[Dict[str, Any]]) -> Optional[str]:
     return places["folders"][max(hit, key=len)] if hit else places["default"]
 
 
+def _where(path: Union[str, Path], original: Optional[str] = None, fn: str = "dw_save") -> Optional[Dict[str, Any]]:
+    """Where a file's original and its copies are, in a project that sets ``places``.
+
+    A path given to ``dw_save()`` or ``dw_use()`` is a name: the same file by
+    its path in the repository, on Teams or on Z:.  The name comes from the
+    ``*Canonical`` roots and from ``repo_raw`` and ``repo_wrk``, never from
+    ``teamsWrkData``: a conductor may point that at a run's own folder.
+
+    ``original`` is ``"teams"`` or ``"z"`` for this call only; a path on Z:
+    means ``"z"``.  ``None`` when the project has no ``places``, or the file
+    is in none of its data folders: nothing changes for it.  Else ``name``
+    (``wrk/ed/a.csv``), ``home`` (``repo``, ``teams`` or ``z``), ``root``, and
+    the paths ``repo``, ``teams`` and ``z`` (``None``: not set or not
+    connected).
+    """
+    from .dw_io import _dw_z_mirror_path, _normalize, _rel_under, _swap_root
+
+    def get(name: str) -> Optional[str]:
+        x = _state._get(name)
+        return str(x) if x not in (None, "") else None
+
+    root = get("rootFolder")
+    file = _find_project_file(root or os.getcwd())
+    # A project file without the block is not parsed: nothing changes for it.
+    has = file is not None and re.search(rb"^[\"']?places[\"']?[ \t]*:", Path(file).read_bytes(), re.M)
+    places = _read_project(file).get("places") if file and has else None
+    if places is None:
+        if original is None:
+            return None
+        raise ValueError(f'[cso_toolkit.{fn}] `original = "{original}"` needs the block `places` in cso_project.yml, and this project has none.\n'
+                         " Fix: add the block (templates/cso_project.yml has an example), or drop `original`.")
+    if root is None:
+        raise ValueError(f"[cso_toolkit.places] {file} sets `places`, and `rootFolder` is not set.\n"
+                         " Why: files are saved in the repository, and the working folder is no safe guide to where that is.\n"
+                         " Fix: run the project's profile first, which sets rootFolder.")
+    root = _normalize(os.path.dirname(str(file)))
+    canon = {"raw": get("teamsRawDataCanonical"), "wrk": get("teamsWrkDataCanonical")}
+    repo = {"raw": f"{root}/{places['repo_raw']}", "wrk": f"{root}/{places['repo_wrk']}"}
+
+    def under(p: Optional[Union[str, Path]], roots: Dict[str, Any]) -> Optional[Sequence[str]]:
+        for k, r in roots.items():
+            rel = _rel_under(p, r) if p and r else None
+            if rel:
+                return k, rel
+        return None
+
+    at = under(path, repo) or under(path, canon)
+    on_z = False
+    if at is None:
+        at = under(_swap_root(path, get("dwZDrive"), get("teamsFolderCanonical")), canon)
+        on_z = at is not None
+    if at is None:
+        return None
+    kind, rel = at
+    name = f"{kind}/{rel}"
+    teams = _swap_root(f"{repo[kind]}/{rel}", repo[kind], canon[kind])
+    return {"name": name, "home": original or ("z" if on_z else _home_of(name, places)), "root": root,
+            "repo": f"{repo[kind]}/{rel}", "teams": teams, "z": _dw_z_mirror_path(teams) if teams else None}
+
+
 def _base_decide(base: str, local: str, deposit: Optional[str]) -> Dict[str, str]:
     """What a read and a save do, from the base, the local file and the deposit.
 

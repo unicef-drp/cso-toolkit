@@ -3576,6 +3576,35 @@ cases <- list(
 		out_json(res, id)
 	},
 
+	# A path in any of the three places is the same file. See the case's notes.
+	places_where = function(id) {
+		d <- .cert_fresh(id)
+		on.exit({ set_state(rootFolder = NULL, teamsRawData = NULL, teamsRawDataCanonical = NULL); .cert_publish_unset(); plain() }, add = TRUE)
+		.cert_rr_session(d)("producer")
+		for (p in c("repo/.git", "repo/sub", "run/final")) dir.create(file.path(d, p), recursive = TRUE)
+		at <- .dw_path_form(d)
+		set_state(teamsWrkData = file.path(at, "run/final"), rootFolder = file.path(at, "repo"))
+		ask <- function(path, original = "") tryCatch({
+			w <- .dw_where(paste0(at, "/", path), if (nzchar(original)) original)
+			if (is.null(w)) "as today" else paste(c(w$name, w$home, vapply(w[c("repo", "teams", "z")], function(p) if (is.na(p)) "" else sub(at, "", p, fixed = TRUE), "")), collapse = "|")
+		}, error = function(e) "stop")
+		a <- "teams/wrk/ed/a.csv"
+		res <- list("_no_places" = ask(a), "_no_places_original" = ask(a, "z"))
+		.cert_put(file.path(d, "repo/cso_project.yml"), "schema: cso_project/1\nplaces:\n  default: repo\n  repo_raw: 01/raw\n  repo_wrk: 01/wrk\n  raw/nt: teams\n")
+		x <- utils::read.csv(fx("places_paths.csv"), colClasses = "character", encoding = "UTF-8")
+		for (i in seq_len(nrow(x))) {
+			set_state(dw_z_available = x$z[i] == "1")
+			res[[x$case[i]]] <- ask(x$path[i], x$original[i])
+		}
+		set_state(dw_z_available = TRUE, rootFolder = file.path(at, "repo/sub"))
+		res[["_root_below"]] <- ask(a)
+		here <- setwd(file.path(at, "repo"))
+		on.exit(setwd(here), add = TRUE)
+		set_state(rootFolder = NULL)
+		res[["_no_root"]] <- ask(a)
+		out_json(res, id)
+	},
+
 	same_content = function(id) {
 		d <- .cert_fresh(id)
 		plain()
