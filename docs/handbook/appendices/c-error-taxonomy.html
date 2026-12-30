@@ -575,7 +575,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>DOWNLOAD_COPY_FAILED</code></td>
 <td>warning</td>
-<td>A download is saved in the raw data folder, but its copy to the deposit or to Z: failed.</td>
+<td>A download, or a file <code>dw_unzip()</code> extracted, is saved in the raw data folder, but its copy to the deposit or to Z: failed.</td>
 <td>Call again when the place can be reached: the call completes the copy.</td>
 </tr>
 <tr class="odd">
@@ -593,7 +593,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>DOWNLOAD_REPLACED</code></td>
 <td>note</td>
-<td>A download with <code>overwrite</code> replaced a file that was different; the file it replaced is kept.</td>
+<td>A download, or <code>dw_unzip()</code>, with <code>overwrite</code> replaced a file that was different; the file it replaced is kept.</td>
 <td>Nothing, if you meant to bring the new file. The message names the earlier one, in the folder <code>_superseded</code> beside it.</td>
 </tr>
 <tr class="even">
@@ -945,40 +945,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Compare with <code>cso_toolkit_diff</code> and ask the toolkit’s maintainers which commit is the release.</td>
 </tr>
 <tr class="even">
+<td><code>UNZIP_FILES_OLD</code></td>
+<td>warning</td>
+<td>The zip was replaced since <code>dw_unzip()</code> extracted some of the files in its folder, so those files are of the earlier zip.</td>
+<td>Extract them again with <code>overwrite</code>, or stop reading them if the zip no longer has them.</td>
+</tr>
+<tr class="odd">
 <td><code>USE_CELLS_AS_MISSING</code></td>
 <td>warning</td>
 <td>In a text file, a column of numbers held cells such as <code>NaN</code> or <code>#N/A</code>, which are read as missing.</td>
 <td>Nothing, if no value is what they mean. Otherwise correct them in the file, or where it comes from.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_COLS_NOT_MATCHED</code></td>
 <td>warning</td>
 <td>With <code>cols_lenient</code>, none of the columns asked for is in the file, or the file’s columns could not be listed first. Not raised in Python or Stata.</td>
 <td>Compare the names in <code>cols</code> with those of the file.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>USE_COPIES_DIFFER</code></td>
 <td>warning</td>
 <td>The deposited file and its copy on Z: are not the same, or the copy is missing. The deposited file is the one read.</td>
 <td>Find out which one is right, then ask the producer to save the file again.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_FILE_CHANGED</code></td>
 <td>warning</td>
-<td>The data are not those the file’s record describes: Stata’s data signature differs. Not raised in R or Python.</td>
+<td>The file is not the one its record describes: its SHA-256 differs, or Stata’s data signature. The data were read.</td>
 <td>Find out who changed the file; the producer can save it again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>USE_FROZEN_ROOT_NOT_SET</code></td>
 <td>warning</td>
 <td>The profile does not say where files frozen from the web are kept, so the working folder is used, where nobody else finds them. Not raised in Python.</td>
 <td>Set <code>dw_frozen_root</code> in the profile.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_LOCAL_COPY</code></td>
 <td>warning</td>
 <td>A reviewer’s session could not reach the deposit or Z:, and read a local copy that nothing confirms.</td>
 <td>Reconnect to Teams or Z: and run it again.</td>
+</tr>
+<tr class="odd">
+<td><code>USE_RECORD_NOT_WRITTEN</code></td>
+<td>warning</td>
+<td><code>dw_use()</code> read the file, but could not write what a read leaves behind: the record of a file that has none, the list of the files read, or the report.</td>
+<td>Check the folder, then read the file again; or turn it off with <code>record</code>.</td>
 </tr>
 <tr class="even">
 <td><code>USE_Z_COPY</code></td>

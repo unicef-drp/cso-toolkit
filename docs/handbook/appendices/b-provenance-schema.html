@@ -450,6 +450,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#the-baseline-object" id="toc-the-baseline-object" class="nav-link" data-scroll-target="#the-baseline-object"><span class="header-section-number">B.4.1</span> The <code>baseline</code> object</a></li>
   <li><a href="#sec-z-copy" id="toc-sec-z-copy" class="nav-link" data-scroll-target="#sec-z-copy"><span class="header-section-number">B.4.2</span> The <code>z_copy</code> object</a></li>
+  <li><a href="#sec-read-record" id="toc-sec-read-record" class="nav-link" data-scroll-target="#sec-read-record"><span class="header-section-number">B.4.3</span> A record that a read made</a></li>
+  <li><a href="#sec-unzip-record" id="toc-sec-unzip-record" class="nav-link" data-scroll-target="#sec-unzip-record"><span class="header-section-number">B.4.4</span> The <code>metadata</code> of an extracted file</a></li>
   </ul></li>
   <li><a href="#the-stata-sidecar-same-shape-one-difference-that-matters" id="toc-the-stata-sidecar-same-shape-one-difference-that-matters" class="nav-link" data-scroll-target="#the-stata-sidecar-same-shape-one-difference-that-matters"><span class="header-section-number">B.5</span> The Stata sidecar: same shape, one difference that matters</a></li>
   <li><a href="#a-note-on-the-remote-url-freeze-sidecar" id="toc-a-note-on-the-remote-url-freeze-sidecar" class="nav-link" data-scroll-target="#a-note-on-the-remote-url-freeze-sidecar"><span class="header-section-number">B.6</span> A note on the remote-URL freeze sidecar</a></li>
@@ -965,6 +967,86 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.</p>
+</section>
+<section id="sec-read-record" class="level3" data-number="B.4.3">
+<h3 data-number="B.4.3" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.3</span> A record that a read made</h3>
+<p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>. It says what was read, and nothing of who saved the file.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>path</code></td>
+<td>string</td>
+<td>the file’s name from the project’s folders, such as <code>raw/ed/schools.csv</code></td>
+</tr>
+<tr class="even">
+<td><code>format</code></td>
+<td>string</td>
+<td>the file’s type, from its extension</td>
+</tr>
+<tr class="odd">
+<td><code>record_origin</code></td>
+<td>string</td>
+<td><code>read</code>. No other record has this field</td>
+</tr>
+<tr class="even">
+<td><code>written_at</code>, <code>user</code></td>
+<td>null</td>
+<td>not known</td>
+</tr>
+<tr class="odd">
+<td><code>dw_mode</code></td>
+<td>string</td>
+<td>the mode of the session that read the file</td>
+</tr>
+<tr class="even">
+<td><code>sha256</code>, <code>bytes</code></td>
+<td>string, integer</td>
+<td>the checksum and the size of the file</td>
+</tr>
+<tr class="odd">
+<td><code>file_modified_at</code></td>
+<td>string</td>
+<td>when the file was last changed, in UTC</td>
+</tr>
+<tr class="even">
+<td><code>schema</code></td>
+<td>object or null</td>
+<td><code>rows</code>, <code>cols</code> and <code>columns</code>; for a workbook those of the first sheet, with <code>sheet: 1</code>. Null when the read passed options to the reader</td>
+</tr>
+<tr class="odd">
+<td><code>read_at</code>, <code>read_by</code></td>
+<td>string</td>
+<td>when it was first read (UTC), and by whom</td>
+</tr>
+<tr class="even">
+<td><code>read_with</code></td>
+<td>object</td>
+<td>the language, its version and the toolkit’s</td>
+</tr>
+<tr class="odd">
+<td><code>note</code></td>
+<td>string</td>
+<td>the same in words</td>
+</tr>
+</tbody>
+</table>
+<p>Such a record is not the producer’s. <code>dw_publish()</code> stops on it, <code>dw_api_fetch()</code> treats the file as one with no record, and the lists of inputs and of outputs leave it out. <code>dw_save()</code>, a download or a fetch writes its own record in its place.</p>
+</section>
+<section id="sec-unzip-record" class="level3" data-number="B.4.4">
+<h3 data-number="B.4.4" class="anchored" data-anchor-id="sec-unzip-record"><span class="header-section-number">B.4.4</span> The <code>metadata</code> of an extracted file</h3>
+<p>A file that <a href="../chapters/31-io.html#sec-unzip"><code>dw_unzip()</code></a> extracted has the fields of a saved file, and in <code>metadata</code>: <code>zip</code>, the zip’s name from the project’s folders; <code>zip_sha256</code>; <code>zip_member</code>, the file’s name in the zip; <code>bytes</code>; and <code>url</code> and <code>fetched_at</code> from the zip’s own record, null when it has none. The folder’s <code>unzip_manifest.json</code> has <code>format</code> (<code>dw_unzip.manifest/1</code>), <code>zip</code>, <code>zip_sha256</code>, <code>zip_bytes</code>, <code>url</code>, <code>fetched_at</code>, <code>unzipped_at</code>, <code>unzipped_by</code>, <code>written_with</code>, and <code>files</code>: for each file its name, <code>bytes</code>, <code>sha256</code> and the <code>zip_sha256</code> of the zip it came from.</p>
 </section>
 </section>
 <section id="the-stata-sidecar-same-shape-one-difference-that-matters" class="level2" data-number="B.5">
