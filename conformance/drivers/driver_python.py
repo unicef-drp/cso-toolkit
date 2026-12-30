@@ -13,6 +13,7 @@
 # =====================================================================
 from __future__ import annotations
 
+import csv
 import datetime
 import hashlib
 import importlib
@@ -2660,6 +2661,32 @@ def places_setting(cid: str) -> None:
     out_json(res, cid)
 
 
+def places_base(cid: str) -> None:
+    """What this clone last had decides what a read and a save do: see the case's notes."""
+    from cso_toolkit.dw_project import _base_decide, _base_file, _base_get, _base_key, _base_set
+    d = _fresh(cid)
+    res = {}
+    for r in csv.DictReader(Path(fx("places_decisions.csv")).open(encoding="utf-8")):
+        b, h, t = (None if r[k] == "?" else r[k].replace("-", "") for k in ("base", "local", "deposit"))
+        x = _base_decide(b, h, t)
+        res[r["case"]] = f"{x['read']}|{x['save']}"
+    a, n = "a" * 64, "wrk/ed/educação.csv"
+    res["_no_file"] = _base_key(d / "none.csv")
+    res["_none"] = _base_get(d, n)
+    _base_set(d, n, "b" * 64)
+    res["_kept"] = "same" if _base_get(d, n) == "b" * 64 else "another"
+    _base_set(d, n, a)
+    res["_replaced"] = "same" if _base_get(d, n) == a else "another"
+    res["_file"] = _base_file(d, n).read_bytes().decode()
+    _base_file(d, n).write_bytes(b"abc\n")
+    res["_broken"] = _base_get(d, n)
+    res["_csv"] = "sha256" if _base_key(fx("indicators.csv")) == hashlib.sha256(Path(fx("indicators.csv")).read_bytes()).hexdigest() else "other"
+    w = {k: _base_key(fx(f"workbook/{k}.xlsx")) for k in ("as_saved", "repackaged", "one_cell")}
+    for k, o in (("_excel", "repackaged"), ("_excel_changed", "one_cell")):
+        res[k] = "same key" if w["as_saved"] == w[o] else "another key"
+    out_json(res, cid)
+
+
 def same_content(cid: str) -> None:
     """Files that differ in their bytes and say the same (issue 679): see the case's notes."""
     from cso_toolkit.dw_io import _content_sha256, _sha256_file
@@ -4441,6 +4468,7 @@ CASES = {
     "fetch_own_source": fetch_own_source,
     "fetch_age": fetch_age,
     "run_files_read": run_files_read,
+    "places_base": places_base,
     "places_setting": places_setting,
     "same_content": same_content,
     "read_records": read_records,

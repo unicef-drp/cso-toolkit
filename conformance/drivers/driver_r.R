@@ -3549,6 +3549,33 @@ cases <- list(
 		out_json(stats::setNames(res, sub("^=== ", "", L[at])), id)
 	},
 
+	# What this clone last had decides what a read and a save do. See the case's notes.
+	places_base = function(id) {
+		d <- .cert_fresh(id)
+		x <- utils::read.csv(fx("places_decisions.csv"), colClasses = "character")
+		k <- function(v) if (v == "?") NA_character_ else sub("-", "", v, fixed = TRUE)
+		res <- lapply(seq_len(nrow(x)), function(i) paste(.dw_base_decide(k(x$base[i]), k(x$local[i]), k(x$deposit[i])), collapse = "|"))
+		names(res) <- x$case
+		a <- strrep("a", 64)
+		n <- "wrk/ed/educa\u00e7\u00e3o.csv"
+		same <- function(key) if (identical(.dw_base_get(d, n), key)) "same" else "another"
+		res[["_no_file"]] <- .dw_base_key(file.path(d, "none.csv"))
+		res[["_none"]] <- .dw_base_get(d, n)
+		.dw_base_set(d, n, strrep("b", 64))
+		res[["_kept"]] <- same(strrep("b", 64))
+		.dw_base_set(d, n, a)
+		res[["_replaced"]] <- same(a)
+		f <- .dw_base_file(d, n)
+		res[["_file"]] <- rawToChar(readBin(f, "raw", n = file.size(f)))
+		.cert_put(f, "abc\n")
+		res[["_broken"]] <- .dw_base_get(d, n)
+		res[["_csv"]] <- if (.dw_base_key(fx("indicators.csv")) == .dw_sha256_file(fx("indicators.csv"))) "sha256" else "other"
+		w <- vapply(c("as_saved", "repackaged", "one_cell"), function(k) .dw_base_key(fx(paste0("workbook/", k, ".xlsx"))), "")
+		res[["_excel"]] <- if (w[[1]] == w[[2]]) "same key" else "another key"
+		res[["_excel_changed"]] <- if (w[[1]] == w[[3]]) "same key" else "another key"
+		out_json(res, id)
+	},
+
 	same_content = function(id) {
 		d <- .cert_fresh(id)
 		plain()

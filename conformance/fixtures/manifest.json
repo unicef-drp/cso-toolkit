@@ -396,6 +396,11 @@
       "sha256": "f58ef0bb3bbac7587c433f7fe0e70c0676dca73de39ac46ff3dd5182a8c96ac4",
       "about": "Five areas in two regions plus one without a region, one value missing: population coverage below one, so the coverage threshold bites, and the mean, weighted mean, sum and total differ (options table)."
     },
+    "places_decisions.csv": {
+      "bytes": 915,
+      "sha256": "230c41cae38f9680d64b7a850c386d70dae7a4bfe2adb179d1862d32ae90ce8b",
+      "about": "21 situations: what the base, the local file and the deposit hold, and what a read and a save do."
+    },
     "places_settings.txt": {
       "bytes": 3806,
       "sha256": "3e621fb278ec76758c51d7886500e54982fcc34edb1a174254aa146d87d29cc8",

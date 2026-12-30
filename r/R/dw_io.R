@@ -5529,6 +5529,90 @@ dw_warnings <- function(clear = FALSE) {
 	places$folders[[hit[which.max(nchar(hit))]]]
 }
 
+#' What a read and a save do, from the base, the local file and the deposit
+#'
+#' The base is what this clone last read or saved of a file
+#' ([.dw_base_get()]). It decides; dates never do. Shared table:
+#' `conformance/fixtures/places_decisions.csv` (parity case `places_base`).
+#'
+#' @param base,local,deposit Character. The key ([.dw_base_key()]) of each;
+#'   `""` when there is none. `deposit = NA`: it cannot be reached.
+#' @return Named character: `read` is `local`, `local_warn`, `copy`,
+#'   `copy_keep` (the local file is kept first), `stop_unread`, `stop_both`
+#'   or `none`; `save` is `save`, `stop_unread`, `stop_theirs`, `stop_both`
+#'   or `stop_cut_off`.
+#' @keywords internal
+#' @noRd
+.dw_base_decide <- function(base, local, deposit) {
+	here <- nzchar(local)
+	if (is.na(deposit)) return(c(read = if (here) "local_warn" else "none", save = "stop_cut_off"))
+	if (here && local == deposit) return(c(read = "local", save = "save"))
+	mine <- here && local != base
+	theirs <- deposit != base
+	read <- if (!nzchar(deposit)) {
+		if (here) "local_warn" else "none"
+	} else if (!here) {
+		"copy"
+	} else if (!nzchar(base)) {
+		"stop_unread"
+	} else if (mine && theirs) {
+		"stop_both"
+	} else if (theirs) "copy_keep" else "local_warn"
+	save <- if (!theirs) {
+		"save"
+	} else if (!nzchar(base)) {
+		"stop_unread"
+	} else if (mine) "stop_both" else "stop_theirs"
+	c(read = read, save = save)
+}
+
+#' What identifies a file's contents in the base: its SHA-256, or for an
+#' Excel workbook that of its contents, since SharePoint rewrites the rest
+#' @return 64 lower-case hex digits, `""` when there is no file.
+#' @keywords internal
+#' @noRd
+.dw_base_key <- function(path) {
+	if (!file.exists(path) || dir.exists(path)) return("")
+	key <- if (.dw_is_workbook(path)) .dw_content_sha256(path) else NA_character_
+	if (is.na(key)) key <- .dw_sha256_file(path)
+	if (is.na(key)) stop(sprintf(
+		"[cso_toolkit.places] %s cannot be read, so it cannot be compared.\n Fix: close it in other programs, install the package digest if it is missing, and run again.",
+		path), call. = FALSE)
+	tolower(key)
+}
+
+#' The base of one file: `.dw_base/<project name>.sha256` in the repository
+#'
+#' One small file for each data file, ignored by Git, so two sessions that
+#' save different files never write the same one. A base that cannot be read
+#' counts as none: a save then stops instead of replacing.
+#' @keywords internal
+#' @noRd
+.dw_base_file <- function(root, name) file.path(root, ".dw_base", paste0(name, ".sha256"))
+
+#' @keywords internal
+#' @noRd
+.dw_base_get <- function(root, name) {
+	f <- .dw_base_file(root, name)
+	if (!file.exists(f)) return("")
+	x <- tryCatch(trimws(readLines(f, n = 1L, warn = FALSE)), error = function(e) "")
+	if (length(x) == 1L && grepl("^[0-9a-f]{64}$", x)) x else ""
+}
+
+#' @keywords internal
+#' @noRd
+.dw_base_set <- function(root, name, key) {
+	f <- .dw_base_file(root, name)
+	dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+	tmp <- paste0(f, ".", Sys.getpid(), ".tmp")
+	writeBin(charToRaw(paste0(key, "\n")), tmp)
+	if (!file.rename(tmp, f)) {
+		unlink(tmp)
+		stop(sprintf("[cso_toolkit.places] %s cannot be written.\n Fix: check that the repository's folder can be written to, and run again.", f), call. = FALSE)
+	}
+	invisible(f)
+}
+
 #' Read and validate a cso_project.yml
 #' @return A list (`schema`, `collaboration`, `collaboration_since`,
 #'   `members`, `file`, plus any other keys).

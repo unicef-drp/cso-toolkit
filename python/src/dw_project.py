@@ -338,6 +338,98 @@ def _home_of(name: str, places: Optional[Dict[str, Any]]) -> Optional[str]:
     return places["folders"][max(hit, key=len)] if hit else places["default"]
 
 
+def _base_decide(base: str, local: str, deposit: Optional[str]) -> Dict[str, str]:
+    """What a read and a save do, from the base, the local file and the deposit.
+
+    The base is what this clone last read or saved of a file
+    (:func:`_base_get`).  It decides; dates never do.  Each argument is a key
+    (:func:`_base_key`), ``""`` when there is none; ``deposit=None``: it
+    cannot be reached.  ``read`` is ``local``, ``local_warn``, ``copy``,
+    ``copy_keep`` (the local file is kept first), ``stop_unread``,
+    ``stop_both`` or ``none``; ``save`` is ``save``, ``stop_unread``,
+    ``stop_theirs``, ``stop_both`` or ``stop_cut_off``.  Shared table:
+    ``conformance/fixtures/places_decisions.csv`` (parity case ``places_base``).
+    """
+    if deposit is None:
+        return {"read": "local_warn" if local else "none", "save": "stop_cut_off"}
+    if local and local == deposit:
+        return {"read": "local", "save": "save"}
+    mine = bool(local) and local != base
+    theirs = deposit != base
+    if not deposit:
+        read = "local_warn" if local else "none"
+    elif not local:
+        read = "copy"
+    elif not base:
+        read = "stop_unread"
+    elif mine and theirs:
+        read = "stop_both"
+    else:
+        read = "copy_keep" if theirs else "local_warn"
+    if not theirs:
+        save = "save"
+    elif not base:
+        save = "stop_unread"
+    else:
+        save = "stop_both" if mine else "stop_theirs"
+    return {"read": read, "save": save}
+
+
+def _base_key(path: Union[str, Path]) -> str:
+    """What identifies a file's contents in the base.
+
+    Its SHA-256, or for an Excel workbook that of its contents, since
+    SharePoint rewrites the rest.  ``""`` when there is no file.
+    """
+    from .dw_io import _content_sha256, _is_workbook
+    p = Path(path)
+    if not p.is_file():
+        return ""
+    key = _content_sha256(p) if _is_workbook(p) else None
+    try:
+        return (key or _sha256_file(p)).lower()
+    except OSError as e:
+        raise OSError(f"[cso_toolkit.places] {p} cannot be read, so it cannot be compared.\n"
+                      " Fix: close it in other programs, and run again.") from e
+
+
+def _base_file(root: Union[str, Path], name: str) -> Path:
+    """The base of one file: ``.dw_base/<project name>.sha256`` in the repository.
+
+    One small file for each data file, ignored by Git, so two sessions that
+    save different files never write the same one.
+    """
+    return Path(root) / ".dw_base" / f"{name}.sha256"
+
+
+def _base_get(root: Union[str, Path], name: str) -> str:
+    """The base, or ``""``.
+
+    One that cannot be read counts as none: a save then stops instead of
+    replacing.
+    """
+    try:
+        x = _base_file(root, name).read_bytes().split(b"\n", 1)[0].strip().decode("ascii")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return x if re.fullmatch(r"[0-9a-f]{64}", x) else ""
+
+
+def _base_set(root: Union[str, Path], name: str, key: str) -> Path:
+    """Record what this clone now has."""
+    f = _base_file(root, name)
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_bytes(f"{key}\n".encode("ascii"))
+        os.replace(tmp, f)
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        raise OSError(f"[cso_toolkit.places] {f} cannot be written.\n"
+                      " Fix: check that the repository's folder can be written to, and run again.") from e
+    return f
+
+
 def _read_project(file: Union[str, Path]) -> Dict[str, Any]:
     """Read and validate a ``cso_project.yml``."""
     try:

@@ -4038,6 +4038,58 @@ program define case_places_setting
     _cert_json, id(`id') body(`"{`body'}"')
 end
 
+* What this clone last had decides what a read and a save do: see the notes of
+* the case places_base.
+program define case_places_base
+    local id places_base
+    _cert_fresh `id'
+    local d "`r(d)'"
+    local body ""
+    preserve
+    quietly import delimited using "$CERT_FIX/places_decisions.csv", clear varnames(1) stringcols(_all)
+    local N = _N
+    forvalues i = 1/`N' {
+        foreach v in case base local deposit {
+            local x_`v' = `v'[`i']
+            if "`v'" != "case" & "`x_`v''" == "-" local x_`v' ""
+        }
+        local cut = cond("`x_deposit'" == "?", "cutoff", "deposit(`x_deposit')")
+        _dw_base decide, base(`x_base') local(`x_local') `cut'
+        local body `"`body'"`x_case'": "`r(read)'|`r(save)'", "'
+    }
+    restore
+    local a = "a" * 64
+    local b = "b" * 64
+    local n "wrk/ed/educação.csv"
+    _dw_base key using "`d'/none.csv"
+    local body `"`body'"_no_file": "`r(key)'", "'
+    _dw_base get, root("`d'") name("`n'")
+    local body `"`body'"_none": "`r(key)'", "'
+    foreach k in b a {
+        _dw_base set, root("`d'") name("`n'") key(``k'')
+        _dw_base get, root("`d'") name("`n'")
+        local s_`k' = cond("`r(key)'" == "``k''", "same", "another")
+    }
+    local body `"`body'"_kept": "`s_b'", "_replaced": "`s_a'", "'
+    local f "`d'/.dw_base/`n'.sha256"
+    mata: st_local("s", subinstr(_cert_wholefile(st_local("f")), char(10), "\n"))
+    local body `"`body'"_file": "`s'", "'
+    mata: _cert_put(st_local("f"), "abc" + char(10))
+    _dw_base get, root("`d'") name("`n'")
+    local body `"`body'"_broken": "`r(key)'", "'
+    _dw_base key using "$CERT_FIX/indicators.csv"
+    local k "`r(key)'"
+    quietly _dw_sha256 using "$CERT_FIX/indicators.csv"
+    local body `"`body'"_csv": "`=cond("`k'" == "`r(sha256)'", "sha256", "other")'", "'
+    foreach w in as_saved repackaged one_cell {
+        _dw_base key using "$CERT_FIX/workbook/`w'.xlsx"
+        local w_`w' "`r(key)'"
+    }
+    local body `"`body'"_excel": "`=cond("`w_as_saved'" == "`w_repackaged'", "same key", "another key")'", "'
+    local body `"`body'"_excel_changed": "`=cond("`w_as_saved'" == "`w_one_cell'", "same key", "another key")'""'
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
 * Files that differ in their bytes and say the same (issue 679): see the notes
 * of the case same_content.
 program define _cert_sc_put
