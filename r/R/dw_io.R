@@ -633,7 +633,8 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 .dw_content_sha256 <- function(path) {
 	if (!requireNamespace("digest", quietly = TRUE)) return(NA_character_)
 	parts <- tryCatch(utils::unzip(path, list = TRUE)$Name, error = function(e) NULL, warning = function(w) NULL)
-	if (is.null(parts)) return(NA_character_)
+	# A part whose name would save it somewhere else is not unpacked (dw_unzip()'s rule).
+	if (is.null(parts) || !is.null(.dw_unzip_names(sub("/$", "", gsub("\\", "/", parts, fixed = TRUE))))) return(NA_character_)
 	parts <- sort(parts[startsWith(parts, "xl/") & !endsWith(parts, ".rels") & !endsWith(parts, "/")], method = "radix")
 	if (!"xl/workbook.xml" %in% parts) return(NA_character_)
 	tmp <- tempfile("dw_content_")

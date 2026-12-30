@@ -491,6 +491,16 @@
       "sha256": "aa7490943e02f22b2f882e590c1add5cea352cfa7f36512e3d7db211ee152a9e",
       "about": "as_saved.xlsx with another number in one cell."
     },
+    "workbook/part_outside.xlsx": {
+      "bytes": 5516,
+      "sha256": "4e9cda22776f0232cf5dc2cef0837e7826bdce8b45f1733ecd3d5ceb2321238e",
+      "about": "as_saved.xlsx with one more part, a line of text, whose name would save it outside the folder it is unpacked in."
+    },
+    "workbook/part_twice.xlsx": {
+      "bytes": 5498,
+      "sha256": "d465617d3e022c1654cf0d423ad9f159bfc49c145831daff82b3795d68f6c135",
+      "about": "as_saved.xlsx with one more part, a line of text, whose name differs from another only in case."
+    },
     "workbook/repackaged.xlsx": {
       "bytes": 19754,
       "sha256": "ccd396d0f9a9a841ecc3935f5ededafdebf0785d2342036cb73f8cf27d44fd97",

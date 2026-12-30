@@ -3829,6 +3829,7 @@ cases <- list(
 		.cert_put(file.path(d, "text.xlsx"), "id,v\n")
 		res <- list(as_saved = content_of(w("as_saved")), repackaged = content_of(w("repackaged")), one_cell = content_of(w("one_cell")),
 		            not_a_workbook = content_of(file.path(d, "text.xlsx")),
+		            part_outside = content_of(w("part_outside")), part_twice = content_of(w("part_twice")),
 		            repackaged_read = read("a.xlsx"), repackaged_on_z = on_z("a.xlsx"), record_places = on_z("a.xlsx.provenance.json"),
 		            changed_read = read("b.xlsx"), changed_on_z = on_z("b.xlsx"), changed_no_content = read("c.xlsx"), new_read = read("n.xlsx"))
 		res$new_record <- jsonlite::fromJSON(file.path(raw, "n.xlsx.provenance.json"))$content_sha256

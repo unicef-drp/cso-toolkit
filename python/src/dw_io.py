@@ -156,14 +156,19 @@ def _content_sha256(path: Union[str, Path]) -> Optional[str]:
     (sheets, shared texts, styles, the workbook) without the ``.rels`` files,
     in the order of their names: for each, its name, its length and its bytes.
     R (``.dw_content_sha256``) and Stata (``_dw_content_sha256``) agree.
-    ``None`` for a file that is not a workbook, or is damaged.
+    ``None`` for a file that is not a workbook, is damaged, or has a part
+    whose name :func:`dw_unzip` would refuse.
     """
     import hashlib
     import zipfile
     import zlib
+
+    from .dw_download import _unzip_names
     h = hashlib.sha256()
     try:
         with zipfile.ZipFile(path) as z:
+            if _unzip_names([n.replace("\\", "/").removesuffix("/") for n in z.namelist()]):
+                return None
             parts = sorted((n for n in z.namelist() if n.startswith("xl/") and not n.endswith((".rels", "/"))),
                            key=lambda n: n.encode("utf-8"))
             if "xl/workbook.xml" not in parts:

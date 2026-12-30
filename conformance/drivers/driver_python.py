@@ -2977,6 +2977,7 @@ def same_content(cid: str) -> None:
         put("n.xlsx", "repackaged", "repackaged")
         (d / "text.xlsx").write_bytes(b"id,v\n")
         res = {k: _content_sha256(w(k)) for k in ("as_saved", "repackaged", "one_cell")}
+        res.update({k: _content_sha256(w(k)) or "" for k in ("part_outside", "part_twice")})
         res.update(not_a_workbook=_content_sha256(d / "text.xlsx") or "", repackaged_read=read("a.xlsx"), repackaged_on_z=on_z("a.xlsx"),
                    record_places=on_z("a.xlsx.provenance.json"), changed_read=read("b.xlsx"), changed_on_z=on_z("b.xlsx"),
                    changed_no_content=read("c.xlsx"), new_read=read("n.xlsx"))

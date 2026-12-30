@@ -4476,6 +4476,10 @@ program define case_same_content
     mata: _cert_put("`d'/text.xlsx", "id,v" + char(10))
     _dw_content_sha256 using "`d'/text.xlsx"
     local body `"`body'"not_a_workbook": "`r(sha256)'""'
+    foreach k in part_outside part_twice {
+        _dw_content_sha256 using "`w'/`k'.xlsx"
+        local body `"`body', "`k'": "`r(sha256)'""'
+    }
     _cert_sc_put "`d'" a.xlsx repackaged as_saved
     _cert_sc_put "`d'" b.xlsx one_cell as_saved
     _cert_sc_put "`d'" c.xlsx one_cell one_cell
