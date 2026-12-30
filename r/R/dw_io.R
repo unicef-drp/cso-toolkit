@@ -5529,6 +5529,60 @@ dw_warnings <- function(clear = FALSE) {
 	places$folders[[hit[which.max(nchar(hit))]]]
 }
 
+#' Where a file's original and its copies are, in a project that sets `places`
+#'
+#' A path given to [dw_save()] or [dw_use()] is a name: the same file by its
+#' path in the repository, on Teams or on Z:. The name comes from the
+#' `*Canonical` roots and from `repo_raw` and `repo_wrk`, never from
+#' `teamsWrkData`: a conductor may point that at a run's own folder.
+#'
+#' @param path Character. A path in any of the three places.
+#' @param original `NULL`, or `"teams"` or `"z"` for this call only. A path on
+#'   Z: means `"z"`.
+#' @return `NULL` when the project has no `places`, or the file is in none of
+#'   its data folders: nothing changes for it. Else a list: `name`
+#'   (`wrk/ed/a.csv`), `home` (`repo`, `teams` or `z`), `root`, and the paths
+#'   `repo`, `teams` and `z` (`NA`: not set or not connected).
+#' @keywords internal
+#' @noRd
+.dw_where <- function(path, original = NULL, fn = "dw_save") {
+	root <- .dw_str1(.try_get("rootFolder"))
+	file <- .dw_find_project_file(if (is.na(root)) getwd() else root)
+	places <- if (is.na(file)) NULL else .dw_read_project(file)$places
+	if (is.null(places)) {
+		if (is.null(original)) return(NULL)
+		stop(sprintf(paste0("[cso_toolkit.%s] `original = \"%s\"` needs the block `places` in cso_project.yml, and this project has none.\n",
+		                    " Fix: add the block (templates/cso_project.yml has an example), or drop `original`."), fn, original), call. = FALSE)
+	}
+	if (is.na(root)) stop(sprintf(paste0(
+		"[cso_toolkit.places] %s sets `places`, and `rootFolder` is not set.\n Why: files are saved in the repository, and the working folder is no safe guide to where that is.\n",
+		" Fix: run the project's profile first, which sets rootFolder."), file), call. = FALSE)
+	root <- .dw_path_form(dirname(file))
+	get <- function(nm) .dw_str1(.try_get(nm))
+	canon <- c(raw = get("teamsRawDataCanonical"), wrk = get("teamsWrkDataCanonical"))
+	repo <- c(raw = file.path(root, places$repo_raw), wrk = file.path(root, places$repo_wrk))
+	under <- function(p, roots) {
+		for (k in names(roots)) {
+			rel <- if (is.na(p) || is.na(roots[[k]])) NA_character_ else .dw_rel_under(p, roots[[k]])
+			if (!is.na(rel) && nzchar(rel)) return(c(k, rel))
+		}
+		NULL
+	}
+	on_z <- FALSE
+	at <- under(path, repo)
+	if (is.null(at)) at <- under(path, canon)
+	if (is.null(at)) {
+		at <- under(.dw_swap_root(path, get("dwZDrive"), get("teamsFolderCanonical")), canon)
+		on_z <- !is.null(at)
+	}
+	if (is.null(at)) return(NULL)
+	name <- paste(at, collapse = "/")
+	teams <- if (is.na(canon[[at[1]]])) NA_character_ else file.path(canon[[at[1]]], at[2])
+	z <- if (is.na(teams)) NA_character_ else .dw_z_mirror_path(teams) %||% NA_character_
+	list(name = name, home = original %||% (if (on_z) "z" else .dw_home_of(name, places)), root = root,
+	     repo = file.path(repo[[at[1]]], at[2]), teams = teams, z = z)
+}
+
 #' What a read and a save do, from the base, the local file and the deposit
 #'
 #' The base is what this clone last read or saved of a file
@@ -5619,6 +5673,7 @@ dw_warnings <- function(clear = FALSE) {
 #' @keywords internal
 #' @noRd
 .dw_read_project <- function(file) {
+	.require("yaml")
 	proj <- tryCatch(yaml::read_yaml(file), error = function(e) {
 		stop(sprintf(
 			"[cso_toolkit.dw_collaboration] %s is not valid YAML.\n Parser said: %s\n Fix: restore the file from version control, or rewrite it with dw_set_collaboration().",
