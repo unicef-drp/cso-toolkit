@@ -96,12 +96,14 @@ _CODES = {
     "SYNC_NO_YAML": ("warning", "warning", False),
     "SYNC_PINS_DIFFER": ("warning", "warning", False),
     "SYNC_TAG_MOVED": ("warning", "warning", False),
+    "UNZIP_FILES_OLD": ("warning", "warning", False),
     "USE_CELLS_AS_MISSING": ("warning", "warning", True),
     "USE_COLS_NOT_MATCHED": ("warning", "warning", True),
     "USE_COPIES_DIFFER": ("warning", "warning", True),
     "USE_FILE_CHANGED": ("warning", "warning", True),
     "USE_FROZEN_ROOT_NOT_SET": ("warning", "warning", False),
     "USE_LOCAL_COPY": ("warning", "warning", True),
+    "USE_RECORD_NOT_WRITTEN": ("warning", "warning", True),
     "USE_Z_COPY": ("warning", "warning", True),
     "WRITE_NOT_ALLOWED": ("stop", "stop", False),
 }
@@ -147,14 +149,35 @@ class DwError(RuntimeError):
         self.code = self.dw.get("code")
 
 
-def _warn_file(path: str) -> Dict[str, Optional[str]]:
-    """What a warning says about a file, read from the file's record."""
+def _made_by_read(x: Any) -> bool:
+    """Whether a record, or the file of one, was made by :func:`dw_use`.
+
+    Such a record says nothing of who saved the file, so it is none for every
+    caller but the read itself.
+    """
+    if isinstance(x, (str, os.PathLike)):
+        try:
+            with open(x, encoding="utf-8") as f:
+                x = json.load(f)
+        except (OSError, ValueError):
+            return False
+    return isinstance(x, dict) and x.get("record_origin") == "read"
+
+
+def _record_of(path: Any) -> Dict[str, Any]:
+    """The record beside a file; empty without one that can be read, and for
+    one that a read made."""
     try:
         with open(f"{path}.provenance.json", encoding="utf-8") as f:
-            rec: Any = json.load(f)
+            rec = json.load(f)
     except (OSError, ValueError):
-        rec = None
-    rec = rec if isinstance(rec, dict) else {}
+        return {}
+    return rec if isinstance(rec, dict) and not _made_by_read(rec) else {}
+
+
+def _warn_file(path: str) -> Dict[str, Optional[str]]:
+    """What a warning says about a file, read from the file's record."""
+    rec = _record_of(path)
     meta = rec.get("metadata") if isinstance(rec.get("metadata"), dict) else {}
     written_with = rec.get("written_with") if isinstance(rec.get("written_with"), dict) else {}
     # A copy converted to an open format (dw_api.py) was fetched by whoever

@@ -67,8 +67,9 @@ import pandas as pd
 
 from . import _state
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso,
-                         _report_header, _sha256_file, _str1)
-from .dw_warnings import _LOG, DwDeprecationWarning, DwError, _expecting, _quiet, _stop, _warn
+                         _report_header, _sha256_eol_variants, _sha256_file, _str1)
+from .dw_warnings import (_LOG, DwDeprecationWarning, DwError, _expecting, _made_by_read, _quiet, _record_of, _stop,
+                          _warn)
 
 _log = logging.getLogger(__name__)
 
@@ -2186,6 +2187,7 @@ def dw_use(
     stage: Optional[bool] = None,
     overwrite: bool = False,
     fill_z: Optional[str] = None,
+    record: Optional[bool] = None,
     **kwargs: Any,
 ) -> Any:
     """Read a file from disk, dispatching on the file extension.
@@ -2230,6 +2232,10 @@ def dw_use(
         ``dw_records_dir`` and in the reviewer's report.  ``None`` (the
         default) takes the session's ``dw_fill_z``, and ``"reproduced"`` when
         that is not set.
+    record
+        Whether the read leaves a record of a file of the deposit; see the
+        notes.  ``None`` (the default) takes the session's
+        ``dw_record_reads``, and ``True`` when that is not set.
     **kwargs
         Format-specific arguments passed through to the underlying reader.
         For ``.csv``, ``.tsv`` and ``.txt`` that is ``pandas.read_csv``, and
@@ -2257,13 +2263,41 @@ def dw_use(
         the run's folder, with its size, its SHA-256 and what its record
         says.
 
+    Notes
+    -----
+    What a read records, in a session with a ``dw_mode``, for a file of the
+    deposit:
+
+    * A record, when the file has none.  A producer's read writes
+      ``<file>.provenance.json`` beside the file, and on Z: when the copy
+      there is the same file.  A reviewer or a publisher writes nothing in the
+      deposit: theirs is ``<dw_records_dir>/<folder>/read/<file>.json``.  It
+      has the file's SHA-256, size and date, its rows and columns (of the
+      first sheet, for a workbook; not when the read passed options to the
+      reader), and who read it, when and with what.  Its ``record_origin`` is
+      ``"read"``, and ``written_at`` and ``user`` are empty: nobody recorded
+      who saved the file.  Such a record does not count as the producer's:
+      :func:`dw_publish` still stops, and :func:`dw_api_fetch` still warns.
+      A record that is there is never changed; :func:`dw_save`, a download or
+      a fetch writes its own in its place.
+    * A line in ``<dw_records_dir>/<folder>/reads.yml``, and in the section
+      "Files read" of that folder's report for the session's mode, which is
+      written when it is not there.  Neither says that the file was
+      reproduced or compared.
+
+    When the file is not the one its record describes, the read warns with
+    the code ``USE_FILE_CHANGED``; Office files are left out, since
+    SharePoint changes them on upload.  What cannot be written warns with
+    ``USE_RECORD_NOT_WRITTEN``, and the data are returned.
+
     Raises
     ------
     FileNotFoundError
         When the file is missing both at the literal path and (if
         ``fallback_canonical=True``) under canonical.
     ValueError
-        When the file extension is not in the supported set.
+        When the file extension is not in the supported set, or ``record``
+        is not ``True``, ``False`` or ``None``.
     ImportError
         Lazy-raised when the format-specific reader's package
         (``openpyxl`` for .xlsx, ``PyYAML`` for .yaml) is not installed.
@@ -2288,6 +2322,7 @@ def dw_use(
     ['OBS_VALUE']
     """
     fill_z = _fill_z("dw_use", fill_z)
+    record = _record_reads(record)
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind)
     path = str(path)
@@ -2340,10 +2375,7 @@ def dw_use(
             "  Fix: ensure the file has one of the supported extensions.", path=resolved
         )
 
-    if _state._mode("dw_use") == "reviewer":
-        # Is the file complete on Z:? (dw_review.py)
-        from . import dw_review
-        dw_review._reads_note(resolved, fill_z)
+    _read_keep(resolved, x, cols, not kwargs, fill_z, record)
     _run_input(resolved)
     return x
 
@@ -2371,6 +2403,31 @@ def _unlisted() -> Iterator[None]:
         yield
     finally:
         _UNLISTED -= 1
+
+
+#: The SHA-256 of the files read in this session: size, time of change, hash.
+_SHA: Dict[str, Any] = {}
+
+
+def _sha_once(path: str) -> str:
+    """The SHA-256 of a file, calculated once in a session.
+
+    It is calculated again when the size or the time of change is another, or
+    when the file had just been changed: a second change within the clock's
+    step would not show.
+    """
+    path = _full_path(path)
+    st = os.stat(path)
+    was = _SHA.get(path)
+    if was is not None and was[:2] == (st.st_size, st.st_mtime_ns):
+        return str(was[2])
+    now = _dt.datetime.now().timestamp()
+    sha = _sha256_file(path).lower()
+    if st.st_mtime < now - 2:
+        _SHA[path] = (st.st_size, st.st_mtime_ns, sha)
+    else:
+        _SHA.pop(path, None)
+    return sha
 
 
 def _run_dir() -> Optional[str]:
@@ -2444,16 +2501,6 @@ def _full_path(path: Union[str, Path]) -> str:
     return p if re.match(r"([A-Za-z]:|/|~)", p) else f"{os.getcwd()}/{p}".replace("\\", "/")
 
 
-def _json_record(path: str) -> Dict[str, Any]:
-    """The record beside a file; empty without one that can be read."""
-    try:
-        with open(f"{path}.provenance.json", encoding="utf-8") as f:
-            rec = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    return rec if isinstance(rec, dict) else {}
-
-
 def _run_input(path: Union[str, Path], fn: str = "dw_use") -> None:
     """List a file that :func:`dw_use` read.
 
@@ -2469,10 +2516,10 @@ def _run_input(path: Union[str, Path], fn: str = "dw_use") -> None:
         now, size, changed, node = _now_iso(), os.path.getsize(path), _stage_mtime_iso(path), _run_node()
         before = [x for x in _run_lines(folder, "inputs.jsonl", os.path.basename(path)) if x.get("path") == path]
         sha = next((x["sha256"] for x in reversed(before) if x.get("bytes") == size and x.get("modified_at") == changed
-                    and changed < (x.get("read_at") or "")), None) or _sha256_file(path).lower()
+                    and changed < (x.get("read_at") or "")), None) or _sha_once(path)
         if any(x.get("sha256") == sha and x.get("node") == node for x in before):
             return
-        rec = _json_record(path)
+        rec = _record_of(path)
         meta = rec["metadata"] if isinstance(rec.get("metadata"), dict) else {}
 
         def first(*values: Any) -> Optional[str]:
@@ -2488,6 +2535,144 @@ def _run_input(path: Union[str, Path], fn: str = "dw_use") -> None:
             "node": node, "read_at": now, "modified_at": changed, "language": "Python"})
     except (OSError, ValueError) as exc:
         _run_list_failed(fn, "inputs.jsonl", path, exc)
+
+
+# What a read leaves behind: a record of a file that has none, a line in the
+# folder's reads.yml and the section "Files read" of its report (dw_review.py).
+# The same in R (dw_io.R) and Stata (_dw_read_keep.ado); parity case
+# read_records.
+
+def _record_reads(value: Optional[bool] = None) -> bool:
+    """Whether reads leave a record: ``record``, or the session's
+    ``dw_record_reads``, or ``True``."""
+    x = _state._get("dw_record_reads") if value is None else value
+    if x is None:
+        return True
+    if isinstance(x, bool):
+        return x
+    raise ValueError(
+        f"[cso_toolkit.dw_use] `{'dw_record_reads' if value is None else 'record'}` must be True or False.\n"
+        "  Why: it says whether a read leaves a record of a file that has none.\n"
+        "  Fix: use True (the default) or False.")
+
+
+def _file_columns(path: str, fmt: str) -> Optional[List[str]]:
+    """The names of a table's columns, without its rows; ``None`` when they
+    cannot be read."""
+    try:
+        if fmt in ("csv", "tsv", "txt"):
+            return [str(c) for c in pd.read_csv(path, sep="," if fmt == "csv" else "\t", nrows=0).columns]
+        if fmt in ("xlsx", "xlsm"):
+            return [str(c) for c in pd.read_excel(path, nrows=0, engine="openpyxl").columns]
+        if fmt == "dta":
+            with pd.read_stata(path, iterator=True) as f:
+                return list(f.variable_labels())
+        if fmt == "parquet":
+            import pyarrow.parquet as pq
+            return list(pq.read_schema(path).names)
+    except Exception:  # noqa: BLE001 - the record says that they are not known
+        pass
+    return None
+
+
+def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]], plain: bool) -> str:
+    """The text of the record that a read makes.
+
+    Who saved the file, and when, is not known, so those fields are empty.
+    ``plain`` says that the reader got no options of its own: with them, ``x``
+    may be a part of the file.
+    """
+    fmt = Path(re.sub(r"\.gz$", "", path, flags=re.I)).suffix.lower().lstrip(".")
+    schema: Optional[Dict[str, Any]] = None
+    if isinstance(x, pd.DataFrame) and plain:
+        names = [str(c) for c in x.columns] if not cols else _file_columns(path, fmt)
+        if names is not None:
+            schema = {"rows": len(x), "cols": len(names), "columns": names}
+            if fmt in ("xlsx", "xlsm"):
+                schema["sheet"] = 1
+    return json.dumps({
+        "path": _place_name(path), "format": fmt, "record_origin": "read", "written_at": None, "user": None,
+        "dw_mode": _state._mode("dw_use"), "sha256": sha, "bytes": os.path.getsize(path),
+        "file_modified_at": _stage_mtime_iso(path), "schema": schema, "read_at": _now_iso(), "read_by": _current_user(),
+        "read_with": _written_with(),
+        "note": "Made by dw_use() for a file that had no record: who saved the file, when and from what is not known.",
+    }, indent=2, ensure_ascii=False) + "\n"
+
+
+def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool) -> None:
+    """Keep what a read of a file of the deposit says about it.
+
+    Never stops: the data were read.  In a session without a mode, nothing.
+    """
+    from . import dw_review
+    from .dw_publish import _OFFICE
+
+    mode = _state._mode("dw_use")
+    if mode is None:
+        return
+    if _UNLISTED or not record:
+        if mode == "reviewer":
+            dw_review._reads_note(path, fill)
+        return
+
+    def failed(what: str, exc: Exception) -> None:
+        _warn("USE_RECORD_NOT_WRITTEN", "dw_use", path=path,
+              message=f"{what} of {os.path.basename(path)} could not be written: {exc}. The file itself was read.",
+              why="a folder that cannot be written to, or another program that holds the file.",
+              fix="check the folder, then read the file again; or pass record=False.")
+
+    def put(file: str, text: str) -> None:
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        Path(file).write_bytes(text.encode("utf-8"))
+
+    def side(p: Any) -> str:
+        return f"{p}.provenance.json"
+
+    state, sha = "none", None
+    try:
+        path = _full_path(path)
+        sha = _sha_once(path)
+        at = _two_places(path)
+        here = at["teams"] is not None and os.path.isfile(at["teams"])
+        found = next((p for p in [side(path)] + ([side(at["teams"])] if here else []) if os.path.isfile(p)), None)
+        own: Optional[str] = None       # where a reviewer's or a publisher's record goes
+        if found is None and here and mode != "producer":
+            with _quiet():
+                folder = dw_review._dir("dw_use", "record of the read")
+            if folder is not None:
+                own = f"{str(folder).rstrip('/')}/{at['folder']}/read/{at['key']}.json"
+                if os.path.isfile(own):
+                    found = own
+        if found is not None:
+            try:
+                rec = json.loads(Path(found).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                rec = None
+            by_read = _made_by_read(rec)
+            said = (_str1(rec.get("sha256")) or "").lower() if isinstance(rec, dict) else ""
+            state = "read" if by_read else "found"
+            if said and said != sha and not _OFFICE.search(path) and said not in _sha256_eol_variants(path):
+                state = "differs"
+                _warn("USE_FILE_CHANGED", "dw_use", path=path,
+                      message=f"{os.path.basename(path)} is not the file its record describes: the SHA-256 differs. The data were read.",
+                      why="the file was changed after its record was written.",
+                      fix=(f"find out who changed it; if the new file is the right one, delete the record an earlier read made ({found}) "
+                           "and read it again." if by_read else "find out who changed it; the producer can save it again."))
+        elif mode == "producer" and here and _rel_under(path, at["teams"]) == "":
+            text = _read_record_text(path, sha, x, cols, plain)
+            put(side(path), text)
+            state = "read"
+            z = at["z"]
+            if (at["z_state"] == "here" and z is not None and os.path.isfile(z) and not os.path.exists(side(z))
+                    and os.path.getsize(z) == os.path.getsize(path) and _sha256_file(z).lower() == sha):
+                put(side(z), text)
+        elif own is not None:
+            put(own, _read_record_text(path, sha, x, cols, plain))
+            state = "read"
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        failed("The record", exc)
+    dw_review._reads_note(path, fill if mode == "reviewer" else "none",
+                          read={"mode": mode, "sha": sha, "state": state, "failed": failed})
 
 
 def _age_days(at: Any) -> Optional[int]:
@@ -2512,7 +2697,7 @@ def _run_fetch(fn: str, path: Union[str, Path], status: str, api: Optional[str] 
         return None
     path = _full_path(path)
     try:
-        rec = _json_record(path) if rec is None else rec
+        rec = _record_of(path) if rec is None else rec
         meta = rec["metadata"] if isinstance(rec.get("metadata"), dict) else {}
         sha = _sha256_file(path).lower()
         at = _str1(rec.get("fetched_at")) or _str1(meta.get("fetched_at")) or _str1(rec.get("written_at"))

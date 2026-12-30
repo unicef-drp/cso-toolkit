@@ -16,6 +16,7 @@
   "dwZDrive", "dw_z_available",
   "dwFunct", "dw_fetch_max_age", "dw_fetch_max_spread",
   "dw_url_allowlist", "dw_frozen_root", "githubFolder",
+  "dw_record_reads",
   # Collaboration model (cso_project.yml), resolved once per session by
   # dw_collaboration(); dw_session_start dates the concurrent-write guard.
   "dw_collaboration_model", "dw_project_file", "dw_session_start",

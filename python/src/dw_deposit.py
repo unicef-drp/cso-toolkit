@@ -31,7 +31,7 @@ import pandas as pd
 
 from . import _state
 from .dw_io import _same_record, _sha256_file
-from .dw_warnings import _stop
+from .dw_warnings import _made_by_read, _stop
 
 __all__ = ["dw_check_deposit", "dw_fetch_inputs"]
 
@@ -70,6 +70,9 @@ def _list(folder: Optional[str], pattern: Optional[str]) -> List[str]:
         for f in files:
             rel = os.path.relpath(os.path.join(base, f), folder).replace(os.sep, "/")
             if _IGNORED.search(rel):
+                continue
+            # A record that a read left beside an input is not an input.
+            if f.endswith(".provenance.json") and _made_by_read(os.path.join(base, f)):
                 continue
             if rx is None or rx.search(f):
                 out.append(rel)

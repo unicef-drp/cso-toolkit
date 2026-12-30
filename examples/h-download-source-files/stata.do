@@ -6,9 +6,10 @@
 * and a copy on Z:, and the list leaves a manifest beside the records of
 * the runs. Later the source corrects a file: the download stops, because
 * a file that is there is never replaced unless asked, and goes through
-* once the producer names the file. Last, a reviewer downloads the same
-* list into a sandbox, to check that the deposit still holds what the
-* source publishes.
+* once the producer names the file. One of the files is a zip: its files
+* are extracted beside it, each with a record. Last, a reviewer downloads
+* the same list into a sandbox, to check that the deposit still holds what
+* the source publishes.
 *
 * This twin reports the steps the commands return; it does not open the
 * manifest or the records, which R and Python read back.
@@ -88,7 +89,15 @@ local file_kept = cond(`now' == r(checksum), "true", "false")
 dw_download_files using "`root'/census_2024.csv", sector(census) vintage(2024) overwrite(population)
 local replaced_status = subinstr("`r(status)'", " ", ",", .)
 
-* 5. A reviewer checks the deposit against the source: the files go to the
+* 5. The codes come in a zip. Its files go to a folder beside it, each with a
+*    record that names the zip, and are read as any other file.
+dw_unzip "census/2024/codes.zip", files("codes.csv")
+local unzipped "`r(file1)' `r(status1)'"
+local path "`r(path1)'"
+dw_use, filename("`path'")
+local codes_read = r(n_rows)
+
+* 6. A reviewer checks the deposit against the source: the files go to the
 *    reviewer's sandbox, never to the deposit, and each says whether it
 *    equals the deposit's file.
 global dw_mode "reviewer"
@@ -106,7 +115,7 @@ local manifests : word count `runs'
 * an environment variable for itself); a shell can use CSO_EXAMPLE_RESULT.
 local out "$cso_example_result"
 if "`out'" == "" local out : env CSO_EXAMPLE_RESULT
-local steps first_status list_status z_copy corrected_stops file_kept replaced_status reviewer_status same_as_deposit manifests
+local steps first_status list_status z_copy corrected_stops file_kept replaced_status unzipped codes_read reviewer_status same_as_deposit manifests
 foreach s of local steps {
     display as result "`s': ``s''"
 }

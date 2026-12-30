@@ -75,7 +75,7 @@ from .dw_io import (_age_days, _commit, _dw_remote_mirrors, _fill_z, _FrozenText
                     _run_fetch, _unlisted, _write_csv, _write_provenance, dw_save, dw_stage, dw_use)
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso, _sha256_eol_variants,
                          _sha256_file, _str1)
-from .dw_warnings import _quiet, _stop, _warn
+from .dw_warnings import _quiet, _record_of, _stop, _warn
 
 _log = logging.getLogger(__name__)
 
@@ -452,13 +452,8 @@ def _arg_name(entry: str, known: Iterable[str]) -> str:
 
 
 def _read_record(path: str) -> Optional[Dict[str, Any]]:
-    """The record beside a file, or ``None``."""
-    try:
-        with open(f"{path}.provenance.json", encoding="utf-8") as f:
-            rec = json.load(f)
-    except (OSError, ValueError):
-        return None
-    return rec if isinstance(rec, dict) and rec else None
+    """The record beside a file, or ``None``; one that a read made is none."""
+    return _record_of(path) or None
 
 
 def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],

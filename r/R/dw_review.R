@@ -112,7 +112,7 @@
 	side <- function(p) {
 		f <- paste0(p, ".provenance.json")
 		if (!file.exists(f) || !requireNamespace("jsonlite", quietly = TRUE)) return(NULL)
-		tryCatch(jsonlite::read_json(f, simplifyVector = TRUE), error = function(e) NULL)
+		tryCatch(if (!.dw_made_by_read(f)) jsonlite::read_json(f, simplifyVector = TRUE), error = function(e) NULL)
 	}
 	# The hash of the file just written: the one this save computed, else its
 	# bytes are read. Never the record beside it, which an earlier save leaves
@@ -567,6 +567,8 @@
 	covers <- unique(.dw_review_part(names(files)))
 	in_part <- .dw_review_part(deposited) %in% covers
 	not_rerun <- setdiff(deposited[in_part], names(files))
+	# A file whose record a read made is an input that was placed there, not an output.
+	not_rerun <- not_rerun[!vapply(file.path(rec$canon_folder, paste0(not_rerun, ".provenance.json")[seq_along(not_rerun)]), .dw_made_by_read, NA)]
 	not_covered <- unique(.dw_review_part(deposited[!in_part]))
 	lines <- .dw_review_lines(rec$folder, files, not_rerun, covers, not_covered)
 	old <- if (file.exists(file)) tryCatch(readLines(file, encoding = "UTF-8", warn = FALSE), error = function(e) NULL) else NULL
@@ -605,7 +607,7 @@
 	z[!nzchar(z)] <- "not checked"
 	filler <- vapply(files[keys], function(f) s(f$z$filled_by), "")
 
-	read <- vapply(reads[by(as.character(names(reads)))], function(f) f$status, "")
+	read <- vapply(reads[by(as.character(names(reads)))], function(f) s(f$status), "")
 
 	# Z: is looked at for the files that are reproduced.
 	seen_z <- z[status %in% c("same", "same rows")]
@@ -656,7 +658,8 @@
 	    each(status == "not deposited", ": it is not in the deposit."),
 	    each(z == "differs", ": Z: has another file or another record."),
 	    each(z == "missing", ": it is not on Z:."),
-	    each(z == "no record", ": its record is not on Z:."))))
+	    each(z == "no record", ": its record is not on Z:."))),
+	  .dw_reads_section(reads, "reviewer"))
 }
 
 #' The reviewer's check of dw_save(), with its line and its review file
@@ -695,13 +698,15 @@
 # ---------------------------------------------------------------------------
 # The files a review only reads
 # ---------------------------------------------------------------------------
-# A run also reads files of the deposit that it does not write. Reading a file
-# does not confirm it, so by default one that is not complete on Z: is only
-# listed, in <dw_records_dir>/<folder>/reads.yml, which the reviewer's report
-# takes up at the next save. With `dw_fill_z` "all" it is added to Z:, and the
-# mark says "not reproduced". An entry goes when Z: is complete, or when the run
-# writes the file itself. The same in Python (dw_review.py) and Stata
-# (_dw_review.ado); parity case review_reads.
+# Every file of the deposit that dw_use() reads in a session with a mode is
+# listed in <dw_records_dir>/<folder>/reads.yml: its content, its record, and
+# who first read that content in each role. The section "Files read" of the
+# folder's report for that role is made from it. Reading a file does not
+# confirm it, so a reviewer's read of one that is not complete on Z: only says
+# so there; with `dw_fill_z` "all" it is added to Z:, and the mark says "not
+# reproduced". What the toolkit reads for itself is listed only when it is not
+# complete on Z:. The same in Python (dw_review.py) and Stata (_dw_review.ado);
+# parity cases review_z and read_records.
 
 #' The entries of `reads.yml`, by path below the deposit's root
 #' @keywords internal
@@ -710,11 +715,18 @@
 	if (!file.exists(file) || !requireNamespace("yaml", quietly = TRUE)) return(list())
 	y <- tryCatch(yaml::read_yaml(file), error = function(e) NULL)
 	if (!is.list(y) || !is.list(y$files) || is.null(names(y$files))) return(list())
-	files <- lapply(y$files, function(f) {
-		if (!is.list(f) || !(.dw_review_str(f$z) %in% c("missing", "no record", "differs", "filled"))) return(NULL)
-		list(status = f$z, filled_by = .dw_review_str(f$filled_by))
-	})
+	files <- lapply(y$files, function(f) if (is.list(f)) .dw_reads_entry(f))
 	files[!vapply(files, is.null, logical(1))]
+}
+
+.dw_reads_roles <- c("producer", "reviewer", "publisher")
+
+#' An entry of `reads.yml`; `status` is what Z: has
+#' @keywords internal
+#' @noRd
+.dw_reads_entry <- function(f = list()) {
+	out <- lapply(stats::setNames(nm = c("z", "filled_by", "record", "sha256", .dw_reads_roles)), function(k) .dw_review_str(f[[k]]))
+	c(list(status = out$z), out[-1])
 }
 
 #' The lines of `reads.yml`, written by hand as those of the review file
@@ -722,27 +734,84 @@
 #' @noRd
 .dw_reads_lines <- function(folder, files) {
 	keys <- sort(as.character(names(files)), method = "radix")
-	c(sprintf("# Files of %s that a review only read, and that were not complete on Z:.", folder),
-	  "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+	c(sprintf("# Files of %s that were read, and who first read this content in each role.", folder),
+	  "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
 	  if (length(keys)) "files:" else "files: {}",
-	  unlist(lapply(keys, function(k) sprintf("  %s: {z: %s, filled_by: %s}", .dw_review_q(k),
-	                                          .dw_review_q(files[[k]]$status), .dw_review_q(files[[k]]$filled_by)))))
+	  unlist(lapply(keys, function(k) {
+		f <- files[[k]]
+		names(f)[1] <- "z"
+		sprintf("  %s: {%s}", .dw_review_q(k), paste0(names(f), ": ", vapply(f, .dw_review_q, ""), collapse = ", "))
+	  })))
 }
 
-#' Look at Z: for a file that a reviewer's run reads
+#' The section "Files read" of a report, the last one of each
+#' @param files The entries of `reads.yml`.
+#' @param role Whose report it is: `producer`, `reviewer` or `publisher`.
+#' @keywords internal
+#' @noRd
+.dw_reads_section <- function(files, role) {
+	files <- Filter(function(f) !is.na(f[[role]]), files)
+	keys <- sort(as.character(names(files)), method = "radix")
+	out <- c("", "## Files read", "")
+	if (!length(keys)) return(c(out, "Nothing."))
+	said <- c(found = "there", read = "made by a read", differs = "of another content", none = "none")
+	c(out, "Reading a file does not say that it was reproduced or compared.", "",
+	  "| File | First read by | SHA-256 | Its record |", "|---|---|---|---|",
+	  vapply(keys, function(k) {
+		f <- files[[k]]
+		sprintf("| %s | %s | %s | %s |", gsub("|", "\\|", k, fixed = TRUE), gsub("|", "\\|", f[[role]], fixed = TRUE),
+		        if (is.na(f$sha256)) "not known" else substr(f$sha256, 1, 12),
+		        if (f$record %in% names(said)) said[[f$record]] else "not known")
+	  }, "", USE.NAMES = FALSE))
+}
+
+#' Bring the section "Files read" of a role's report up to date
 #'
-#' Says nothing of a file outside the deposit, of one that the run writes
-#' itself (the sandbox has it, and not as a staged copy), and when Z: is not
-#' connected. Never stops: the file can be read whatever this finds.
+#' The rest of a report that is there stays as it was: it says when the files
+#' were saved, reviewed or checked, and a read changes nothing of that.
+#' @param base The folder of the reports.
+#' @keywords internal
+#' @noRd
+.dw_reads_report <- function(base, folder, files, role) {
+	file <- file.path(base, paste0("report_", role, ".md"))
+	old <- if (file.exists(file)) readLines(file, encoding = "UTF-8", warn = FALSE)
+	top <- old
+	if (is.null(old)) {
+		done <- c(producer = "saved", reviewer = "reviewed", publisher = "checked")[[role]]
+		top <- c(sprintf("# %s's report: %s", c(producer = "Producer", reviewer = "Reviewer", publisher = "Publisher")[[role]], folder), "",
+		         paste("> - **Mode:**", role), "", sprintf("No file was %s yet: this report has only the files that were read.", done))
+	} else if (any(old == "## Files read")) top <- old[seq_len(which(old == "## Files read")[1] - 2L)]
+	new <- c(top, .dw_reads_section(files, role))
+	if (!identical(old, new)) .dw_reads_put(file, new)
+}
+
+#' @keywords internal
+#' @noRd
+.dw_reads_put <- function(file, lines) {
+	dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+	con <- suppressWarnings(file(file, open = "wb"))
+	on.exit(close(con), add = TRUE)
+	writeLines(enc2utf8(lines), con, sep = "\n", useBytes = TRUE)
+}
+
+#' List a file that was read, and look at Z: for it
+#'
+#' Says nothing of a file outside the deposit. What Z: has is not looked at
+#' when Z: is not connected, nor for a file that a reviewer's run writes itself
+#' (the sandbox has it, and not as a staged copy). Never stops: the file can be
+#' read whatever this finds.
 #' @param path The file read, or the one just written.
 #' @param fill `.dw_fill_z()`.
 #' @param dir The folder for records; `NULL` looks it up.
+#' @param read What `dw_use()` found (`mode`, `sha`, `state`, and `failed()` to
+#'   warn with); `NULL` for a read of the toolkit's own and for a save.
 #' @keywords internal
 #' @noRd
-.dw_reads_note <- function(path, fill, dir = NULL) {
+.dw_reads_note <- function(path, fill, dir = NULL, read = NULL) {
 	tryCatch({
 		at <- .dw_two_places(path)
-		if (is.na(at$teams) || is.na(at$z) || !identical(at$z_state, "here") || !file.exists(at$teams)) return(invisible(NULL))
+		seen <- !is.na(at$z) && identical(at$z_state, "here")
+		if (is.na(at$teams) || !file.exists(at$teams) || (is.null(read) && !seen)) return(invisible(NULL))
 		own <- FALSE
 		for (k in c("Wrk", "Raw")) {
 			canon <- .dw_str1(.try_get(paste0("teams", k, "DataCanonical"))); local <- .dw_str1(.try_get(paste0("teams", k, "Data")))
@@ -751,32 +820,43 @@
 			if (!is.na(mine) && file.exists(mine) && !file.exists(paste0(mine, ".staged.json"))) own <- TRUE
 		}
 		side <- function(p) file.exists(paste0(p, ".provenance.json"))
-		has <- file.exists(at$z)
-		z <- list(status = if (!has) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "same", filled_by = NA_character_)
-		if (!own && !identical(z$status, "same") && identical(fill, "all")) z <- .dw_z_check("dw_use", at$teams, "not reproduced", NA_character_, fill)
+		z <- list(status = if (!seen) NA_character_ else if (!file.exists(at$z)) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "same",
+		          filled_by = NA_character_)
+		lacks <- function() z$status %in% c("missing", "no record", "differs", "filled")
+		if (!own && lacks() && identical(fill, "all")) z <- .dw_z_check("dw_use", at$teams, "not reproduced", NA_character_, fill)
 		if (!exists("dw_records_dir", envir = .GlobalEnv)) return(invisible(NULL))
 		if (is.null(dir)) {
 			# A folder that cannot be used is said only when there is a file to list.
 			look <- function() .dw_records_dir("dw_use", "list of the files only read")
-			dir <- if (own || identical(z$status, "same")) .dw_quiet(look()) else look()
+			dir <- if (own || !lacks()) .dw_quiet(look()) else look()
 		}
 		if (is.null(dir)) return(invisible(NULL))
 		file <- file.path(dir, at$folder, "reads.yml")
 		files <- .dw_reads_read(file)
 		key <- .dw_rel_under(at$teams, .dw_str1(.try_get("teamsFolderCanonical")))
-		if (!own && z$status %in% c("missing", "no record", "differs", "filled")) files[[key]] <- z
-		else if (own || !identical(files[[key]]$status, "filled")) files[[key]] <- NULL
+		if (is.na(key)) key <- .dw_place_name(at$teams)
+		e <- files[[key]]
+		if (is.null(e)) e <- .dw_reads_entry()
+		if (!is.null(read)) {
+			# Another content: who read the one before says nothing of this one.
+			if (!identical(e$sha256, read$sha)) e <- utils::modifyList(.dw_reads_entry(), e[c("status", "filled_by")])
+			e$sha256 <- read$sha
+			e$record <- read$state
+			who <- .dw_current_user()
+			if (is.na(e[[read$mode]]) || !startsWith(e[[read$mode]], paste0(who, ", "))) e[[read$mode]] <- paste0(who, ", ", .dw_now_iso())
+		}
+		if (own || !(identical(z$status, "same") && identical(e$status, "filled"))) e[c("status", "filled_by")] <- if (own) NA_character_ else z
+		# Without a reader, an entry is there only for what Z: lacks.
+		keep <- !all(is.na(unlist(e[.dw_reads_roles]))) || (!own && e$status %in% c("missing", "no record", "differs", "filled"))
+		files[[key]] <- if (keep) e
 		if (!length(files) && !file.exists(file)) return(invisible(NULL))
 		lines <- .dw_reads_lines(at$folder, files)
 		old <- if (file.exists(file)) readLines(file, encoding = "UTF-8", warn = FALSE) else NULL
-		if (!identical(old, lines)) {
-			dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
-			con <- suppressWarnings(file(file, open = "wb"))
-			on.exit(close(con), add = TRUE)
-			writeLines(enc2utf8(lines), con, sep = "\n", useBytes = TRUE)
-		}
+		if (!identical(old, lines)) .dw_reads_put(file, lines)
+		if (!is.null(read)) .dw_reads_report(dirname(file), at$folder, files, read$mode)
 		invisible(z)
 	}, error = function(e) {
+		if (!is.null(read)) return(invisible(read$failed("The list of the files read, or the report, with a line", e)))
 		.dw_warn("REVIEW_CHECK_FAILED", "dw_use", path = path,
 			message = sprintf("The list of the files only read could not be brought up to date with %s: %s. The file itself was read.", basename(path), conditionMessage(e)),
 			why = "Z: or the folder for records could not be read or written.",
@@ -877,7 +957,7 @@
 		}
 		dir.create(base, recursive = TRUE, showWarnings = FALSE)
 		put(file, .dw_produced_lines(at$folder, files))
-		put(file.path(base, "report_producer.md"), .dw_produced_report(at$folder, files))
+		put(file.path(base, "report_producer.md"), .dw_produced_report(at$folder, files, .dw_reads_read(file.path(base, "reads.yml"))))
 		invisible(file)
 	}, error = function(e) {
 		.dw_warn("REPORT_NOT_WRITTEN", "dw_save", path = path,
@@ -928,9 +1008,10 @@
 }
 
 #' The lines of the producer's report, from the entries and nothing else
+#' @param reads The entries of the folder's `reads.yml` ([.dw_reads_read()]).
 #' @keywords internal
 #' @noRd
-.dw_produced_report <- function(folder, files) {
+.dw_produced_report <- function(folder, files, reads = list()) {
 	by <- function(x) sort(x, method = "radix")
 	files <- files[by(names(files))]
 	keys <- names(files)
@@ -959,5 +1040,6 @@
 	  list_of("Warnings", if (any(nzchar(codes))) paste0(keys[nzchar(codes)], ": ", gsub(" ", ", ", codes[nzchar(codes)], fixed = TRUE), ".")),
 	  list_of("Left for somebody", c(
 	    if (any(deposit != "in place")) paste0(keys[deposit != "in place"], ": in the deposit it is ", deposit[deposit != "in place"], "."),
-	    if (any(!z %in% c("in place", "no Z:"))) paste0(keys[!z %in% c("in place", "no Z:")], ": on Z: it is ", z[!z %in% c("in place", "no Z:")], "."))))
+	    if (any(!z %in% c("in place", "no Z:"))) paste0(keys[!z %in% c("in place", "no Z:")], ": on Z: it is ", z[!z %in% c("in place", "no Z:")], "."))),
+	  .dw_reads_section(reads, "producer"))
 }

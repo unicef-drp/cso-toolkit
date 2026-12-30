@@ -120,7 +120,7 @@ program define   _dw_z_check, rclass
             }
             if !`ok' local differs "Z: has the file with a different record"
             else {
-                quietly _dw_json using `"`z'.provenance.json"', keys(z_copy z_copy.copied_by)
+                quietly _dw_json using `"`z'.provenance.json"', keys(z_copy z_copy.copied_by) any
                 if "`r(t1)'" == "object" {
                     return local status "filled"
                     if "`r(t2)'" == "string" return local filled_by `"`r(v2)'"'

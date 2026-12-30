@@ -215,16 +215,32 @@ A file is published only when the deposit and Z: both have it, with its record. 
 
 ### Files a run only reads {#sec-only-read}
 
-A reviewer's run also reads files of the deposit that it does not write, such as a source file somebody placed there by hand. Reading a file does not confirm it, so by default nothing is copied. When `dw_use` reads such a file and Z: lacks it, or lacks its record, the file is listed in `<dw_records_dir>/<folder>/reads.yml`, and the reviewer's report names it from the next save on:
+A reviewer's run also reads files of the deposit that it does not write, such as a source file somebody placed there by hand. Reading a file does not confirm it, so by default nothing is copied. When Z: lacks such a file, or lacks its record, its entry in [`reads.yml`](#sec-read-records) says so in `z`, and the reviewer's report names it from the next save on. With `fill_z = "all"`, in the call of `dw_use` or as `dw_fill_z` in the profile, the deposit's file and record are added to Z: under the same rules as above, and `z_copy` says `"review": "not reproduced"`. The entry then says `filled`, and by whom.
+
+A file that the run has written itself is not only read, so `z` is null in its entry: the reviewer's check covers it, and one that differs from the deposit is never added. A frozen fetch that a reviewer reads with `dw_api_fetch` counts too.
+
+### What a read leaves behind {#sec-read-records}
+
+Many files in a deposit were placed there by hand and have no record. So in a session with a `dw_mode`, `dw_use` keeps what a read can know about a file of the deposit (from v0.22.0; R, Python and Stata):
+
+| What | Where | When |
+|---|---|---|
+| a record | a producer: `<file>.provenance.json` beside the file, and on Z: when the copy there is the same file; a reviewer or a publisher: `<dw_records_dir>/<folder>/read/<file>.json` | the file has no record |
+| an entry in `reads.yml` | `<dw_records_dir>/<folder>/` | every file read |
+| the section "Files read" | the folder's [report](#sec-role-reports) for the session's mode, which is written when it is not there | every file read |
+
+**The record says what was read, not who saved it.** It has the file's SHA-256, size and date, its rows and columns, and who read it, when and with what. Its `record_origin` is `"read"`, and `user` and `written_at` are null. It therefore does not count as the producer's record: `dw_publish` still stops with `PUBLISH_RECORD_MISSING` until the producer saves the file, and `dw_api_fetch` still warns that a frozen copy has no record. [Appendix B](../appendices/b-provenance-schema.qmd#sec-read-record) lists the fields. A record that is there is never changed by a read; `dw_save`, a download or a fetch writes its own in its place.
 
 ```yaml
 files:
-  "raw/ed/schools.csv": {z: "missing", filled_by: null}
+  "raw/ed/schools.csv": {z: "missing", filled_by: null, record: "read", sha256: "9f2c…", producer: "ana, 2026-12-30T09:12:44Z", reviewer: null, publisher: null}
 ```
 
-The path is the one below the deposit's root. With `fill_z = "all"`, in the call of `dw_use` or as `dw_fill_z` in the profile, the deposit's file and record are added to Z: under the same rules as above, and `z_copy` says `"review": "not reproduced"`. The entry then says `filled`, and by whom.
+The path is the one below the deposit's root. `record` is `found`, `read` (a read made it), `differs` (it describes another content) or `none`. `producer`, `reviewer` and `publisher` say who first read this content in each role; when the content changes, they start again. Neither the entry nor the report says that a file was reproduced or compared.
 
-A file that the run has written itself is not only read, so it has no entry here: the reviewer's check covers it, and one that differs from the deposit is never added. An entry goes when Z: is complete again, unless a review filled it. A frozen fetch that a reviewer reads with `dw_api_fetch` counts too. If the list cannot be written, the file is still read and `REVIEW_CHECK_FAILED` warns.
+When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. Office files are left out, because SharePoint changes them on upload. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
+
+Nothing is kept for a file outside the deposit, for what the toolkit reads for itself, or in a session with no `dw_mode`. The SHA-256 is calculated once in a session for each file, so the first read of a large file takes longer. `record = FALSE` (Stata: `norecord`) turns this off for a call, and `dw_record_reads` in the profile for the session. Parity case `read_records` checks all of this.
 
 ### The producer's and the reviewer's report {#sec-role-reports}
 
@@ -235,6 +251,8 @@ With `dw_records_dir` set, `dw_save` also keeps a short report for people to rea
 | `report_producer.md` | `dw_save` in producer mode | `produced.yml` | who saved the files and when; for each file its rows, keys and vintage, whether it changed since the last deposit, and whether it is in the deposit and on Z:; the inputs the records name; the codes of the warnings; what is left for somebody to do |
 | `report_reviewer.md` | `dw_save` in reviewer mode | `review.yml` and `reads.yml` | who produced and who reviewed the files, and when; the verdict; for each file the result, the rows that differ, and what Z: has; what was not rerun or not covered; the files only read that Z: lacks; what a review added to Z:; what the producer has to settle |
 | `report_publisher.md` | `dw_publish` in publisher mode | `publish/<file>.json` | [the publisher's check](21-roles-and-modes.qmd#what-is-kept) |
+
+Each report ends with the section "Files read", from `reads.yml`: the files of the folder that were [read in that role](#sec-read-records).
 
 `produced.yml` has one entry per file a producer saved. A file is `in place` when the copy and its record have the size of the ones just saved; otherwise the entry says `missing`, `different`, `no record` or `not connected`, or `no Z:` when the project names none. An entry stays while its file is in the working folder or in the deposit. It describes the last save of that file, so a copy that is removed later shows in the publisher's check, not here.
 
@@ -624,7 +642,54 @@ display "`r(record)'"                        // the manifest
 ```
 :::
 
-In Stata the two commands need version 17 or later: they download and check the file with Java, and in Stata 16 they stop without downloading. The list is a CSV file named with `using`, or the data in memory. The worked example [Bring in the files a source publishes](34-worked-examples.qmd#sec-uc-h) runs all of this from start to finish.
+In Stata `dw_download_raw` and `dw_download_files` need version 17 or later: they download and check the file with Java, and in Stata 16 they stop without downloading. The list is a CSV file named with `using`, or the data in memory. The worked example [Bring in the files a source publishes](34-worked-examples.qmd#sec-uc-h) runs all of this from start to finish.
+
+### `dw_unzip`: the files in a source's zip {#sec-unzip}
+
+{{< include ../_generated/badges/dw_unzip.md >}}
+
+Some sources publish several tables in one zip. `dw_unzip(path)` extracts the zip into a folder beside it, with its name, and leaves the zip as the source sent it:
+
+```text
+census/2024/tables.zip
+census/2024/tables.zip.provenance.json
+census/2024/tables/unzip_manifest.json
+census/2024/tables/population.csv
+census/2024/tables/population.csv.provenance.json
+```
+
+Call it in the step that brings the data in, after `dw_download_raw`, or for a zip that is in the deposit already. The scripts then read the files with `dw_use`, as any other file. `files` names the ones to extract; without it, all of them are. A `.csv.gz` needs none of this: `dw_use` reads it as it is.
+
+:::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+got <- dw_unzip("census/2024/tables.zip")
+got[, c("file", "status", "same_as_deposit")]
+pop <- dw_use(got$path[1])
+```
+#### Python {.unnumbered .unlisted}
+```python
+from cso_toolkit import dw_unzip, dw_use
+
+got = dw_unzip("census/2024/tables.zip")
+got[["file", "status", "same_as_deposit"]]
+pop = dw_use(got["path"].iloc[0])
+```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_unzip "census/2024/tables.zip"            // Stata 17 or later
+local first "`r(path1)'"
+dw_use, filename("`first'")
+```
+::::
+
+**Each file has a record** that names the zip, the zip's SHA-256 and the file's name in it, with the address and the time of the zip's download. `unzip_manifest.json` lists every file of the folder with its SHA-256 and that of the zip it came from.
+
+**When the zip is replaced**, its SHA-256 is no longer the manifest's. A call then stops if a file in the folder is different (`FILE_DIFFERS`); with `overwrite = TRUE`, in a producer session, the file is replaced, and the earlier one is kept in `_superseded` with its record. Files that the new zip no longer has stay where they are, and `UNZIP_FILES_OLD` names them.
+
+**Nothing is saved from a zip that cannot be trusted.** Every file is extracted to a temporary folder first, and its checksum is compared with the zip's. A damaged zip, one with a password, or a name that would save a file outside the folder stops the call.
+
+**By mode.** A producer's files go to the deposit, and to Z: when it is available. A reviewer's go to the sandbox, and `same_as_deposit` says whether the deposit has the same file. A publisher extracts nothing. Parity case `unzip` checks these rules.
 
 ## Comparing and joining
 

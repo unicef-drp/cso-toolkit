@@ -200,6 +200,7 @@ The same functions serve all three roles, but each role uses a different subset 
 | `dw_verify_z` | confirms the mirror landed after a canonical write | verifies integrity on canonical reads | final pre-publication check |
 | `dw_fetch_inputs` / `dw_check_deposit` | fetch gitignored inputs from the deposit and verify them (read only on the deposit) | same: reproduce from the deposited inputs, never write to Teams or Z: | n/a |
 | `dw_download_raw` / `dw_download_files` | download a source's files into the deposit, with a copy on Z: | download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops; adds the deposit's copy of an equal file to Z: when it is missing | n/a |
+| `dw_unzip` | extracts a source's zip into the deposit, with a copy on Z: | extracts into the sandbox, and says whether the deposit has the same files | refused |
 | `dw_provenance_read` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
 | `dw_publish` | dry run only; what would stop a publisher is a warning | refused | checks the deposit and Z:, keeps the record, writes the report; submission waits for issue #15 |
 

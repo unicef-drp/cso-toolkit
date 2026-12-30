@@ -174,6 +174,11 @@ dw_review_compare_max: Optional[float] = None
 #: R's ``dw_fill_z``.
 dw_fill_z: Optional[str] = None
 
+#: Whether :func:`cso_toolkit.dw_use` leaves a record of a file of the deposit
+#: that has none, and lists the files it reads; ``None`` means ``True``.
+#: Mirrors R's ``dw_record_reads``.
+dw_record_reads: Optional[bool] = None
+
 #: How old a frozen fetch may be, in days, before a read says so: a mapping
 #: of source to days (``{"uis": 365, "wb": 180}``), or one number for all;
 #: ``None`` means no limit.  Mirrors R's ``dw_fetch_max_age``.
@@ -200,7 +205,7 @@ _PUBLIC_KEYS = (
     "dw_session_start",
     "dw_verbose", "dw_debug", "dw_grouping_ref",
     "dw_records_dir", "dw_review_hash_max", "dw_review_compare_max",
-    "dw_fill_z", "dw_fetch_max_age", "dw_fetch_max_spread",
+    "dw_fill_z", "dw_record_reads", "dw_fetch_max_age", "dw_fetch_max_spread",
 )
 
 
@@ -293,6 +298,10 @@ def configure(**kwargs: Any) -> None:
                                                       add to Z:
                                                       (``None``:
                                                       ``"reproduced"``).
+    ``dw_record_reads``          ``bool``             Whether a read leaves
+                                                      a record of a file
+                                                      that has none
+                                                      (``None``: yes).
     ``dw_fetch_max_age``         mapping or           Days before a frozen
                                  ``float``            fetch is old, for each
                                                       source or for all

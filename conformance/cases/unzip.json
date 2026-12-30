@@ -1,0 +1,156 @@
+{
+  "id": "unzip",
+  "title": "dw_unzip extracts a zip of the raw data folder beside it, with a record of each file and a list of all, and says when the files are of an earlier zip",
+  "surface": [
+    "dw_unzip",
+    "dw_download_raw",
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "download/tables.zip",
+    "download/tables_new.zip",
+    "download/tables_damaged.zip"
+  ],
+  "expect": {
+    "first": [
+      "ok",
+      "src/tables/data/population.csv|new|9|e8ec12fb|True",
+      "src/tables/notes.txt|new|6|b640e840|True"
+    ],
+    "first_files": [
+      "raw/src/tables.zip",
+      "raw/src/tables.zip.provenance.json",
+      "raw/src/tables/data/population.csv",
+      "raw/src/tables/data/population.csv.provenance.json",
+      "raw/src/tables/notes.txt",
+      "raw/src/tables/notes.txt.provenance.json",
+      "raw/src/tables/unzip_manifest.json",
+      "raw/src/tables.zip",
+      "raw/src/tables.zip.provenance.json",
+      "raw/src/tables/data/population.csv",
+      "raw/src/tables/data/population.csv.provenance.json",
+      "raw/src/tables/notes.txt",
+      "raw/src/tables/notes.txt.provenance.json",
+      "raw/src/tables/unzip_manifest.json"
+    ],
+    "record": "raw/src/tables/data/population.csv|csv|<user>|producer|-|e8ec12fb|raw/src/tables.zip|d64a6c5a|data/population.csv|9|tables.zip|fetched",
+    "record_fields": [
+      "path",
+      "format",
+      "written_at",
+      "user",
+      "dw_mode",
+      "written_with",
+      "vintage",
+      "sha256",
+      "metadata"
+    ],
+    "manifest": [
+      "dw_unzip.manifest/1|raw/src/tables.zip|d64a6c5a|249|tables.zip|fetched|<user>",
+      "data/population.csv|9|e8ec12fb|d64a6c5a",
+      "notes.txt|6|b640e840|d64a6c5a"
+    ],
+    "manifest_fields": [
+      "format",
+      "zip",
+      "zip_sha256",
+      "zip_bytes",
+      "url",
+      "fetched_at",
+      "unzipped_at",
+      "unzipped_by",
+      "written_with",
+      "files"
+    ],
+    "again": [
+      "ok",
+      "src/tables/data/population.csv|same|9|e8ec12fb|True",
+      "src/tables/notes.txt|same|6|b640e840|True"
+    ],
+    "again_left_alone": true,
+    "new_zip": [
+      "FILE_DIFFERS",
+      "DOWNLOAD_REPLACED"
+    ],
+    "new_zip_files": [
+      "FILE_DIFFERS"
+    ],
+    "one_file": [
+      "UNZIP_FILES_OLD",
+      "src/tables/extra.csv|new|9|e3f1da76|True"
+    ],
+    "replaced": [
+      "DOWNLOAD_REPLACED UNZIP_FILES_OLD",
+      "src/tables/data/population.csv|replaced|9|deb11ddc|True",
+      "src/tables/extra.csv|same|9|e3f1da76|True"
+    ],
+    "replaced_manifest": [
+      "dw_unzip.manifest/1|raw/src/tables.zip|f314f322|252|tables_new.zip|fetched|<user>",
+      "data/population.csv|9|deb11ddc|f314f322",
+      "extra.csv|9|e3f1da76|f314f322",
+      "notes.txt|6|b640e840|d64a6c5a"
+    ],
+    "replaced_files": [
+      "data/_superseded/population__<time>__e8ec12fb.csv",
+      "data/_superseded/population__<time>__e8ec12fb.csv.provenance.json",
+      "data/population.csv",
+      "data/population.csv.provenance.json",
+      "extra.csv",
+      "extra.csv.provenance.json",
+      "notes.txt",
+      "notes.txt.provenance.json",
+      "unzip_manifest.json",
+      "data/_superseded/population__<time>__e8ec12fb.csv",
+      "data/_superseded/population__<time>__e8ec12fb.csv.provenance.json",
+      "data/population.csv",
+      "data/population.csv.provenance.json",
+      "extra.csv",
+      "extra.csv.provenance.json",
+      "notes.txt",
+      "notes.txt.provenance.json",
+      "unzip_manifest.json"
+    ],
+    "refused": [
+      "COPY_DAMAGED",
+      "FILE_NOT_FOUND",
+      "FORMAT_NOT_SUPPORTED",
+      "FILE_NOT_FOUND",
+      "refused"
+    ],
+    "nothing_saved": true,
+    "read": "ok",
+    "read_value": 2,
+    "reviewer": [
+      "ok",
+      "src/tables/data/population.csv|new|9|deb11ddc|True",
+      "src/tables/extra.csv|new|9|e3f1da76|True"
+    ],
+    "reviewer_overwrites": [
+      "WRITE_NOT_ALLOWED"
+    ],
+    "reviewer_files": [
+      "raw/src/tables/data/population.csv",
+      "raw/src/tables/data/population.csv.provenance.json",
+      "raw/src/tables/extra.csv",
+      "raw/src/tables/extra.csv.provenance.json",
+      "raw/src/tables/unzip_manifest.json"
+    ],
+    "reviewer_manifest": [
+      "dw_unzip.manifest/1|raw/src/tables.zip|f314f322|252|tables_new.zip|fetched|<user>",
+      "data/population.csv|9|deb11ddc|f314f322",
+      "extra.csv|9|e3f1da76|f314f322"
+    ],
+    "publisher": [
+      "WRITE_NOT_ALLOWED"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The zip is first downloaded, so its record says where it came from. A call gives its codes, then a line for each file: its place, status, bytes, the first 8 characters of its SHA-256, and whether it equals the deposit's. again is a second call, which changes nothing. The source then replaces the zip: one file changed, extra.csv is new and notes.txt is gone. new_zip_files, with the defaults, stops; one_file extracts extra.csv alone, and says that the others are of the earlier zip; replaced, with overwrite, keeps the file it replaces, and notes.txt stays, listed with the zip it came from. refused is, in order: a damaged file (only its checksum shows it), a name the zip does not have, a file that is not a zip, a zip that is not there, and a path outside the raw data folder. A reviewer extracts into the sandbox and replaces nothing; a publisher extracts nothing.",
+  "gaps": {},
+  "divergences": {}
+}

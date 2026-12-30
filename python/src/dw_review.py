@@ -63,7 +63,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from . import _state
 from .dw_project import _current_user, _git_info, _now_iso, _sha256_file
-from .dw_warnings import _LOG, _quiet, _warn
+from .dw_warnings import _LOG, _made_by_read, _quiet, _warn
 
 __all__: List[str] = []
 
@@ -122,8 +122,9 @@ def _int(x: Any) -> Optional[int]:
     return int(x)
 
 
-def _side(path: str) -> Optional[Dict[str, Any]]:
-    """The provenance record beside a file, or ``None``."""
+def _side(path: str, made_by_read: bool = False) -> Optional[Dict[str, Any]]:
+    """The provenance record beside a file, or ``None``; one that a read made
+    is none, unless ``made_by_read``."""
     f = f"{path}{_SIDE}"
     if not os.path.isfile(f):
         return None
@@ -132,7 +133,7 @@ def _side(path: str) -> Optional[Dict[str, Any]]:
             rec = json.load(fh)
     except (OSError, ValueError):
         return None
-    return rec if isinstance(rec, dict) else None
+    return rec if isinstance(rec, dict) and (made_by_read or not _made_by_read(rec)) else None
 
 
 def _keys_of(x: Any) -> List[str]:
@@ -419,7 +420,7 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: Optional[str], fill:
         if sha != other:
             return differs("Z: has a different file")
         if has_side:
-            z_rec = _side(z) or {}
+            z_rec = _side(z, made_by_read=True) or {}
             mark = z_rec.get("z_copy")
             ok = (raw(teams + _SIDE) == raw(z + _SIDE) or _same_record(teams + _SIDE, z + _SIDE)) if dep_side else (
                 list(z_rec) == ["z_copy"])
@@ -443,7 +444,7 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: Optional[str], fill:
         if sha is None:
             raise _NotFilled("the deposit's file could not be read")
         rec = raw(teams + _SIDE) if dep_side else b"{\n}\n"
-        said = _str((_side(teams) or {}).get("sha256"))
+        said = _str((_side(teams, made_by_read=True) or {}).get("sha256"))
         # The review may have trusted the record: the copy is of the file itself.
         if (said is not None and said.lower() != sha) or (review == "same" and str(reviewed_sha).lower() != sha):
             raise _NotFilled("the deposit's file is not the one its record describes")
@@ -694,7 +695,9 @@ def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
     # Under its own folder; for a file at the root, the root's own files only.
     deposited = _deposited(rec["canon_folder"], recursive=rec["folder"] != "_root")
     covers = sorted({_part(k) for k in files})
-    not_rerun = [d for d in deposited if _part(d) in covers and d not in files]
+    # A file whose record a read made is an input that was placed there, not an output.
+    not_rerun = [d for d in deposited if _part(d) in covers and d not in files
+                 and not _made_by_read(f"{rec['canon_folder']}/{d}{_SIDE}")]
     not_covered = sorted({_part(d) for d in deposited if _part(d) not in covers})
     lines = _lines(rec["folder"], files, not_rerun, covers, not_covered)
     new = ("\n".join(lines) + "\n").encode("utf-8")
@@ -801,7 +804,8 @@ def _report(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[s
                      + each(status, "not deposited", "it is not in the deposit.")
                      + each(z, "differs", "Z: has another file or another record.")
                      + each(z, "missing", "it is not on Z:.")
-                     + each(z, "no record", "its record is not on Z:."))]
+                     + each(z, "no record", "its record is not on Z:.")),
+            *_reads_section(reads or {}, "reviewer")]
 
 
 def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
@@ -835,17 +839,27 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
 
 
 # ---------------------------------------------------------------------------
-# The files a review only reads
+# The files that were read
 # ---------------------------------------------------------------------------
-# A run also reads files of the deposit that it does not write.  Reading a file
-# does not confirm it, so by default one that is not complete on Z: is only
-# listed, in <dw_records_dir>/<folder>/reads.yml, which the reviewer's report
-# takes up at the next save.  With ``dw_fill_z`` "all" it is added to Z:, and
-# the mark says "not reproduced".  An entry goes when Z: is complete, or when
-# the run writes the file itself.  The same in R (dw_review.R) and Stata
-# (_dw_review.ado); parity case review_reads.
+# Every file of the deposit that dw_use() reads in a session with a mode is
+# listed in <dw_records_dir>/<folder>/reads.yml: its content, its record, and
+# who first read that content in each role. The section "Files read" of the
+# folder's report for that role is made from it. Reading a file does not
+# confirm it, so a reviewer's read of one that is not complete on Z: only says
+# so there; with ``dw_fill_z`` "all" it is added to Z:, and the mark says "not
+# reproduced". What the toolkit reads for itself is listed only when it is not
+# complete on Z:. The same in R (dw_review.R) and Stata (_dw_review.ado);
+# parity cases review_z and read_records.
 
 _READS = ("missing", "no record", "differs", "filled")
+_ROLES = ("producer", "reviewer", "publisher")
+_READ_FIELDS = ("z", "filled_by", "record", "sha256", *_ROLES)
+
+
+def _reads_entry(f: Optional[Dict[str, Any]] = None) -> Dict[str, Optional[str]]:
+    """An entry of ``reads.yml``; ``status`` is what Z: has."""
+    f = f or {}
+    return {"status" if k == "z" else k: _str(f.get(k)) for k in _READ_FIELDS}
 
 
 def _reads_read(file: str) -> Dict[str, Dict[str, Optional[str]]]:
@@ -861,32 +875,77 @@ def _reads_read(file: str) -> Dict[str, Dict[str, Optional[str]]]:
         return {}
     if not isinstance(y, dict) or not isinstance(y.get("files"), dict):
         return {}
-    return {str(k): {"status": f["z"], "filled_by": _str(f.get("filled_by"))}
-            for k, f in y["files"].items() if isinstance(f, dict) and f.get("z") in _READS}
+    return {str(k): _reads_entry(f) for k, f in y["files"].items() if isinstance(f, dict)}
 
 
 def _reads_lines(folder: str, files: Dict[str, Dict[str, Optional[str]]]) -> List[str]:
     """The lines of ``reads.yml``, written by hand as those of the review file."""
-    return [f"# Files of {folder} that a review only read, and that were not complete on Z:.",
-            "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+    def line(f: Dict[str, Optional[str]]) -> str:
+        return ", ".join(f"{k}: {_q(f['status' if k == 'z' else k])}" for k in _READ_FIELDS)
+
+    return [f"# Files of {folder} that were read, and who first read this content in each role.",
+            "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
             "files:" if files else "files: {}",
-            *(f"  {_q(k)}: {{z: {_q(files[k]['status'])}, filled_by: {_q(files[k]['filled_by'])}}}"
-              for k in sorted(files, key=lambda k: k.encode("utf-8")))]
+            *(f"  {_q(k)}: {{{line(files[k])}}}" for k in sorted(files, key=lambda k: k.encode("utf-8")))]
 
 
-def _reads_note(path: Any, fill: str, dir_: Optional[str] = None) -> Optional[Dict[str, Optional[str]]]:
-    """Look at Z: for a file that a reviewer's run reads.
+def _reads_section(files: Dict[str, Dict[str, Optional[str]]], role: str) -> List[str]:
+    """The section "Files read" of a report, the last one of each."""
+    out = ["", "## Files read", ""]
+    keys = sorted((k for k, f in files.items() if f[role] is not None), key=lambda k: k.encode("utf-8"))
+    if not keys:
+        return [*out, "Nothing."]
+    said = {"found": "there", "read": "made by a read", "differs": "of another content", "none": "none"}
 
-    Says nothing of a file outside the deposit, of one that the run writes
-    itself (the sandbox has it, and not as a staged copy), and when Z: is not
-    connected.  Never stops: the file can be read whatever this finds.
-    ``dir_`` is the folder for records; ``None`` looks it up.
+    def cell(x: Any) -> str:
+        return str(x).replace("|", "\\|")
+
+    return [*out, "Reading a file does not say that it was reproduced or compared.", "",
+            "| File | First read by | SHA-256 | Its record |", "|---|---|---|---|",
+            *(f"| {cell(k)} | {cell(files[k][role])} | {(files[k]['sha256'] or '')[:12] or 'not known'} "
+              f"| {said.get(files[k]['record'] or '', 'not known')} |" for k in keys)]
+
+
+def _reads_report(base: str, folder: str, files: Dict[str, Dict[str, Optional[str]]], role: str) -> None:
+    """Bring the section "Files read" of a role's report up to date.
+
+    The rest of a report that is there stays as it was: it says when the files
+    were saved, reviewed or checked, and a read changes nothing of that.
     """
-    from .dw_io import _rel_under, _swap_root, _two_places
+    file = Path(f"{base}/report_{role}.md")
+    old = file.read_bytes().decode("utf-8") if file.is_file() else None
+    if old is None:
+        done = {"producer": "saved", "reviewer": "reviewed", "publisher": "checked"}[role]
+        top = [f"# {role.capitalize()}'s report: {folder}", "", f"> - **Mode:** {role}", "",
+               f"No file was {done} yet: this report has only the files that were read."]
+    else:
+        top = old.splitlines()
+        if "## Files read" in top:
+            top = top[: max(top.index("## Files read") - 1, 0)]
+    new = "\n".join([*top, *_reads_section(files, role)]) + "\n"
+    if new != old:
+        os.makedirs(base, exist_ok=True)
+        file.write_bytes(new.encode("utf-8"))
+
+
+def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
+                read: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Optional[str]]]:
+    """List a file that was read, and look at Z: for it.
+
+    Says nothing of a file outside the deposit.  What Z: has is not looked at
+    when Z: is not connected, nor for a file that a reviewer's run writes
+    itself (the sandbox has it, and not as a staged copy).  Never stops: the
+    file can be read whatever this finds.  ``dir_`` is the folder for records;
+    ``None`` looks it up.  ``read`` is what ``dw_use()`` found (``mode``,
+    ``sha``, ``state``, and ``failed()`` to warn with); ``None`` for a read of
+    the toolkit's own and for a save.
+    """
+    from .dw_io import _place_name, _rel_under, _swap_root, _two_places
 
     try:
         at = _two_places(str(path))
-        if at["teams"] is None or at["z"] is None or at["z_state"] != "here" or not os.path.isfile(at["teams"]):
+        seen = at["z"] is not None and at["z_state"] == "here"
+        if at["teams"] is None or not os.path.isfile(at["teams"]) or (read is None and not seen):
             return None
         teams, z_path = str(at["teams"]), str(at["z"])
         own = False
@@ -897,25 +956,41 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None) -> Optional[Di
             mine = _swap_root(teams, canon, local)
             if mine is not None and os.path.isfile(mine) and not os.path.isfile(f"{mine}.staged.json"):
                 own = True
-        z: Dict[str, Optional[str]] = {"status": "same", "filled_by": None}
-        if not os.path.exists(z_path):
+        z: Dict[str, Optional[str]] = {"status": "same" if seen else None, "filled_by": None}
+        if seen and not os.path.exists(z_path):
             z["status"] = "missing"
-        elif os.path.exists(teams + _SIDE) and not os.path.exists(z_path + _SIDE):
+        elif seen and os.path.exists(teams + _SIDE) and not os.path.exists(z_path + _SIDE):
             z["status"] = "no record"
-        if not own and z["status"] != "same" and fill == "all":
+        if not own and z["status"] in _READS and fill == "all":
             z = _z_check("dw_use", teams, "not reproduced", None, fill)
+        if _state._get("dw_records_dir") in (None, ""):
+            return None
         if dir_ is None:
             # A folder that cannot be used is said only when there is a file to list.
-            with _quiet() if own or z["status"] == "same" else contextlib.nullcontext():
+            with _quiet() if own or z["status"] not in _READS else contextlib.nullcontext():
                 dir_ = _dir("dw_use", "list of the files only read")
         if dir_ is None:
             return None
         file = f"{str(dir_).rstrip('/')}/{at['folder']}/reads.yml"
         files = _reads_read(file)
-        key = str(_rel_under(teams, _state._get("teamsFolderCanonical")))
-        if not own and z["status"] in _READS:
-            files[key] = z
-        elif own or files.get(key, {}).get("status") != "filled":
+        key = str(_rel_under(teams, _state._get("teamsFolderCanonical")) or _place_name(teams))
+        e = files.get(key) or _reads_entry()
+        if read is not None:
+            # Another content: who read the one before says nothing of this one.
+            if e["sha256"] != read["sha"]:
+                e = {**_reads_entry(), "status": e["status"], "filled_by": e["filled_by"]}
+            e["sha256"], e["record"] = read["sha"], read["state"]
+            who = _current_user()
+            if not (e[read["mode"]] or "").startswith(f"{who}, "):
+                e[read["mode"]] = f"{who}, {_now_iso()}"
+        if own:
+            e["status"] = e["filled_by"] = None
+        elif not (z["status"] == "same" and e["status"] == "filled"):
+            e["status"], e["filled_by"] = z["status"], z["filled_by"]
+        # Without a reader, an entry is there only for what Z: lacks.
+        if any(e[r] is not None for r in _ROLES) or (not own and e["status"] in _READS):
+            files[key] = e
+        else:
             files.pop(key, None)
         if not files and not os.path.isfile(file):
             return None
@@ -923,8 +998,13 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None) -> Optional[Di
         if not os.path.isfile(file) or Path(file).read_bytes() != new:
             os.makedirs(os.path.dirname(file), exist_ok=True)
             Path(file).write_bytes(new)
+        if read is not None:
+            _reads_report(os.path.dirname(file), at["folder"], files, read["mode"])
         return z
     except Exception as exc:  # noqa: BLE001 - see the docstring
+        if read is not None:
+            read["failed"]("The list of the files read, or the report, with a line", exc)
+            return None
         _warn("REVIEW_CHECK_FAILED", "dw_use", path=str(path),
               message=f"The list of the files only read could not be brought up to date with {os.path.basename(str(path))}: "
                       f"{exc}. The file itself was read.",
@@ -1021,7 +1101,7 @@ def _produced_after(path: Any, before: Dict[str, Any], x: Any, isid: Optional[Se
         files = {k: f for k, f in files.items() if k == at["key"] or any(os.path.isfile(u + k) for u in ups)}
         os.makedirs(base, exist_ok=True)
         for to, lines in ((file, _produced_lines(at["folder"], files)),
-                          (f"{base}/report_producer.md", _produced_report(at["folder"], files))):
+                          (f"{base}/report_producer.md", _produced_report(at["folder"], files, _reads_read(f"{base}/reads.yml")))):
             with open(to, "wb") as fh:
                 fh.write(("\n".join(lines) + "\n").encode("utf-8"))
         return file
@@ -1076,7 +1156,8 @@ def _produced_lines(folder: str, files: Dict[str, Dict[str, Any]]) -> List[str]:
     return out
 
 
-def _produced_report(folder: str, files: Dict[str, Dict[str, Any]]) -> List[str]:
+def _produced_report(folder: str, files: Dict[str, Dict[str, Any]],
+                     reads: Optional[Dict[str, Dict[str, Optional[str]]]] = None) -> List[str]:
     """The lines of the producer's report, from the entries and nothing else."""
     def by(xs: Any) -> List[str]:
         return sorted(xs, key=lambda k: k.encode("utf-8"))
@@ -1112,4 +1193,5 @@ def _produced_report(folder: str, files: Dict[str, Dict[str, Any]]) -> List[str]
             *list_of("Warnings", [f"{k}: {files[k]['codes'].replace(' ', ', ')}." for k in keys if files[k]["codes"]]),
             *list_of("Left for somebody",
                      [f"{k}: in the deposit it is {files[k]['deposit']}." for k in keys if files[k]["deposit"] != "in place"]
-                     + [f"{k}: on Z: it is {files[k]['z']}." for k in keys if files[k]["z"] not in fine])]
+                     + [f"{k}: on Z: it is {files[k]['z']}." for k in keys if files[k]["z"] not in fine]),
+            *_reads_section(reads or {}, "producer")]

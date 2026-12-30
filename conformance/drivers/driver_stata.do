@@ -1761,7 +1761,11 @@ void _cert_rz_lines(string scalar f)
     string scalar s
     L = (fileexists(f) ? cat(f) : "no file")
     s = ""
-    for (i = 1; i <= rows(L); i++) s = s + (i == 1 ? "" : ", ") + _cert_rz_q(_cert_rz_user(L[i]))
+    for (i = 1; i <= rows(L); i++) {
+        L[i] = ustrregexra(subinstr(_cert_rz_user(L[i]), char(34) + st_global("CERT_ME") + ", ", char(34) + "<user>, "), "<user>, [0-9TZ:-]{20}", "<user>, <time>")
+        L[i] = ustrregexra(L[i], char(34) + "[0-9a-f]{64}" + char(34), char(34) + "<sha>" + char(34))
+        s = s + (i == 1 ? "" : ", ") + _cert_rz_q(L[i])
+    }
     st_local("lines", s)
 }
 void _cert_rz_kept(string scalar f)
@@ -3861,6 +3865,293 @@ program define case_run_files_read
     local body `"`body', "reviewer": [`r(s)']"'
     quietly dw_warnings, clear
     _cert_unset dw_mode dw_apis_allowed teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical dwZDrive dw_z_available dw_frozen_root dw_url_allowlist CSO_RUN_DIR DW_RUN_NODE
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* What a read leaves behind, and a zip extracted with its records: see the
+* notes of the cases read_records and unzip.
+mata:
+/* A file's lines as JSON strings, from the line start (or the first), with the
+   user and the times replaced and each SHA-256 cut. */
+string scalar _cert_rr_text(string scalar f, | string scalar start)
+{
+    string colvector L
+    string scalar s, t, q
+    real scalar i, on
+    q = char(34)
+    if (!fileexists(f)) return(_cert_rz_q("no file"))
+    if (strpos(_cert_bytes(f), char(13))) _error(3498, "a carriage return in " + f)
+    L = cat(f)
+    s = ""
+    on = (args() == 1)
+    for (i = 1; i <= rows(L); i++) {
+        if (!on) if (L[i] == start) on = 1
+        if (!on) continue
+        t = subinstr(L[i], st_global("CERT_ME"), "<user>")
+        t = ustrregexra(t, "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "<time>")
+        t = ustrregexra(t, q + "([0-9a-f]{8})[0-9a-f]{56}" + q, q + "$1" + q)
+        s = s + (s == "" ? "" : ", ") + _cert_rz_q(t)
+    }
+    return(s)
+}
+/* The names of the fields at the top of a JSON file, in their order. */
+string scalar _cert_rr_fields(string scalar f)
+{
+    string colvector L
+    string scalar s
+    real scalar i
+    L = cat(f)
+    s = ""
+    for (i = 1; i <= rows(L); i++) {
+        if (ustrregexm(L[i], "^  " + char(34) + "([a-z0-9_]+)" + char(34) + ":")) s = s + (s == "" ? "" : ", ") + _cert_rz_q(ustrregexs(1))
+    }
+    return(s)
+}
+end
+program define _cert_rr_session
+    args d mode
+    local here = "`d'/" + cond("`mode'" == "reviewer", "sandbox", "teams")
+    global dw_mode "`mode'"
+    global dw_apis_allowed = cond("`mode'" == "producer", "true", "false")
+    global teamsFolder "`here'"
+    global teamsFolderCanonical "`d'/teams"
+    global teamsRawData "`here'/raw"
+    global teamsRawDataCanonical "`d'/teams/raw"
+    global teamsWrkData "`here'/wrk"
+    global teamsWrkDataCanonical "`d'/teams/wrk"
+    global dwZDrive "`d'/z"
+    global dw_z_available "1"
+    global dw_records_dir "`d'/records"
+    foreach p in teams/raw/src teams/wrk z/raw/src z/wrk sandbox/raw sandbox/wrk {
+        _cert_mkdirs "`d'/`p'"
+    }
+end
+* _cert_rr_run <command>: r(codes), and the rows of a dw_unzip as r(rows).
+program define _cert_rr_run, rclass
+    quietly dw_warnings, clear
+    capture noisily `0'
+    local rc = _rc
+    local rows ""
+    if !`rc' & "`1'" == "dw_unzip" {
+        forvalues i = 1/`=r(n)' {
+            local s "`r(same_as_deposit`i')'"
+            local s = cond("`s'" == "", "-", cond("`s'" == "1", "True", "False"))
+            local rows `"`rows', "`r(file`i')'|`r(status`i')'|`=r(bytes`i')'|`=substr("`r(sha256`i')'", 1, 8)'|`s'""'
+        }
+    }
+    quietly dw_warnings, clear
+    local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    if "`codes'" == "" local codes = cond(`rc', "refused", "ok")
+    return local codes "`codes'"
+    return local rows `"`rows'"'
+end
+* The files of folders, as JSON strings: r(s).
+program define _cert_rr_files, rclass
+    gettoken d 0 : 0
+    local s ""
+    foreach p of local 0 {
+        _dw_files list "`d'/`p'"
+        foreach f in `r(files)' {
+            local f = ustrregexra("`f'", "__[0-9TZ]+__", "__<time>__")
+            local s `"`s', "`f'""'
+        }
+    }
+    return local s = substr(`"`s'"', 3, .)
+end
+* Values of a JSON file joined by |: a missing one is -, a SHA-256 is cut, the
+* user, an address and a time are shown as the other drivers show them.
+program define _cert_rr_values, rclass
+    args f keys
+    quietly _dw_json using "`f'", keys(`keys') any
+    local s ""
+    local i 0
+    foreach k of local keys {
+        local ++i
+        local v = cond("`r(t`i')'" == "null" | "`r(t`i')'" == "", "-", `"`r(v`i')'"')
+        if substr("`k'", -6, 6) == "sha256" local v = substr("`v'", 1, 8)
+        if inlist("`k'", "user", "read_by", "unzipped_by") & "`v'" == "$CERT_ME" local v "<user>"
+        if inlist("`k'", "url", "metadata.url") local v = substr("`v'", strrpos("`v'", "/") + 1, .)
+        if inlist("`k'", "fetched_at", "metadata.fetched_at") & "`v'" != "-" local v "fetched"
+        if "`k'" == "read_with.toolkit" & "`v'" != "-" local v "with"
+        local s = "`s'" + cond(`i' == 1, "", cond("`k'" == "schema.columns[2]", ",", "|")) + "`v'"
+    }
+    return local s "`s'"
+end
+program define _cert_rr_manifest, rclass
+    args f
+    quietly _dw_json using "`f'", keys(files)
+    local n = r(v1)
+    _cert_rr_values "`f'" "format zip zip_sha256 zip_bytes url fetched_at unzipped_by"
+    local s `""`r(s)'""'
+    forvalues i = 1/`n' {
+        _cert_rr_values "`f'" "files[`i'].file files[`i'].bytes files[`i'].sha256 files[`i'].zip_sha256"
+        local s `"`s', "`r(s)'""'
+    }
+    return local s `"`s'"'
+end
+
+program define case_read_records
+    local id read_records
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _dw_current_user me, session
+    global CERT_ME `"`me'"'
+    local srec "$dw_records_dir"
+    local keys "path format record_origin written_at user dw_mode sha256 bytes schema.rows schema.cols schema.columns[1] schema.columns[2] read_by read_with.toolkit"
+    local raw "`d'/teams/raw/ed"
+    local x ".provenance.json"
+    _cert_rf_put "`raw'/a.csv" "id,v;x,1"
+    _cert_rf_put "`d'/z/raw/ed/a.csv" "id,v;x,1"
+    _cert_rf_put "`raw'/b.csv" "id,v;x,2"
+    local other `"{"sha256": "`=64 * "0"'", "user": "ana"}"'
+    _cert_rf_put "`raw'/e.csv" "id,v;x,3" `"`other'"'
+    _cert_rf_put "`raw'/c.csv" "id,v;x,4"
+    _cert_rf_put "`d'/elsewhere/o.csv" "id,v;x,5"
+    _cert_rf_put "`raw'/g.csv" "id,v;x,6"
+    _cert_rf_put "`raw'/h.csv" "id,v;x,7"
+    _cert_rr_session "`d'" producer
+    _cert_rr_run dw_use, filename("`raw'/a.csv")
+    local body `""on_both": "`r(codes)'""'
+    _cert_rr_values "`raw'/a.csv`x'" "`keys'"
+    local body `"`body', "record": "`r(s)'""'
+    mata: st_local("s", _cert_rr_fields("`raw'/a.csv`x'"))
+    mata: st_local("same", _cert_bytes("`raw'/a.csv`x'") == _cert_bytes("`d'/z/raw/ed/a.csv`x'") ? "true" : "false")
+    local body `"`body', "fields": [`s'], "same_on_z": `same'"'
+    _cert_rr_run dw_use, filename("`raw'/b.csv") cols(v)
+    local body `"`body', "some_columns": "`r(codes)'""'
+    _cert_rr_values "`raw'/b.csv`x'" "`keys'"
+    local body `"`body', "some_columns_record": "`r(s)'""'
+    mata: _cert_rr_was = _cert_bytes("`raw'/a.csv`x'")
+    _cert_rr_run dw_use, filename("`raw'/a.csv")
+    mata: st_local("same", _cert_bytes("`raw'/a.csv`x'") == _cert_rr_was ? "true" : "false")
+    local body `"`body', "again": "`r(codes)'", "again_left_alone": `same'"'
+    _cert_rr_run dw_use, filename("`raw'/e.csv")
+    mata: st_local("same", _cert_bytes("`raw'/e.csv`x'") == st_local("other") ? "true" : "false")
+    local body `"`body', "other_content": "`r(codes)'", "other_content_left_alone": `same'"'
+    _cert_rr_run dw_use, filename("`d'/elsewhere/o.csv")
+    local body `"`body', "elsewhere": "`r(codes)'""'
+    global dw_record_reads "0"
+    _cert_rr_run dw_use, filename("`raw'/g.csv")
+    local body `"`body', "turned_off": "`r(codes)'""'
+    _cert_unset dw_record_reads dw_records_dir
+    _cert_rr_run dw_use, filename("`raw'/h.csv")
+    local body `"`body', "no_records_folder": "`r(codes)'""'
+    _cert_rr_files "`d'" teams z elsewhere records
+    local body `"`body', "files": [`r(s)']"'
+    _cert_rr_session "`d'" producer
+    mata: st_local("s", _cert_rr_text("`d'/records/ed/reads.yml"))
+    mata: st_local("t", _cert_rr_text("`d'/records/ed/report_producer.md"))
+    local body `"`body', "reads": [`s'], "report": [`t']"'
+    _cert_rr_session "`d'" reviewer
+    _cert_rr_run dw_use, filename("`d'/sandbox/raw/ed/c.csv")
+    local body `"`body', "reviewer": "`r(codes)'""'
+    _cert_rr_values "`d'/records/ed/read/c.csv.json" "`keys'"
+    local body `"`body', "reviewer_record": "`r(s)'""'
+    _cert_rr_run dw_use, filename("`d'/sandbox/raw/ed/a.csv")
+    mata: st_local("t", _cert_rr_text("`d'/records/ed/report_reviewer.md", "## Files read"))
+    local body `"`body', "reviewer_reads_a": "`r(codes)'", "reviewer_report": [`t']"'
+    _cert_rr_session "`d'" publisher
+    _cert_rr_run dw_use, filename("`raw'/a.csv")
+    local body `"`body', "publisher": "`r(codes)'""'
+    _cert_rr_run dw_publish "`raw'/a.csv", indicator(X) vintage(2026) sector(ed)
+    mata: st_local("t", _cert_rr_text("`d'/records/ed/report_publisher.md", "## Files read"))
+    mata: st_local("s", _cert_rr_text("`d'/records/ed/reads.yml"))
+    local body `"`body', "publish": "`r(codes)'", "publisher_report": [`t'], "last_reads": [`s']"'
+    _cert_rr_files "`d'" teams z records
+    local body `"`body', "last_files": [`r(s)']"'
+    _cert_rr_session "`d'" producer
+    _cert_rf_put "`d'/teams/wrk/ed/s.csv" "id,v;x,8"
+    _cert_rf_put "`d'/z/wrk/ed/s.csv" "id,v;x,8"
+    _cert_rr_run dw_use, filename("`d'/teams/wrk/ed/s.csv")
+    local s `""`r(codes)'""'
+    clear
+    quietly set obs 1
+    quietly generate str1 id = "x"
+    quietly generate byte v = 9
+    _cert_rr_run dw_save, filename("s.csv") path("`d'/teams/wrk/ed") idvars(id) overwrite force
+    local body `"`body', "then_saved": [`s', "`r(codes)'"]"'
+    quietly _dw_json using "`d'/teams/wrk/ed/s.csv`x'", keys(record_origin user) any
+    local body `"`body', "then_saved_record": [`=cond("`r(t1)'" == "", "true", "false")', `=cond("`r(v2)'" == "$CERT_ME", "true", "false")']"'
+    _cert_unset dw_mode dw_apis_allowed teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical dwZDrive dw_z_available CERT_ME
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+program define case_unzip
+    local id unzip
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _dw_current_user me, session
+    global CERT_ME `"`me'"'
+    local srec "$dw_records_dir"
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    local site = "file://" + cond(substr("`fix'", 1, 1) == "/", "", "/") + "`fix'/download"
+    local here "`d'/teams/raw/src/tables"
+    local x ".provenance.json"
+    _cert_rr_session "`d'" producer
+    global dw_url_allowlist `""^file://""'
+    quietly dw_download_raw "`site'/tables.zip", to("src/tables.zip")
+    _cert_rr_run dw_unzip "src/tables.zip"
+    local body `""first": ["`r(codes)'"`r(rows)']"'
+    _cert_rr_files "`d'" teams z
+    local body `"`body', "first_files": [`r(s)']"'
+    _cert_rr_values "`here'/data/population.csv`x'" "path format user dw_mode vintage sha256 metadata.zip metadata.zip_sha256 metadata.zip_member metadata.bytes metadata.url metadata.fetched_at"
+    mata: st_local("s", _cert_rr_fields("`here'/data/population.csv`x'"))
+    local body `"`body', "record": "`r(s)'", "record_fields": [`s']"'
+    _cert_rr_manifest "`here'/unzip_manifest.json"
+    mata: st_local("s", _cert_rr_fields("`here'/unzip_manifest.json"))
+    local body `"`body', "manifest": [`r(s)'], "manifest_fields": [`s']"'
+    mata: _cert_rr_was = _cert_bytes("`here'/notes.txt`x'") + _cert_bytes("`here'/unzip_manifest.json")
+    _cert_rr_run dw_unzip "src/tables.zip"
+    mata: st_local("same", _cert_bytes("`here'/notes.txt`x'") + _cert_bytes("`here'/unzip_manifest.json") == _cert_rr_was ? "true" : "false")
+    local body `"`body', "again": ["`r(codes)'"`r(rows)'], "again_left_alone": `same'"'
+    _cert_rr_run dw_download_raw "`site'/tables_new.zip", to("src/tables.zip")
+    local s `""`r(codes)'""'
+    _cert_rr_run dw_download_raw "`site'/tables_new.zip", to("src/tables.zip") overwrite
+    local body `"`body', "new_zip": [`s', "`r(codes)'"]"'
+    _cert_rr_run dw_unzip "src/tables.zip"
+    local body `"`body', "new_zip_files": ["`r(codes)'"`r(rows)']"'
+    _cert_rr_run dw_unzip "src/tables.zip", files("extra.csv")
+    local body `"`body', "one_file": ["`r(codes)'"`r(rows)']"'
+    _cert_rr_run dw_unzip "src/tables.zip", overwrite
+    local body `"`body', "replaced": ["`r(codes)'"`r(rows)']"'
+    _cert_rr_manifest "`here'/unzip_manifest.json"
+    local body `"`body', "replaced_manifest": [`r(s)']"'
+    _cert_rr_files "`d'" teams/raw/src/tables z/raw/src/tables
+    local body `"`body', "replaced_files": [`r(s)']"'
+    quietly dw_download_raw "`site'/tables_damaged.zip", to("src/damaged.zip")
+    _cert_rf_put "`d'/teams/raw/src/a.csv" "id,v;x,1"
+    _cert_rr_run dw_unzip "src/damaged.zip"
+    local s `""`r(codes)'""'
+    _cert_rr_run dw_unzip "src/tables.zip", files("none.csv")
+    local s `"`s', "`r(codes)'""'
+    foreach f in src/a.csv src/none.zip ../a.zip {
+        _cert_rr_run dw_unzip "`f'"
+        local s `"`s', "`r(codes)'""'
+    }
+    mata: st_local("none", direxists("`d'/teams/raw/src/damaged") ? "false" : "true")
+    local body `"`body', "refused": [`s'], "nothing_saved": `none'"'
+    _cert_rr_run dw_use, filename("`here'/data/population.csv")
+    local body `"`body', "read": "`r(codes)'", "read_value": `=v[1]'"'
+    _cert_rr_session "`d'" reviewer
+    _cert_rr_run dw_unzip "src/tables.zip"
+    local body `"`body', "reviewer": ["`r(codes)'"`r(rows)']"'
+    _cert_rr_run dw_unzip "src/tables.zip", overwrite
+    local body `"`body', "reviewer_overwrites": ["`r(codes)'"`r(rows)']"'
+    _cert_rr_files "`d'" sandbox
+    local body `"`body', "reviewer_files": [`r(s)']"'
+    _cert_rr_manifest "`d'/sandbox/raw/src/tables/unzip_manifest.json"
+    local body `"`body', "reviewer_manifest": [`r(s)']"'
+    _cert_rr_session "`d'" publisher
+    _cert_rr_run dw_unzip "src/tables.zip"
+    local body `"`body', "publisher": ["`r(codes)'"`r(rows)']"'
+    _cert_unset dw_mode dw_apis_allowed teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical dwZDrive dw_z_available dw_url_allowlist CERT_ME
     global dw_records_dir "`srec'"
     _cert_json, id(`id') body(`"{`body'}"')
 end

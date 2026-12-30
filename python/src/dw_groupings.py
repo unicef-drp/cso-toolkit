@@ -57,7 +57,7 @@ from .aggregate_data import dw_aggregate_data_v2
 from .dw_io import _run_fetch, _url_to_frozen_path, _write_remote_provenance
 from .dw_pop import dw_pop
 from .dw_project import _sha256_file
-from .dw_warnings import _stop, _warn
+from .dw_warnings import _record_of, _stop, _warn
 
 __all__ = ["dw_groupings", "dw_aggregate_groupings"]
 
@@ -180,15 +180,7 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
         return got
     if fetched:
         return got
-    sidecar = Path(f"{path}.provenance.json")
-    recorded = None
-    if sidecar.is_file():
-        try:
-            import json
-            with open(sidecar, encoding="utf-8") as f:
-                recorded = json.load(f).get("sha256")
-        except (OSError, ValueError, AttributeError):
-            recorded = None
+    recorded = _record_of(path).get("sha256")
     if not isinstance(recorded, str) or not recorded:
         raise _stop("RECORD_NOT_READABLE", ValueError,
             "[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n"

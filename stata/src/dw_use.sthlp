@@ -21,7 +21,8 @@
 {p 8 17 2}
 {cmd:dw_use} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)}
 {break}    [ {cmdab:p:ath(}{it:string}{cmd:)} {cmd:as(}{it:string}{cmd:)} {cmdab:col:s(}{it:string}{cmd:)}
-{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:case(}{it:string}{cmd:)} {cmd:fillz(}{it:word}{cmd:)} {cmd:nofallback_canonical} ]
+{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:case(}{it:string}{cmd:)} {cmd:fillz(}{it:word}{cmd:)} {cmd:norecord}
+{break}      {cmd:nofallback_canonical} ]
 
 {marker description}{...}
 {title:Description}
@@ -110,6 +111,35 @@ In a run of {helpb dw_run} that keeps records, the file is listed in
 {bf:inputs.jsonl} in the run's folder, with its size, its SHA-256 and what its
 record says.{p_end}
 
+{marker records}{...}
+{title:What a read records}
+
+{pstd}
+In a session with a {bf:$dw_mode}, a read of a file of the deposit leaves:{p_end}
+
+{phang2}- {bf:A record, when the file has none.} A producer's read writes
+{it:file}{bf:.provenance.json} beside the file, and on Z: when the copy there
+is the same file. A reviewer or a publisher writes nothing in the deposit:
+theirs is {it:dw_records_dir}/{it:folder}/read/{it:file}{bf:.json}. It has the
+file's SHA-256, size and date, its rows and columns (of the first sheet, for a
+workbook), and who read it, when and with what. Its {bf:record_origin} is
+{bf:read}, and {bf:written_at} and {bf:user} are empty: nobody recorded who
+saved the file. Such a record does not count as the producer's:
+{helpb dw_publish} still stops. A record that is there is never changed;
+{helpb dw_save}, a download or a fetch writes its own in its place.{p_end}
+{phang2}- {bf:A line in} {it:dw_records_dir}/{it:folder}/{bf:reads.yml}, and in
+the section "Files read" of that folder's report for the session's mode, which
+is written when it is not there. Neither says that the file was reproduced or
+compared.{p_end}
+
+{pstd}
+When the file is not the one its record describes, the read warns with
+{bf:USE_FILE_CHANGED}; for an Excel file only the data signature is compared,
+since SharePoint changes Office files on upload. What cannot be written warns
+with {bf:USE_RECORD_NOT_WRITTEN}, and the data are read all the same. The
+option {cmd:norecord}, or {bf:$dw_record_reads} set to 0, turns the records
+off.{p_end}
+
 {marker remote}{...}
 {title:Remote URLs (the URL freeze)}
 
@@ -178,10 +208,15 @@ script that relies on that working.{p_end}
 {cmd:fillz(}{it:word}{cmd:)} -- reviewer mode only: what to do with a file of
 the deposit that this run only reads and that is not complete on Z:.
 {bf:reproduced} (the default) and {bf:none} list it, in
-{it:dw_records_dir}/{it:folder}/reads.yml and in the reviewer's report;
+the {bf:reads.yml} of its folder and in the reviewer's report;
 {bf:all} adds the deposit's file and record to Z:, with a mark that says it
 was not reproduced. Without the option, {bf:$dw_fill_z} decides. Another word
 stops with error 198.{p_end}
+
+{phang}
+{cmd:norecord} -- leave no record of this read, and no line in {bf:reads.yml}
+or in the report ({help dw_use##records:What a read records}).
+{bf:$dw_record_reads} set to 0 does the same for the session.{p_end}
 
 {phang}
 {cmd:nofallback_canonical} -- in producer mode, skip the canonical

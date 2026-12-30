@@ -98,6 +98,10 @@ program define   _dw_publish_check, rclass
         local ++np
         local p`np' `"PUBLISH_RECORD_MISSING|the record of `file' is not on Z:|`on_z'"'
     }
+    if "`teams_record'" == "made by a read" | "`z_record'" == "made by a read" {
+        local ++np
+        local p`np' `"PUBLISH_RECORD_MISSING|the record of `file' was made by a read, so nothing says who saved the file|`producer'"'
+    }
 
     local sha ""
     if "`teams_file'" == "found" {
@@ -298,6 +302,7 @@ program define   _dw_publish_check, rclass
         local report `"`base'/report_publisher.md"'
         mata: _dwpc_report(st_local("report"), st_local("folder"), _dwpc_R, _dwpc_P, _dwpc_F, _dwpc_A)
         mata: mata drop _dwpc_R _dwpc_P _dwpc_F _dwpc_A
+        _dw_review filesread `"`base'"', folder(`"`folder'"') role(publisher)
     }
 
     * Say it: a stop for a publisher, warnings for a producer.
@@ -391,12 +396,17 @@ program define   _dw_publish_places, rclass
     return local teams `"`teams'"'
 end
 
-* found or missing: the file and the record beside it.
+* found or missing: the file and the record beside it. A record that a read made
+* is not the producer's: nobody recorded who saved the file.
 cap program drop _dwpc_there
 program define   _dwpc_there
     args f a b
     mata: st_local("x", fileexists(st_local("f")) ? "found" : "missing")
     mata: st_local("y", fileexists(st_local("f") + ".provenance.json") ? "found" : "missing")
+    if "`y'" == "found" {
+        capture quietly _dw_json using `"`f'.provenance.json"'
+        if "`r(top)'" == "read" local y "made by a read"
+    }
     c_local `a' "`x'"
     c_local `b' "`y'"
 end

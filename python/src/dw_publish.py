@@ -28,8 +28,8 @@ from .dw_api import _fetch_behind, _fetch_max_age, _fetch_max_spread, _fetch_spr
 from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _normalize, _rel_under, _same_record, _swap_root, _two_places, _written_with,
                     dw_is_canonical)
 from .dw_project import _current_user, _iso, _now_iso, _parse_iso, _sha256_file, _str1
-from .dw_review import _dir, _read
-from .dw_warnings import _quiet, _stop, _warn
+from .dw_review import _dir, _read, _reads_read, _reads_section
+from .dw_warnings import _made_by_read, _quiet, _stop, _warn
 
 __all__ = ["dw_publish"]
 
@@ -289,7 +289,10 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
         return f"{p}.provenance.json"
 
     def there(p: str) -> str:
-        return "found" if os.path.exists(p) else "missing"
+        # A record that a read made is not the producer's: nobody recorded who saved the file.
+        if not os.path.exists(p):
+            return "missing"
+        return "made by a read" if p.endswith(".provenance.json") and _made_by_read(p) else "found"
 
     file = at["key"] if at["folder"] == "_root" else f"{at['folder']}/{at['key']}"
     teams = {"file": "not checked", "record": "not checked"}
@@ -318,6 +321,9 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
         add("PUBLISH_RECORD_MISSING", f"the record of {file} is not in the deposit", "the producer")
     if z["record"] == "missing":
         add("PUBLISH_RECORD_MISSING", f"the record of {file} is not on Z:", on_z)
+    if "made by a read" in (teams["record"], z["record"]):
+        add("PUBLISH_RECORD_MISSING", f"the record of {file} was made by a read, so nothing says who saved the file",
+            "the producer")
 
     busy = "whoever publishes: call again when the file is free"
     sha = None
@@ -436,7 +442,8 @@ def _keep_check(check: Dict[str, Any], call: Dict[str, Any]) -> Optional[str]:
         if isinstance(r, dict) and r.get("format") == _FORMAT:
             records.append(r)
     report = base / "report_publisher.md"
-    put(report, "\n".join(_report(check["folder"], records)) + "\n")
+    reads = _reads_section(_reads_read(str(base / "reads.yml")), "publisher")
+    put(report, "\n".join([*_report(check["folder"], records), *reads]) + "\n")
     return f"{root}/{check['folder']}/report_publisher.md"
 
 

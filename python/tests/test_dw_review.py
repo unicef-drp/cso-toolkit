@@ -113,7 +113,8 @@ def test_the_reviewers_report_says_what_the_review_file_says_and_when(p):
         "## Not confirmed", "", "Nothing.", "",
         "## For the producer to settle", "",
         "- b.csv: it differs from the deposit; 0 rows added, 0 removed, 3 changed.",
-        "- new.csv: it is not in the deposit.", ""]
+        "- new.csv: it is not in the deposit.", "",
+        "## Files read", "", "Nothing.", ""]
 
 
 def test_same_file_names_the_producer_and_the_reviewer(p):

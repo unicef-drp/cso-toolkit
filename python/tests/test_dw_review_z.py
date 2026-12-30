@@ -242,8 +242,9 @@ def test_a_file_only_read_is_listed_or_added_with_fill_z_all_and_a_read_never_st
     side(p.z).unlink()
     _state.configure(dw_records_dir=str(p.dir / "records"))
     assert use() == []
-    assert yaml.safe_load(listed.read_text(encoding="utf-8"))["files"] == {
-        "01/wrk/s1/v 1/x.csv": {"z": "missing", "filled_by": None}}
+    entry = yaml.safe_load(listed.read_text(encoding="utf-8"))["files"]["01/wrk/s1/v 1/x.csv"]
+    assert (entry["z"], entry["filled_by"], entry["record"], entry["producer"], entry["publisher"]) == ("missing", None, "found", None, None)
+    assert entry["reviewer"].startswith("bob, ") and len(entry["sha256"]) == 64
     assert not p.z.exists()
     # a staged copy is still a file that the run only reads
     staged = Path(f"{p.mine}.staged.json")
@@ -251,20 +252,24 @@ def test_a_file_only_read_is_listed_or_added_with_fill_z_all_and_a_read_never_st
     assert staged.exists()
     mark = json.loads(side(p.z).read_text(encoding="utf-8"))["z_copy"]
     assert (mark["review"], mark["method"], mark["reviewed_sha256"]) == ("not reproduced", "dw_use", None)
-    # one that the run writes itself is not
+    # for one that the run writes itself, what Z: has is not looked at
     for f in (p.mine, staged, p.z, side(p.z)):
         f.unlink()
     assert p.review(DF.assign(V=DF["V"] + 1))[1]["status"] == "not checked"
     assert use(fill_z="all") == []
     assert not p.z.exists()
-    assert yaml.safe_load(listed.read_text(encoding="utf-8"))["files"] == {}
+    entry = yaml.safe_load(listed.read_text(encoding="utf-8"))["files"]["01/wrk/s1/v 1/x.csv"]
+    assert (entry["z"], entry["filled_by"], entry["record"]) == (None, None, "found")
     with pytest.raises(ValueError, match="Unknown fill_z"):
         m.dw_use(str(p.mine), fill_z="yes")
     # the list cannot be written: a code, and the file is read
     p.mine.unlink()
     (p.dir / "shut").write_text("a file", encoding="utf-8")
     _state.configure(dw_records_dir=str(p.dir / "shut"))
-    assert use() == ["REVIEW_CHECK_FAILED"]
-    # a producer's read looks at nothing
+    assert use() == ["USE_RECORD_NOT_WRITTEN"]
+    # the same for a producer's read, which looks at nothing on Z:
     _state.configure(dw_mode="producer")
+    assert use() == ["USE_RECORD_NOT_WRITTEN"]
+    _state.configure(dw_records_dir=str(p.dir / "records"))
     assert use() == []
+    assert not p.z.exists()

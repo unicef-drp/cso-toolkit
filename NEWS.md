@@ -15,7 +15,9 @@ file to Z: when it is missing there, and replaces nothing. A producer's Stata
 session writes to the deposit and to Z:, as R and Python do. A replaced
 download is kept, a source of your own can be fetched and frozen, the age of
 a frozen fetch is shown and checked, a run lists every file it read and
-fetched, and every warning, and each error a script can act on, has a code.
+fetched, a read leaves a record of a file that has none, a source's zip is
+extracted with a record of each file, and every warning, and each error a
+script can act on, has a code.
 Called with their defaults, R, Python and Stata give the same results.
 
 **Before you update**, check these. Each has its entry below:
@@ -41,6 +43,44 @@ Called with their defaults, R, Python and Stata give the same results.
    Accept it with `acknowledge`, or set `dw_fetch_max_spread`.
 10. A record of a CSV's SHA-256 kept outside the toolkit: a file saved again
     from R or Python can get another one, once, with the same data.
+11. A producer's session that reads files of the deposit: `dw_use()` now writes
+    a `.provenance.json` beside a file that has none, and on Z:. Set
+    `dw_record_reads` to `FALSE` for a run that must leave no trace.
+
+### `dw_use()` leaves a record of what it reads
+
+- **A file of the deposit that has no record gets one when it is read (R,
+  Python, Stata).** It has the file's SHA-256, size and date, its rows and
+  columns, and who read it and when. A producer's read writes it beside the
+  file, and on Z: when the copy there is the same; a reviewer's or a
+  publisher's goes to the project's folder for records, never to the deposit.
+  It says `"record_origin": "read"`, and that who saved the file is not known.
+  `dw_publish()` still stops on such a file, until the producer saves it.
+- **`reads.yml` lists every file of a folder that was read**, with its SHA-256,
+  the state of its record and who first read this content as the producer, a
+  reviewer and the publisher. Each role's report has a new last section, "Files
+  read", and is written if it is not there. Before, `reads.yml` had only the
+  files a review read that were not complete on Z:.
+- A file that is not the one its record describes is read with the warning
+  `USE_FILE_CHANGED`, now in R and Python as well. Office files are left out.
+- A record that is there is never changed. What cannot be written warns with
+  the new code `USE_RECORD_NOT_WRITTEN`, and the data are returned.
+- `record = FALSE` (Stata: `norecord`) turns it off for a call, and the setting
+  `dw_record_reads` for the session. The first read of a large file takes
+  longer, because its SHA-256 is calculated once in a session.
+
+### `dw_unzip()` extracts a source's zip
+
+- **New: `dw_unzip()` (R, Python, Stata).** It extracts all the files of a zip
+  of the raw data folder, or those named in `files`, into a folder beside it.
+  The zip stays as the source sent it. Each file has a record that names the
+  zip and its SHA-256, `unzip_manifest.json` lists them all, and `dw_use()`
+  reads them as any other file.
+- When the source replaces the zip, a file that is different stops the call,
+  or is replaced with `overwrite` and kept in `_superseded`. The new code
+  `UNZIP_FILES_OLD` names the files that are still of the earlier zip.
+- Each file is checked against the zip's own checksum before anything is
+  saved. A reviewer extracts into the sandbox. In Stata it needs version 17.
 
 ### A run lists every file it read and every file it fetched
 

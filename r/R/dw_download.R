@@ -10,9 +10,10 @@
 #   dw_download_raw()    downloads one file, checks it, and saves it with its
 #                        provenance;
 #   dw_download_files()  downloads a list of files, and leaves a manifest of
-#                        the download in the records of the runs.
+#                        the download in the records of the runs;
+#   dw_unzip()           extracts a zip beside it, with a record of each file.
 #
-# Neither is part of a pipeline run: they are called by hand, when a source
+# None is part of a pipeline run: they are called by hand, when a source
 # publishes a new edition. A run reads the raw data folder and never the
 # network.
 #
@@ -193,7 +194,7 @@
 	has_names <- function(x) is.list(x) && (!length(x) || !is.null(names(x)))
 	tryCatch({
 		old <- jsonlite::read_json(side)
-		if (is.null(old)) old <- list()
+		if (is.null(old) || .dw_made_by_read(old)) old <- list()   # a read's record is replaced
 		meta <- old$metadata
 		if (!has_names(old) || !(is.null(meta) || has_names(meta))) stop("it is not a provenance record")
 		done <- meta$downloads
@@ -779,4 +780,355 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 	}
 	attr(result, "record") <- record
 	result
+}
+
+# -----------------------------------------------------------------------------
+# dw_unzip
+# -----------------------------------------------------------------------------
+# The files of a zip, beside it: raw/x/pop.zip gives the folder raw/x/pop. Each
+# file has a record that names the zip and its SHA-256, and unzip_manifest.json
+# lists them. dw_use() then reads them as any other file. The same in Python
+# (dw_download.py) and Stata (dw_unzip.ado); parity case unzip.
+
+.DW_UNZIP_LIST <- "unzip_manifest.json"
+
+#' Why the names of files in a zip cannot be used, or `NULL`
+#'
+#' A name with `..`, a drive or a root would save the file somewhere else, and
+#' two names that differ only in case are one file on Windows.
+#' @keywords internal
+#' @noRd
+.dw_unzip_names <- function(names) {
+	x <- names
+	parts <- strsplit(x, "/", fixed = TRUE)
+	out <- grepl("^([A-Za-z]:|/|~)", x) | vapply(parts, function(p) any(p %in% c("..", ".", "")), NA) | grepl("[:*?\"<>|]", x)
+	if (any(out)) return(sprintf("the name \"%s\" would save it outside the zip's folder, or cannot be a file's name", names[out][1]))
+	if (anyDuplicated(tolower(x))) return(sprintf("two files have the same name, \"%s\"", names[duplicated(tolower(x))][1]))
+	kept <- tolower(basename(x)) == .DW_UNZIP_LIST | endsWith(tolower(x), ".provenance.json") | vapply(parts, function(p) .DW_KEPT_DIR %in% p, NA)
+	if (any(kept)) return(sprintf("the toolkit keeps the name \"%s\" for its own files", names[kept][1]))
+	NULL
+}
+
+#' The checksum (CRC-32) that a zip gives for each of its files
+#'
+#' `utils::unzip()` does not say when a file's bytes are not those it was made
+#' from, so the zip's own list is read: the end of the file says where it is.
+#' @return Hex strings without leading zeros, in the order of
+#'   `utils::unzip(list = TRUE)`; `NULL` when the list cannot be read.
+#' @keywords internal
+#' @noRd
+.dw_unzip_crc <- function(path) {
+	con <- file(path, "rb")
+	on.exit(close(con))
+	total <- file.size(path)
+	bytes <- function(at, n) { seek(con, at); readBin(con, "raw", n) }
+	num <- function(b, at, n) sum(as.numeric(b[at + seq_len(n)]) * 256^(seq_len(n) - 1))
+	find <- function(b, sig) { i <- which(b == as.raw(0x50)); i <- i[i + 3L <= length(b)]; i[b[i + 1L] == as.raw(0x4b) & b[i + 2L] == sig[1] & b[i + 3L] == sig[2]] }
+	from <- max(0, total - 65577)
+	end <- bytes(from, total - from)
+	at <- find(end, as.raw(c(5, 6)))
+	if (!length(at)) return(NULL)
+	at <- at[length(at)] - 1L
+	n <- num(end, at + 12, 4); start <- num(end, at + 16, 4)
+	if (n == 2^32 - 1 || start == 2^32 - 1 || num(end, at + 10, 2) == 65535) {       # zip64: the list's place is in a second record
+		if (at < 20L || !identical(end[at - 20L + 1:4], as.raw(c(0x50, 0x4b, 6, 7)))) return(NULL)
+		big <- bytes(num(end, at - 20L + 8, 8), 56)
+		n <- num(big, 40, 8); start <- num(big, 48, 8)
+	}
+	b <- bytes(start, n)
+	v <- as.integer(b)
+	at <- integer(length(v) %/% 46L); k <- 0L; p <- 0L
+	while (p + 46L <= length(v) && v[p + 1L] == 0x50L && v[p + 2L] == 0x4bL && v[p + 3L] == 1L && v[p + 4L] == 2L) {
+		k <- k + 1L; at[k] <- p
+		p <- p + 46L + v[p + 29L] + v[p + 31L] + v[p + 33L] + 256L * (v[p + 30L] + v[p + 32L] + v[p + 34L])
+	}
+	if (p != n) return(NULL)                    # the list is not whole
+	at <- at[seq_len(k)]
+	sub("^0+(?=.)", "", sprintf("%02x%02x%02x%02x", v[at + 20L], v[at + 19L], v[at + 18L], v[at + 17L]), perl = TRUE)
+}
+
+#' Extract a zip file of the raw data folder, with a record of each file
+#'
+#' Saves the files of a zip that a source publishes in a folder beside it, with
+#' the zip's name: `census/pop.zip` gives `census/pop/`. The zip stays as the
+#' source sent it. Call it in the step that brings the data in, after
+#' [dw_download_raw()] or for a zip that is in the deposit already, and read the
+#' files with [dw_use()]. A file such as `.csv.gz` needs none of this:
+#' [dw_use()] reads it as it is.
+#'
+#' A file that is there with the same content is kept. One with a different
+#' content stops the call, unless `overwrite = TRUE`, which only a producer may
+#' ask for; the file it replaces is kept first, with its record, in the folder
+#' `_superseded` beside it, and the call shows the note `DOWNLOAD_REPLACED`.
+#' Nothing is saved before every file has been extracted and looked at.
+#'
+#' In a producer session the files go to the deposit, and to the Z: drive when
+#' it is available. In a reviewer session they go to the reviewer's sandbox,
+#' and `same_as_deposit` says whether the deposit has the same files. A
+#' publisher's session stops.
+#'
+#' @section What says where a file came from:
+#' Each file has a record, `<file>.provenance.json`, with the fields
+#' [dw_save()] writes. Its `metadata` names the zip (`zip`), the zip's SHA-256
+#' (`zip_sha256`) and the file's name in it (`zip_member`), and has the address
+#' and the time of the download (`url`, `fetched_at`) when the zip's own record
+#' has them. The folder's `unzip_manifest.json` lists every file, with its size,
+#' its SHA-256 and that of the zip it came from.
+#'
+#' When the zip has been replaced since, its SHA-256 is not the manifest's: the
+#' next call says which files are still of the earlier zip, with the code
+#' `UNZIP_FILES_OLD`.
+#'
+#' @param path Character. The zip: a path from `teamsRawData`, or a full path
+#'   inside the raw data folder or the deposit's.
+#' @param files Character or `NULL`. The files to extract, by their names in the
+#'   zip, folders included. `NULL` (the default) extracts all of them.
+#' @param overwrite Logical. Replace files whose content is different, and keep
+#'   the ones it replaces. A reviewer session stops.
+#' @param verbose Logical or `NULL`. Show high-level progress and result
+#'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
+#'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].
+#' @param debug Logical or `NULL`. Show internal troubleshooting detail
+#'   (resolved paths, branch decisions). `NULL` (default) inherits
+#'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#'
+#' @return A data frame with one row for each file, in the order of their names:
+#'   `file` (its path from `teamsRawData`), `status` (`"new"`, `"same"` or
+#'   `"replaced"`), `bytes`, `sha256`, `same_as_deposit` (`NA` when the deposit
+#'   does not have it) and `path`, the full path to give to [dw_use()].
+#'
+#' @examples
+#' # A zip in the raw data folder, here a temporary one
+#' raw <- tempfile("raw_"); dir.create(raw)
+#' csv <- file.path(tempdir(), "population.csv")
+#' writeLines(c("area,value", "BFA,22"), csv)
+#' if (nzchar(Sys.which("zip"))) {
+#'   utils::zip(file.path(raw, "census.zip"), csv, flags = "-jq")
+#'   teamsRawData <- raw; teamsRawDataCanonical <- raw
+#'   got <- dw_unzip("census.zip", verbose = FALSE)
+#'   got$file
+#'   dw_use(got$path[1], verbose = FALSE)
+#'   rm(teamsRawData, teamsRawDataCanonical)
+#' }
+#' @seealso [dw_download_raw()] to download the zip; [dw_use()] to read the
+#'   files; [dw_provenance_read()] to read a file's record.
+#' @family io
+#' @export
+dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debug = NULL) {
+	fn <- "dw_unzip"
+	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+	if (!one(path)) {
+		.dw_download_stop(fn, "`path` must be one path.", why = "it says which zip file to extract.",
+											fix = "pass a path from the raw data folder, such as \"source/2024/file.zip\".")
+	}
+	if (!is.null(files) && (!is.character(files) || !length(files) || anyNA(files) || !all(nzchar(files)))) {
+		.dw_download_stop(fn, "`files` must be names of files in the zip, or NULL.", why = "NULL extracts all of them.",
+											fix = "pass the names as the zip has them, folders included, or leave it out.")
+	}
+	if (!is.logical(overwrite) || length(overwrite) != 1L || is.na(overwrite)) {
+		.dw_download_stop(fn, "`overwrite` must be TRUE or FALSE.",
+											why = "it says whether a file with a different content may be replaced.",
+											fix = "pass overwrite = TRUE only after finding out what changed.")
+	}
+	.dw_not_publisher(fn, "extracts nothing")
+	.dw_reviewer_no_overwrite(fn, "an extracted file", overwrite)
+	raw_root <- .try_get("teamsRawData")
+	if (!one(raw_root)) {
+		.dw_download_stop(fn, "The project profile is not loaded: `teamsRawData` is not set, so nothing was extracted.",
+											why = "the files are saved under the raw data folder that the profile sets.",
+											fix = "source the project profile, then call again.")
+	}
+	.require("digest")
+	.require("jsonlite")
+
+	# The zip's path from the raw data folder, whichever of its places was given.
+	rel <- gsub("\\\\", "/", path)
+	if (grepl("^([A-Za-z]:|/|~)", rel)) {
+		canonical <- .dw_str1(.try_get("teamsRawDataCanonical"))
+		z <- if (is.na(canonical)) NA_character_ else .dw_swap_root(canonical, .dw_str1(.try_get("teamsFolderCanonical")), .dw_str1(.try_get("dwZDrive")))
+		under <- vapply(c(raw_root, canonical, z), function(r) if (is.na(r)) NA_character_ else .dw_rel_under(rel, r), "")
+		rel <- c(under[!is.na(under) & nzchar(under)], NA_character_)[[1]]
+	}
+	if (is.na(rel) || any(strsplit(rel, "/", fixed = TRUE)[[1]] == "..")) {
+		.dw_download_stop(fn, sprintf("The zip must be inside the raw data folder: %s", path),
+											why = "its files are saved beside it, in the raw data folder.",
+											fix = "give a path from the raw data folder, without \"..\".")
+	}
+	name <- basename(rel)
+	if (!identical(tolower(tools::file_ext(name)), "zip")) {
+		.dw_download_stop(fn, sprintf("%s is not a zip file.", name), why = "only .zip files are extracted.",
+											fix = "read a .csv.gz or an Excel file with dw_use(), as it is.", code = "FORMAT_NOT_SUPPORTED")
+	}
+	mode <- .dw_mode(fn)
+	reviewer <- identical(mode, "reviewer")
+	dir <- file.path(raw_root, substr(rel, 1L, nchar(rel) - 4L))
+	if (reviewer && (isTRUE(dw_is_canonical(dir)) || isTRUE(.dw_path_is_under_z(dir)))) {
+		.dw_download_stop(fn, sprintf("A reviewer session does not extract into the deposit: %s", dir),
+											why = "only a producer session writes to the deposit and to Z:.",
+											fix = "use the profile's reviewer mode, where teamsRawData is your sandbox.",
+											code = "WRITE_NOT_ALLOWED", path = dir)
+	}
+	zip <- .resolve_for_read(file.path(raw_root, rel), fallback_canonical = TRUE)
+	.dw_dbg(fn, "zip=", zip, " folder=", dir, d = d)
+	.dw_run_input(zip, fn)
+	zip_sha <- .dw_sha_once(zip)
+	# What is known of the zip. A record of another content says nothing of this one.
+	rec <- .dw_read_record(zip)
+	if (!is.null(rec) && !is.na(.dw_str1(rec$sha256)) && !identical(tolower(.dw_str1(rec$sha256)), zip_sha)) {
+		.dw_warn("USE_FILE_CHANGED", fn, path = zip,
+			message = sprintf("%s is not the file its record describes: the SHA-256 differs. Its files were extracted.", name),
+			why = "the zip was changed after its record was written.",
+			fix = "find out who changed it; the producer can download it again.")
+		rec <- NULL
+	}
+	meta <- if (is.list(rec$metadata)) rec$metadata else list()
+
+	damaged <- function(what) .dw_download_stop(fn, sprintf("%s: %s. Nothing was saved.", name, what),
+		why = "a zip that is damaged, or protected with a password, does not give the files the source sent.",
+		fix = "download it again, or extract it by hand to see what is wrong.", code = "COPY_DAMAGED", path = zip)
+	inside <- tryCatch(suppressWarnings(utils::unzip(zip, list = TRUE)), error = function(e) NULL)
+	crc <- tryCatch(.dw_unzip_crc(zip), error = function(e) NULL)
+	if (is.null(inside) || length(crc) != nrow(inside)) damaged("the zip file cannot be opened")
+	inside$crc <- crc
+	inside$at <- gsub("\\\\", "/", inside$Name)
+	inside <- inside[!endsWith(inside$at, "/"), , drop = FALSE]
+	if (!nrow(inside)) damaged("the zip file has no files")
+	want <- unique(if (is.null(files)) inside$at else gsub("\\\\", "/", files))
+	absent <- setdiff(want, inside$at)
+	if (length(absent)) {
+		.dw_download_stop(fn, sprintf("%s has no file \"%s\". Nothing was saved.", name, absent[1]),
+											why = sprintf("it has: %s.", paste(c(utils::head(sort(inside$at, method = "radix"), 10L), if (nrow(inside) > 10L) "..."), collapse = ", ")),
+											fix = "give the name as the zip has it, folders included.", code = "FILE_NOT_FOUND", path = zip)
+	}
+	want <- sort(want, method = "radix")
+	problem <- .dw_unzip_names(inside$at[inside$at %in% want])
+	if (!is.null(problem)) {
+		.dw_download_stop(fn, sprintf("%s: %s. Nothing was saved.", name, problem), why = "each file is saved under the name it has in the zip.",
+											fix = "name in `files` only the files you need, or extract the zip by hand.")
+	}
+
+	.dw_msg(fn, "Extracting ", length(want), " of ", nrow(inside), " file(s) of ", name, v = v)
+	work <- tempfile("dw_unzip_")
+	dir.create(work)
+	on.exit(unlink(work, recursive = TRUE), add = TRUE)
+	inside <- inside[match(want, inside$at), , drop = FALSE]
+	bad <- tryCatch({ utils::unzip(zip, files = inside$Name, exdir = work, unzip = "internal"); NULL },
+									error = conditionMessage, warning = conditionMessage)
+	got <- file.path(work, want)
+	whole <- file.exists(got)
+	whole[whole] <- file.size(got[whole]) == inside$Length[whole]
+	whole[whole] <- vapply(got[whole], function(f) sub("^0+(?=.)", "", digest::digest(file = f, algo = "crc32"), perl = TRUE), "") == inside$crc[whole]
+	if (!is.null(bad) || !all(whole)) damaged(sprintf("the file \"%s\" cannot be extracted", c(want[!whole], want)[1]))
+	sha <- vapply(got, function(f) tolower(.dw_sha256_file(f)), "", USE.NAMES = FALSE)
+	size <- unname(file.size(got))
+
+	# The places of the folder: the raw data folder and, for a producer only,
+	# the copies that dw_save() also makes. All are looked at before any is
+	# written to.
+	mirrors <- if (identical(mode, "producer")) .dw_remote_mirrors(dir) else list()
+	places <- c("the raw data folder" = dir, "the deposit" = mirrors$teams %||% NA_character_, "Z:" = mirrors$z %||% NA_character_)
+	places <- places[!is.na(places) & nzchar(places)]
+	was <- lapply(places, function(p) vapply(file.path(p, want), function(f) if (file.exists(f)) tolower(.dw_sha256_file(f)) else NA_character_, "", USE.NAMES = FALSE))
+	different <- lapply(was, function(w) !is.na(w) & w != sha)
+	odd <- Reduce(`|`, different)
+	manifest <- tryCatch(jsonlite::read_json(file.path(dir, .DW_UNZIP_LIST)), error = function(e) NULL, warning = function(w) NULL)
+	old <- Filter(function(e) is.list(e) && !is.na(.dw_str1(e$file)), as.list(manifest$files))
+	names(old) <- vapply(old, function(e) .dw_str1(e$file), "")
+	if (any(odd) && !overwrite) {
+		k <- which(vapply(different, any, NA))[1]
+		.dw_download_stop(fn, sprintf("%d of the %d files are different from those already in %s. Nothing was saved.\n  %s", sum(odd), length(want),
+																	paste(names(places)[vapply(different, any, NA)], collapse = " and "), paste(utils::head(want[odd], 10L), collapse = "\n  ")),
+											why = if (!is.null(manifest) && !identical(.dw_str1(manifest$zip_sha256), zip_sha)) "the zip was replaced since they were extracted."
+											else "a file that is there is never replaced unless asked: it may have been changed by hand.",
+											fix = if (reviewer) "find out what changed. A reviewer session does not replace the files: delete the sandbox copies, then call again."
+											else "find out what changed; then call again with overwrite = TRUE.",
+											code = "FILE_DIFFERS", path = file.path(places[[k]], want[different[[k]]][1]))
+	}
+	status <- ifelse(odd, "replaced", ifelse(is.na(was[[1]]), "new", "same"))
+
+	now <- .dw_now_iso()
+	user <- .dw_current_user()
+	null <- function(x) if (is.na(x)) NULL else x
+	zip_rel <- .dw_place_name(file.path(raw_root, rel))
+	side <- function(f) paste0(f, ".provenance.json")
+	text <- function(x) paste0(jsonlite::toJSON(x, auto_unbox = TRUE, pretty = 2, na = "null", null = "null", digits = NA), "\n")
+	records <- vapply(seq_along(want), function(i) {
+		there <- .dw_read_record(file.path(dir, want[i]))
+		# The same file of the same zip: its record stays as it was.
+		if (identical(status[i], "same") && identical(tolower(.dw_str1(there$sha256)), sha[i]) && identical(.dw_str1(there$metadata$zip_sha256), zip_sha)) {
+			f <- side(file.path(dir, want[i]))
+			return(enc2utf8(`Encoding<-`(rawToChar(readBin(f, "raw", n = file.size(f))), "UTF-8")))
+		}
+		# Who saved these bytes. Not known for a file that was placed by hand.
+		known <- identical(status[i], "same") && identical(tolower(.dw_str1(there$sha256)), sha[i])
+		saved <- if (!identical(status[i], "same")) list(now, user, if (is.na(mode)) "unknown" else mode, .dw_written_with())
+			else if (known) list(.dw_str1(there$written_at), .dw_str1(there$user), .dw_str1(there$dw_mode), if (is.list(there$written_with)) there$written_with else NA)
+			else list(NA, NA, NA, NA)
+		text(list(path = .dw_place_name(file.path(dir, want[i])), format = tolower(tools::file_ext(sub("\\.gz$", "", want[i], ignore.case = TRUE))),
+			written_at = saved[[1]], user = saved[[2]], dw_mode = saved[[3]], written_with = saved[[4]], vintage = .dw_str1(rec$vintage), sha256 = sha[i],
+			metadata = list(zip = zip_rel, zip_sha256 = zip_sha, zip_member = want[i], bytes = size[i], url = .dw_str1(meta$url), fetched_at = .dw_str1(meta$fetched_at))))
+	}, "")
+	# Files of earlier calls stay in the list, each with the zip it came from.
+	entries <- old
+	entries[want] <- lapply(seq_along(want), function(i) list(file = want[i], bytes = size[i], sha256 = sha[i], zip_sha256 = zip_sha))
+	entries <- unname(entries[sort(names(entries), method = "radix")])
+	listed <- list(format = "dw_unzip.manifest/1", zip = zip_rel, zip_sha256 = zip_sha, zip_bytes = unname(file.size(zip)), url = .dw_str1(meta$url),
+								 fetched_at = .dw_str1(meta$fetched_at), unzipped_at = now, unzipped_by = user, written_with = .dw_written_with(), files = entries)
+	same_list <- function(a, b) identical(text(a[c("zip_sha256", "url", "fetched_at", "files")]), text(b[c("zip_sha256", "url", "fetched_at", "files")]))
+	if (!is.null(manifest) && all(c("zip_sha256", "url", "fetched_at", "files") %in% names(manifest)) && same_list(manifest, listed)) listed <- manifest
+
+	cannot <- function(path, why) stop(why, call. = FALSE)
+	put <- function(f, x) {
+		tmp <- file.path(work, "_record")
+		writeBin(charToRaw(enc2utf8(x)), tmp)
+		.dw_download_put(tmp, f)
+	}
+	save_in <- function(place) {
+		at <- places[[place]]
+		swap <- different[[place]]
+		# Every file that is about to be replaced is kept first (#601).
+		for (f in file.path(at, want[swap])) {
+			.dw_keep_folder(f, fail = cannot)
+			.dw_keep_copy(f, ext = .dw_download_ext(basename(f)), fail = cannot)
+		}
+		for (i in seq_along(want)) {
+			f <- file.path(at, want[i])
+			if (is.na(was[[place]][i]) || swap[i]) .dw_download_put(got[i], f)
+			put(side(f), records[i])
+		}
+		put(file.path(at, .DW_UNZIP_LIST), text(listed))
+		if (any(swap)) .dw_warn("DOWNLOAD_REPLACED", fn, path = file.path(at, want[swap][1]),
+			message = sprintf("%d of the files of %s were replaced in %s by files that are different.", sum(swap), name, place),
+			why = "overwrite was given, and what the zip has now is not what was there.",
+			fix = sprintf("nothing, if you meant to bring the new files. The earlier ones are kept beside them, in %s.", .DW_KEPT_DIR))
+	}
+	tryCatch(save_in(names(places)[1]), error = function(e) {
+		.dw_download_stop(fn, sprintf("%s: %s", name, conditionMessage(e)),
+											why = "a file, its record or the copy of the file it replaces could not be written in the raw data folder.",
+											fix = "close the file if it is open, check the folder, then call again.")
+	})
+	for (place in names(places)[-1]) tryCatch(save_in(place), error = function(e) {
+		.dw_warn("DOWNLOAD_COPY_FAILED", fn, path = dir,
+			message = sprintf("The files of %s are saved in the raw data folder, but the copy to %s failed: %s", name, place, conditionMessage(e)),
+			why = sprintf("%s has earlier versions of the files, or not all of them.", place),
+			fix = sprintf("when %s can be reached, call again; the call completes the copy.", place))
+	})
+	left <- vapply(Filter(function(e) !identical(.dw_str1(e$zip_sha256), zip_sha), entries), function(e) .dw_str1(e$file), "")
+	if (length(left)) {
+		.dw_warn("UNZIP_FILES_OLD", fn, path = dir,
+			message = sprintf("%d file(s) in the folder of %s are of an earlier zip: %s.", length(left), name, paste(c(utils::head(left, 10L), if (length(left) > 10L) "..."), collapse = ", ")),
+			why = "the zip was replaced since they were extracted, and this call did not extract them again.",
+			fix = "call again with these files, or with none named, and overwrite = TRUE; or stop reading them if the zip no longer has them.")
+	}
+	n <- table(factor(status, c("new", "same", "replaced")))
+	.dw_msg(fn, name, ": ", paste(n[n > 0], names(n)[n > 0], collapse = ", "), ", in ", dir, v = v)
+
+	canonical <- .dw_str1(.try_get("teamsRawDataCanonical"))
+	out <- paste(substr(rel, 1L, nchar(rel) - 4L), want, sep = "/")
+	as_deposit <- vapply(seq_along(out), function(i) {
+		f <- if (is.na(canonical)) NA_character_ else file.path(canonical, out[i])
+		if (!is.na(f) && file.exists(f)) identical(tolower(.dw_sha256_file(f)), sha[i]) else NA
+	}, NA)
+	data.frame(file = out, status = status, bytes = size, sha256 = sha, same_as_deposit = as_deposit, path = file.path(dir, want), stringsAsFactors = FALSE)
 }

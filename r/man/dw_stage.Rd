@@ -136,6 +136,7 @@ Other io:
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
 \code{\link{dw_verify_z}()},

@@ -49,6 +49,7 @@
     "dw_stage": {"case": "stage_lifecycle", "passes": []},
     "dw_test_scripts": {"case": "script_rules", "passes": []},
     "dw_toolkit_version": {"case": "toolkit_version_stamp", "passes": []},
+    "dw_unzip": {"case": "unzip", "passes": [], "by_hand": {"r": "a helper of the driver makes the call; the first step of the case gives it the zip only", "python": "a helper of the driver makes the call; the first step of the case gives it the zip only"}},
     "dw_use": {"case": "defaults_files", "passes": ["path"]},
     "dw_verbosity": {"case": "verbosity_options", "passes": []},
     "dw_verify_z": {"case": "defaults_files", "passes": []},

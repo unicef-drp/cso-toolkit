@@ -80,7 +80,8 @@ test_that("the reviewer's report says what the review file says, and when", {
 		"## Not confirmed", "", "Nothing.", "",
 		"## For the producer to settle", "",
 		"- b.csv: it differs from the deposit; 0 rows added, 0 removed, 3 changed.",
-		"- new.csv: it is not in the deposit."))
+		"- new.csv: it is not in the deposit.", "",
+		"## Files read", "", "Nothing."))
 })
 
 test_that("the same file as the deposit: same, with the producer and the reviewer", {

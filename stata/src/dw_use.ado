@@ -1,4 +1,4 @@
-*! version 1.7 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.8 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
@@ -25,6 +25,8 @@
 *!       in a column whose other cells are all numbers, with a warning, as in R
 *!       and Python. In an .xlsx or .xlsm, the numbers, dates and logical values
 *!       of a text column are written as in R and Python
+*! v1.8: a read leaves a record of a file of the deposit that has none, and
+*!       lists the file in reads.yml and in the report; norecord turns it off
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -69,10 +71,13 @@ program define   dw_use, rclass
           VERIFY_z(string)    ///
           CASE(string)        ///
           FILLz(string)       ///
+          noRECORD            ///
           noFALLBACK_canonical ]
     _dw_mode, fn(dw_use)
     _dw_z_check setting, fn(dw_use) value(`"`fillz'"')
     local fillz "`r(fill)'"
+    _dw_read_keep setting, `record'
+    local keep = r(record) & "`unlisted'" == ""
 
     *---------------------------------------------------------------
     * 1. Defaults + flag normalisation
@@ -140,97 +145,10 @@ program define   dw_use, rclass
         local resolution "frozen_url"
         _dw_run_list fetch `"`resolved'"', fn(dw_use) status(`r(status)') url(`"`fullpath'"')
     }
-    else if inlist("$dw_mode", "reviewer", "publisher") {
-        local who = cond("$dw_mode" == "publisher", "Publisher", "Reviewer")
-        * Network-first: Teams canonical -> Z: drive -> repo-local.
-        * If the caller passed a path that is ALREADY canonical or Z:,
-        * skip the prefix-swap and accept the literal first so a
-        * caller doing `dw_use, filename("...", path("$teamsWrkDataCanonical/..."))`
-        * does not falsely hard-stop with `nofallback_canonical`.
-        quietly dw_is_canonical `"`fullpath'"'
-        if r(canonical) {
-            local where = cond(`"`r(where)'"' == "Z: drive", "z_mirror", "teams_canonical")
-            capture confirm file `"`fullpath'"'
-            if _rc == 0 {
-                local resolved `"`fullpath'"'
-                local resolution "`where'"
-            }
-        }
-
-        * The file's places in the deposit and on Z:, as dw_save finds them:
-        * r(z) is empty when $dw_z_available is not set.
-        _dw_places `"`fullpath'"'
-        local teams_alt `"`r(teams)'"'
-        local z_alt `"`r(z)'"'
-
-        * 2a. Try Teams canonical
-        if "`resolved'" == "" & `"`teams_alt'"' != "" {
-            capture confirm file `"`teams_alt'"'
-            if _rc == 0 {
-                local resolved `"`teams_alt'"'
-                local resolution "teams_canonical"
-            }
-        }
-
-        * 2b. Try Z: drive mirror (derived from Teams canonical)
-        if "`resolved'" == "" & `"`z_alt'"' != "" {
-            capture confirm file `"`z_alt'"'
-            if _rc == 0 {
-                _dw_warn USE_Z_COPY, fn(dw_use) path(`"`z_alt'"') ///
-                    message(`"The deposit does not have `filename', or cannot be reached: its copy on Z: was read, `z_alt'."') ///
-                    why("the two shared stores should hold the same file, and only one has it.") ///
-                    fix("check that Teams is in sync; if the file is not in the deposit, ask the producer to save it again.")
-                local resolved `"`z_alt'"'
-                local resolution "z_mirror"
-            }
-        }
-
-        * 2c. Repo-local fallback with provenance warning
-        if "`resolved'" == "" & `fb' == 1 {
-            capture confirm file `"`fullpath'"'
-            if _rc == 0 {
-                _dw_warn USE_LOCAL_COPY, fn(dw_use) path(`"`fullpath'"') ///
-                    message(`"`who'-mode canonical paths unavailable; falling back to repo-local copy at `fullpath'."') ///
-                    why("nothing says that this copy is the deposited file, so a result made from it is not a review.") ///
-                    fix("reconnect to Teams or Z: and run it again.")
-                local resolved `"`fullpath'"'
-                local resolution "local_fallback"
-            }
-        }
-
-        * 2d. Hard-stop
-        if "`resolved'" == "" {
-            _dw_warn FILE_NOT_FOUND, fn(dw_use) rc(601) path(`"`fullpath'"') ///
-                message("`who'-mode read: file `filename' not found on Teams, Z:, or in the repo.") ///
-                fix("the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.")
-        }
-    }
     else {
-        * Producer / unknown mode -- local-first with canonical fallback (v0.3.0)
-        capture confirm file `"`fullpath'"'
-        if _rc == 0 {
-            local resolved `"`fullpath'"'
-            local resolution "literal"
-        }
-        else if `fb' == 1 {
-            * Try canonical equivalents
-            foreach k in RawData WrkData Folder {
-                if `"`resolved'"' != "" continue
-                _dw_swap_root `"`fullpath'"' `"${teams`k'}"' `"${teams`k'Canonical}"'
-                local alt `"`r(path)'"'
-                if `"`alt'"' == "" continue
-                capture confirm file `"`alt'"'
-                if _rc == 0 {
-                    local resolved `"`alt'"'
-                    local resolution "teams_canonical"
-                }
-            }
-        }
-        if "`resolved'" == "" {
-            _dw_warn FILE_NOT_FOUND, fn(dw_use) rc(601) path(`"`fullpath'"') ///
-                message("File not found at literal path or under any configured canonical root: `fullpath'.") ///
-                fix("confirm the file was produced by the upstream pipeline, or that team*Canonical globals are set to the right roots.")
-        }
+        _dw_resolve_read `"`fullpath'"' `"`filename'"' `fb'
+        local resolved `"`r(path)'"'
+        local resolution "`r(resolution)'"
     }
 
     *---------------------------------------------------------------
@@ -467,10 +385,16 @@ program define   dw_use, rclass
     }
 
     *---------------------------------------------------------------
-    * 6b. Reviewer: a file of the deposit that this run only reads, and that
-    *     is not complete on Z:, is listed, or added there (_dw_review reads)
+    * 6b. What the read leaves behind: a record of a file of the deposit that
+    *     has none, and its line in reads.yml and in the report (_dw_read_keep).
+    *     Without it, a reviewer's read still looks at Z: for the file
+    *     (_dw_review reads).
     *---------------------------------------------------------------
-    if "$dw_mode" == "reviewer" {
+    if `keep' {
+        _dw_read_keep read `"`resolved'"', rows(`n_rows') fill(`fillz') `=cond(`"`cols'"' == "", "", "cols")' ///
+            `=cond("`ext'" == "dta", "dta", "")' `=cond("`prov_status'" == "mismatch", "warned", "")'
+    }
+    else if "$dw_mode" == "reviewer" {
         capture noisily _dw_review reads `"`resolved'"', fill(`fillz')
         if _rc {
             local rc = _rc

@@ -78,6 +78,13 @@ program define _dw_review, rclass
         return add
         exit
     }
+    if "`sub'" == "filesread" {
+        gettoken base 0 : rest
+        syntax , FOLDER(string) ROLE(string)
+        mata: st_local("rc", strofreal(_dwrd_report(st_local("base"), st_local("folder"), _dwrd_read(st_local("base") + "/reads.yml"), st_local("role"))))
+        if `rc' exit `rc'
+        exit
+    }
     syntax , PATH(string) ROWS(integer) [ ISID(string) SHA(string) USER(string) FMT(string) FILL(string) ]
     if "`fill'" == "" local fill "reproduced"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -396,31 +403,42 @@ program define _dw_review, rclass
 end
 
 * ----------------------------------------------------------------------------
-* The files a review only reads
+* The files that were read
 *
-* A run also reads files of the deposit that it does not write. Reading a file
-* does not confirm it, so by default one that is not complete on Z: is only
-* listed, in <dw_records_dir>/<folder>/reads.yml, which the reviewer's report
-* takes up at the next save. With $dw_fill_z all it is added to Z:, and the
-* mark says "not reproduced". An entry goes when Z: is complete, or when the
-* run writes the file itself. Parity case review_reads.
+* Every file of the deposit that dw_use reads in a session with a mode is
+* listed in <dw_records_dir>/<folder>/reads.yml: its content, its record, and
+* who first read that content in each role. The section "Files read" of the
+* folder's report for that role is made from it. Reading a file does not
+* confirm it, so a reviewer's read of one that is not complete on Z: only says
+* so there; with $dw_fill_z all it is added to Z:, and the mark says "not
+* reproduced". What the toolkit reads for itself is listed only when it is not
+* complete on Z:. Parity cases review_z and read_records.
 *
-*   _dw_review reads "<file>", fill(<word>) [dir(<folder for records>)]
-*       Says nothing of a file outside the deposit, of one that the run writes
-*       itself (the sandbox has it, and not as a staged copy), and when Z: is
-*       not connected. dw_use calls it under -capture-.
+*   _dw_review reads "<file>", fill(<word>) [dir(<folder for records>)
+*                    mode(<role>) sha(<hex>) state(<word>)]
+*       Says nothing of a file outside the deposit. What Z: has is not looked
+*       at when Z: is not connected, nor for a file that a reviewer's run
+*       writes itself (the sandbox has it, and not as a staged copy). mode(),
+*       sha() and state() are what dw_use found (_dw_read_keep); without them,
+*       a read of the toolkit's own or a save. Called under -capture-.
+*   _dw_review filesread "<folder of the reports>", folder(<name>) role(<role>)
+*       Brings the section "Files read" of that role's report up to date.
 * ----------------------------------------------------------------------------
 cap program drop _dw_reads
 program define   _dw_reads, rclass
     version 16
-    syntax anything(name=path id="path"), FILL(string) [ DIR(string) ]
+    syntax anything(name=path id="path"), FILL(string) [ DIR(string) MODE(string) SHA(string) STATE(string) ]
     local path `path'
     _dw_publish_check places `"`path'"'
     foreach k in teams z folder z_state {
         local `k' `"`r(`k')'"'
     }
-    if `"`teams'"' == "" | `"`z'"' == "" | "`z_state'" != "here" exit
+    local seen = `"`z'"' != "" & "`z_state'" == "here"
+    if `"`teams'"' == "" | ("`mode'" == "" & !`seen') exit
+    local z_file 0
+    local z_side 0
     foreach s in teams z {
+        if `"``s''"' == "" continue
         mata: st_local("`s'_file", strofreal(fileexists(st_local("`s'"))))
         mata: st_local("`s'_side", strofreal(fileexists(st_local("`s'") + ".provenance.json")))
     }
@@ -435,8 +453,8 @@ program define   _dw_reads, rclass
         mata: st_local("own", strofreal(st_local("own") == "1" | (fileexists(st_local("mine")) & !fileexists(st_local("mine") + ".staged.json"))))
     }
     local z_by ""
-    local z_status = cond(!`z_file', "missing", cond(`teams_side' & !`z_side', "no record", "same"))
-    if !`own' & "`z_status'" != "same" & "`fill'" == "all" {
+    local z_status = cond(!`seen', "", cond(!`z_file', "missing", cond(`teams_side' & !`z_side', "no record", "same")))
+    if !`own' & !inlist("`z_status'", "", "same") & "`fill'" == "all" {
         _dw_z_check check `"`teams'"', fn(dw_use) review(not reproduced) fill(all)
         local z_status "`r(status)'"
         local z_by `"`r(filled_by)'"'
@@ -450,7 +468,7 @@ program define   _dw_reads, rclass
         if !ustrregexm(`"`dir'"', "^([A-Za-z]:|[/~])") {
             if `"$projectFolder"' == "" {
                 * Said only when there is a file to list.
-                if `own' | "`z_status'" == "same" exit
+                if `own' | !inlist("`z_status'", "missing", "no record", "differs", "filled") exit
                 _dw_warn REVIEW_NO_FOLDER, fn(dw_use) ///
                     message("The global dw_records_dir is a relative folder and the global projectFolder is not set; no list of the files only read was written.") ///
                     why("the list of the files only read goes to the project's folder for records.") ///
@@ -462,13 +480,19 @@ program define   _dw_reads, rclass
     }
     _dw_swap_root `"`teams'"' `"$teamsFolderCanonical"'
     local rel `"`r(rel)'"'
+    if `"`rel'"' == "" {
+        quietly _dw_run_list place `"`teams'"'
+        local rel `"`r(place)'"'
+    }
+    if "`mode'" != "" {
+        _dw_current_user me
+        quietly _dw_utc
+        local now "`r(now)'"
+    }
     local rfile `"`dir'/`folder'/reads.yml"'
     local put 0
-    mata: _dwrd_lines()
-    if !`put' exit
     quietly _dw_files mkdir `"`dir'/`folder'"'
-    mata: st_local("put", strofreal(_dw_review_put(_dwrd_out, st_local("rfile"))))
-    mata: mata drop _dwrd_out
+    mata: _dwrd_lines()
     if `put' exit `put'
 end
 
@@ -612,7 +636,11 @@ capture mata: mata drop _dw_review_section()
 capture mata: mata drop _dw_review_each()
 capture mata: mata drop _dw_review_report()
 capture mata: mata drop _dwrd_read()
+capture mata: mata drop _dwrd_byread()
 capture mata: mata drop _dwrd_lines()
+capture mata: mata drop _dwrd_role()
+capture mata: mata drop _dwrd_section()
+capture mata: mata drop _dwrd_report()
 capture mata: mata drop _dwpr_place()
 capture mata: mata drop _dwpr_size()
 capture mata: mata drop _dwpr_read()
@@ -820,7 +848,8 @@ void _dw_review_write()
         if (substr(k, 1, 1) == "." | strpos(k, "/.")) continue
         t = _dw_review_part(k)
         if (anyof(cov, t)) {
-            if (!asarray_contains(A, k)) dep = dep \ k
+            // A file whose record a read made is an input that was placed there, not an output.
+            if (!asarray_contains(A, k) & !_dwrd_byread(st_local("canon_folder") + "/" + tok[j])) dep = dep \ k
         }
         else if (!anyof(ncov, t)) ncov = ncov \ t
     }
@@ -1009,71 +1038,166 @@ string colvector _dw_review_report(string scalar folder, transmorphic A, string 
         _dw_review_each(keys, z, "differs", ": Z: has another file or another record.") \
         _dw_review_each(keys, z, "missing", ": it is not on Z:.") \
         _dw_review_each(keys, z, "no record", ": its record is not on Z:.")
-    return(out \ _dw_review_section("For the producer to settle", x))
+    return(out \ _dw_review_section("For the producer to settle", x) \ _dwrd_section(rd, "reviewer"))
 }
 
-/* The entries of reads.yml, by file: path below the deposit's root, what Z:
-   has, and who added it. */
+/* The entries of reads.yml, one row a file: its path below the deposit's root,
+   what Z: has, who added it there, the state of its record, its SHA-256, and
+   who first read it as the producer, a reviewer and the publisher. */
 string matrix _dwrd_read(string scalar file)
 {
     string colvector L
     string matrix R
-    string scalar t
-    real scalar i
-    R = J(0, 3, "")
+    string rowvector e
+    string scalar t, v
+    real scalar i, j
+    R = J(0, 8, "")
     if (!fileexists(file)) return(R)
     L = cat(file)
+    v = "(null|" + char(34) + ".*?" + char(34) + ")"
     for (i = 1; i <= rows(L); i++) {
         t = subinstr(L[i], char(13), "")
-        if (!ustrregexm(t, "^  (.+): \{z: (.+), filled_by: (.+)\}$")) continue
-        R = R \ (_dw_review_unq(ustrregexs(1)), _dw_review_unq(ustrregexs(2)), _dw_review_unq(ustrregexs(3)))
+        e = J(1, 8, "")
+        if (ustrregexm(t, "^  (.+?): \{z: " + v + ", filled_by: " + v + ", record: " + v + ", sha256: " + v +
+                          ", producer: " + v + ", reviewer: " + v + ", publisher: " + v + "\}$")) {
+            for (j = 1; j <= 8; j++) e[j] = _dw_review_unq(ustrregexs(j))
+        }
+        // As v0.21.0 wrote it.
+        else if (ustrregexm(t, "^  (.+?): \{z: " + v + ", filled_by: " + v + "\}$")) {
+            for (j = 1; j <= 3; j++) e[j] = _dw_review_unq(ustrregexs(j))
+        }
+        if (e[1] != "") R = R \ e
     }
-    if (rows(R)) R = select(R, (R[., 2] :== "missing") :| (R[., 2] :== "no record") :| (R[., 2] :== "differs") :| (R[., 2] :== "filled"))
-    return(rows(R) ? sort(R, 1) : J(0, 3, ""))
+    return(rows(R) ? sort(R, 1) : R)
 }
 
-/* What reads.yml is to hold once this file is looked at. Reads the caller's
-   locals; sets put to 1, and leaves the lines in _dwrd_out, when the file on
-   disk is another. */
+/* Whether a record was made by a read. */
+real scalar _dwrd_byread(string scalar file)
+{
+    st_local("__dwrd_f", subinstr(file, char(34), ""))
+    if (_stata("quietly _dw_json using " + char(96) + char(34) + char(96) + "__dwrd_f'" + char(34) + char(39), 1)) return(0)
+    return(st_global("r(top)") == "read")
+}
+
+real scalar _dwrd_role(string scalar role)
+{
+    return(role == "producer" ? 6 : (role == "reviewer" ? 7 : 8))
+}
+
+/* The section "Files read" of a report, the last one of each. */
+string colvector _dwrd_section(string matrix R, string scalar role)
+{
+    string colvector out
+    string matrix S
+    string scalar bar, s
+    real scalar i, c
+    c = _dwrd_role(role)
+    bar = char(92) + "|"
+    out = "" \ "## Files read" \ ""
+    S = J(0, 8, "")
+    for (i = 1; i <= rows(R); i++) if (R[i, c] != "") S = S \ R[i, .]
+    if (!rows(S)) return(out \ "Nothing.")
+    out = out \ "Reading a file does not say that it was reproduced or compared." \ "" \
+        "| File | First read by | SHA-256 | Its record |" \ "|---|---|---|---|"
+    for (i = 1; i <= rows(S); i++) {
+        s = S[i, 4]
+        s = (s == "found" ? "there" : (s == "read" ? "made by a read" : (s == "differs" ? "of another content" : (s == "none" ? "none" : "not known"))))
+        out = out \ ("| " + subinstr(S[i, 1], "|", bar) + " | " + subinstr(S[i, c], "|", bar) + " | " +
+            (S[i, 5] == "" ? "not known" : substr(S[i, 5], 1, 12)) + " | " + s + " |")
+    }
+    return(out)
+}
+
+/* Bring the section "Files read" of a role's report up to date. The rest of a
+   report that is there stays as it was: it says when the files were saved,
+   reviewed or checked, and a read changes nothing of that. Returns Stata's
+   code. */
+real scalar _dwrd_report(string scalar base, string scalar folder, string matrix R, string scalar role)
+{
+    string colvector old, top, out
+    string scalar file
+    real scalar i
+    file = base + "/report_" + role + ".md"
+    old = J(0, 1, "")
+    if (fileexists(file)) {
+        old = cat(file)
+        for (i = 1; i <= rows(old); i++) old[i] = subinstr(old[i], char(13), "")
+        top = old
+        for (i = 1; i <= rows(old); i++) {
+            if (old[i] != "## Files read") continue
+            top = (i > 2 ? old[|1 \ i - 2|] : J(0, 1, ""))
+            break
+        }
+    }
+    else {
+        top = ("# " + strproper(role) + "'s report: " + folder) \ "" \ ("> - **Mode:** " + role) \ "" \
+            ("No file was " + (role == "producer" ? "saved" : (role == "reviewer" ? "reviewed" : "checked")) +
+             " yet: this report has only the files that were read.")
+    }
+    out = top \ _dwrd_section(R, role)
+    if (rows(old) == rows(out)) if (old == out) return(0)
+    return(_dw_review_put(out, file))
+}
+
+/* Put the file that was looked at into reads.yml, and, when dw_use read it,
+   into the report of its role. Reads the caller's locals; sets put to Stata's
+   code when a file could not be written. */
 void _dwrd_lines()
 {
-    external string colvector _dwrd_out
-    string matrix R, old
+    string matrix R
+    string rowvector e, F
     string colvector L, out
-    string scalar file, z, rel
-    real scalar i
+    string scalar file, z, rel, mode, t
+    real scalar i, j, c, own, same, rc
     file = st_local("rfile")
     rel = st_local("rel")
     z = st_local("z_status")
+    mode = st_local("mode")
+    own = (st_local("own") == "1")
     R = _dwrd_read(file)
-    old = J(0, 3, "")
+    e = (rel, J(1, 7, ""))
+    out = J(0, 1, "")
+    L = J(0, 1, "")
+    for (i = 1; i <= rows(R); i++) if (R[i, 1] == rel) e = R[i, .]
     if (rows(R)) {
-        old = select(R, R[., 1] :== rel)
         R = select(R, R[., 1] :!= rel)
+        if (!length(R)) R = J(0, 8, "")
     }
-    if (st_local("own") != "1") {
-        if (anyof(("missing", "no record", "differs", "filled"), z)) R = R \ (rel, z, st_local("z_by"))
-        else if (rows(old)) {
-            if (old[1, 2] == "filled") R = R \ old
-        }
+    if (mode != "") {
+        // Another content: who read the one before says nothing of this one.
+        if (e[5] != st_local("sha")) e = (e[|1 \ 3|], J(1, 5, ""))
+        e[5] = st_local("sha")
+        e[4] = st_local("state")
+        c = _dwrd_role(mode)
+        if (substr(e[c], 1, strlen(st_local("me")) + 2) != st_local("me") + ", ") e[c] = st_local("me") + ", " + st_local("now")
     }
+    if (own) e[2] = e[3] = ""
+    else if (!(z == "same" & e[2] == "filled")) {
+        e[2] = z
+        e[3] = st_local("z_by")
+    }
+    // Without a reader, an entry is there only for what Z: lacks.
+    if (e[6] + e[7] + e[8] != "" | (!own & anyof(("missing", "no record", "differs", "filled"), e[2]))) R = R \ e
     if (rows(R)) R = sort(R, 1)
     else if (!fileexists(file)) return
-    out = ("# Files of " + st_local("folder") + " that a review only read, and that were not complete on Z:.") \
-          "# Written by dw_use() in reviewer mode, one entry per file. Do not edit." \
+    F = ("", "z", "filled_by", "record", "sha256", "producer", "reviewer", "publisher")
+    out = ("# Files of " + st_local("folder") + " that were read, and who first read this content in each role.") \
+          "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit." \
           (rows(R) ? "files:" : "files: {}")
     for (i = 1; i <= rows(R); i++) {
-        out = out \ ("  " + _dw_review_q(R[i, 1]) + ": {z: " + _dw_review_q(R[i, 2]) + ", filled_by: " + _dw_review_q(R[i, 3]) + "}")
+        t = ""
+        for (j = 2; j <= 8; j++) t = t + (j == 2 ? "" : ", ") + F[j] + ": " + _dw_review_q(R[i, j])
+        out = out \ ("  " + _dw_review_q(R[i, 1]) + ": {" + t + "}")
     }
+    same = 0
     if (fileexists(file)) {
         L = cat(file)
         for (i = 1; i <= rows(L); i++) L[i] = subinstr(L[i], char(13), "")
-        if (rows(L) == rows(out)) {
-            if (L == out) return
-        }
+        if (rows(L) == rows(out)) same = (L == out)
     }
-    _dwrd_out = out
-    st_local("put", "1")
+    rc = (same ? 0 : _dw_review_put(out, file))
+    if (!rc & mode != "") rc = _dwrd_report(substr(file, 1, strlen(file) - strlen("/reads.yml")), st_local("folder"), R, mode)
+    st_local("put", strofreal(rc))
 }
 
 /* How a copy of the file just saved stands. */
@@ -1185,7 +1309,7 @@ void _dwpr_write()
     }
     K = sort(asarray_keys(A), 1)
     rc = _dw_review_put(_dwpr_lines(st_local("folder"), A, K, F), file)
-    if (!rc) rc = _dw_review_put(_dwpr_report(st_local("folder"), A, K), st_local("base") + "/report_producer.md")
+    if (!rc) rc = _dw_review_put(_dwpr_report(st_local("folder"), A, K) \ _dwrd_section(_dwrd_read(st_local("base") + "/reads.yml"), "producer"), st_local("base") + "/report_producer.md")
     st_local("rc", strofreal(rc))
 }
 

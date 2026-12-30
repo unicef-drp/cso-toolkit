@@ -39,7 +39,7 @@ from .dw_io import (
 # (dw_provenance.py); ports of the R helpers (#152)
 from .dw_deposit import dw_check_deposit, dw_fetch_inputs
 # Original source files, as published (dw_download.py)
-from .dw_download import dw_download_files, dw_download_raw
+from .dw_download import dw_download_files, dw_download_raw, dw_unzip
 from .dw_mkdir import dw_mkdir
 from .dw_map_drive import dw_map_drive
 from .dw_provenance import dw_provenance_diff, dw_provenance_read
@@ -145,7 +145,7 @@ __all__ = [
     "dw_map_drive",
     # Deposit inputs and run provenance
     "dw_fetch_inputs", "dw_check_deposit", "dw_provenance_read", "dw_provenance_diff",
-    "dw_download_raw", "dw_download_files",
+    "dw_download_raw", "dw_download_files", "dw_unzip",
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration", "dw_current_user",
     # API
