@@ -334,6 +334,7 @@
 	.dw_dbg("dw_groupings", "frozen file: ", frozen, d = d)
 	if (file.exists(frozen) && !isTRUE(overwrite)) {
 		.dw_grouping_verify(frozen, ref)
+		.dw_run_fetch("dw_groupings", frozen, "frozen", url = url)
 		return(frozen)
 	}
 	if (mode %in% c("reviewer", "publisher")) {
@@ -365,6 +366,7 @@
 	                                    extra = if (!is.null(blob)) list(git_blob = blob))
 	.dw_msg("dw_groupings", "frozen to ", frozen, "; deposit it with ", basename(sidecar),
 	        " so that later runs read the same bytes", v = v)
+	.dw_run_fetch("dw_groupings", frozen, "fetched", url = url)
 	frozen
 }
 

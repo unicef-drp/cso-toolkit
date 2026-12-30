@@ -533,6 +533,7 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fi
 
 	.dw_msg(fn, name, ": ", status, if (length(replaced)) paste0(" (in ", paste(replaced, collapse = " and "), ")"),
 					v = v)
+	.dw_run_fetch(fn, dest, status, url = url, rec = prov)
 	canonical <- .try_get("teamsRawDataCanonical")
 	deposit <- if (one(canonical)) file.path(canonical, rel) else NA_character_
 	as_deposit <- if (!is.na(deposit) && file.exists(deposit)) identical(tolower(.dw_sha256_file(deposit)), sha) else NA

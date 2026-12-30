@@ -3736,6 +3736,135 @@ program define case_fetch_age
     _cert_json, id(`id') body(`"{`body', "run_listed": [`=substr(`"`got'"', 3, .)'], "run_fields": [`fields']}"')
 end
 
+* The files a run reads and fetches: see the case's notes.
+program define _cert_rf_put
+    args f body rec
+    local dir = substr("`f'", 1, strrpos("`f'", "/") - 1)
+    _cert_mkdirs "`dir'"
+    local nl = char(10)
+    mata: _cert_put("`f'", "`=subinstr("`body'", ";", char(10), .)'`nl'")
+    if `"`rec'"' == "" exit
+    quietly _dw_sha256 using "`f'"
+    local rec = subinstr(`"`rec'"', "<sha>", "`r(sha256)'", 1)
+    mata: _cert_put(st_local("f") + ".provenance.json", st_local("rec"))
+end
+program define _cert_rf_session
+    args d mode
+    local here = "`d'/" + cond("`mode'" == "producer", "teams", "sandbox")
+    global dw_mode "`mode'"
+    global dw_apis_allowed = cond("`mode'" == "producer", "true", "false")
+    global teamsFolder "`here'"
+    global teamsFolderCanonical "`d'/teams"
+    global teamsRawData "`here'/raw"
+    global teamsRawDataCanonical "`d'/teams/raw"
+    global teamsWrkData "`here'/wrk"
+    global teamsWrkDataCanonical "`d'/teams/wrk"
+    global dwZDrive "`d'/z"
+    global dw_z_available "1"
+    global dw_frozen_root "`d'/teams/raw/_frozen"
+    global dw_url_allowlist `""^file://" "^https://example""'
+end
+* The lines of a list as one JSON array: r(s).
+program define _cert_rf_lines, rclass
+    args file which d
+    mata: st_local("n", strofreal(rows(cat(st_local("file")))))
+    local s ""
+    forvalues i = 1/`n' {
+        tempfile one
+        mata: _cert_put(st_local("one"), cat(st_local("file"))[`i'])
+        local keys = cond("`which'" == "inputs", "file bytes sha256 node recorded_sha256 saved_at saved_by fetched_at source", "api fetch_key file bytes sha256 status function node url fetched_at fetched_by age_days")
+        quietly _dw_json using "`one'", keys(`keys')
+        local nk : word count `keys'
+        forvalues j = 1/`nk' {
+            local v`j' = cond("`r(t`j')'" == "null", "-", `"`r(v`j')'"')
+        }
+        if "`which'" == "inputs" {
+            local v5 = cond("`v5'" == "-", "-", cond("`v5'" == "`v3'", "same", "other"))
+            local v3 = substr("`v3'", 1, 8)
+            local v1 = subinstr("`v1'", "`d'", "<d>", 1)
+            local x "`v1'|`v2'|`v3'|`v4'|`v5'|`v6'|`v7'|`v8'|`v9'"
+        }
+        else {
+            local v5 = substr("`v5'", 1, 8)
+            local v9 = substr("`v9'", strrpos("`v9'", "/") + 1, .)
+            if "`v6'" != "frozen" {
+                local v10 "`v12'"
+                local v11 = cond("`v11'" == "-", "-", "True")
+            }
+            local x "`v1'|`v2'|`v3'|`v4'|`v5'|`v6'|`v7'|`v8'|`v9'|`v10'|`v11'"
+        }
+        local s `"`s', "`x'""'
+    }
+    return local s = substr(`"`s'"', 3, .)
+end
+program define case_run_files_read
+    local id run_files_read
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    local site = "file://" + cond(substr("`fix'", 1, 1) == "/", "", "/") + "`fix'/download"
+    local at `""written_at": "2026-01-02T03:04:05Z", "user": "ana""'
+    local then `""fetched_at": "2026-01-02T03:00:00Z""'
+    _cert_rf_put "`d'/teams/raw/src/a.csv" "id,v;x,1" `"{"sha256": "<sha>", `at', "metadata": {"url": "https://example.org/a.csv", `then'}}"'
+    _cert_rf_put "`d'/teams/wrk/ed/b.csv" "id,v;x,2"
+    _cert_rf_put "`d'/teams/wrk/ed/e.csv" "id,v;x,3" `"{"sha256": "`=64 * "0"'", `at'}"'
+    _cert_rf_put "`d'/teams/raw/_apis/csv/k.csv" "id,v;x,4" `"{"sha256": "<sha>", "user": "ana", "metadata": {"api": "csv", "fetch_key": "k", `then'}}"'
+    _cert_rf_put "`d'/teams/wrk/ed/m.csv" "id,w;x,5"
+    _cert_rf_put "`d'/teams/raw/_frozen/example.org/u.csv" "id,v;x,6" `"{"url": "https://example.org/u.csv", "sha256": "<sha>", `then', "fetched_by": "ana"}"'
+    _cert_rf_put "`d'/z/raw/src/c.csv" "id,v;x,7"
+    _cert_rf_put "`d'/elsewhere/o.csv" "id,v;x,8"
+    local srec "$dw_records_dir"
+    _cert_unset CSO_RUN_DIR DW_RUN_NODE dw_records_dir
+    _cert_rf_session "`d'" producer
+    quietly dw_use, filename("`d'/teams/raw/src/a.csv")
+    _cert_mkdirs "`d'/quiet"
+    global CSO_RUN_DIR "`d'/nowhere"
+    quietly dw_use, filename("`d'/teams/raw/src/a.csv")
+    mata: st_local("made", direxists("`d'/nowhere") ? "true" : "false")
+    mata: st_local("wrote", fileexists("`d'/quiet/inputs.jsonl") ? "true" : "false")
+    local body `""outside": [`made', `wrote']"'
+    _cert_mkdirs "`d'/run1"
+    global CSO_RUN_DIR "`d'/run1"
+    global DW_RUN_NODE "ed"
+    foreach p in teams/raw/src/a teams/raw/src/a teams/wrk/ed/b teams/wrk/ed/e elsewhere/o {
+        quietly dw_use, filename("`d'/`p'.csv")
+    }
+    global DW_RUN_NODE "gn"
+    quietly dw_use, filename("`d'/teams/raw/src/a.csv")
+    _cert_rf_put "`d'/teams/wrk/ed/b.csv" "id,v;x,9"
+    quietly dw_use, filename("`d'/teams/wrk/ed/b.csv")
+    clear
+    quietly set obs 1
+    quietly gen id = "x"
+    quietly dw_merge 1:1 id using "`d'/teams/wrk/ed/m.csv"
+    quietly dw_api_fetch csv, fetchkey(k)
+    quietly dw_api_fetch csv, fetchkey(k)
+    quietly dw_use, filename("https://example.org/u.csv")
+    quietly dw_download_raw "`site'/population.csv.gz", to("census/p.csv.gz")
+    quietly dw_download_raw "`site'/population.csv.gz", to("census/p.csv.gz")
+    quietly dw_download_raw "`site'/population_corrected.csv.gz", to("census/p.csv.gz") overwrite
+    foreach w in inputs fetches {
+        _cert_rf_lines "`d'/run1/`w'.jsonl" `w' "`d'"
+        local body `"`body', "`w'": [`r(s)']"'
+        mata: st_local("fields", _cert_keys(cat("`d'/run1/`w'.jsonl")[1]))
+        local body `"`body', "`=cond("`w'" == "inputs", "input", "fetch")'_fields": [`fields']"'
+    }
+    _cert_rf_session "`d'" reviewer
+    _cert_mkdirs "`d'/run2"
+    global CSO_RUN_DIR "`d'/run2"
+    global DW_RUN_NODE ""
+    quietly dw_use, filename("`d'/sandbox/raw/src/a.csv")
+    quietly dw_use, filename("`d'/sandbox/raw/src/c.csv")
+    _cert_rf_lines "`d'/run2/inputs.jsonl" inputs "`d'"
+    local body `"`body', "reviewer": [`r(s)']"'
+    quietly dw_warnings, clear
+    _cert_unset dw_mode dw_apis_allowed teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical dwZDrive dw_z_available dw_frozen_root dw_url_allowlist CSO_RUN_DIR DW_RUN_NODE
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
 * The age of the frozen fetches behind a file to publish (#603): see the case's notes.
 program define case_publish_fetch_age
     local id publish_fetch_age

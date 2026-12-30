@@ -281,9 +281,10 @@ and the reviewer's report, as they were when the run ended;{p_end}
   - {bf:run.json}, the record of the run, with the keys, the order and
 the formats of R's: the call, the nodes, the folders, the mode, the user,
 the branch, the commit, the toolkit version, the verdict, each node's
-verdict, each step, each frozen fetch the run read with its date and age (also
-in {bf:fetches.jsonl} and at the end of the log), and each file of the folder
-with its SHA-256.{p_end}
+verdict, each step, each file {helpb dw_use} read ({bf:inputs}, also in
+{bf:inputs.jsonl}), each file fetched or read from a frozen copy
+({bf:fetches}, also in {bf:fetches.jsonl}), both also at the end of the log,
+and each file of the folder with its SHA-256.{p_end}
 
 {pstd}
 The folder of a producer's run is then copied to the same place under

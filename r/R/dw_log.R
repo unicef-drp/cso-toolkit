@@ -71,6 +71,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 	st <- .dw_run_state
 	assign("active", FALSE, envir = st)
 	assign("node", NULL, envir = st)
+	Sys.unsetenv("CSO_RUN_NODE")
 	for (k in c("outputs", "comparisons", "problems")) assign(k, list(), envir = st)
 	invisible(NULL)
 }
@@ -105,6 +106,8 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 	}
 	old <- .dw_run_state$node
 	assign("node", node, envir = .dw_run_state)
+	# For the lists of the files a run reads, also in a program a step starts.
+	if (is.null(node)) Sys.unsetenv("CSO_RUN_NODE") else Sys.setenv(CSO_RUN_NODE = node)
 	invisible(old)
 }
 
@@ -714,7 +717,7 @@ dw_log_compare <- function(current, reference, by, ..., numeric_value_cols = NUL
 	# are not one file, #111).
 	ref_in <- reference
 	if (is.data.frame(cur_in) && is.character(reference) && length(reference) == 1) {
-		ref_in <- tryCatch(.dw_expecting(c("FILE_NOT_FOUND", "FORMAT_NOT_SUPPORTED"), dw_use(reference, verbose = v, debug = d)),
+		ref_in <- tryCatch(.dw_expecting(c("FILE_NOT_FOUND", "FORMAT_NOT_SUPPORTED"), .dw_unlisted(dw_use(reference, verbose = v, debug = d))),
 		                   error = function(e) reference)
 	}
 	.dw_dbg("dw_log_compare", "current ", if (is.data.frame(cur_in)) "in memory" else "left to dw_compare()",

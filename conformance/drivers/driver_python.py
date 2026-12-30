@@ -2488,6 +2488,105 @@ def fetch_age(cid: str) -> None:
         plain()
 
 
+def run_files_read(cid: str) -> None:
+    """The files a run reads and fetches: see the case's notes."""
+    d = _fresh(cid).resolve()
+    site = (fix_dir / "download").as_uri()
+    raw, wrk = d / "teams" / "raw", d / "teams" / "wrk"
+
+    def put(f: Path, body: str, rec=None) -> str:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(body.encode())
+        sha = hashlib.sha256(body.encode()).hexdigest()
+        if rec is not None:
+            Path(f"{f}.provenance.json").write_text(json.dumps({"sha256": sha, **rec}), encoding="utf-8")
+        return str(f).replace("\\", "/")
+
+    at = {"written_at": "2026-01-02T03:04:05Z", "user": "ana"}
+    a = put(raw / "src" / "a.csv", "id,v\nx,1\n", {**at, "metadata": {"url": "https://example.org/a.csv", "fetched_at": "2026-01-02T03:00:00Z"}})
+    b = put(wrk / "ed" / "b.csv", "id,v\nx,2\n")
+    changed = put(wrk / "ed" / "e.csv", "id,v\nx,3\n", {**at, "sha256": "0" * 64})
+    put(raw / "_apis" / "csv" / "k.csv", "id,v\nx,4\n", {"user": "ana", "metadata": {"api": "csv", "fetch_key": "k", "fetched_at": "2026-01-02T03:00:00Z"}})
+    using = put(wrk / "ed" / "m.csv", "id,w\nx,5\n")
+    put(raw / "_frozen" / "example.org" / "u.csv", "id,v\nx,6\n",
+        {"url": "https://example.org/u.csv", "fetched_at": "2026-01-02T03:00:00Z", "fetched_by": "ana"})
+    put(d / "z" / "raw" / "src" / "c.csv", "id,v\nx,7\n")
+    out = put(d / "elsewhere" / "o.csv", "id,v\nx,8\n")
+    was = {k: os.environ.pop(k, None) for k in ("CSO_RUN_DIR", "CSO_RUN_NODE")}
+
+    def session(mode: str) -> None:
+        here = d / ("teams" if mode == "producer" else "sandbox")
+        state.configure(dw_mode=mode, dw_apis_allowed=mode == "producer", teamsFolder=str(here), teamsFolderCanonical=str(d / "teams"),
+                        teamsRawData=str(here / "raw"), teamsRawDataCanonical=str(raw), teamsWrkData=str(here / "wrk"),
+                        teamsWrkDataCanonical=str(wrk), dwZDrive=str(d / "z"), dw_z_available=True,
+                        dw_frozen_root=str(raw / "_frozen"), dw_url_allowlist=["^file://", "^https://example"])
+
+    def run(name: str, node=None) -> Path:
+        (d / name).mkdir(exist_ok=True)
+        os.environ["CSO_RUN_DIR"] = str(d / name)
+        os.environ.pop("CSO_RUN_NODE", None)
+        if node:
+            os.environ["CSO_RUN_NODE"] = node
+        return d / name
+
+    def lines(folder: Path, name: str) -> list:
+        f = folder / name
+        return [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
+
+    def row(*x) -> str:
+        return "|".join("-" if v is None else str(v) for v in x)
+
+    def inputs(folder: Path) -> list:
+        return [row(x["file"].replace(str(d).replace("\\", "/"), "<d>"), x["bytes"], x["sha256"][:8], x["node"],
+                    None if x["recorded_sha256"] is None else "same" if x["recorded_sha256"] == x["sha256"] else "other",
+                    x["saved_at"], x["saved_by"], x["fetched_at"], x["source"]) for x in lines(folder, "inputs.jsonl")]
+
+    def fetches(folder: Path) -> list:
+        return [row(x["api"], x["fetch_key"], x["file"], x["bytes"], x["sha256"][:8], x["status"], x["function"], x["node"],
+                    None if x["url"] is None else x["url"].rsplit("/", 1)[1],
+                    x["fetched_at"] if x["status"] == "frozen" else x["age_days"],
+                    x["fetched_by"] if x["status"] == "frozen" else bool(x["fetched_by"])) for x in lines(folder, "fetches.jsonl")]
+
+    plain()
+    try:
+        session("producer")
+        m.dw_use(a)
+        (d / "quiet").mkdir()
+        os.environ["CSO_RUN_DIR"] = str(d / "nowhere")
+        m.dw_use(a)
+        res = {"outside": [(d / "nowhere").exists(), (d / "quiet" / "inputs.jsonl").exists()]}
+        f = run("run1", "ed")
+        for p in (a, a, b, changed, out):
+            m.dw_use(p)
+        run("run1", "gn")
+        m.dw_use(a)
+        put(wrk / "ed" / "b.csv", "id,v\nx,9\n")
+        m.dw_use(b)
+        m.dw_merge(pd.DataFrame({"id": ["x"]}), using=using, by=["id"], how="1:1")
+        m.dw_api_fetch("csv", "k")
+        m.dw_api_fetch("csv", "k")
+        m.dw_use("https://example.org/u.csv")
+        m.dw_download_raw(f"{site}/population.csv.gz", "census/p.csv.gz")
+        m.dw_download_raw(f"{site}/population.csv.gz", "census/p.csv.gz")
+        m.dw_download_raw(f"{site}/population_corrected.csv.gz", "census/p.csv.gz", overwrite=True)
+        res.update(inputs=inputs(f), fetches=fetches(f), input_fields=list(lines(f, "inputs.jsonl")[0]),
+                   fetch_fields=list(lines(f, "fetches.jsonl")[0]))
+        session("reviewer")
+        f = run("run2")
+        m.dw_use(str(d / "sandbox" / "raw" / "src" / "a.csv"))
+        m.dw_use(str(d / "sandbox" / "raw" / "src" / "c.csv"))
+        res["reviewer"] = inputs(f)
+        out_json(res, cid)
+    finally:
+        for k, v in was.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+        m.dw_warnings(clear=True)
+        state.configure(teamsFolder=None, teamsRawData=None, teamsWrkData=None, dwZDrive=None, dw_frozen_root=None, dw_url_allowlist=None)
+        plain()
+
+
 def publish_fetch_age(cid: str) -> None:
     """The age of the frozen fetches behind a file to publish (#603): see the case's notes."""
     w = _fresh(cid).resolve()
@@ -4054,6 +4153,7 @@ CASES = {
     "fetch_kept": fetch_kept,
     "fetch_own_source": fetch_own_source,
     "fetch_age": fetch_age,
+    "run_files_read": run_files_read,
     "publish_fetch_age": publish_fetch_age,
     "fetch_text_copy": fetch_text_copy,
     "stage_lifecycle": stage_lifecycle,

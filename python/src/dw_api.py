@@ -71,8 +71,8 @@ import pandas as pd
 
 from . import _state, dw_review
 from ._deprecation import args_renamed, reviewer_no_overwrite
-from .dw_io import (_commit, _dw_remote_mirrors, _fill_z, _FrozenText, _normalize, _read_csv, _resolve_for_read, _write_csv, _write_provenance,
-                    dw_save, dw_stage, dw_use)
+from .dw_io import (_age_days, _commit, _dw_remote_mirrors, _fill_z, _FrozenText, _normalize, _read_csv, _resolve_for_read,
+                    _run_fetch, _unlisted, _write_csv, _write_provenance, dw_save, dw_stage, dw_use)
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso, _sha256_eol_variants,
                          _sha256_file, _str1)
 from .dw_warnings import _quiet, _stop, _warn
@@ -634,7 +634,8 @@ def _fetch_read(path: str, api: str, args: Mapping[str, Any]) -> Any:
     reviewer's session reads the deposit's copy."""
     ext = _ext_of(path)
     if not _fetch_is_text(api, ext):
-        return dw_use(path)
+        with _unlisted():
+            return dw_use(path)
     if _state._get("dw_autostage") and _state._mode("dw_api_fetch") == "reviewer":
         path = dw_stage(path)
     else:
@@ -702,7 +703,8 @@ def _fetch_old(old: str, api: str, fetch_key: str, exts: Tuple[str, ...],
     old_text = len(exts) == 1 and _fetch_is_text(api, exts[0])
     rec = _fetch_check(api, fetch_key, path, args, ignore=ignore, text=old_text)
     _fetch_note(api, fetch_key, path, rec)
-    x = dw_use(old)
+    with _unlisted():
+        x = dw_use(old)
     what = f"The frozen copy of {api}/{fetch_key} is a .pkl, the format used before v0.21.0"
     if _state._mode("dw_api_fetch") != "producer":
         _warn("FETCH_OLD_FORMAT", "dw_api_fetch", f"{what}; it is read as it is.",
@@ -996,7 +998,10 @@ def _fetch_earlier(api: str, fetch_key: str, fetched_at: Any, args: Mapping[str,
     _fetch_check(api, fetch_key, _fetch_resolved(path), args, ignore, text, earlier=v)
     _fetch_deposited(api, fetch_key, _fetch_resolved(path), earlier=True)
     _fetch_note(api, fetch_key, _fetch_resolved(path), v["rec"], earlier=True)
-    return dw_use(path) if old_format else _fetch_read(path, api, args)
+    if not old_format:
+        return _fetch_read(path, api, args)
+    with _unlisted():
+        return dw_use(path)
 
 
 def _fetch_deposited(api: str, fetch_key: str, path: str, earlier: bool = False) -> None:
@@ -1047,12 +1052,6 @@ def _fetch_deposited(api: str, fetch_key: str, path: str, earlier: bool = False)
 # call accepts them by name.  The same in R (dw_api.R) and Stata
 # (_dw_fetch_age.ado); parity cases fetch_age and publish_fetch_age.
 
-def _age_days(at: Any) -> Optional[int]:
-    """The whole days since a fetch time as records hold it, or ``None``."""
-    t = _parse_iso(at)
-    return None if t is None else max(0, (_dt.datetime.now(_dt.timezone.utc) - t).days)
-
-
 def _bad_setting(fn: str, name: str, x: Any, fix: str) -> ValueError:
     return ValueError(f"[cso_toolkit.{fn}] The setting {name} is not a number of days: {x}.\n  Fix: {fix}")
 
@@ -1095,27 +1094,13 @@ def _fetch_spread(fetches: Iterable[Mapping[str, Any]]) -> Optional[Tuple[int, s
     return days, ", ".join(f"{k} on {t.astimezone(_dt.timezone.utc).strftime('%Y-%m-%d')}" for t, k in (a, b))
 
 
-def _run_fetches(folder: str) -> List[Dict[str, Any]]:
-    """The frozen fetches a run has read so far: ``fetches.jsonl`` in its folder."""
-    out = []
-    try:
-        with open(os.path.join(folder, "fetches.jsonl"), encoding="utf-8", errors="replace") as f:
-            for line in f:
-                try:
-                    out.append(json.loads(line))
-                except ValueError:
-                    continue
-    except OSError:
-        pass
-    return [x for x in out if isinstance(x, dict)]
-
-
-def _fetch_note(api: str, fetch_key: str, path: Any, rec: Optional[Mapping[str, Any]], earlier: bool = False) -> None:
+def _fetch_note(api: str, fetch_key: str, path: Any, rec: Optional[Mapping[str, Any]], earlier: bool = False,
+                status: str = "frozen") -> None:
     """Say how old the copy is that was just read, and list it for the run.
 
     ``FETCH_OLD`` when it is older than the project's limit for its source.
     Inside a run that keeps records the copy is added to ``fetches.jsonl``,
-    once, and ``FETCH_DATES_MIXED`` says when the source's copies in that file
+    and ``FETCH_DATES_MIXED`` says when the source's copies in that file
     were fetched far apart.  A copy that ``fetched_at`` chose is listed and not
     warned about: the call asked for that one.
     """
@@ -1130,23 +1115,11 @@ def _fetch_note(api: str, fetch_key: str, path: Any, rec: Optional[Mapping[str, 
               fix="nothing, if this is the data the result should be made from; or, as the producer, fetch it again "
                   "with overwrite=True.",
               path=str(path))
-    run_dir = os.environ.get("CSO_RUN_DIR", "")
-    if not run_dir or not os.path.isdir(run_dir):
+    listed = _run_fetch("dw_api_fetch", path, status, api, fetch_key, rec=rec, chosen=earlier)
+    if listed is None or listed["seen"] or earlier:
         return
-    before = _run_fetches(run_dir)
-    sha = (_str1((rec or {}).get("sha256")) or _sha256_file(path)).lower()
-    if any((x.get("api"), x.get("fetch_key"), x.get("sha256")) == (api, fetch_key, sha) for x in before):
-        return
-    mine = {"api": api, "fetch_key": fetch_key, "fetched_at": at, "fetched_by": _str1((rec or {}).get("user")),
-            "age_days": age, "sha256": sha, "chosen": earlier, "language": "Python"}
-    try:
-        with open(os.path.join(run_dir, "fetches.jsonl"), "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(mine, ensure_ascii=False, separators=(",", ":")) + "\n")
-    except OSError:
-        pass
-    if earlier:
-        return
-    same = [x for x in before if x.get("api") == api and x.get("chosen") is not True]
+    mine = listed["mine"]
+    same = [x for x in listed["before"] if x.get("api") == api and x.get("chosen") is not True]
     was, now = _fetch_spread(same), _fetch_spread([*same, mine])
     if now is not None and now[0] > spread and (was is None or was[0] <= spread):
         _warn("FETCH_DATES_MIXED", "dw_api_fetch",
@@ -1761,7 +1734,7 @@ def dw_api_fetch(
               fix="nothing, if the key is new; if not, correct fetch_key and delete the new copy.",
               path=str(cache_path))
     _fetch_deposited(api, fetch_key, str(cache_path))
-    _fetch_note(api, fetch_key, cache_path, _read_record(str(cache_path)))
+    _fetch_note(api, fetch_key, cache_path, _read_record(str(cache_path)), status="fetched")
     # The copy, not the answer: the first run and every later one compute from
     # the same object (#607).
     return _fetch_read(cache_path, api, kwargs)

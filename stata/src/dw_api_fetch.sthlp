@@ -134,7 +134,8 @@ records, {bf:FETCH_DATES_MIXED} says when the copies of one source that the run
 read were fetched more than this many days apart. 90 when not set.{p_end}
 
 {pstd}
-Such a run lists every copy it read in {bf:fetches.jsonl}, in its folder.{p_end}
+Such a run lists every copy it read or fetched in {bf:fetches.jsonl}, in its
+folder.{p_end}
 
 {marker examples}{...}
 {title:Examples}

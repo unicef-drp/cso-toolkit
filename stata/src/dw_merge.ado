@@ -60,7 +60,10 @@ program define   dw_merge, rclass
     tempfile right
     preserve
     local ulc = lower(`"`using'"')
-    if substr(`"`ulc'"', -4, 4) == ".dta" quietly use `"`using'"', clear
+    if substr(`"`ulc'"', -4, 4) == ".dta" {
+        quietly use `"`using'"', clear
+        _dw_run_list input `"`using'"'
+    }
     else quietly dw_use, filename(`"`using'"')
     capture unab rby : `by'
     if _rc | `"`rby'"' != `"`by'"' {

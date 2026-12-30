@@ -3413,6 +3413,94 @@ cases <- list(
 		out_json(res, id)
 	},
 
+	# The files a run reads and fetches: see the case's notes.
+	run_files_read = function(id) {
+		d <- .cert_fresh(id)
+		site <- paste0("file://", if (!startsWith(fix_dir, "/")) "/", fix_dir, "/download")
+		put <- function(f, body, rec = NULL) {
+			f <- file.path(d, f)
+			dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+			.cert_put(f, body)
+			if (!is.null(rec)) {
+				if (is.null(rec$sha256)) rec$sha256 <- digest::digest(body, "sha256", serialize = FALSE)
+				jsonlite::write_json(rec, paste0(f, ".provenance.json"), auto_unbox = TRUE)
+			}
+			f
+		}
+		at <- list(written_at = "2026-01-02T03:04:05Z", user = "ana")
+		then <- "2026-01-02T03:00:00Z"
+		a <- put("teams/raw/src/a.csv", "id,v\nx,1\n", c(at, list(metadata = list(url = "https://example.org/a.csv", fetched_at = then))))
+		b <- put("teams/wrk/ed/b.csv", "id,v\nx,2\n")
+		changed <- put("teams/wrk/ed/e.csv", "id,v\nx,3\n", c(at, list(sha256 = strrep("0", 64))))
+		put("teams/raw/_apis/csv/k.csv", "id,v\nx,4\n", list(user = "ana", metadata = list(api = "csv", fetch_key = "k", fetched_at = then)))
+		using <- put("teams/wrk/ed/m.csv", "id,w\nx,5\n")
+		put("teams/raw/_frozen/example.org/u.csv", "id,v\nx,6\n", list(url = "https://example.org/u.csv", fetched_at = then, fetched_by = "ana"))
+		put("z/raw/src/c.csv", "id,v\nx,7\n")
+		out <- put("elsewhere/o.csv", "id,v\nx,8\n")
+		was <- Sys.getenv(c("CSO_RUN_DIR", "CSO_RUN_NODE"), unset = NA)
+		plain()
+		on.exit({
+			for (k in names(was)) if (is.na(was[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, stats::setNames(list(was[[k]]), k))
+			dw_warnings(clear = TRUE)
+			set_state(teamsFolder = NULL, teamsFolderCanonical = NULL, teamsRawData = NULL, teamsRawDataCanonical = NULL, teamsWrkData = NULL,
+			          teamsWrkDataCanonical = NULL, dwZDrive = NULL, dw_z_available = NULL, dw_frozen_root = NULL, dw_url_allowlist = NULL)
+			plain()
+		}, add = TRUE)
+		session <- function(mode) {
+			here <- file.path(d, if (mode == "producer") "teams" else "sandbox")
+			set_state(dw_mode = mode, dw_apis_allowed = mode == "producer", teamsFolder = here, teamsFolderCanonical = file.path(d, "teams"),
+			          teamsRawData = file.path(here, "raw"), teamsRawDataCanonical = file.path(d, "teams/raw"), teamsWrkData = file.path(here, "wrk"),
+			          teamsWrkDataCanonical = file.path(d, "teams/wrk"), dwZDrive = file.path(d, "z"), dw_z_available = TRUE,
+			          dw_frozen_root = file.path(d, "teams/raw/_frozen"), dw_url_allowlist = c("^file://", "^https://example"))
+		}
+		run <- function(name, node = NULL) {
+			dir.create(file.path(d, name), showWarnings = FALSE)
+			Sys.setenv(CSO_RUN_DIR = file.path(d, name))
+			if (is.null(node)) Sys.unsetenv("CSO_RUN_NODE") else Sys.setenv(CSO_RUN_NODE = node)
+			file.path(d, name)
+		}
+		lines <- function(folder, name) lapply(readLines(file.path(folder, name)), jsonlite::fromJSON)
+		row <- function(...) paste(vapply(list(...), function(v) if (is.null(v) || is.na(v)) "-" else as.character(v), ""), collapse = "|")
+		inputs <- function(folder) vapply(lines(folder, "inputs.jsonl"), function(x) row(
+			sub(d, "<d>", x$file, fixed = TRUE), x$bytes, substr(x$sha256, 1, 8), x$node,
+			if (!is.null(x$recorded_sha256)) if (x$recorded_sha256 == x$sha256) "same" else "other",
+			x$saved_at, x$saved_by, x$fetched_at, x$source), "")
+		fetches <- function(folder) vapply(lines(folder, "fetches.jsonl"), function(x) row(
+			x$api, x$fetch_key, x$file, x$bytes, substr(x$sha256, 1, 8), x$status, x[["function"]], x$node, if (!is.null(x$url)) basename(x$url),
+			if (x$status == "frozen") x$fetched_at else x$age_days,
+			if (x$status == "frozen") x$fetched_by else if (nzchar(x$fetched_by)) "True"), "")
+		quietly <- function(expr) suppressWarnings(suppressMessages(expr))
+		session("producer")
+		quietly(dw_use(a))
+		dir.create(file.path(d, "quiet"))
+		Sys.setenv(CSO_RUN_DIR = file.path(d, "nowhere"))
+		quietly(dw_use(a))
+		res <- list(outside = c(dir.exists(file.path(d, "nowhere")), file.exists(file.path(d, "quiet/inputs.jsonl"))))
+		f <- run("run1", "ed")
+		for (p in c(a, a, b, changed, out)) quietly(dw_use(p))
+		run("run1", "gn")
+		quietly(dw_use(a))
+		put("teams/wrk/ed/b.csv", "id,v\nx,9\n")
+		quietly(dw_use(b))
+		quietly(dw_merge(data.frame(id = "x"), using = using, by = "id", how = "1:1"))
+		quietly(dw_api_fetch("csv", "k"))
+		quietly(dw_api_fetch("csv", "k"))
+		quietly(dw_use("https://example.org/u.csv"))
+		quietly(dw_download_raw(paste0(site, "/population.csv.gz"), "census/p.csv.gz"))
+		quietly(dw_download_raw(paste0(site, "/population.csv.gz"), "census/p.csv.gz"))
+		quietly(dw_download_raw(paste0(site, "/population_corrected.csv.gz"), "census/p.csv.gz", overwrite = TRUE))
+		res$inputs <- inputs(f)
+		res$fetches <- fetches(f)
+		res$input_fields <- names(lines(f, "inputs.jsonl")[[1]])
+		res$fetch_fields <- names(lines(f, "fetches.jsonl")[[1]])
+		session("reviewer")
+		f <- run("run2")
+		quietly(dw_use(file.path(d, "sandbox/raw/src/a.csv")))
+		quietly(dw_use(file.path(d, "sandbox/raw/src/c.csv")))
+		res$reviewer <- inputs(f)
+		out_json(res, id)
+	},
+
 	# The age of the frozen fetches behind a file to publish (#603): see the case's notes.
 	publish_fetch_age = function(id) {
 		w <- .cert_fresh(id)

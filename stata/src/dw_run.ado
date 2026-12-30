@@ -128,6 +128,7 @@ program define _dw_run_main, rclass
         local have 0
         tempfile acc cur
         forvalues j = 1/`LN' {
+            global CSO_UNLISTED 1
             quietly dw_use, filename(`"`wrk'/`L`j'_out'"')
             if !`L`j'_whole' {
                 capture confirm variable `L`j'_col'
@@ -422,14 +423,19 @@ program define _dw_run_main, rclass
     *------------------------------------------------------------------
     mata: _dwrun_verdict()
     if `"`run_dir'"' != "" {
-        quietly _dw_fetch_age summary `"`run_dir'"'
-        local n_fetches = r(n)
-        forvalues i = 1/`n_fetches' {
-            local fetch`i' `"`r(line`i')'"'
+        quietly _dw_run_list summary `"`run_dir'"'
+        foreach w in fetch input {
+            local n_`w' = r(n_`w's)
+            forvalues i = 1/`n_`w'' {
+                local `w'`i' `"`r(`w'`i')'"'
+            }
         }
-        if `n_fetches' mata: _dwrun_say("Frozen fetches read: " + st_local("n_fetches"), 0, 1)
-        forvalues i = 1/`n_fetches' {
-            mata: _dwrun_say("   " + st_local("fetch`i'"), 0, 1)
+        foreach w in fetch input {
+            local what = cond("`w'" == "fetch", "Files fetched, or read from a frozen copy", "Files read with dw_use")
+            if `n_`w'' mata: _dwrun_say(st_local("what") + ": " + st_local("n_`w'"), 0, 1)
+            forvalues i = 1/`n_`w'' {
+                mata: _dwrun_say("   " + st_local("`w'`i'"), 0, 1)
+            }
         }
     }
     if `"`logfile'"' != "" mata: _dwrun_say(_dwrun_icon("log") + " Log saved to: " + st_local("logfile"), 1, 1)
@@ -566,6 +572,7 @@ program define _dw_run_compare, rclass
                 * Read where it is: with no mode, dw_use does not look for
                 * the file in the deposit.
                 global dw_mode ""
+                global CSO_UNLISTED 1
                 quietly dw_use, filename(`"`path'"') verify_z(off)
                 global dw_mode `"`mode0'"'
                 if lower(substr(`"`path'"', -4, .)) != ".dta" capture quietly destring, replace
@@ -3119,7 +3126,7 @@ void _dwrun_records(real scalar finished)
 {
     string scalar dir, rec, from, fin, s, w, sha, mode, user
     string colvector folders, L, files, nodes, obj
-    real scalar i, j, n, fh, v, NV, N
+    real scalar i, j, k, n, fh, v, NV, N
     string rowvector two
     dir = st_local("run_dir")
     rec = st_local("recdir")
@@ -3205,15 +3212,18 @@ void _dwrun_records(real scalar finished)
         }
         L = L \ "  ],"
     }
-    // The frozen fetches the run read, a line of JSON each (_dw_fetch_age).
-    obj = J(0, 1, "")
-    if (fileexists(dir + "/fetches.jsonl")) obj = cat(dir + "/fetches.jsonl")
-    if (rows(obj)) obj = select(obj, (substr(strtrim(obj), 1, 1) :== "{") :& (substr(strtrim(obj), -1, 1) :== "}"))
-    if (length(obj) == 0) L = L \ ("  " + _dwrun_js("fetches") + ": [],")
-    else {
-        L = L \ ("  " + _dwrun_js("fetches") + ": [")
-        for (i = 1; i <= rows(obj); i++) L = L \ ("    " + obj[i] + (i < rows(obj) ? "," : ""))
-        L = L \ "  ],"
+    // The files the run read and fetched, a line of JSON each (_dw_run_list).
+    for (k = 1; k <= 2; k++) {
+        s = (k == 1 ? "inputs" : "fetches")
+        obj = J(0, 1, "")
+        if (fileexists(dir + "/" + s + ".jsonl")) obj = cat(dir + "/" + s + ".jsonl")
+        if (rows(obj)) obj = select(obj, (substr(strtrim(obj), 1, 1) :== "{") :& (substr(strtrim(obj), -1, 1) :== "}"))
+        if (length(obj) == 0) L = L \ ("  " + _dwrun_js(s) + ": [],")
+        else {
+            L = L \ ("  " + _dwrun_js(s) + ": [")
+            for (i = 1; i <= rows(obj); i++) L = L \ ("    " + obj[i] + (i < rows(obj) ? "," : ""))
+            L = L \ "  ],"
+        }
     }
     files = _dwrun_walk(dir, "")
     if (rows(files)) files = sort(select(files, files :!= "run.json"), 1)

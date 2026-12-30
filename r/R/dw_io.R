@@ -2162,7 +2162,9 @@ dw_save <- function(x,
 #' `USE_CELLS_AS_MISSING`; in a column of text they are text.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
-#' `as` shape.
+#' `as` shape. In a run of [dw_run()] that keeps records, the file is also
+#' listed in `inputs.jsonl` in the run's folder, with its size, its SHA-256
+#' and what its record says.
 #'
 #' @examples
 #' teamsWrkData <- file.path(tempfile("use_"), "wrk")
@@ -2309,8 +2311,194 @@ dw_use <- function(path = NULL,
 		x <- if (is.list(x) && !is.data.frame(x)) lapply(x, .coerce_as) else .coerce_as(x)
 	}
 	if (identical(.dw_mode("dw_use"), "reviewer")) .dw_reads_note(resolved, fill_z)
+	.dw_run_input(resolved)
 	.dw_msg("dw_use", "read ", if (is.data.frame(x)) paste0(nrow(x), " x ", ncol(x)) else class(x)[1], v = v)
 	x
+}
+
+# ============================================================================
+# The files a run reads and fetches
+# ============================================================================
+# While a run is on (dw_run() sets CSO_RUN_DIR), two lists are kept in its
+# folder, a line of JSON for each file: inputs.jsonl has every file dw_use()
+# read, and fetches.jsonl every file brought in from a source and every frozen
+# copy of one that was read. run.json has both. A file the toolkit reads for
+# itself (the reference of a comparison, a frozen copy that dw_api_fetch()
+# reads) is no input of the step, so .dw_unlisted() keeps it out. The same in
+# Python (dw_io.py) and Stata (_dw_run_list.ado); parity case run_files_read.
+
+.dw_lists <- new.env(parent = emptyenv())
+assign("off", FALSE, envir = .dw_lists)
+
+#' Read a file for the toolkit itself: not listed among the run's inputs
+#' @keywords internal
+#' @noRd
+.dw_unlisted <- function(expr) {
+	was <- .dw_lists$off
+	assign("off", TRUE, envir = .dw_lists)
+	on.exit(assign("off", was, envir = .dw_lists))
+	force(expr)
+}
+
+#' The folder of the run that is on, or `NULL`
+#' @keywords internal
+#' @noRd
+.dw_run_dir <- function() {
+	dir <- Sys.getenv("CSO_RUN_DIR", unset = "")
+	if (nzchar(dir) && dir.exists(dir)) dir else NULL
+}
+
+#' One of a run's lists, a list for each line that can be read
+#' @param about Only the lines that hold this text.
+#' @keywords internal
+#' @noRd
+.dw_run_lines <- function(dir, name, about = NULL) {
+	file <- file.path(dir, name)
+	if (!file.exists(file)) return(list())
+	l <- readLines(file, encoding = "UTF-8", warn = FALSE)
+	if (!is.null(about)) l <- l[grepl(enc2utf8(about), l, fixed = TRUE, useBytes = TRUE)]
+	Filter(is.list, lapply(l, function(x) tryCatch(jsonlite::fromJSON(x, simplifyVector = FALSE), error = function(e) NULL)))
+}
+
+#' Say that a run's list lacks a file; the call itself goes on
+#' @keywords internal
+#' @noRd
+.dw_run_list_failed <- function(fn, name, path, e) {
+	.dw_warn("RUN_RECORD_INCOMPLETE", fn,
+		sprintf("%s could not be added to the run's list %s: %s", basename(path), name, conditionMessage(e)),
+		why = "the list says which files the run used, and it lacks this one. The file itself was read or saved.",
+		fix = "check that you can write to the run's folder, then run again if the list matters.")
+	NULL
+}
+
+#' Add a line to one of a run's lists
+#' @keywords internal
+#' @noRd
+.dw_run_line <- function(dir, name, line) {
+	.require("jsonlite")
+	con <- file(file.path(dir, name), open = "ab")
+	on.exit(close(con))
+	writeLines(enc2utf8(as.character(jsonlite::toJSON(line, auto_unbox = TRUE, na = "null", digits = NA))), con, sep = "\n", useBytes = TRUE)
+}
+
+#' The node of the plan that is running, or `NA`
+#' @keywords internal
+#' @noRd
+.dw_run_node <- function() .dw_str1(Sys.getenv("CSO_RUN_NODE", unset = ""))
+
+#' A file's name from the project's folders, the same in every role
+#'
+#' `wrk/`, `raw/`, `deposit/` or `project/` and the path below that folder,
+#' whether the file is in the deposit, on Z: or in a reviewer's sandbox, so
+#' that a producer's list and a reviewer's can be compared. The full path for
+#' a file that is in none of them.
+#' @keywords internal
+#' @noRd
+.dw_place_name <- function(path) {
+	at <- .dw_swap_root(path, .dw_str1(.try_get("dwZDrive")), .dw_str1(.try_get("teamsFolderCanonical")))
+	if (is.na(at)) at <- path
+	roots <- c(wrk = "teamsWrkDataCanonical", wrk = "teamsWrkData", raw = "teamsRawDataCanonical", raw = "teamsRawData",
+	           deposit = "teamsFolderCanonical", deposit = "teamsFolder", project = "projectFolder", project = "rootFolder")
+	for (i in seq_along(roots)) {
+		root <- .dw_str1(.try_get(roots[[i]]))
+		rel <- if (is.na(root)) NA_character_ else .dw_rel_under(at, root)
+		if (!is.na(rel) && nzchar(rel)) return(paste0(names(roots)[[i]], "/", rel))
+	}
+	path
+}
+
+#' A path as a run's list writes it: whole, with `/`
+#' @keywords internal
+#' @noRd
+.dw_full_path <- function(path) {
+	path <- gsub("\\", "/", path, fixed = TRUE)
+	if (grepl("^([A-Za-z]:|/|~)", path)) path else paste0(gsub("\\", "/", getwd(), fixed = TRUE), "/", path)
+}
+
+#' List a file that `dw_use()` read
+#'
+#' One line for each file, content and node. The SHA-256 is calculated once in
+#' a run: a file with the same size and time of change is not read again,
+#' unless it changed in the second in which it was listed or later.
+#' @keywords internal
+#' @noRd
+.dw_run_input <- function(path, fn = "dw_use") {
+	dir <- .dw_run_dir()
+	if (is.null(dir) || isTRUE(.dw_lists$off)) return(invisible(NULL))
+	tryCatch({
+		.require("jsonlite")
+		path <- .dw_full_path(path)
+		now <- .dw_now_iso()
+		bytes <- unname(file.size(path))
+		changed <- .dw_iso(file.mtime(path))
+		node <- .dw_run_node()
+		before <- Filter(function(x) identical(x$path, path), .dw_run_lines(dir, "inputs.jsonl", basename(path)))
+		sha <- NULL
+		for (x in before) {
+			if (isTRUE(x$bytes == bytes) && identical(x$modified_at, changed) && isTRUE(changed < x$read_at)) sha <- x$sha256
+		}
+		if (is.null(sha)) sha <- tolower(.dw_sha256_file(path))
+		if (any(vapply(before, function(x) identical(x$sha256, sha) && identical(.dw_str1(x$node), node), NA))) return(invisible(NULL))
+		rec <- .dw_read_record(path)
+		meta <- if (is.list(rec$metadata)) rec$metadata else list()
+		first <- function(...) { x <- Filter(Negate(is.na), vapply(list(...), .dw_str1, "")); if (length(x)) x[[1]] else NA_character_ }
+		.dw_run_line(dir, "inputs.jsonl", list(
+			file = .dw_place_name(path), path = path, bytes = bytes, sha256 = sha,
+			recorded_sha256 = tolower(first(rec$sha256)), saved_at = first(rec$written_at), saved_by = first(rec$user, rec$fetched_by),
+			fetched_at = first(meta$fetched_at, rec$fetched_at),
+			source = first(meta$url, rec$url, if (!is.na(first(meta$api))) paste0(meta$api, "/", first(meta$fetch_key))),
+			node = node, read_at = now, modified_at = changed, language = "R"))
+	}, error = function(e) .dw_run_list_failed(fn, "inputs.jsonl", path, e))
+	invisible(NULL)
+}
+
+#' List a file that was fetched, or a frozen copy that was read
+#'
+#' Every fetch is listed. A frozen copy is listed once for each node that reads
+#' it, and not at all after this run's own fetch of it.
+#' @param status `"fetched"`, `"new"`, `"same"` or `"replaced"` for a fetch;
+#'   `"frozen"` for a copy that was there.
+#' @param api,fetch_key The copy of an API's answer; `NA` for another file.
+#' @param url The address, for a file that has one.
+#' @return `NULL` outside a run; else a list: `mine` (the line), `before` (the
+#'   lines that were there) and `seen` (whether they have this content).
+#' @keywords internal
+#' @noRd
+.dw_run_fetch <- function(fn, path, status, api = NA_character_, fetch_key = NA_character_, url = NA_character_,
+                          rec = .dw_read_record(path), chosen = FALSE) {
+	dir <- .dw_run_dir()
+	if (is.null(dir)) return(invisible(NULL))
+	out <- tryCatch({
+		.require("jsonlite")
+		path <- .dw_full_path(path)
+		sha <- tolower(.dw_sha256_file(path))
+		at <- .dw_str1(rec$fetched_at)
+		if (is.na(at)) at <- .dw_record_time(rec)
+		live <- status != "frozen"
+		by <- if (live) .dw_current_user() else if (!is.na(.dw_str1(rec$user))) rec$user else .dw_str1(rec$fetched_by)
+		mine <- list(api = api, fetch_key = fetch_key, file = .dw_place_name(path), url = url, bytes = unname(file.size(path)), sha256 = sha,
+		             fetched_at = at, fetched_by = by, age_days = .dw_age_days(at), chosen = isTRUE(chosen),
+		             status = status, "function" = fn, node = .dw_run_node(), language = "R")
+		before <- .dw_run_lines(dir, "fetches.jsonl")
+		s <- function(x, k) .dw_str1(x[[k]])
+		id <- function(x) if (is.na(s(x, "api"))) s(x, "file") else paste0(s(x, "api"), "/", s(x, "fetch_key"))
+		same <- Filter(function(x) identical(id(x), id(mine)) && identical(s(x, "sha256"), sha), before)
+		if (live || !any(vapply(same, function(x) identical(s(x, "node"), mine$node), NA))) .dw_run_line(dir, "fetches.jsonl", mine)
+		list(mine = mine, before = before, seen = length(same) > 0L)
+	}, error = function(e) .dw_run_list_failed(fn, "fetches.jsonl", path, e))
+	invisible(out)
+}
+
+#' The age of a fetch in whole days
+#' @param at Fetch times as text, as records hold them.
+#' @return Integer vector; `NA` for a time that is not known.
+#' @keywords internal
+#' @noRd
+.dw_age_days <- function(at) {
+	vapply(as.character(at), function(x) {
+		t <- if (is.na(x)) NA else .dw_parse_iso(x)
+		if (is.na(t)) NA_integer_ else as.integer(max(0, floor(as.numeric(difftime(Sys.time(), t, units = "days")))))
+	}, 0L, USE.NAMES = FALSE)
 }
 
 #' Stage a canonical input into the reviewer sandbox with hash-guard
@@ -3196,6 +3384,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	if (file.exists(frozen_path)) {
 		message("[dw_use:remote] Reading frozen: ",
 		 sub(resolved$path, "<dw_frozen_root>", frozen_path, fixed = TRUE))
+		.dw_run_fetch("dw_use", frozen_path, "frozen", url = url)
 		return(frozen_path)
 	}
 	mode <- .dw_mode("dw_use")
@@ -3214,6 +3403,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		))
 	}
 	.download_and_freeze(url, frozen_path)
+	.dw_run_fetch("dw_use", frozen_path, "fetched", url = url)
 	frozen_path
 }
 
@@ -3636,7 +3826,7 @@ dw_compare <- function(current, reference,
 		}
 	}
 	if (is.character(current) && length(current) == 1) {
-		current <- dw_use(current, verbose = v, debug = d)
+		current <- .dw_unlisted(dw_use(current, verbose = v, debug = d))
 		.dw_compare_check_utf8(current, "current", NULL)
 	}
 	# The file the reference comes from, whose record names the producer in the
@@ -3662,7 +3852,7 @@ dw_compare <- function(current, reference,
 				ref_path, why), call. = FALSE)
 		}
 		reference <- tryCatch(
-			.dw_expecting("FILE_NOT_FOUND", dw_use(reference, verbose = v, debug = d)),
+			.dw_expecting("FILE_NOT_FOUND", .dw_unlisted(dw_use(reference, verbose = v, debug = d))),
 			cso_toolkit_not_found = function(e) { ref_missing <<- e$dw$message; NULL },
 			error = function(e) unreadable(conditionMessage(e))
 		)

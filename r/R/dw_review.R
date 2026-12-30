@@ -173,7 +173,7 @@
 			cur <- if (identical(ext, "dta")) haven::read_dta(path) else data.table::fread(path, showProgress = FALSE)
 			# stage = FALSE: with dw_autostage on, dw_use() would stage the
 			# deposit into the sandbox, where the file just written is.
-			old <- dw_use(ref, verify_z = FALSE, stage = FALSE, verbose = FALSE, debug = FALSE)
+			old <- .dw_unlisted(dw_use(ref, verify_z = FALSE, stage = FALSE, verbose = FALSE, debug = FALSE))
 			# dw_compare() compares the columns the two have in common: a column
 			# that only one of them has is counted here.
 			c(as.list(dw_compare(cur, old, by = keys, label = basename(path), verbose = FALSE, debug = FALSE)$summary),

@@ -105,6 +105,11 @@ for the recorded {bf:datasignature}; the helper computes the live
 signature post-read and reports mismatches via {bf:r(prov_status)}.
 This is also non-blocking.{p_end}
 
+{pstd}
+In a run of {helpb dw_run} that keeps records, the file is listed in
+{bf:inputs.jsonl} in the run's folder, with its size, its SHA-256 and what its
+record says.{p_end}
+
 {marker remote}{...}
 {title:Remote URLs (the URL freeze)}
 

@@ -107,7 +107,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 }
 \value{
 The loaded object. Tabular formats are coerced to the requested
-`as` shape.
+`as` shape. In a run of \code{\link[=dw_run]{dw_run()}} that keeps records, the file is also
+listed in \code{inputs.jsonl} in the run's folder, with its size, its SHA-256
+and what its record says.
 }
 \description{
 Companion to [dw_save()] with the same extension matrix and path

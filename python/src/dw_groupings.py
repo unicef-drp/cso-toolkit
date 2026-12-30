@@ -54,7 +54,7 @@ import pandas as pd
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .aggregate_data import dw_aggregate_data_v2
-from .dw_io import _url_to_frozen_path, _write_remote_provenance
+from .dw_io import _run_fetch, _url_to_frozen_path, _write_remote_provenance
 from .dw_pop import dw_pop
 from .dw_project import _sha256_file
 from .dw_warnings import _stop, _warn
@@ -385,6 +385,7 @@ def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) ->
     _dbg("dw_groupings", d, f"frozen file: {frozen}")
     if Path(frozen).is_file() and not overwrite:
         _verify(frozen, ref)
+        _run_fetch("dw_groupings", frozen, "frozen", url=url)
         return frozen
     if mode in ("reviewer", "publisher"):
         raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
@@ -434,6 +435,7 @@ def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) ->
                                        extra={"git_blob": blob} if blob is not None else None)
     _say("dw_groupings", v, f"frozen to {frozen}; deposit it with {Path(sidecar).name} "
                            "so that later runs read the same bytes")
+    _run_fetch("dw_groupings", frozen, "fetched", url=url)
     return frozen
 
 

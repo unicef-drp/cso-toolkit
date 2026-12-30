@@ -596,7 +596,7 @@
 #' @noRd
 .dw_fetch_read <- function(path, api, args, d = FALSE) {
 	ext <- tolower(tools::file_ext(path))
-	if (!.dw_fetch_is_text(api, ext)) return(dw_use(path, verbose = FALSE, debug = d))
+	if (!.dw_fetch_is_text(api, ext)) return(.dw_unlisted(dw_use(path, verbose = FALSE, debug = d)))
 	stage <- isTRUE(.try_get("dw_autostage")) && identical(.dw_mode("dw_api_fetch"), "reviewer")
 	path <- if (stage) dw_stage(path, verbose = FALSE, debug = d) else .resolve_for_read(path, fallback_canonical = TRUE)
 	text <- rawToChar(readBin(path, "raw", n = file.size(path)))
@@ -711,7 +711,7 @@
 	old_text <- length(exts) == 1L && .dw_fetch_is_text(api, exts)
 	rec <- .dw_fetch_check(api, fetch_key, path, args, ignore = ignore, text = old_text)
 	.dw_fetch_note(api, fetch_key, path, rec)
-	x <- dw_use(old, verbose = FALSE, debug = d)
+	x <- .dw_unlisted(dw_use(old, verbose = FALSE, debug = d))
 	what <- sprintf("The frozen copy of %s/%s is an .rds, the format used before v0.21.0", api, fetch_key)
 	if (!identical(.dw_mode("dw_api_fetch"), "producer")) {
 		.dw_warn("FETCH_OLD_FORMAT", "dw_api_fetch", paste0(what, "; it is read as it is."),
@@ -954,7 +954,7 @@
 	.dw_fetch_check(api, fetch_key, .dw_fetch_resolved(path), args, ignore, text, earlier = x)
 	.dw_fetch_deposited(api, fetch_key, .dw_fetch_resolved(path), earlier = TRUE)
 	.dw_fetch_note(api, fetch_key, .dw_fetch_resolved(path), x$rec, earlier = TRUE)
-	if (old_format) dw_use(path, verbose = FALSE, debug = d) else .dw_fetch_read(path, api, args, d)
+	if (old_format) .dw_unlisted(dw_use(path, verbose = FALSE, debug = d)) else .dw_fetch_read(path, api, args, d)
 }
 
 #' Say when the copy read is not in the deposit (#607)
@@ -1014,18 +1014,6 @@
 # accepts them by name. The same in Python (dw_api.py) and Stata
 # (_dw_fetch_age.ado); parity cases fetch_age and publish_fetch_age.
 
-#' The age of a fetch in whole days
-#' @param at Fetch times as text, as records hold them.
-#' @return Integer vector; `NA` for a time that is not known.
-#' @keywords internal
-#' @noRd
-.dw_age_days <- function(at) {
-	vapply(as.character(at), function(x) {
-		t <- if (is.na(x)) NA else .dw_parse_iso(x)
-		if (is.na(t)) NA_integer_ else as.integer(max(0, floor(as.numeric(difftime(Sys.time(), t, units = "days")))))
-	}, 0L, USE.NAMES = FALSE)
-}
-
 .dw_bad_setting <- function(fn, name, x, fix) {
 	stop(sprintf("[cso_toolkit.%s] The setting %s is not a number of days: %s.\n  Fix: %s", fn, name,
 	             paste(format(x), collapse = " "), fix), call. = FALSE)
@@ -1075,27 +1063,16 @@
 	list(days = as.integer(floor((at[[b]] - at[[a]]) / 86400)), text = sprintf("%s, %s", say(a), say(b)))
 }
 
-#' The frozen fetches a run has read so far: `fetches.jsonl` in its folder
-#' @keywords internal
-#' @noRd
-.dw_run_fetches <- function(dir) {
-	file <- file.path(dir, "fetches.jsonl")
-	if (!nzchar(dir) || !file.exists(file)) return(list())
-	out <- lapply(readLines(file, encoding = "UTF-8", warn = FALSE), function(l)
-		tryCatch(jsonlite::fromJSON(l, simplifyVector = FALSE), error = function(e) NULL))
-	Filter(is.list, out)
-}
-
 #' Say how old the copy is that was just read, and list it for the run
 #'
 #' `FETCH_OLD` when it is older than the project's limit for its source. Inside
-#' a run that keeps records the copy is added to `fetches.jsonl`, once, and
+#' a run that keeps records the copy is added to `fetches.jsonl`, and
 #' `FETCH_DATES_MIXED` says when the source's copies in that file were fetched
 #' far apart. A copy that `fetched_at` chose is listed and not warned about: the
 #' call asked for that one.
 #' @keywords internal
 #' @noRd
-.dw_fetch_note <- function(api, fetch_key, path, rec, earlier = FALSE) {
+.dw_fetch_note <- function(api, fetch_key, path, rec, earlier = FALSE, status = "frozen") {
 	at <- .dw_record_time(rec)
 	age <- .dw_age_days(at)
 	limit <- .dw_fetch_max_age(api, "dw_api_fetch")
@@ -1107,23 +1084,11 @@
 		         fix = "nothing, if this is the data the result should be made from; or, as the producer, fetch it again with overwrite = TRUE.",
 		         path = path)
 	}
-	run_dir <- Sys.getenv("CSO_RUN_DIR", unset = "")
-	if (!nzchar(run_dir) || !dir.exists(run_dir)) return(invisible(age))
-	before <- .dw_run_fetches(run_dir)
-	sha <- tolower(.dw_str1(rec$sha256))
-	if (is.na(sha)) sha <- tolower(.dw_sha256_file(path))
-	if (any(vapply(before, function(x) identical(x$api, api) && identical(x$fetch_key, fetch_key) && identical(x$sha256, sha), NA))) return(invisible(age))
-	mine <- list(api = api, fetch_key = fetch_key, fetched_at = at, fetched_by = .dw_str1(rec$user), age_days = age,
-	             sha256 = sha, chosen = isTRUE(earlier), language = "R")
-	tryCatch({
-		con <- file(file.path(run_dir, "fetches.jsonl"), open = "ab")
-		on.exit(close(con), add = TRUE)
-		writeLines(enc2utf8(as.character(jsonlite::toJSON(mine, auto_unbox = TRUE, na = "null"))), con, sep = "\n", useBytes = TRUE)
-	}, error = function(e) NULL)
-	if (earlier) return(invisible(age))
-	same <- Filter(function(x) identical(x$api, api) && !isTRUE(x$chosen), before)
+	listed <- .dw_run_fetch("dw_api_fetch", path, status, api, fetch_key, rec = rec, chosen = earlier)
+	if (is.null(listed) || listed$seen || earlier) return(invisible(age))
+	same <- Filter(function(x) identical(x$api, api) && !isTRUE(x$chosen), listed$before)
 	was <- .dw_fetch_spread(same)
-	now <- .dw_fetch_spread(c(same, list(mine)))
+	now <- .dw_fetch_spread(c(same, list(listed$mine)))
 	if (!is.null(now) && now$days > spread && (is.null(was) || was$days <= spread)) {
 		.dw_warn("FETCH_DATES_MIXED", "dw_api_fetch",
 		         sprintf("The copies of %s this run has read were fetched %d days apart: %s.", api, now$days, now$text),
@@ -1353,7 +1318,7 @@
 #'         `FETCH_DATES_MIXED` says when the copies of one source that the run
 #'         read were fetched more than this many days apart. 90 when not set.
 #' }
-#' Such a run lists every copy it read in `fetches.jsonl`, in its folder.
+#' Such a run lists every copy it read or fetched in `fetches.jsonl`, in its folder.
 #'
 #' @section Formats:
 #' A copy is in a format R, Python and Stata share. A table is a `.csv` (or
@@ -1654,7 +1619,7 @@ dw_api_fetch <- function(api,
 		         path = cache_path)
 	}
 	.dw_fetch_deposited(api, fetch_key, cache_path)
-	.dw_fetch_note(api, fetch_key, cache_path, .dw_read_record(cache_path))
+	.dw_fetch_note(api, fetch_key, cache_path, .dw_read_record(cache_path), status = "fetched")
 	# The copy, not the answer: the first run and every later one compute from
 	# the same object (#607).
 	result <- .dw_fetch_read(cache_path, api, args, d)

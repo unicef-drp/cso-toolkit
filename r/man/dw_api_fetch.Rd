@@ -148,7 +148,7 @@ settings of the project profile, also used by [dw_publish()]:
         `FETCH_DATES_MIXED` says when the copies of one source that the run
         read were fetched more than this many days apart. 90 when not set.
 }
-Such a run lists every copy it read in `fetches.jsonl`, in its folder.
+Such a run lists every copy it read or fetched in `fetches.jsonl`, in its folder.
 }
 
 \section{Formats}{

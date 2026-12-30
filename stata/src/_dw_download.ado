@@ -439,6 +439,7 @@ program define _dwdl_body, rclass
         local where = cond(`first', " (in `where')", "")
         noi di as txt `"{pstd}[cso_toolkit.`fn'] `name': `status'`where'{p_end}"'
     }
+    _dw_run_list fetch `"`dest'"', fn(`fn') status(`status') url(`"`url'"')
     local same_as_deposit ""
     if strtrim(`"$teamsRawDataCanonical"') != "" {
         local canon = subinstr(strtrim(`"$teamsRawDataCanonical"'), "\", "/", .)

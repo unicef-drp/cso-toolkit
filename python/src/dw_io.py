@@ -46,6 +46,7 @@ Public entry points:
 
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import getpass
 import gzip
@@ -59,14 +60,14 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Union
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
 
 from . import _state
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso,
-                         _report_header, _sha256_file)
+                         _report_header, _sha256_file, _str1)
 from .dw_warnings import _LOG, DwDeprecationWarning, DwError, _expecting, _quiet, _stop, _warn
 
 _log = logging.getLogger(__name__)
@@ -2028,6 +2029,7 @@ def _resolve_remote_url(url: str) -> str:
     if Path(frozen_path).exists():
         _log.info("[dw_use:remote] Reading frozen: %s",
                   frozen_path.replace(_dw_frozen_root(), "<dw_frozen_root>"))
+        _run_fetch("dw_use", frozen_path, "frozen", url=url)
         return frozen_path
     mode = _state._mode("dw_use")
     if mode in ("reviewer", "publisher"):
@@ -2041,6 +2043,7 @@ def _resolve_remote_url(url: str) -> str:
             "read it."
         )
     _download_and_freeze(url, frozen_path)
+    _run_fetch("dw_use", frozen_path, "fetched", url=url)
     return frozen_path
 
 
@@ -2249,7 +2252,10 @@ def dw_use(
     -------
     object
         The loaded object.  Tabular formats are returned as a
-        :class:`pandas.DataFrame`.
+        :class:`pandas.DataFrame`.  In a run of ``dw_run()`` (R or Stata)
+        that keeps records, the file is also listed in ``inputs.jsonl`` in
+        the run's folder, with its size, its SHA-256 and what its record
+        says.
 
     Raises
     ------
@@ -2338,7 +2344,195 @@ def dw_use(
         # Is the file complete on Z:? (dw_review.py)
         from . import dw_review
         dw_review._reads_note(resolved, fill_z)
+    _run_input(resolved)
     return x
+
+
+# ---------------------------------------------------------------------------
+# The files a run reads and fetches
+# ---------------------------------------------------------------------------
+# While a run is on (dw_run() in R or Stata sets CSO_RUN_DIR), two lists are
+# kept in its folder, a line of JSON for each file: inputs.jsonl has every file
+# dw_use() read, and fetches.jsonl every file brought in from a source and every
+# frozen copy of one that was read. run.json has both. A file the toolkit reads
+# for itself (the reference of a comparison, a frozen copy that dw_api_fetch()
+# reads) is no input of the step, so _unlisted() keeps it out. The same in R
+# (dw_io.R) and Stata (_dw_run_list.ado); parity case run_files_read.
+
+_UNLISTED = 0
+
+
+@contextlib.contextmanager
+def _unlisted() -> Iterator[None]:
+    """Read files for the toolkit itself: not listed among the run's inputs."""
+    global _UNLISTED
+    _UNLISTED += 1
+    try:
+        yield
+    finally:
+        _UNLISTED -= 1
+
+
+def _run_dir() -> Optional[str]:
+    """The folder of the run that is on, or ``None``."""
+    folder = os.environ.get("CSO_RUN_DIR", "")
+    return folder if folder and os.path.isdir(folder) else None
+
+
+def _run_lines(folder: str, name: str, about: Optional[str] = None) -> List[Dict[str, Any]]:
+    """One of a run's lists: a dictionary for each line that can be read, or
+    only for those that hold the text ``about``."""
+    out = []
+    try:
+        with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if about is not None and about not in line:
+                    continue
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    continue
+    except FileNotFoundError:
+        pass
+    return [x for x in out if isinstance(x, dict)]
+
+
+def _run_line(folder: str, name: str, line: Mapping[str, Any]) -> None:
+    """Add a line to one of a run's lists."""
+    with open(os.path.join(folder, name), "a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+def _run_list_failed(fn: str, name: str, path: str, exc: Exception) -> None:
+    """Say that a run's list lacks a file; the call itself goes on."""
+    _warn("RUN_RECORD_INCOMPLETE", fn, f"{os.path.basename(path)} could not be added to the run's list {name}: {exc}",
+          why="the list says which files the run used, and it lacks this one. The file itself was read or saved.",
+          fix="check that you can write to the run's folder, then run again if the list matters.")
+
+
+def _run_node() -> Optional[str]:
+    """The node of the plan that is running, or ``None``."""
+    return os.environ.get("CSO_RUN_NODE") or None
+
+
+def _place_name(path: str) -> str:
+    """A file's name from the project's folders, the same in every role.
+
+    ``wrk/``, ``raw/``, ``deposit/`` or ``project/`` and the path below that
+    folder, whether the file is in the deposit, on Z: or in a reviewer's
+    sandbox, so that a producer's list and a reviewer's can be compared.  The
+    full path for a file that is in none of them.
+    """
+    def root(name: str) -> Optional[str]:
+        x = _state._get(name)
+        return str(x) if x not in (None, "") else None
+
+    at = _swap_root(path, root("dwZDrive"), root("teamsFolderCanonical")) or path
+    for word, name in (("wrk", "teamsWrkDataCanonical"), ("wrk", "teamsWrkData"),
+                       ("raw", "teamsRawDataCanonical"), ("raw", "teamsRawData"),
+                       ("deposit", "teamsFolderCanonical"), ("deposit", "teamsFolder"), ("project", "rootFolder")):
+        r = root(name)
+        rel = _rel_under(at, r) if r else None
+        if rel:
+            return f"{word}/{rel}"
+    return path
+
+
+def _full_path(path: Union[str, Path]) -> str:
+    """A path as a run's list writes it: whole, with ``/``."""
+    p = str(path).replace("\\", "/")
+    return p if re.match(r"([A-Za-z]:|/|~)", p) else f"{os.getcwd()}/{p}".replace("\\", "/")
+
+
+def _json_record(path: str) -> Dict[str, Any]:
+    """The record beside a file; empty without one that can be read."""
+    try:
+        with open(f"{path}.provenance.json", encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return rec if isinstance(rec, dict) else {}
+
+
+def _run_input(path: Union[str, Path], fn: str = "dw_use") -> None:
+    """List a file that :func:`dw_use` read.
+
+    One line for each file, content and node.  The SHA-256 is calculated once
+    in a run: a file with the same size and time of change is not read again,
+    unless it changed in the second in which it was listed or later.
+    """
+    folder = _run_dir()
+    if folder is None or _UNLISTED:
+        return
+    path = _full_path(path)
+    try:
+        now, size, changed, node = _now_iso(), os.path.getsize(path), _stage_mtime_iso(path), _run_node()
+        before = [x for x in _run_lines(folder, "inputs.jsonl", os.path.basename(path)) if x.get("path") == path]
+        sha = next((x["sha256"] for x in reversed(before) if x.get("bytes") == size and x.get("modified_at") == changed
+                    and changed < (x.get("read_at") or "")), None) or _sha256_file(path).lower()
+        if any(x.get("sha256") == sha and x.get("node") == node for x in before):
+            return
+        rec = _json_record(path)
+        meta = rec["metadata"] if isinstance(rec.get("metadata"), dict) else {}
+
+        def first(*values: Any) -> Optional[str]:
+            return next((x for x in values if _str1(x)), None)
+
+        api = first(meta.get("api"))
+        _run_line(folder, "inputs.jsonl", {
+            "file": _place_name(path), "path": path, "bytes": size, "sha256": sha,
+            "recorded_sha256": (first(rec.get("sha256")) or "").lower() or None,
+            "saved_at": first(rec.get("written_at")), "saved_by": first(rec.get("user"), rec.get("fetched_by")),
+            "fetched_at": first(meta.get("fetched_at"), rec.get("fetched_at")),
+            "source": first(meta.get("url"), rec.get("url"), f"{api}/{first(meta.get('fetch_key'))}" if api else None),
+            "node": node, "read_at": now, "modified_at": changed, "language": "Python"})
+    except (OSError, ValueError) as exc:
+        _run_list_failed(fn, "inputs.jsonl", path, exc)
+
+
+def _age_days(at: Any) -> Optional[int]:
+    """The whole days since a fetch time as records hold it, or ``None``."""
+    t = _parse_iso(at)
+    return None if t is None else max(0, (_dt.datetime.now(_dt.timezone.utc) - t).days)
+
+
+def _run_fetch(fn: str, path: Union[str, Path], status: str, api: Optional[str] = None, fetch_key: Optional[str] = None,
+               url: Optional[str] = None, rec: Optional[Mapping[str, Any]] = None,
+               chosen: bool = False) -> Optional[Dict[str, Any]]:
+    """List a file that was fetched, or a frozen copy that was read.
+
+    Every fetch is listed (``status`` ``fetched``, ``new``, ``same`` or
+    ``replaced``).  A ``frozen`` copy is listed once for each node that reads
+    it, and not at all after this run's own fetch of it.  Returns ``None``
+    outside a run; else ``mine`` (the line), ``before`` (the lines that were
+    there) and ``seen`` (whether they have this content).
+    """
+    folder = _run_dir()
+    if folder is None:
+        return None
+    path = _full_path(path)
+    try:
+        rec = _json_record(path) if rec is None else rec
+        meta = rec["metadata"] if isinstance(rec.get("metadata"), dict) else {}
+        sha = _sha256_file(path).lower()
+        at = _str1(rec.get("fetched_at")) or _str1(meta.get("fetched_at")) or _str1(rec.get("written_at"))
+        live = status != "frozen"
+        by = _current_user() if live else _str1(rec.get("user")) or _str1(rec.get("fetched_by"))
+        mine = {"api": api, "fetch_key": fetch_key, "file": _place_name(path), "url": url, "bytes": os.path.getsize(path),
+                "sha256": sha, "fetched_at": at, "fetched_by": by, "age_days": _age_days(at), "chosen": bool(chosen),
+                "status": status, "function": fn, "node": _run_node(), "language": "Python"}
+        before = _run_lines(folder, "fetches.jsonl")
+
+        def name(x: Mapping[str, Any]) -> Any:
+            return (x["api"], x.get("fetch_key")) if x.get("api") else x.get("file")
+
+        same = [x for x in before if name(x) == name(mine) and x.get("sha256") == sha]
+        if live or not any(x.get("node") == mine["node"] for x in same):
+            _run_line(folder, "fetches.jsonl", mine)
+        return {"mine": mine, "before": before, "seen": bool(same)}
+    except (OSError, ValueError) as exc:
+        _run_list_failed(fn, "fetches.jsonl", path, exc)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -2870,7 +3064,8 @@ def dw_compare(
                 f"dw_compare(current=pd.read_csv({str(current)!r}), reference={str(reference)!r}, ...)."
             )
     if current is not None and not isinstance(current, pd.DataFrame):
-        current = dw_use(current)
+        with _unlisted():
+            current = dw_use(current)
     # The file the reference comes from, whose record names the producer in
     # the report.
     ref_file = None
@@ -2899,7 +3094,7 @@ def dw_compare(
                 "deposited one."
             )
         try:
-            with _expecting("FILE_NOT_FOUND"):
+            with _expecting("FILE_NOT_FOUND"), _unlisted():
                 reference = dw_use(reference)
         except FileNotFoundError as exc:
             ref_missing = exc.dw["message"] if isinstance(exc, DwError) else str(exc)

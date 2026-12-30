@@ -367,7 +367,7 @@ dw_api_fetch wb, fetchkey(wb_learning_poverty_primary)   // reads the copy R or 
 Because a copy never expires, the toolkit says how old it is, in four places:
 
 - `dw_api_inventory()` has the column `age_days`.
-- A run of `dw_run()` that keeps records lists each copy it read, with its date and age, at the end of its log, in `run.json` and in `fetches.jsonl` ([Running the pipeline](running-the-pipeline.qmd)).
+- A run of `dw_run()` that keeps records lists each copy it read or fetched, with its date and age, at the end of its log, in `run.json` and in `fetches.jsonl` ([The files a run read and fetched](running-the-pipeline.qmd#sec-run-files)).
 - A read says when a copy is too old, or when a run mixes copies of different dates.
 - `dw_publish()` looks at the copies behind the file ([The publisher and `dw_publish`](21-roles-and-modes.qmd#sec-publish-age)).
 

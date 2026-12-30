@@ -553,7 +553,7 @@ program define   dw_api_fetch, rclass
     * The copy, not the answer: the first run and every later one compute from
     * the same data (#607).
     _dwaf_deposited `api' `"`fetchkey'"' `"`cache_path'"' 0
-    _dw_fetch_age note, api(`api') key(`"`fetchkey'"') file(`"`cache_path'"')
+    _dw_fetch_age note, api(`api') key(`"`fetchkey'"') file(`"`cache_path'"') status(fetched)
     _dwaf_read `"`cache_path'"'
     quietly dw_warnings, from(`n_before')
     return add
@@ -1105,6 +1105,7 @@ program define _dwaf_read, rclass
     local f = subinstr(`"`f'"', "\", "/", .)
     local dir = substr(`"`f'"', 1, strrpos(`"`f'"', "/") - 1)
     local name = substr(`"`f'"', strrpos(`"`f'"', "/") + 1, .)
+    global CSO_UNLISTED 1
     quietly dw_use, filename(`"`name'"') path(`"`dir'"')
     return local resolved `"`r(resolved)'"'
 end

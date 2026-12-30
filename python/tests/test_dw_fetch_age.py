@@ -14,7 +14,7 @@ import json
 
 import pytest
 
-from cso_toolkit import DwError, _state, dw_api, dw_api_fetch, dw_publish, dw_warnings
+from cso_toolkit import DwError, _state, dw_api, dw_api_fetch, dw_io, dw_publish, dw_warnings
 
 
 def ago(days):
@@ -181,7 +181,7 @@ def test_a_broken_line_in_the_list_of_a_run_is_left_out(apis, tmp_path, monkeypa
     (tmp_path / "run" / "fetches.jsonl").write_bytes(b'{"api": "csv", "fetch\n\xff\xfe\n')
     monkeypatch.setenv("CSO_RUN_DIR", str(tmp_path / "run"))
     dw_api_fetch("csv", "k")
-    assert [x["fetch_key"] for x in dw_api._run_fetches(str(tmp_path / "run"))] == ["k"]
+    assert [x["fetch_key"] for x in dw_io._run_lines(str(tmp_path / "run"), "fetches.jsonl")] == ["k"]
 
 
 def test_a_publisher_is_told_how_to_accept_and_the_producer_only_warned(apis, tmp_path):
