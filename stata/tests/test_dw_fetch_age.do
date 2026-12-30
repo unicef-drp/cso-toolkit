@@ -165,6 +165,70 @@ _behind k.csv `=substr("0" * 64, 1, 64)'
 quietly `publish'
 assert `"`r(codes)'"' == ""
 
+* AGE-08. Is a copy found by its kept name, in a folder of the key, and when only a replaced one is left?
+foreach s in raw/_apis/csv/sub/deep {
+    _dw_files mkdir "$D/`s'"
+}
+local name "z__20251101T000000Z__aaaaaaaa.csv"
+_copy _superseded/`name' 21 400
+local a "`r(sha)'"
+_copy sub/deep/z.csv 22 500
+local b "`r(sha)'"
+_dw_fetch_age days "x"
+_behind `name' `a'
+_dw_fetch_age behind "$D/wrk/s1/out.csv.provenance.json"
+assert "`r(state)' `r(n)' `r(api1)' `r(key1)' `r(age1)'" == "checked 1 csv z 400"
+_behind z.csv `a'
+_dw_fetch_age behind "$D/wrk/s1/out.csv.provenance.json"
+assert "`r(state)' `r(n)' `r(api1)' `r(key1)' `r(age1)'" == "checked 1 csv z 400"
+_behind z.csv `b'
+_dw_fetch_age behind "$D/wrk/s1/out.csv.provenance.json"
+assert "`r(state)' `r(n)' `r(api1)' `r(key1)' `r(age1)'" == "checked 1 csv sub/deep/z 500"
+* the same input twice is one fetch
+_behind z.csv `b'", "sha256": "`b'"}, {"file": "z.csv", "sha256": "`b'
+_dw_fetch_age behind "$D/wrk/s1/out.csv.provenance.json"
+assert r(n) == 1
+
+* AGE-09. Is a fetch that the deposit does not have listed without a time?
+_behind raw/_apis/csv/sub/gone.csv `=substr("0" * 64, 1, 64)'
+_dw_fetch_age behind "$D/wrk/s1/out.csv.provenance.json"
+assert "`r(n)' `r(api1)' `r(key1)'|`r(at1)'`r(age1)'" == "1 csv sub/gone|"
+
+* AGE-10. Does a raw data folder that is not there stop the publisher, and only with a named fetch when the project has none?
+local zero = substr("0" * 64, 1, 64)
+_behind k.csv `zero'
+global teamsRawDataCanonical "$D/not_there"
+global dw_mode "publisher"
+global dw_apis_allowed "false"
+quietly dw_warnings, clear
+_run "`lf'" `publish' acknowledge(FETCH_OLD)
+assert r(rc) == 459
+assert "${DW_WARN${DW_WARN_N}_code}" == "PUBLISH_NOT_CHECKED"
+_dw_files list "$D/records/s1/publish", pattern("out")
+_dw_json using "$D/records/s1/publish/out.csv.json", keys(fetches inputs_named)
+assert "`r(t1)' `r(t2)'" == "null true"
+mata: st_local("said", strofreal(anyof(cat("$D/records/s1/report_publisher.md"), "- out.csv: not known, the deposit's raw data folder was not found.")))
+assert `said'
+global dw_mode "producer"
+global dw_apis_allowed "true"
+global teamsRawDataCanonical ""
+quietly `publish'
+assert `"`r(codes)'"' == ""
+_behind raw/_apis/csv/k.csv `zero'
+quietly `publish'
+assert `"`r(codes)'"' == "PUBLISH_NOT_CHECKED"
+global teamsRawDataCanonical "$D/raw"
+
+* AGE-11. Is a broken line in the list of a run left out?
+_dw_files mkdir "$D/run2"
+mata: _t_put("$D/run2/fetches.jsonl", `"{"api": "csv", "fetch"' + char(10) + char(255) + char(254) + char(10))
+_copy k.csv 1 3
+global CSO_RUN_DIR "$D/run2"
+quietly dw_api_fetch csv, fetchkey(k)
+global CSO_RUN_DIR ""
+mata: st_local("n", strofreal(sum(strpos(cat("$D/run2/fetches.jsonl"), `""fetch_key":"k""') :> 0) + sum(strpos(cat("$D/run2/fetches.jsonl"), `""fetch_key": "k""') :> 0)))
+assert `n' == 1
+
 * AGE-07. Is a publisher told how to accept, a producer only warned, and no other code accepted?
 _copy k.csv 1 400
 _behind k.csv `r(sha)'

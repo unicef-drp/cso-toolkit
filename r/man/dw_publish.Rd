@@ -120,7 +120,8 @@ and `FETCH_DATES_MIXED` when those of one source were fetched more than
 `dw_fetch_max_spread` days apart (90 when not set). They stop a publisher
 like the codes above, unless `acknowledge` names them. The report lists the
 fetches behind each file with their age, or says that the record names no
-inputs.
+inputs. When the project's raw data folder in the deposit is not there, the
+dates cannot be looked at: `PUBLISH_NOT_CHECKED`.
 }
 
 \section{By mode}{

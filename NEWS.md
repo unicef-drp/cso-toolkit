@@ -32,11 +32,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   and 604).** It looks at the fetches among the inputs the file's record names.
   Either code stops a publisher unless `acknowledge` names it; no other code
   can be accepted. The kept check and the report say what was accepted and by
-  whom, and the report lists the fetches behind each file. **Check before you
+  whom, and the report lists the fetches behind each file. When the project's
+  raw data folder in the deposit is not there, the dates cannot be looked at,
+  and `PUBLISH_NOT_CHECKED` stops a publisher. **Check before you
   update:** the 90 days hold without any setting, so a publisher's
   `dw_publish()` can stop on a file that passed before.
 - **A warning in Stata gives the time a copy was fetched.** `Fetched:` showed
   when the record was written; the two differ for a converted copy.
+- **Stata writes a CSV from a table that has no rows.** `dw_save` stopped with a Mata
+  error (3200) on data with no observations; it now writes the names of the
+  variables, as R and Python do.
 
 ### A producer's Stata session now writes to the shared stores
 

@@ -3750,12 +3750,22 @@ program define case_publish_fetch_age
     local nl = char(10)
     local zeros = substr("0" * 64, 1, 64)
     local hand `"{"file": "hand.xlsx", "sha256": "`zeros'"}"'
-    foreach f in a b c {
+    * the bytes of old.csv, in the other places a copy can be
+    local apis "`w'/teams/raw/_apis/csv"
+    local gone "gone__20251101T000000Z__aaaaaaaa.csv"
+    foreach to in _superseded sub {
+        _cert_mkdirs "`apis'/`to'"
+        local to = cond("`to'" == "sub", "sub/deep.csv", "_superseded/`gone'")
+        copy "`apis'/old.csv" "`apis'/`to'"
+        copy "`apis'/old.csv.provenance.json" "`apis'/`to'.provenance.json"
+    }
+    foreach f in a b c d e {
         mata: _cert_put("`a'/`f'.csv", "id,v`nl'`f',1`nl'")
         quietly _dw_sha256 using "`a'/`f'.csv"
         local meta ""
         if "`f'" == "a" local meta `""inputs": [{"file": "old.csv", "sha256": "`old'"}, {"file": "new.csv", "sha256": "`new'"}, `hand']"'
-        if "`f'" == "b" local meta `""inputs": [`hand']"'
+        if inlist("`f'", "b", "e") local meta `""inputs": [`hand']"'
+        if "`f'" == "d" local meta `""inputs": [{"file": "`gone'", "sha256": "`old'"}, {"file": "deep.csv", "sha256": "`old'"}]"'
         local t `"{"user": "ana", "sha256": "`r(sha256)'", "metadata": {`meta'}}"'
         mata: _cert_put("`a'/`f'.csv.provenance.json", st_local("t"))
     }
@@ -3767,9 +3777,10 @@ program define case_publish_fetch_age
     global dw_records_dir "`w'/records"
     _cert_unset dwZDrive dw_z_available
     local body ""
-    foreach s in defaults limit accept_one accept_other accept_both none_among no_inputs {
+    foreach s in defaults limit accept_one accept_other accept_both none_among no_inputs elsewhere no_folder {
         if "`s'" == "limit" global dw_fetch_max_age "csv 365"
-        local f = cond("`s'" == "none_among", "b", cond("`s'" == "no_inputs", "c", "a"))
+        if "`s'" == "no_folder" global teamsRawDataCanonical "`w'/teams/not_there"
+        local f = cond("`s'" == "none_among", "b", cond("`s'" == "no_inputs", "c", cond("`s'" == "elsewhere", "d", cond("`s'" == "no_folder", "e", "a"))))
         local o ""
         if "`s'" == "accept_one" local o "acknowledge(FETCH_OLD)"
         if "`s'" == "accept_other" local o "acknowledge(PUBLISH_FILE_MISSING)"

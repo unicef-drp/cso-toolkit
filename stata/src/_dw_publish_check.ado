@@ -177,11 +177,16 @@ program define   _dw_publish_check, rclass
         _dw_fetch_age behind `"`teams'.provenance.json"'
         local named = r(named)
         local nf = r(n)
+        local state "`r(state)'"
         forvalues i = 1/`nf' {
             foreach k in api key at age {
                 local f`i'_`k' `"`r(`k'`i')'"'
             }
         }
+    }
+    if "`state'" == "unreachable" {
+        local ++np
+        local p`np' `"PUBLISH_NOT_CHECKED|the deposit's raw data folder was not found, so the age of the frozen fetches behind `file' is not known|`connect'"'
     }
     local sources ""
     forvalues i = 1/`nf' {
@@ -275,7 +280,7 @@ program define   _dw_publish_check, rclass
             local nfetch = cond("`r(t27)'" == "array", real("0`r(v27)'"), 0)
             local nack = cond("`r(t28)'" == "array", real("0`r(v28)'"), 0)
             mata: _dwpc_R = _dwpc_R \ _dwpc_row(26)
-            if !`nfetch' mata: _dwpc_F = _dwpc_F \ ("- " + st_global("r(v2)") + ": " + (st_global("r(t26)") == "true" ? "none among the inputs its record names." : "not known, its record names no inputs."))
+            if !`nfetch' mata: _dwpc_F = _dwpc_F \ ("- " + st_global("r(v2)") + ": " + (st_global("r(t26)") != "true" ? "not known, its record names no inputs." : (st_global("r(t27)") == "array" ? "none among the inputs its record names." : "not known, the deposit's raw data folder was not found.")))
             forvalues i = 1/`nfetch' {
                 quietly _dw_json using `"`base'/publish/`f'"', keys(fetches[`i'].api fetches[`i'].fetch_key fetches[`i'].fetched_at fetches[`i'].age_days)
                 mata: _dwpc_F = _dwpc_F \ ("- " + _dwpc_R[rows(_dwpc_R), 2] + ": " + st_global("r(v1)") + "/" + st_global("r(v2)") + ", " + (st_global("r(v4)") == "" ? "fetch time not known" : "fetched at " + st_global("r(v3)") + ", " + st_global("r(v4)") + " days old") + ".")
@@ -544,7 +549,7 @@ void _dwpc_record(string scalar file)
         (`"  "inputs_named": "' + (st_local("named") == "1" ? "true" : "false") + ",")
     n = strtoreal(st_local("nf"))
     if (n) L = L \ (`"  "fetches": ["')
-    else L = L \ (`"  "fetches": [],"')
+    else L = L \ (`"  "fetches": "' + (anyof(("unknown", "unreachable"), st_local("state")) ? "null," : "[],"))
     for (i = 1; i <= n; i++) {
         w = "f" + strofreal(i) + "_"
         s = "    {" + _dwpc_q("api") + ": " + _dwpc_q(st_local(w + "api")) + ", " + _dwpc_q("fetch_key") + ": " + _dwpc_q(st_local(w + "key"))

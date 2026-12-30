@@ -512,17 +512,19 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
     old = "request" not in (rec.get("metadata") or {})
 
     def bare(n: str) -> str:
-        return re.sub(r"^[a-z?]+:", "", n)
+        return n if api not in _FETCH_ARGS else re.sub(r"^[a-z?]+:", "", n)
 
     def base(n: str) -> str:
         return _arg_name(n, (*known, *args))
 
     # An option of a library is compared only with one of the same language.
-    skipped = [n for n in frozen if re.match(r"[a-z?]+:", n) and not n.startswith("python:")]
-    if _record_language(rec) != "Python":
+    # The names of an own source's request are the caller's: all are compared.
+    own = api not in _FETCH_ARGS
+    skipped = [n for n in frozen if not own and re.match(r"[a-z?]+:", n) and not n.startswith("python:")]
+    if not own and _record_language(rec) != "Python":
         skipped += [n for n in asked if n.startswith("python:")]
     # Before v0.21.0 R kept the values of a named vector and not the names.
-    for k in known:
+    for k in () if own else known:
         parts = [n for n in asked if n.startswith(f"{k}.")]
         if k in frozen and parts:
             skipped += [k, *parts]
@@ -547,7 +549,7 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
                 return "(none)"
             s = ", ".join(v)
             return f"{s[:77]}..." if len(s) > 80 else s
-        said = "; ".join(f"{n.removeprefix('python:')}: frozen {show(frozen.get(n))}, asked {show(asked.get(n))}"
+        said = "; ".join(f"{n if own else n.removeprefix('python:')}: frozen {show(frozen.get(n))}, asked {show(asked.get(n))}"
                          for n in differ)
         _warn("FETCH_REQUEST_DIFFERS", "dw_api_fetch",
               f"The call asks {api} for something other than what is frozen under the key {fetch_key}. {said}.",
@@ -1097,7 +1099,7 @@ def _run_fetches(folder: str) -> List[Dict[str, Any]]:
     """The frozen fetches a run has read so far: ``fetches.jsonl`` in its folder."""
     out = []
     try:
-        with open(os.path.join(folder, "fetches.jsonl"), encoding="utf-8") as f:
+        with open(os.path.join(folder, "fetches.jsonl"), encoding="utf-8", errors="replace") as f:
             for line in f:
                 try:
                     out.append(json.loads(line))
@@ -1154,40 +1156,64 @@ def _fetch_note(api: str, fetch_key: str, path: Any, rec: Optional[Mapping[str, 
                   "again with overwrite=True.")
 
 
-def _fetch_behind(rec: Optional[Mapping[str, Any]]) -> Optional[List[Dict[str, Any]]]:
+def _fetch_behind(rec: Optional[Mapping[str, Any]]) -> Tuple[str, List[Dict[str, Any]]]:
     """The frozen fetches among the inputs that a file's record names.
 
     An input is a frozen fetch when the deposit's ``_apis/`` has a copy of that
-    file name with the same SHA-256, the current one or one an overwrite
-    replaced.  ``None`` when the record names no inputs, else one entry per
-    fetch: ``api``, ``fetch_key``, ``fetched_at``, ``age_days``.
+    file name with the same SHA-256: the current one or one an overwrite
+    replaced, in a source's folder or, for a key with a slash in it, in a
+    folder below it.  An input whose path says ``_apis/`` and that the deposit
+    does not have is listed too, with no time.
+
+    Gives a state and one entry per fetch (``api``, ``fetch_key``,
+    ``fetched_at``, ``age_days``).  The state is ``"no inputs"``,
+    ``"checked"``, ``"unknown"`` (the project has no raw data folder in the
+    deposit) or ``"unreachable"`` (it has one, or an input is a fetch, and the
+    folder is not there).
     """
     meta = (rec or {}).get("metadata")
-    inputs = meta.get("inputs") if isinstance(meta, dict) else None
-    if not isinstance(inputs, list) or not inputs:
-        return None
+    named = meta.get("inputs") if isinstance(meta, dict) else None
+    if not isinstance(named, list) or not named:
+        return "no inputs", []
+    inputs = [(str(_str1(i["file"])).replace("\\", "/"), (_str1(i.get("sha256")) or "").lower())
+              for i in named if isinstance(i, dict) and _str1(i.get("file"))]
+    is_fetch = re.compile(r"(?:^|.*/)_apis/([^/]+/.+)", re.DOTALL)
     root = _str1(_state._get("teamsRawDataCanonical"))
+    base = Path(root) / "_apis" if root else None
+    if base is None or not base.is_dir():
+        if any(is_fetch.fullmatch(f) for f, _ in inputs) or (root and not Path(root).is_dir()):
+            return "unreachable", []
+        return "checked" if root else "unknown", []
+    folders = []
+    for here, subs, _ in os.walk(base):
+        subs[:] = [d for d in subs if not d.startswith(".") and d != _KEPT_DIR]
+        folders += [os.path.relpath(os.path.join(here, d), base).replace("\\", "/") for d in subs]
+
     out: List[Dict[str, Any]] = []
-    folder = Path(root) / "_apis" if root else None
-    if folder is None or not folder.is_dir():
-        return out
-    apis = sorted(p.name for p in folder.iterdir() if p.is_dir())
-    for i in inputs:
-        if not isinstance(i, dict) or not _str1(i.get("file")) or not _str1(i.get("sha256")):
-            continue
-        name, sha = str(_str1(i["file"])).replace("\\", "/").rsplit("/", 1)[-1], str(_str1(i["sha256"])).lower()
-        for a in apis:
-            if not (folder / a / name).exists():
-                continue
-            hit = [v for v in _fetch_versions(folder / a, Path(name).stem) if v["sha256"] == sha]
+
+    def add(folder: str, key: str, at: Optional[str]) -> None:
+        api, *rest = folder.split("/")
+        one = {"api": api, "fetch_key": "/".join([*rest, key]), "fetched_at": at, "age_days": _age_days(at)}
+        if one not in out:
+            out.append(one)
+
+    for file, sha in inputs:
+        name = file.rsplit("/", 1)[-1]
+        m = _KEPT_RE.fullmatch(name)
+        stem = m.group(1) if m else Path(name).stem
+        there = False
+        for a in sorted(folders) if sha else ():
+            hit = [v for v in _fetch_versions(base / a, stem)
+                   if (v["sha256"] or (v["there"] and _sha256_file(v["path"]).lower())) == sha]
             if hit:
+                there = True
                 # The same bytes can have been fetched more than once: the last time counts.
                 x = max(hit, key=lambda v: v["stamp"])
-                found = {"api": a, "fetch_key": x["fetch_key"], "fetched_at": x["fetched_at"],
-                         "age_days": _age_days(x["fetched_at"])}
-                if found not in out:
-                    out.append(found)
-    return out
+                add(a, x["fetch_key"], x["fetched_at"])
+        fetch = is_fetch.fullmatch(file)
+        if fetch and not there:
+            add(fetch.group(1).rsplit("/", 1)[0].removesuffix(f"/{_KEPT_DIR}"), stem, None)
+    return "checked", out
 
 
 # ---------------------------------------------------------------------------
@@ -1201,7 +1227,8 @@ def _own_source(api: Any, fetch: Any, request: Any, given: Iterable[str]) -> Dic
         raise ValueError(
             f"{at}api names your source, and the folder of its copies: letters, digits, - and _, with a letter first.\n"
             '  Fix: give it a short name, such as api="my_source".')
-    if api in _FETCH_ARGS:
+    if api.lower() in _FETCH_ARGS:  # Windows does not look at the letter case of a folder
+        api = api.lower()
         raise ValueError(
             f"{at}{api} is a source the toolkit fetches itself, so fetch and request do not go with it.\n"
             f"  Why: a copy under {api} must be what that source sent.\n"
@@ -1222,7 +1249,26 @@ def _own_source(api: Any, fetch: Any, request: Any, given: Iterable[str]) -> Dic
         raise TypeError(
             f"{at}request must be a mapping in which every entry has a name.\n"
             '  Fix: request={"year": 2025}.')
-    return dict(request)
+    return _redact_query(dict(request))
+
+
+def _redact_query(x: Any) -> Any:
+    """A request without the credentials in its texts.
+
+    A text such as ``"year=2025&api_key=..."`` is read as the query of a URL,
+    and a pair such as ``("api_key", ...)`` as a name and its value.  A value
+    whose own name is a credential is left out later, as in any request.
+    """
+    if isinstance(x, Mapping):
+        return {k: _redact_query(v) for k, v in x.items()}
+    if isinstance(x, tuple) and len(x) == 2 and isinstance(x[0], str) and _redact_hit(x[0]):
+        return x[0], "<redacted>"
+    if isinstance(x, (list, tuple)):
+        return type(x)(_redact_query(v) for v in x) if type(x) in (list, tuple) else x
+    if isinstance(x, str) and "=" in x and not re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", x):
+        mark = "" if x.startswith("?") else "?"
+        return _redact_url(f"q://{mark}{x}")[len(f"q://{mark}"):]
+    return x
 
 
 def _own_fetch(fetch: Callable[[], Any], api: str) -> pd.DataFrame:
@@ -1234,6 +1280,11 @@ def _own_fetch(fetch: Callable[[], Any], api: str) -> pd.DataFrame:
             "not a table, so nothing was frozen.\n"
             "  Why: a copy is kept as a table that R, Python and Stata read.\n"
             "  Fix: return a pandas DataFrame.")
+    if not len(x.columns):
+        raise ValueError(
+            f"[cso_toolkit.dw_api_fetch] The function in fetch gave a table without columns for {api}, "
+            "so nothing was frozen.\n"
+            "  Fix: return the data; when the source has none, raise an error.")
     return x
 
 

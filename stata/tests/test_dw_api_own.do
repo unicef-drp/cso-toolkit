@@ -106,7 +106,50 @@ quietly set obs 3
 gen mine = _n
 _run "`lf'" dw_api_fetch mine, fetchkey(other) fetch(t_broken)
 assert r(rc) == 677
-display "after a stop: " _N " observations, " c(k) " variables"
+assert _N == 3 & c(k) == 1 & mine[3] == 3
+_run "`lf'" dw_api_fetch mine, fetchkey(other) fetch(clear)
+assert r(rc) == 198
+assert _N == 3 & c(k) == 1 & mine[3] == 3
+
+* OWN-07. Is every name of the request compared?
+local i 0
+foreach name in year k k.year k_x-y {
+    local ++i
+    quietly dw_api_fetch mine, fetchkey(n`i') fetch(t_table) request("`name'=2025")
+    quietly dw_api_fetch mine, fetchkey(n`i') fetch(t_table) request("`name'=2025")
+    assert _N == 1
+    quietly dw_warnings, clear
+    _run "`lf'" dw_api_fetch mine, fetchkey(n`i') fetch(t_table) request("`name'=2024")
+    assert r(rc) != 0
+    assert "${DW_WARN${DW_WARN_N}_code}" == "FETCH_REQUEST_DIFFERS"
+}
+* a request that is a credential only has nothing to compare
+quietly dw_warnings, clear
+quietly dw_api_fetch mine, fetchkey(only) fetch(t_table) request(api_key=s3cret)
+quietly dw_api_fetch mine, fetchkey(only) fetch(t_table) request(api_key=other)
+assert _N == 1
+_dw_json using "`d'/raw/_apis/mine/only.csv.provenance.json", keys(metadata.request.api_key metadata.api)
+assert "`r(v1)'`r(v2)'" == "mine"
+
+* OWN-08. Does no credential inside a text reach the record, and are the quotes around a value not part of it?
+quietly dw_api_fetch mine, fetchkey(q) fetch(t_table) request("query=year=2025&api_key=s3cret" "filter=v=1" area="BFA" area="Burkina Faso" "place=Cabo Verde")
+mata: st_local("leak", strofreal(anyof(strpos(cat("`d'/raw/_apis/mine/q.csv.provenance.json"), "s3cret") :> 0, 1)))
+assert !`leak'
+_dw_json using "`d'/raw/_apis/mine/q.csv.provenance.json", keys(metadata.request.query metadata.request.filter metadata.request.area[1] metadata.request.area[2] metadata.request.place)
+assert "`r(v1)'|`r(v2)'|`r(v3)'|`r(v4)'|`r(v5)'" == "year=2025&api_key=<redacted>|v=1|BFA|Burkina Faso|Cabo Verde"
+
+* OWN-09. Is a name of the toolkit's own sources refused in any letter case, and a table without rows kept?
+global T_CALLS 0
+_run "`lf'" dw_api_fetch UIS, fetchkey(k) fetch(t_table)
+assert r(rc) == 198 & $T_CALLS == 0
+_log_has "`lf'" "uis is a source the toolkit fetches itself"
+assert r(found) == "1"
+program define t_empty
+    t_table
+    quietly drop in 1
+end
+quietly dw_api_fetch mine, fetchkey(empty) fetch(t_empty)
+assert _N == 0 & c(k) == 2
 
 quietly dw_warnings, clear
 display as result "PASS: a source of the caller's own."

@@ -108,11 +108,11 @@ in memory. {it:api} is then a name you choose for the source: letters, digits,
 runs only where a live call is allowed: in a producer's session that has no
 frozen copy, or with {cmd:overwrite}. The copy follows the same rules as any
 other. When the command stops, its own error and return code are shown and
-nothing is frozen.{p_end}
+nothing is frozen, and the data that were in memory come back.{p_end}
 
 {pstd}
 {cmd:request()} says what the command asks for, as pairs
-{it:name}{cmd:=}{it:value}; put a pair that holds a space in quotes, and repeat
+{it:name}{cmd:=}{it:value}; put a value that holds a space in quotes, and repeat
 a name to give it several values. The toolkit cannot read it out of the
 command. It is kept in the record, and a later call with another request stops
 with {bf:FETCH_REQUEST_DIFFERS}; without it nothing is compared. Passwords and

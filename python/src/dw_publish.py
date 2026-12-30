@@ -90,7 +90,9 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
         the project's limit, or fetches of one source made far apart, among
         the inputs the file's record names, stop a publisher's session. The
         publication record and the report keep what was accepted, and by whom.
-        No other code can be accepted.
+        No other code can be accepted.  When the project's raw data folder in
+        the deposit is not there, the dates cannot be looked at:
+        ``PUBLISH_NOT_CHECKED``.
     verbose, debug
         Progress messages and troubleshooting detail. ``None`` follows the
         session switch set by :func:`dw_verbosity`; debug implies verbose.
@@ -351,7 +353,10 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
         add("PUBLISH_RECORD_DIFFERS",
             f"{file} is not the file its record describes: the record has another SHA-256", "the producer")
     # How old the frozen fetches are that the record names as inputs (#603).
-    behind = _fetch_behind(rec)
+    state, behind = _fetch_behind(rec)
+    if state == "unreachable":
+        add("PUBLISH_NOT_CHECKED", f"the deposit's raw data folder was not found, so the age of the frozen fetches behind {file} is not known",
+            "whoever publishes: connect it and call again")
 
     def judge(code: str, text: str) -> None:
         if code in accept:
@@ -359,14 +364,15 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
         else:
             add(code, text, "the producer (with a new fetch) or whoever publishes (with acknowledge)")
 
-    for f in behind or []:
+    spread = _fetch_max_spread("dw_publish") if behind else None
+    for f in behind:
         limit = _fetch_max_age(f["api"], "dw_publish")
         if f["age_days"] is not None and limit is not None and f["age_days"] > limit:
             judge("FETCH_OLD", f"the frozen fetch {f['api']}/{f['fetch_key']} behind {file} is {f['age_days']} days old, "
                                f"and the project's limit for {f['api']} is {limit:.15g}")
-    for a in dict.fromkeys(f["api"] for f in behind or []):
-        apart = _fetch_spread(f for f in behind or [] if f["api"] == a)
-        if apart is not None and apart[0] > _fetch_max_spread("dw_publish"):
+    for a in dict.fromkeys(f["api"] for f in behind):
+        apart = _fetch_spread(f for f in behind if f["api"] == a)
+        if apart is not None and apart[0] > spread:
             judge("FETCH_DATES_MIXED", f"the frozen fetches of {a} behind {file} were made {apart[0]} days apart ({apart[1]})")
     found = {p["code"] for p in problems}
     review, reviewer = _review_of(at, sha)
@@ -378,7 +384,8 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
         "produced_at": _iso(written) if written else _str1(rec.get("written_at")),
         "produced_with": ", ".join(x for x in (language, f"cso-toolkit {kit}" if kit else "") if x) or None,
         "review": review, "reviewed_by": reviewer,
-        "teams": teams, "z": z, "same": same, "inputs_named": behind is not None, "fetches": behind or [],
+        "teams": teams, "z": z, "same": same, "inputs_named": state != "no inputs",
+        "fetches": behind if state in ("no inputs", "checked") else None,
         "acknowledged": accepted, "problems": problems}
 
 
@@ -409,7 +416,8 @@ def _keep_check(check: Dict[str, Any], call: Dict[str, Any]) -> Optional[str]:
                    "written_with": _written_with()})
     record.update({k: check[k] for k in ("sha256", "record_describes_file", "produced_by", "produced_at", "produced_with",
                                          "review", "reviewed_by", "teams", "z", "same", "inputs_named")})
-    record["fetches"] = [{k: v for k, v in f.items() if v is not None} for f in check["fetches"]]
+    record["fetches"] = None if check["fetches"] is None else [
+        {k: v for k, v in f.items() if v is not None} for f in check["fetches"]]
     record.update({k: check[k] for k in ("acknowledged", "problems")})
     base = Path(root) / check["folder"]
 
@@ -474,8 +482,10 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
     out += ["", "## Frozen fetches behind the files", ""]
     for r in records:
         if not r.get("fetches"):
-            out.append(f"- {s(r, 'file')}: " + ("none among the inputs its record names." if r.get("inputs_named") is True
-                                                else "not known, its record names no inputs."))
+            out.append(f"- {s(r, 'file')}: " + (
+                "not known, its record names no inputs." if r.get("inputs_named") is not True
+                else "not known, the deposit's raw data folder was not found." if r.get("fetches") is None
+                else "none among the inputs its record names."))
         for f in r.get("fetches") or []:
             age = "fetch time not known" if f.get("age_days") is None else (
                 f"fetched at {s(f, 'fetched_at')}, {f['age_days']} days old")

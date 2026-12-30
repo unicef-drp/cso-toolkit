@@ -241,8 +241,8 @@ producer's.{p_end}
 
 {phang}
 {cmd:PUBLISH_NOT_CHECKED} {hline 2} One of the two places could not be
-checked: the deposit or Z: cannot be reached, the file cannot be read, or the
-file has no place there. Stops a publisher's session; a warning in a
+checked: the deposit, its raw data folder or Z: cannot be reached, the file
+cannot be read, or the file has no place there. Stops a publisher's session; a warning in a
 producer's.{p_end}
 
 {phang}

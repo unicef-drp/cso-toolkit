@@ -3426,11 +3426,18 @@ cases <- list(
 		dir.create(a, recursive = TRUE)
 		hand <- list(file = "hand.xlsx", sha256 = strrep("0", 64))
 		two <- lapply(c("old", "new"), function(k) list(file = paste0(k, ".csv"), sha256 = made[[k]]$sha))
-		for (f in c("a", "b", "c")) {
+		apis <- file.path(w, "teams/raw/_apis/csv")
+		gone <- "gone__20251101T000000Z__aaaaaaaa.csv"
+		for (to in c(file.path("_superseded", gone), "sub/deep.csv")) {  # the bytes of old.csv, in the other places a copy can be
+			dir.create(dirname(file.path(apis, to)), showWarnings = FALSE)
+			for (tail in c("", ".provenance.json")) file.copy(file.path(apis, paste0("old.csv", tail)), file.path(apis, paste0(to, tail)))
+		}
+		other <- lapply(c(gone, "deep.csv"), function(f) list(file = f, sha256 = made$old$sha))
+		for (f in c("a", "b", "c", "d", "e")) {
 			body <- sprintf("id,v\n%s,1\n", f)
 			.cert_put(file.path(a, paste0(f, ".csv")), body)
 			rec <- list(user = "ana", sha256 = digest::digest(body, "sha256", serialize = FALSE),
-			            metadata = switch(f, a = list(inputs = c(two, list(hand))), b = list(inputs = list(hand)), c = stats::setNames(list(), character(0))))
+			            metadata = switch(f, a = list(inputs = c(two, list(hand))), b = , e = list(inputs = list(hand)), d = list(inputs = other), c = stats::setNames(list(), character(0))))
 			jsonlite::write_json(rec, file.path(a, paste0(f, ".csv.provenance.json")), auto_unbox = TRUE)
 		}
 		set_state(teamsWrkData = file.path(w, "teams/wrk"), teamsWrkDataCanonical = file.path(w, "teams/wrk"),
@@ -3442,7 +3449,9 @@ cases <- list(
 		set_state(dw_fetch_max_age = c(csv = 365))
 		res <- c(res, list(
 			limit = both(), accept_one = both(acknowledge = "FETCH_OLD"), accept_other = both(acknowledge = "PUBLISH_FILE_MISSING"),
-			accept_both = both(acknowledge = c("FETCH_OLD", "FETCH_DATES_MIXED")), none_among = both("b"), no_inputs = both("c")))
+			accept_both = both(acknowledge = c("FETCH_OLD", "FETCH_DATES_MIXED")), none_among = both("b"), no_inputs = both("c"), elsewhere = both("d")))
+		set_state(teamsRawDataCanonical = file.path(w, "teams/not_there"))
+		res$no_folder <- both("e")
 		kept <- jsonlite::read_json(file.path(w, "records/s1/publish/a.csv.json"))
 		lines <- readLines(file.path(w, "records/s1/report_publisher.md"), encoding = "UTF-8")
 		lines <- lines[match("## Frozen fetches behind the files", lines):(match("## Submitted", lines) - 1L)]

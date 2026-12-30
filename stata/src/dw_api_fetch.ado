@@ -125,7 +125,10 @@ program define   dw_api_fetch, rclass
             noi di as error "{phang}  Fix: give it a short name, such as my_source.{p_end}"
             error 198
         }
-        if `: list api in known' {
+        * Windows does not look at the letter case of a folder.
+        local low = lower("`api'")
+        if `: list low in known' {
+            local api "`low'"
             noi di as error "{phang}[cso_toolkit.dw_api_fetch] `api' is a source the toolkit fetches itself, so fetch() and request() do not go with it.{p_end}"
             noi di as error "{phang}  Why: a copy under `api' must be what that source sent.{p_end}"
             noi di as error "{phang}  Fix: give your source another name, or drop fetch() and request().{p_end}"
@@ -143,7 +146,7 @@ program define   dw_api_fetch, rclass
     mata: _dwaf_own(st_local("ownfile"))
     if "`own_bad'" != "" {
         noi di as error "{phang}[cso_toolkit.dw_api_fetch] request() must be name=value pairs; this is not one: `own_bad'.{p_end}"
-        noi di as error `"{phang}  Fix: request(year=2025), with a pair in quotes when it holds a space: request("area=Burkina Faso").{p_end}"'
+        noi di as error `"{phang}  Fix: request(year=2025), with quotes around a value that holds a space: request(area="Burkina Faso").{p_end}"'
         error 198
     }
 
@@ -405,20 +408,25 @@ program define   dw_api_fetch, rclass
     tempfile raw
     local tmp `"`raw'.`ext'"'
     if `is_own' {
-        * Its own errors are shown as they are.
+        * Its own errors are shown as they are, and the data in memory come
+        * back when it brings none.
+        preserve
         clear
         capture noisily `macval(fetch)'
         if _rc {
             local rc = _rc
+            restore
             noi di as error "{phang}[cso_toolkit.dw_api_fetch] The command in fetch() stopped (r(`rc')), so nothing was frozen for `api'/`fetchkey'.{p_end}"
             exit `rc'
         }
         if c(k) == 0 {
+            restore
             noi di as error "{phang}[cso_toolkit.dw_api_fetch] The command in fetch() left no data in memory for `api', so nothing was frozen.{p_end}"
             noi di as error "{phang}  Why: a copy is kept as a table that R, Python and Stata read.{p_end}"
             noi di as error "{phang}  Fix: end the command, or your program, with the data in memory.{p_end}"
             error 198
         }
+        restore, not
     }
     else capture copy `"`macval(src)'"' `"`tmp'"', replace
     if _rc {
@@ -1151,18 +1159,21 @@ void _dwaf_own(string scalar file)
     tokenset(t, st_local("request"))
     p = tokengetall(t)
     for (i = 1; i <= cols(p); i++) {
-        s = p[i]
-        if (substr(s, 1, 2) == char(96) + char(34)) s = substr(s, 3, strlen(s) - 4)
-        else if (substr(s, 1, 1) == char(34)) s = substr(s, 2, strlen(s) - 2)
+        s = _dwaf_bare(p[i])
+        // area="Burkina Faso" comes as two parts
+        if (s == p[i] & substr(s, -1, 1) == "=" & i < cols(p)) {
+            if (_dwaf_bare(p[i + 1]) != p[i + 1]) s = s + _dwaf_bare(p[++i])
+        }
         cut = strpos(s, "=")
         k = strtrim(substr(s, 1, cut - 1))
         v = strtrim(substr(s, cut + 1, .))
+        if (strlen(v) > 2 & substr(v, 1, 1) == char(34) & substr(v, -1, 1) == char(34)) v = substr(v, 2, strlen(v) - 2)
         if (!cut | v == "" | !ustrregexm(k, "^[A-Za-z_][A-Za-z0-9_.-]*" + char(36))) {
             st_local("own_bad", s)
             return
         }
         N = N \ k
-        V = V \ _dwaf_url(v)
+        V = V \ _dwaf_query(v)
     }
     a = b = out = ""
     u = J(0, 1, "")
@@ -1186,6 +1197,14 @@ void _dwaf_own(string scalar file)
     st_local("own_args", "{" + a + "}")
     st_local("own_request", "{" + b + "}")
     _dwaf_put(file, out)
+}
+
+/* A part of request() without the quotes around it. */
+string scalar _dwaf_bare(string scalar s)
+{
+    if (substr(s, 1, 2) == char(96) + char(34)) return(substr(s, 3, strlen(s) - 4))
+    if (substr(s, 1, 1) == char(34)) return(substr(s, 2, strlen(s) - 2))
+    return(s)
 }
 
 string scalar _dwaf_list(string colvector v)
@@ -1251,6 +1270,16 @@ string scalar _dwaf_show(string scalar v)
 }
 
 /* A URL without the credentials in it: R's .dw_redact_url(). */
+/* A value of a request without the credentials in it: a text such as
+   year=2025&api_key=... is read as the query of a URL. */
+string scalar _dwaf_query(string scalar v)
+{
+    string scalar mark
+    if (!strpos(v, "=") | ustrregexm(v, "^[A-Za-z][A-Za-z0-9+.-]*://")) return(_dwaf_url(v))
+    mark = (substr(v, 1, 1) == "?" ? "" : "?")
+    return(substr(_dwaf_url("q://" + mark + v), 5 + strlen(mark), .))
+}
+
 string scalar _dwaf_url(string scalar url)
 {
     string scalar s, base, tail, item, key, name, out

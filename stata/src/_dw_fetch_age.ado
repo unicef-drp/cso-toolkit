@@ -30,7 +30,10 @@
 *       the frozen fetches among the inputs a file's record names: r(named), 1
 *       when it names inputs, r(n), and r(api<i>), r(key<i>), r(at<i>),
 *       r(age<i>). An input is a frozen fetch when the deposit's _apis/ has a
-*       copy of that file name with the same SHA-256.
+*       copy of that file name with the same SHA-256, the current one or one
+*       an overwrite replaced; one whose path says _apis/ is listed without a
+*       time when the deposit does not have it. r(state): no inputs, checked,
+*       unknown (no raw data folder in the profile) or unreachable.
 *   _dw_fetch_age apart "<key>|<time>" [...]
 *       r(days) between the two fetched furthest apart and r(text); r(days) is
 *       missing with fewer than two known times.
@@ -179,49 +182,92 @@ program define   _dwfa_behind, rclass
     local n 0
     return scalar n = 0
     return scalar named = 0
+    return local state "no inputs"
     capture quietly _dw_json using `"`rec'"', keys(metadata.inputs)
     if _rc | "`r(t1)'" != "array" exit
     local n_inputs = r(v1)
     if `n_inputs' == 0 exit
     return scalar named = 1
-    local root = subinstr(`"$teamsRawDataCanonical"', "\", "/", .)
-    local root = ustrregexrf(`"`root'"', "/+$", "") + "/_apis"
-    mata: st_local("has", strofreal(st_local("root") != "/_apis" & direxists(st_local("root"))))
-    if !`has' exit
-    local apis : dir `"`root'"' dirs "*", respectcase
-    local apis : list sort apis
-    local seen ""
+    local any 0
     forvalues i = 1/`n_inputs' {
         quietly _dw_json using `"`rec'"', keys(metadata.inputs[`i'].file metadata.inputs[`i'].sha256)
-        if "`r(t1)'" != "string" | "`r(t2)'" != "string" continue
-        local name = subinstr(`"`r(v1)'"', "\", "/", .)
-        local name = substr(`"`name'"', strrpos(`"`name'"', "/") + 1, .)
-        local sha = lower("`r(v2)'")
-        local stem = substr(`"`name'"', 1, strrpos(`"`name'"', ".") - 1)
-        if `"`stem'"' == "" | "`sha'" == "" continue
-        foreach a of local apis {
-            capture confirm file `"`root'/`a'/`name'"'
-            if _rc continue
-            quietly _dw_api_versions `"`root'/`a'"', key(`"`stem'"')
+        if "`r(t1)'" != "string" continue
+        local file`i' = subinstr(`"`r(v1)'"', "\", "/", .)
+        if "`r(t2)'" == "string" local sha`i' = lower("`r(v2)'")
+        local fetch`i' = ustrregexm(`"`file`i''"', "(^|/)_apis/[^/]+/.")
+        if `fetch`i'' local any 1
+    }
+    local root = ustrregexrf(subinstr(`"$teamsRawDataCanonical"', "\", "/", .), "/+$", "")
+    local base `"`root'/_apis"'
+    mata: st_local("has", strofreal(st_local("root") != "" & direxists(st_local("base"))))
+    if !`has' {
+        mata: st_local("has", strofreal(st_local("root") != "" & direxists(st_local("root") + "/")))
+        if `any' | (`"`root'"' != "" & !`has') return local state "unreachable"
+        else return local state = cond(`"`root'"' == "", "unknown", "checked")
+        exit
+    }
+    return local state "checked"
+    mata: _dwfa_folders(st_local("base"))
+    local seen ""
+    forvalues i = 1/`n_inputs' {
+        if `"`file`i''"' == "" continue
+        local name = substr(`"`file`i''"', strrpos(`"`file`i''"', "/") + 1, .)
+        local stem `"`name'"'
+        if ustrregexm(`"`name'"', "^(.+)__([0-9]{8}T[0-9]{6}Z)__([0-9a-f]{8})\.([A-Za-z0-9]+)$") local stem = ustrregexs(1)
+        else if ustrregexm(`"`name'"', "^(.+)\.([A-Za-z0-9]+)$") local stem = ustrregexs(1)
+        local nc 0
+        forvalues d = 1/`n_folders' {
+            if "`sha`i''" == "" continue
+            quietly _dw_api_versions `"`base'/`folder`d''"', key(`"`stem'"')
+            local n_v = r(n)
+            forvalues j = 1/`n_v' {
+                foreach k in sha256 stamp key fetched_at path there {
+                    local v`j'_`k' `"`r(`k'_`j')'"'
+                }
+            }
             * The same bytes can have been fetched more than once: the last time counts.
             local best ""
             local hit 0
-            forvalues j = 1/`r(n)' {
-                if "`r(sha256_`j')'" != "`sha'" | (`hit' & "`r(stamp_`j')'" <= "`best'") continue
+            forvalues j = 1/`n_v' {
+                * A copy whose record cannot be read is known by its bytes.
+                if "`v`j'_sha256'" == "" & "`v`j'_there'" == "1" {
+                    capture quietly _dw_sha256 using `"`v`j'_path'"'
+                    if !_rc local v`j'_sha256 = lower("`r(sha256)'")
+                }
+                if "`v`j'_sha256'" != "`sha`i''" | (`hit' & "`v`j'_stamp'" <= "`best'") continue
                 local hit 1
-                local best "`r(stamp_`j')'"
-                local key `"`r(key_`j')'"'
-                local at "`r(fetched_at_`j')'"
+                local best "`v`j'_stamp'"
+                local key `"`v`j'_key'"'
+                local at "`v`j'_fetched_at'"
             }
             if !`hit' continue
-            local id `"`a'/`key' `at'"'
+            local ++nc
+            local c`nc'_in `"`folder`d''"'
+            local c`nc'_key `"`key'"'
+            local c`nc'_at `"`at'"'
+        }
+        if !`nc' & `fetch`i'' {
+            * The deposit does not have it: listed by its own path, with no time.
+            local nc 1
+            local in = ustrregexrf(`"`file`i''"', "^(.*/)?_apis/", "")
+            local in = substr(`"`in'"', 1, strrpos(`"`in'"', "/") - 1)
+            local c1_in = ustrregexrf(`"`in'"', "/_superseded$", "")
+            local c1_key `"`stem'"'
+            local c1_at ""
+        }
+        forvalues c = 1/`nc' {
+            * A folder below the source's is part of the key.
+            local cut = strpos(`"`c`c'_in'/"', "/")
+            local api = substr(`"`c`c'_in'"', 1, `cut' - 1)
+            local key = substr(`"`c`c'_in'/`c`c'_key'"', `cut' + 1, .)
+            local id `"`"`api'/`key'|`c`c'_at'"'"'
             if `: list id in seen' continue
-            local seen `"`seen' `"`id'"'"'
-            _dwfa_days `"`at'"'
+            local seen `"`seen' `id'"'
+            _dwfa_days `"`c`c'_at'"'
             local ++n
-            return local api`n' `"`a'"'
+            return local api`n' `"`api'"'
             return local key`n' `"`key'"'
-            return local at`n' "`at'"
+            return local at`n' `"`c`c'_at'"'
             return local age`n' "`r(days1)'"
         }
     }
@@ -238,6 +284,7 @@ program define   _dwfa_summary, rclass
     return scalar n = `n'
 end
 
+capture mata: mata drop _dwfa_folders()
 capture mata: mata drop _dwfa_js()
 capture mata: mata drop _dwfa_get()
 capture mata: mata drop _dwfa_read()
@@ -245,6 +292,28 @@ capture mata: mata drop _dwfa_add()
 capture mata: mata drop _dwfa_lines()
 
 mata:
+
+/* The folders below base, sorted, without _superseded and those whose name
+   starts with a dot: the caller's folder<i> and n_folders. */
+void _dwfa_folders(string scalar base)
+{
+    string colvector todo, found, sub
+    real scalar i
+    todo = J(1, 1, "")
+    found = J(0, 1, "")
+    while (rows(todo)) {
+        sub = dir(base + (todo[1] == "" ? "" : "/" + todo[1]), "dirs", "*")
+        if (rows(sub)) sub = select(sub, (substr(sub, 1, 1) :!= ".") :& (sub :!= "_superseded"))
+        // select() of one row can give 1 x 0
+        if (length(sub) == 0) sub = J(0, 1, "")
+        else sub = (todo[1] == "" ? "" : todo[1] + "/") :+ sub
+        found = found \ sub
+        todo = (rows(todo) > 1 ? todo[|2 \ .|] : J(0, 1, "")) \ sub
+    }
+    if (rows(found)) found = sort(found, 1)
+    st_local("n_folders", strofreal(rows(found)))
+    for (i = 1; i <= rows(found); i++) st_local("folder" + strofreal(i), found[i])
+}
 
 /* A string as JSON; an empty one is null. */
 string scalar _dwfa_js(string scalar s)
@@ -285,7 +354,9 @@ string colvector _dwfa_read(string scalar file)
     string colvector L
     if (!fileexists(file)) return(J(0, 1, ""))
     L = cat(file)
-    return(rows(L) ? select(L, strtrim(L) :!= "") : J(0, 1, ""))
+    // A line that was cut short is left out, as in R and Python.
+    if (rows(L)) L = select(L, (substr(strtrim(L), 1, 1) :== "{") :& (substr(strtrim(L), -1, 1) :== "}"))
+    return(length(L) ? L : J(0, 1, ""))   // select() of one row can give 1 x 0
 }
 
 /* Add the caller's copy to the run's list, unless it is there: listed, and

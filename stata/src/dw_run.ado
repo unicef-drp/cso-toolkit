@@ -3208,8 +3208,8 @@ void _dwrun_records(real scalar finished)
     // The frozen fetches the run read, a line of JSON each (_dw_fetch_age).
     obj = J(0, 1, "")
     if (fileexists(dir + "/fetches.jsonl")) obj = cat(dir + "/fetches.jsonl")
-    if (rows(obj)) obj = select(obj, strtrim(obj) :!= "")
-    if (rows(obj) == 0) L = L \ ("  " + _dwrun_js("fetches") + ": [],")
+    if (rows(obj)) obj = select(obj, (substr(strtrim(obj), 1, 1) :== "{") :& (substr(strtrim(obj), -1, 1) :== "}"))
+    if (length(obj) == 0) L = L \ ("  " + _dwrun_js("fetches") + ": [],")
     else {
         L = L \ ("  " + _dwrun_js("fetches") + ": [")
         for (i = 1; i <= rows(obj); i++) L = L \ ("    " + obj[i] + (i < rows(obj) ? "," : ""))

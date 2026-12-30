@@ -88,10 +88,10 @@ test_that("a run lists a copy once, and says once that the dates are mixed", {
 })
 
 # A file to publish whose record names one input.
-behind <- function(d, file = NULL, sha = NULL) {
+behind <- function(d, file = NULL, sha = NULL) {  # several: vectors of both
   f <- file.path(d, "wrk/s1/out.csv")
   put_bytes(f, "id,v\nx,1\n")
-  inputs <- if (is.null(file)) "[]" else jsonlite::toJSON(list(list(file = file, sha256 = sha)), auto_unbox = TRUE)
+  inputs <- if (is.null(file)) "[]" else jsonlite::toJSON(data.frame(file = file, sha256 = sha))
   put_bytes(paste0(f, ".provenance.json"), sprintf('{"user": "ana", "sha256": "%s", "metadata": {"inputs": %s}}',
                                                    digest::digest("id,v\nx,1\n", "sha256", serialize = FALSE), inputs))
   f
@@ -107,6 +107,68 @@ test_that("the copy behind a file is the one with its SHA-256, also one that was
   expect_length(publish(behind(d, "k.csv", new)), 0L)
   expect_identical(publish(behind(d, "C:\\somewhere\\k.csv", toupper(old))), "FETCH_OLD")
   expect_length(publish(behind(d, "k.csv", strrep("0", 64))), 0L)
+})
+
+# The publication record that a publisher's session left.
+kept <- function(d) jsonlite::read_json(list.files(file.path(d, "records"), "^out[.]csv[.]json$", recursive = TRUE, full.names = TRUE))
+
+test_that("a copy is found by its kept name, in a folder of the key, and when only a replaced one is left", {
+  d <- age_roots()
+  apis <- file.path(d, "raw/_apis/csv")
+  name <- "k__20251101T000000Z__aaaaaaaa.csv"
+  a <- put_copy(file.path(apis, "_superseded"), name, 1, 400)
+  b <- put_copy(file.path(apis, "sub/deep"), "k.csv", 2, 500)
+  f <- behind(d, c(name, "k.csv", "k.csv"), c(a, a, b))
+  local_state(dw_fetch_max_age = 365, dw_fetch_max_spread = 1000, dw_mode = "publisher", dw_apis_allowed = FALSE)
+  expect_length(publish(f, acknowledge = "FETCH_OLD"), 0L)
+  got <- lapply(kept(d)$fetches, function(x) x[c("api", "fetch_key", "age_days")])
+  expect_identical(got, list(list(api = "csv", fetch_key = "k", age_days = 400L), list(api = "csv", fetch_key = "sub/deep/k", age_days = 500L)))
+})
+
+test_that("a fetch that the deposit does not have is listed without a time", {
+  d <- age_roots()
+  put_copy(file.path(d, "raw/_apis/csv"), "other.csv", 1, 1)
+  f <- behind(d, "raw/_apis/csv/sub/k.csv", strrep("0", 64))
+  local_state(dw_mode = "publisher", dw_apis_allowed = FALSE)
+  expect_length(publish(f), 0L)
+  expect_identical(kept(d)$fetches, list(list(api = "csv", fetch_key = "sub/k")))
+})
+
+test_that("a raw data folder that is not there stops the publisher", {
+  d <- age_roots()
+  f <- behind(d, "k.csv", strrep("0", 64))
+  local_state(dw_mode = "publisher", dw_apis_allowed = FALSE)
+  expect_error(publish(f, acknowledge = "FETCH_OLD"), "the deposit's raw data folder was not found", fixed = TRUE, class = "PUBLISH_NOT_CHECKED")
+  k <- kept(d)
+  expect_true("fetches" %in% names(k))
+  expect_null(k$fetches)
+  report <- readLines(list.files(file.path(d, "records"), "^report_publisher", recursive = TRUE, full.names = TRUE))
+  expect_true("- out.csv: not known, the deposit's raw data folder was not found." %in% report)
+})
+
+test_that("without a raw data folder in the project only a named fetch stops", {
+  d <- age_roots()
+  local_state(teamsRawDataCanonical = NULL)
+  expect_length(publish(behind(d, "survey.csv", strrep("0", 64))), 0L)
+  expect_identical(publish(behind(d, "raw/_apis/csv/k.csv", strrep("0", 64))), "PUBLISH_NOT_CHECKED")
+})
+
+test_that("both settings are checked with one fetch behind the file", {
+  d <- age_roots()
+  f <- behind(d, "k.csv", put_copy(file.path(d, "raw/_apis/csv"), "k.csv", 1, 3))
+  local_state(dw_fetch_max_spread = -1)
+  expect_error(publish(f), "The setting dw_fetch_max_spread is not a number of days")
+})
+
+test_that("a broken line in the list of a run is left out", {
+  d <- age_roots()
+  put_copy(file.path(d, "raw/_apis/csv"), "k.csv", 1, 3)
+  run <- file.path(d, "run")
+  dir.create(run)
+  writeBin(c(charToRaw("{\"api\": \"csv\", \"fetch\n"), as.raw(c(0xff, 0xfe, 0x0a))), file.path(run, "fetches.jsonl"))
+  withr::local_envvar(CSO_RUN_DIR = run)
+  quiet(dw_api_fetch("csv", "k"))
+  expect_identical(vapply(.dw_run_fetches(run), `[[`, "", "fetch_key"), "k")
 })
 
 test_that("a publisher is told how to accept, a producer only warned; no other code can be accepted", {

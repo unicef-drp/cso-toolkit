@@ -183,6 +183,16 @@ assert id == 2
 global dw_mode ""
 global teamsWrkDataCanonical ""
 
+* Is a table without rows written with the names of its variables, as in R and Python?
+clear
+quietly set obs 1
+gen str3 iso = "AAA"
+gen v = 1
+quietly drop in 1
+quietly dw_save, filename(norows.csv) path("`d'") idvars(iso) nosidecar
+mata: st_local("text", invtokens(cat("`d'/norows.csv")', "|"))
+assert `"`text'"' == "iso,v"
+
 display as result "PASS: dw_save writes nothing on bad ids, and its sidecar JSON keeps quotes, backslashes, tabs and newlines."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

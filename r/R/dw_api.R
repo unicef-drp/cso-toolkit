@@ -471,12 +471,14 @@
 
 	# An option of a library is compared only with one of the same language.
 	other <- function(x) names(x)[grepl("^[a-z?]+:", names(x)) & !startsWith(names(x), "r:")]
-	skipped <- other(frozen)
+	# The names of an own source's request are the caller's: all are compared.
+	own <- is.null(.dw_fetch_args[[api]])
+	skipped <- if (own) character(0) else other(frozen)
 	mine <- if (is.list(rec$written_with)) identical(.dw_str1(rec$written_with$language), "R") else FALSE
-	if (!mine) skipped <- c(skipped, names(asked)[startsWith(names(asked), "r:")])
+	if (!mine && !own) skipped <- c(skipped, names(asked)[startsWith(names(asked), "r:")])
 	# Before v0.21.0 a record kept the values of a named vector and not the
 	# names.
-	for (k in names(spec)) {
+	for (k in if (!own) names(spec)) {
 		if (k %in% names(frozen) && any(startsWith(names(asked), paste0(k, ".")))) {
 			skipped <- c(skipped, k, names(asked)[startsWith(names(asked), paste0(k, "."))])
 		}
@@ -487,7 +489,7 @@
 		if (identical(as.character(frozen[[k]]), as.character(asked[[k]])) && any(.dw_is_opaque(frozen[[k]])) ||
 		    old && "<redacted>" %in% frozen[[k]]) skipped <- c(skipped, k)
 	}
-	bare <- function(n) sub("^[a-z?]+:", "", n)
+	bare <- function(n) if (own) n else sub("^[a-z?]+:", "", n)
 	base <- function(n) .dw_arg_name(n, union(names(spec), names(args)))
 	left_out <- function(n) bare(n) %in% ignore | base(n) %in% ignore
 	keys <- sort(setdiff(union(names(frozen), names(asked)), skipped), method = "radix")
@@ -501,7 +503,7 @@
 			s <- paste(v, collapse = ", ")
 			if (nchar(s) > 80) paste0(substr(s, 1, 77), "...") else s
 		}
-		said <- vapply(differ, function(k) sprintf("%s: frozen %s, asked %s", sub("^r:", "", k),
+		said <- vapply(differ, function(k) sprintf("%s: frozen %s, asked %s", if (own) k else sub("^r:", "", k),
 		                                           show(frozen[[k]]), show(asked[[k]])), "")
 		.dw_warn("FETCH_REQUEST_DIFFERS", "dw_api_fetch",
 		         sprintf("The call asks %s for something other than what is frozen under the key %s. %s.",
@@ -1134,34 +1136,57 @@
 #' The frozen fetches among the inputs that a file's record names
 #'
 #' An input is a frozen fetch when the deposit's `_apis/` has a copy of that
-#' file name with the same SHA-256, the current one or one an overwrite
-#' replaced.
+#' file name with the same SHA-256: the current one or one an overwrite
+#' replaced, in a source's folder or, for a key with a slash in it, in a folder
+#' below it. An input whose path says `_apis/` and that the deposit does not
+#' have is listed too, with no time.
 #' @param rec The file's record.
-#' @return `NULL` when the record names no inputs, else a list, one entry per
-#'   fetch: `api`, `fetch_key`, `fetched_at`, `age_days`.
+#' @return A list: `state` is `"no inputs"`, `"checked"`, `"unknown"` (the
+#'   project has no raw data folder in the deposit) or `"unreachable"` (it has
+#'   one, or an input is a fetch, and the folder is not there); `fetches` has
+#'   one entry per fetch: `api`, `fetch_key`, `fetched_at`, `age_days`.
 #' @keywords internal
 #' @noRd
 .dw_fetch_behind <- function(rec) {
+	found <- function(state, fetches = list()) list(state = state, fetches = fetches)
 	inputs <- if (is.list(rec$metadata)) rec$metadata$inputs
-	if (!is.list(inputs) || !length(inputs)) return(NULL)
+	if (!is.list(inputs) || !length(inputs)) return(found("no inputs"))
+	inputs <- Filter(function(i) is.list(i) && !is.na(.dw_str1(i$file)), inputs)
+	files <- vapply(inputs, function(i) gsub("\\", "/", .dw_str1(i$file), fixed = TRUE), "")
+	is_fetch <- grepl("(^|/)_apis/[^/]+/.", files)
 	root <- .dw_str1(.try_get("teamsRawDataCanonical"))
+	base <- file.path(root, "_apis")
+	if (is.na(root) || !dir.exists(base)) {
+		if (any(is_fetch) || (!is.na(root) && !dir.exists(root))) return(found("unreachable"))
+		return(found(if (is.na(root)) "unknown" else "checked"))
+	}
+	folders <- setdiff(list.dirs(base, recursive = TRUE, full.names = FALSE), "")
+	folders <- sort(folders[!grepl(sprintf("(^|/)([.]|%s(/|$))", .DW_KEPT_DIR), folders)], method = "radix")
+	entry <- function(folder, key, at) {
+		parts <- strsplit(folder, "/", fixed = TRUE)[[1]]
+		list(api = parts[[1]], fetch_key = paste(c(parts[-1], key), collapse = "/"), fetched_at = at, age_days = .dw_age_days(at))
+	}
+	stem_of <- function(name) if (grepl(.DW_KEPT_RE, name)) sub(.DW_KEPT_RE, "\\1", name) else tools::file_path_sans_ext(name)
 	out <- list()
-	if (is.na(root)) return(out)
-	apis <- sort(list.dirs(file.path(root, "_apis"), recursive = FALSE, full.names = FALSE), method = "radix")
-	for (i in inputs) {
-		if (!is.list(i)) next
-		name <- basename(gsub("\\", "/", .dw_str1(i$file), fixed = TRUE)); sha <- tolower(.dw_str1(i$sha256))
-		if (is.na(.dw_str1(i$file)) || is.na(sha)) next
-		for (a in apis) {
-			if (!file.exists(file.path(root, "_apis", a, name))) next
-			hit <- Filter(function(x) identical(x$sha256, sha), .dw_fetch_versions(file.path(root, "_apis", a), tools::file_path_sans_ext(name)))
+	for (n in seq_along(inputs)) {
+		stem <- stem_of(basename(files[[n]]))
+		sha <- tolower(.dw_str1(inputs[[n]]$sha256))
+		there <- FALSE
+		if (!is.na(sha)) for (a in folders) {
+			hit <- Filter(function(x) identical(if (is.na(x$sha256) && x$there) tolower(.dw_sha256_file(x$path)) else x$sha256, sha),
+			              .dw_fetch_versions(file.path(base, a), stem))
 			if (!length(hit)) next
+			there <- TRUE
 			# The same bytes can have been fetched more than once: the last time counts.
 			x <- hit[[order(vapply(hit, function(h) h$stamp, ""), decreasing = TRUE, method = "radix")[[1]]]]
-			out[[length(out) + 1L]] <- list(api = a, fetch_key = x$fetch_key, fetched_at = x$fetched_at, age_days = .dw_age_days(x$fetched_at))
+			out[[length(out) + 1L]] <- entry(a, x$fetch_key, x$fetched_at)
+		}
+		if (!there && is_fetch[[n]]) {
+			at <- sub(sprintf("/%s$", .DW_KEPT_DIR), "", dirname(sub("^(.*/)?_apis/", "", files[[n]])))
+			out[[length(out) + 1L]] <- entry(at, stem, NA_character_)
 		}
 	}
-	unique(out)
+	found("checked", unique(out))
 }
 
 # ============================================================================
@@ -1177,7 +1202,9 @@
 	if (!is.character(api) || length(api) != 1L || is.na(api) || !grepl("^[A-Za-z][A-Za-z0-9_-]*$", api)) {
 		halt("api names your source, and the folder of its copies: letters, digits, - and _, with a letter first.\n  Fix: give it a short name, such as api = \"my_source\".")
 	}
-	if (api %in% names(.dw_fetch_args)) {
+	# Windows does not look at the letter case of a folder.
+	if (tolower(api) %in% names(.dw_fetch_args)) {
+		api <- tolower(api)
 		stop(sprintf(paste0("[cso_toolkit.dw_api_fetch] %s is a source the toolkit fetches itself, so fetch and request do not go with it.\n",
 		                    "  Why: a copy under %s must be what that source sent.\n  Fix: give your source another name as api, or drop fetch and request."), api, api), call. = FALSE)
 	}
@@ -1192,7 +1219,32 @@
 	if (!(is.list(request) || is.atomic(request)) || is.object(request) || (length(request) && (is.null(names(request)) || any(!nzchar(names(request)))))) {
 		halt("request must be a list in which every entry has a name.\n  Fix: request = list(year = 2025).")
 	}
-	as.list(request)
+	twice <- unique(names(request)[duplicated(names(request))])
+	if (length(twice)) {
+		stop(sprintf("[cso_toolkit.dw_api_fetch] request has more than one entry with the name %s.\n  Fix: give the values together, such as request = list(%s = c(\"A\", \"B\")).",
+		             paste(twice, collapse = ", "), twice[[1]]), call. = FALSE)
+	}
+	.dw_redact_query(as.list(request))
+}
+
+#' A request without the credentials in its texts
+#'
+#' A text such as `"year=2025&api_key=..."` is read as the query of a URL. A
+#' value whose own name is a credential is left out later, as in any request.
+#' @keywords internal
+#' @noRd
+.dw_redact_query <- function(x) {
+	if (is.list(x) && !is.object(x)) {
+		x[] <- lapply(x, .dw_redact_query)
+		return(x)
+	}
+	if (!is.character(x) || is.object(x)) return(x)
+	i <- which(!is.na(x) & grepl("=", x, fixed = TRUE) & !grepl("^[A-Za-z][A-Za-z0-9+.-]*://", x))
+	x[i] <- vapply(x[i], function(s) {
+		mark <- if (startsWith(s, "?")) "" else "?"
+		substring(.dw_redact_url(paste0("q://", mark, s)), 5L + nchar(mark))
+	}, "", USE.NAMES = FALSE)
+	x
 }
 
 #' Call the caller's own function for the data
@@ -1203,6 +1255,9 @@
 	if (!is.data.frame(x)) {
 		stop(sprintf("[cso_toolkit.dw_api_fetch] The function in fetch gave an object of class %s for %s, not a table, so nothing was frozen.\n  Why: a copy is kept as a table that R, Python and Stata read.\n  Fix: return a data frame.",
 		             class(x)[[1]], api), call. = FALSE)
+	}
+	if (!length(x)) {
+		stop(sprintf("[cso_toolkit.dw_api_fetch] The function in fetch gave a table without columns for %s, so nothing was frozen.\n  Fix: return the data; when the source has none, stop with a message.", api), call. = FALSE)
 	}
 	x
 }

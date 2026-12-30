@@ -71,7 +71,8 @@
 #' `dw_fetch_max_spread` days apart (90 when not set). They stop a publisher
 #' like the codes above, unless `acknowledge` names them. The report lists the
 #' fetches behind each file with their age, or says that the record names no
-#' inputs.
+#' inputs. When the project's raw data folder in the deposit is not there, the
+#' dates cannot be looked at: `PUBLISH_NOT_CHECKED`.
 #'
 #' @section By mode:
 #' \describe{
@@ -458,11 +459,16 @@ dw_publish <- function(path,
 	describes <- if (is.na(sha) || is.na(rec_sha)) "not known" else if (identical(sha, rec_sha)) "yes" else "no"
 	if (describes == "no" && !.dw_publish_office(at$key)) add("PUBLISH_RECORD_DIFFERS", sprintf("%s is not the file its record describes: the record has another SHA-256", file), "the producer")
 	# How old the frozen fetches are that the record names as inputs (#603).
-	behind <- if (!is.null(rec) && exists(".dw_fetch_behind", mode = "function")) .dw_fetch_behind(rec)
+	look <- if (!is.null(rec) && exists(".dw_fetch_behind", mode = "function")) .dw_fetch_behind(rec) else list(state = "no inputs", fetches = list())
+	behind <- look$fetches
+	if (look$state == "unreachable") {
+		add("PUBLISH_NOT_CHECKED", sprintf("the deposit's raw data folder was not found, so the age of the frozen fetches behind %s is not known", file), "whoever publishes: connect it and call again")
+	}
 	who <- "the producer (with a new fetch) or whoever publishes (with acknowledge)"
 	judge <- function(code, text) {
 		if (code %in% accept) accepted[[length(accepted) + 1L]] <<- list(code = code, text = text) else add(code, text, who)
 	}
+	spread <- if (length(behind)) .dw_fetch_max_spread("dw_publish")
 	for (f in behind) {
 		limit <- .dw_fetch_max_age(f$api, "dw_publish")
 		if (!is.na(f$age_days) && !is.na(limit) && f$age_days > limit) {
@@ -471,7 +477,7 @@ dw_publish <- function(path,
 	}
 	for (a in unique(vapply(behind, `[[`, "", "api"))) {
 		apart <- .dw_fetch_spread(Filter(function(f) identical(f$api, a), behind))
-		if (!is.null(apart) && apart$days > .dw_fetch_max_spread("dw_publish")) {
+		if (!is.null(apart) && apart$days > spread) {
 			judge("FETCH_DATES_MIXED", sprintf("the frozen fetches of %s behind %s were made %d days apart (%s)", a, file, apart$days, apart$text))
 		}
 	}
@@ -483,7 +489,8 @@ dw_publish <- function(path,
 	     produced_by = .dw_str1(rec$user), produced_at = if (is.na(written)) .dw_str1(rec$written_at) else .dw_iso(written),
 	     produced_with = { t <- paste(tool[nzchar(tool)], collapse = ", "); if (nzchar(t)) t else NA_character_ },
 	     review = review$status, reviewed_by = review$reviewer,
-	     teams = teams, z = z, same = same, inputs_named = !is.null(behind), fetches = if (is.null(behind)) list() else behind,
+	     teams = teams, z = z, same = same, inputs_named = look$state != "no inputs",
+	     fetches = if (look$state %in% c("no inputs", "checked")) behind else NA,
 	     acknowledged = accepted, problems = problems)
 }
 
@@ -529,7 +536,7 @@ dw_publish <- function(path,
 	               produced_by = null(check$produced_by), produced_at = null(check$produced_at),
 	               produced_with = null(check$produced_with), review = check$review, reviewed_by = null(check$reviewed_by),
 	               teams = check$teams, z = check$z, same = check$same, inputs_named = check$inputs_named,
-	               fetches = lapply(check$fetches, function(f) f[!vapply(f, is.na, NA)]),
+	               fetches = if (is.list(check$fetches)) lapply(check$fetches, function(f) f[!vapply(f, is.na, NA)]) else NA,
 	               acknowledged = check$acknowledged, problems = check$problems)
 	put <- function(file, text) {
 		dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
@@ -588,7 +595,9 @@ dw_publish <- function(path,
 	out <- c(out, "", "## Frozen fetches behind the files", "")
 	for (r in records) {
 		if (!length(r$fetches)) {
-			out <- c(out, sprintf("- %s: %s.", s(r, "file"), if (isTRUE(r$inputs_named)) "none among the inputs its record names" else "not known, its record names no inputs"))
+			out <- c(out, sprintf("- %s: %s.", s(r, "file"), if (!isTRUE(r$inputs_named)) "not known, its record names no inputs"
+			                                                         else if (is.null(r$fetches)) "not known, the deposit's raw data folder was not found"
+			                                                         else "none among the inputs its record names"))
 		}
 		for (f in r$fetches) out <- c(out, sprintf("- %s: %s/%s, %s.", s(r, "file"), s(f, "api"), s(f, "fetch_key"),
 			if (is.null(f$age_days)) "fetch time not known" else sprintf("fetched at %s, %d days old", s(f, "fetched_at"), as.integer(f$age_days))))

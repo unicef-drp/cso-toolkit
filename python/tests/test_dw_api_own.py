@@ -58,10 +58,11 @@ def test_wrong_calls_say_what_to_give(raw, kw, said):
         dw_api_fetch("mine", "k", **kw)
 
 
-def test_a_source_the_toolkit_fetches_itself_is_refused_before_the_function_runs(raw):
+@pytest.mark.parametrize("api", ["uis", "UIS"])
+def test_a_source_the_toolkit_fetches_itself_is_refused_before_the_function_runs(raw, api):
     ran = []
     with pytest.raises((TypeError, ValueError), match="uis is a source the toolkit fetches itself"):
-        dw_api_fetch("uis", "k", fetch=lambda: ran.append(1))
+        dw_api_fetch(api, "k", fetch=lambda: ran.append(1))
     assert ran == []
 
 
@@ -83,6 +84,31 @@ def test_another_request_stops_and_names_what_differs(raw):
     with pytest.raises(DwError, match="year") as e:
         dw_api_fetch("mine", "k", fetch=table, request={"year": 2024})
     assert e.value.code == "FETCH_REQUEST_DIFFERS"
+
+
+@pytest.mark.parametrize("name", ["r:year", "k", "k.year", "python:year", "?:year"])
+def test_every_name_of_the_request_is_compared(raw, name):
+    dw_api_fetch("mine", "k", fetch=table, request={name: 2025})
+    assert len(dw_api_fetch("mine", "k", fetch=table, request={name: 2025})) == 1
+    with pytest.raises(DwError) as e:
+        dw_api_fetch("mine", "k", fetch=table, request={name: 2024})
+    assert e.value.code == "FETCH_REQUEST_DIFFERS"
+
+
+def test_no_credential_inside_a_text_reaches_the_record(raw):
+    dw_api_fetch("mine", "k", fetch=table, request={
+        "query": "year=2025&api_key=s3cret", "more": ["?token=s3cret&a=1", ("password", "s3cret")], "filter": "v=1"})
+    assert "s3cret" not in (raw / "k.csv.provenance.json").read_text(encoding="utf-8")
+    r = record(raw)["request"]
+    assert r["query"] == "year=2025&api_key=<redacted>" and r["filter"] == "v=1"
+
+
+def test_a_table_without_columns_is_refused_and_one_without_rows_is_kept(raw):
+    with pytest.raises(ValueError, match="gave a table without columns for mine, so nothing was frozen"):
+        dw_api_fetch("mine", "k", fetch=pd.DataFrame)
+    assert not (raw / "k.csv").exists()
+    out = dw_api_fetch("mine", "k", fetch=lambda: table().iloc[:0])
+    assert list(out.columns) == ["iso", "v"] and len(out) == 0
 
 
 def test_an_edited_copy_of_an_own_source_stops_like_any_other(raw):

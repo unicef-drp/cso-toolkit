@@ -72,7 +72,9 @@ project's limit for its source ({cmd:$dw_fetch_max_age}; not set, no limit), and
 accept these two, and no other code, with {cmd:acknowledge()}, such as
 {cmd:acknowledge(FETCH_OLD)}; the record and the report keep what was accepted,
 and by whom. The report lists the fetches behind each file with their age, or
-says that the record names no inputs.{p_end}
+says that the record names no inputs. When the project's raw data folder in the
+deposit is not there, the dates cannot be looked at:
+{bf:PUBLISH_NOT_CHECKED}.{p_end}
 
 {phang2}- {bf:A publisher's session} ({bf:$dw_mode} is {bf:publisher}): a
 problem stops with error 459. When {cmd:$dw_records_dir} is set, each check is

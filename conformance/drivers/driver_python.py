@@ -2499,7 +2499,14 @@ def publish_fetch_age(cid: str) -> None:
     a.mkdir(parents=True)
     hand = {"file": "hand.xlsx", "sha256": "0" * 64}
     two = [{"file": f"{k}.csv", "sha256": made[k]["sha"]} for k in ("old", "new")]
-    for f, meta in (("a", {"inputs": [*two, hand]}), ("b", {"inputs": [hand]}), ("c", {})):
+    apis = w / "teams" / "raw" / "_apis" / "csv"
+    gone = "gone__20251101T000000Z__aaaaaaaa.csv"
+    for to in (f"_superseded/{gone}", "sub/deep.csv"):  # the bytes of old.csv, in the other places a copy can be
+        (apis / to).parent.mkdir(exist_ok=True)
+        for tail in ("", ".provenance.json"):
+            shutil.copy(apis / f"old.csv{tail}", apis / f"{to}{tail}")
+    other = [{"file": f, "sha256": made["old"]["sha"]} for f in (gone, "deep.csv")]
+    for f, meta in (("a", {"inputs": [*two, hand]}), ("b", {"inputs": [hand]}), ("c", {}), ("d", {"inputs": other}), ("e", {"inputs": [hand]})):
         body = f"id,v\n{f},1\n".encode()
         (a / f"{f}.csv").write_bytes(body)
         (a / f"{f}.csv.provenance.json").write_text(json.dumps(
@@ -2515,7 +2522,9 @@ def publish_fetch_age(cid: str) -> None:
         res = {"defaults": both()}
         state.configure(dw_fetch_max_age={"csv": 365})
         res.update(limit=both(), accept_one=both(acknowledge="FETCH_OLD"), accept_other=both(acknowledge="PUBLISH_FILE_MISSING"),
-                   accept_both=both(acknowledge=["FETCH_OLD", "FETCH_DATES_MIXED"]), none_among=both("b"), no_inputs=both("c"))
+                   accept_both=both(acknowledge=["FETCH_OLD", "FETCH_DATES_MIXED"]), none_among=both("b"), no_inputs=both("c"), elsewhere=both("d"))
+        state.configure(teamsRawDataCanonical=str(w / "teams" / "not_there"))
+        res["no_folder"] = both("e")
         kept = json.loads((w / "records" / "s1" / "publish" / "a.csv.json").read_text(encoding="utf-8"))
         lines = (w / "records" / "s1" / "report_publisher.md").read_text(encoding="utf-8").splitlines()
         lines = lines[lines.index("## Frozen fetches behind the files"):lines.index("## Submitted")]
