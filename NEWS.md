@@ -113,6 +113,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **A World Bank record says which countries were asked for** when the call
   does not: `country` is `countries_only`, the default. Records written before
   have no `country`, and a call that does not name it still reads them.
+- **An argument given several times matches a record from before v0.21.0.**
+  `params = list(indicator = "A", indicator = "B")` was kept there as
+  `indicator` and `indicator.1`, so the same call stopped with
+  `FETCH_REQUEST_DIFFERS`. The values are now compared in order, in R and
+  Python. Stata has no such argument.
 
 ### Downloads
 

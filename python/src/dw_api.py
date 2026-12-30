@@ -432,6 +432,23 @@ def _record_request(rec: Mapping[str, Any], api: str, text: bool = False) -> Opt
     return out
 
 
+def _join_repeats(frozen: _Request, asked: _Request) -> _Request:
+    """The values of an argument that a call gave several times, in a record
+    from before v0.21.0.  R's ``list(indicator = "A", indicator = "B")``
+    reached it as ``indicator`` and ``indicator.1``, the names JSON made
+    unique; the request has one name with its values in order.  A name that
+    the call itself gives (``indicator.1``) stays apart."""
+    out = dict(frozen)
+    for k in frozen:
+        if k not in out or k not in asked:
+            continue
+        i = 1
+        while f"{k}.{i}" in out and f"{k}.{i}" not in asked:
+            out[k] = [*out[k], *out.pop(f"{k}.{i}")]
+            i += 1
+    return out
+
+
 def _same_values(a: Optional[List[str]], b: Optional[List[str]], old: bool) -> bool:
     """Are two values of a request the same?  Before v0.21.0 R wrote the
     numbers of a record with four decimals, so with ``old`` two numbers that
@@ -509,6 +526,8 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
         return rec
     asked = _fetch_request(api, args, text)
     old = "request" not in (rec.get("metadata") or {})
+    if old:
+        frozen = _join_repeats(frozen, asked)
 
     def bare(n: str) -> str:
         return n if api not in _FETCH_ARGS else re.sub(r"^[a-z?]+:", "", n)

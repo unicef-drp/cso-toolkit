@@ -277,6 +277,31 @@ def test_records_from_before_v0_21_0_are_compared_when_they_can_be(roots, capsys
     assert "FETCH_REQUEST_NOT_COMPARED (note)" in capsys.readouterr().err
 
 
+def test_an_argument_given_several_times_is_the_same_request_as_in_an_old_record(roots):
+    d = roots.sandbox / "_apis" / "uis"
+    d.mkdir(parents=True)
+
+    def put(meta):
+        (d / "k.csv").write_text("a\n1\n", encoding="utf-8")
+        (d / "k.csv.provenance.json").write_text(
+            json.dumps({"user": "Ana", "written_with": {"language": "R"}, "metadata": meta}), encoding="utf-8")
+
+    def ask(**params):
+        dw_api_fetch("uis", "k", params=params)
+    put({"fetch_args": {"params": {"indicator": "A", "indicator.1": "B", "indicator.2": "C", "start": 2000}}})
+    ask(indicator=["A", "B", "C"], start=2000)
+    with pytest.raises(DwError, match="frozen A, B, C, asked A, C, B"):
+        ask(indicator=["A", "C", "B"], start=2000)
+    with pytest.raises(DwError, match="frozen A, B, C, asked A, B"):
+        ask(indicator=["A", "B"], start=2000)
+    # A name of the call's own, and a record that has the request, are taken as written.
+    put({"fetch_args": {"params": {"x": "A", "x.1": "B"}}})
+    ask(**{"x": "A", "x.1": "B"})
+    put({"request": {"params.x": "A", "params.x.1": "B"}})
+    with pytest.raises(DwError, match="FETCH_REQUEST_DIFFERS"):
+        ask(x=["A", "B"])
+
+
 def test_ext_refuses_a_format_one_language_alone_reads_and_another_format_for_text(roots):
     for e in ("rds", ".RDS", "pkl"):
         with pytest.raises(ValueError, match="is not used for a frozen fetch"):
