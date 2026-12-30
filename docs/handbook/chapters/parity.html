@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -2009,7 +2015,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <p><strong>The file</strong>, <code>.parity/&lt;content-hash&gt;.json</code> with schema <code>cso_toolkit.parity/2</code>, records: - <code>content_hash</code> and <code>trees</code>: the hash and the tree id of each certified path; - <code>commit</code>, <code>created_at</code> (UTC), <code>created_by</code> and <code>platform</code>; - <code>versions</code>: per language, what its driver reported (for example <code>R version 4.6.1</code>, Python <code>3.11.9</code>, Stata <code>17</code> <code>MP</code>); - <code>result</code> (<code>pass</code>), <code>summary</code> (the count per case status) and <code>suites_summary</code> (the count per suite status); - <code>cases</code>: per case and language, the status, a note, and the SHA-256 of the output file; - <code>stata_suites</code>: per suite, the status and a note.</p>
 <p>Certificates up to v0.12.1 have schema <code>cso_toolkit.parity/1</code>: seven certified paths, and no suites. Their hash leaves out <code>stata/tests</code>, so check an older tag with the <code>certify.py</code> of that tag.</p>
 <p>The output hashes let anyone check, later, that a re-run produced byte-identical outputs.</p>
-<p><strong><code>sh tools/certify --verify</code></strong> runs no language. It recomputes the content hash and checks that <code>.parity/&lt;hash&gt;.json</code> is committed and records a pass for that hash. It reads both from git, not from the working tree, so an uncommitted certificate does not count. <code>--verify --rev &lt;commit&gt;</code> checks another commit, such as a tag about to be pushed. The <code>Parity certificate</code> workflow (<code>.github/workflows/parity-certificate.yml</code>) runs exactly this on pull requests into <code>main</code>, and on demand. It takes a few seconds and needs only Python and git.</p>
+<p><strong><code>sh tools/certify --verify</code></strong> runs no language. It recomputes the content hash and checks that <code>.parity/&lt;hash&gt;.json</code> is committed and records a pass for that hash. It reads both from git, not from the working tree, so an uncommitted certificate does not count. <code>--verify --rev &lt;commit&gt;</code> checks another commit, such as a tag about to be pushed. The <code>Parity certificate</code> workflow (<code>.github/workflows/parity-certificate.yml</code>) runs this on pull requests into <code>main</code>, and on demand, together with the checks of the Stata QA run, the version and the test report. <code>main</code> accepts no pull request without it. It takes a few seconds and needs only Python and git.</p>
 </section>
 <section id="running-it" class="level2" data-number="17.7">
 <h2 data-number="17.7" class="anchored" data-anchor-id="running-it"><span class="header-section-number">17.7</span> Running it</h2>
@@ -2061,7 +2067,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </section>
 <section id="in-the-release-checklist" class="level2" data-number="17.10">
 <h2 data-number="17.10" class="anchored" data-anchor-id="in-the-release-checklist"><span class="header-section-number">17.10</span> In the release checklist</h2>
-<p>A release is tagged only when <code>sh tools/certify --verify</code> passes on the commit being tagged, and the release notes link the certificate (chapter “Versioning and releases”). The release-prep pull request records a fresh certificate after the version stamps change, since <code>r/R</code> and <code>python/src</code> carry the version.</p>
+<p>A release is tagged only when <code>sh tools/certify --verify</code> passes on the commit being tagged, and the release notes link the certificate (chapter “Versioning and releases”). The release-prep pull request records a fresh certificate after the version stamps change, since <code>r/R</code> and <code>python/src</code> carry the version. The results of the latest certificate, case by case, are in the <a href="../appendices/g-test-report.html">test report</a>.</p>
 <p>No function may be left without a case at a release: each public function has, in each language that has it, a case that checks it or a gap a case registers. <code>sh tools/docs-tables</code> fails while a function has neither, with or without <code>--check</code>, so <code>sh tools/check</code> holds this on every commit and the function table never shows a cell reading <strong>none</strong>.</p>
 </section>
 <section id="what-it-has-found" class="level2" data-number="17.11">
