@@ -57,6 +57,10 @@ CONFIG <- list(
   # stage of the deposit layout); empty for a research project.
   # releases/ (the post-publication release record) is always exempt.
   OUTPUT_DIRS = "",
+  # Files allowed inside OUTPUT_DIRS (shell-style globs on the file name).
+  # Empty: nothing. A PRIVATE repository that commits the sidecars of its work
+  # data sets "*.provenance.json", with the two lines of its .gitignore.
+  OUTPUT_ALLOW = "",
   # Paths exempt from tracked-data and large-files (extended regex).
   ALLOW_PATHS = "^tests/|^_config_template/",
   MAX_FILE_MB = "50",
@@ -233,7 +237,8 @@ check[["tracked-data"]] <- function(name) {
 
   out_dirs <- words(cfg("OUTPUT_DIRS"))
   if (length(out_dirs)) {
-    hit <- in_dirs(out_dirs) & !startsWith(f, "releases/")
+    hit <- in_dirs(out_dirs) & !startsWith(f, "releases/") &
+      !glob_any(base, words(cfg("OUTPUT_ALLOW")))
     problems <- c(problems, sprintf("%s  (inside an embargoed output folder)", f[hit]))
   }
 

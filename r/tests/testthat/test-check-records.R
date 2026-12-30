@@ -72,6 +72,29 @@ test_that("--record refuses --only / --skip and a dirty tree", {
 	             length(list.files(file.path(r$root, ".checks"), "\\.json$")) > 0)
 })
 
+test_that("OUTPUT_ALLOW lets a private repository track sidecars, and no data, in 013_wrkdata", {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	root <- file.path(withr::local_tempdir(), "proj")
+	create_official_stats_project(root, collaboration = "single-producer", git = TRUE, verbose = FALSE)
+	put <- function(name) {
+		f <- file.path(root, "01_dw_prep/013_wrkdata/ed", name)
+		dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+		cat("x\n", file = f)
+		system2("git", c("-C", shQuote(root), "add", "-f", shQuote(f)), stdout = TRUE, stderr = TRUE)
+	}
+	check <- function(allow = NA) {
+		withr::with_envvar(c(OUTPUT_ALLOW = allow), run_check(root, checks = "tracked-data"))
+	}
+	put("dw_ed.csv.provenance.json")
+	expect_identical(check()$status, 1L)
+	expect_identical(check("*.provenance.json")$status, 0L)
+	put("dw_ed.csv")
+	res <- check("*.provenance.json")
+	expect_identical(res$status, 1L)
+	expect_true(any(grepl("013_wrkdata/ed/dw_ed.csv  (inside an embargoed", res$out, fixed = TRUE)))
+	expect_false(any(grepl("dw_ed.csv.provenance.json", res$out, fixed = TRUE)))
+})
+
 test_that("a failing check writes no record", {
 	r <- record_repo()
 	dir.create(file.path(r$root, "data"), showWarnings = FALSE)
