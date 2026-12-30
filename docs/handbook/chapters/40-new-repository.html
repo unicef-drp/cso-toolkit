@@ -721,7 +721,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><strong><code>tools/check.R</code>.</strong> An official-statistics repository gets <code>OUTPUT_DIRS = "output outputs results wrk 013_wrkdata"</code> (the embargo: nothing tracked there), <code>011_rawdata</code> added to <code>DATA_DIRS</code>, and <code>AUDIT_PATHS = "01_dw_prep/012_codes"</code>. The contract audit is <code>AUDIT_MODE = "advisory"</code> in a research project, where it reports raw reads such as <code>haven::read_dta()</code> without failing the checks, and <code>"blocking"</code> in official statistics, where any of them fails. What each setting does is in <a href="../chapters/checks-and-ci.html">Checks and CI</a>.</li>
 <li><strong><code>tests/testthat.R</code>.</strong> Which folder of function files the tests source: <code>R/functions/</code> in a research project, none in official statistics.</li>
-<li><strong><code>cso_project.yml</code>.</strong> The model, today’s date as <code>collaboration_since</code>, and the members. It also has a commented <code>places</code> block, which will say where the original of each data file is kept; the toolkit reads it from v0.23.0.</li>
+<li><strong><code>cso_project.yml</code>.</strong> The model, today’s date as <code>collaboration_since</code>, and the members. It also has a commented <code>places</code> block, which says <a href="../chapters/31-io.html#sec-places">where the original of each data file is kept</a>, from v0.23.0.</li>
 </ul>
 </section>
 <section id="the-profile" class="level3" data-number="9.3.4">

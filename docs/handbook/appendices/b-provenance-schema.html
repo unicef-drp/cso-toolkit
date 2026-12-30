@@ -457,8 +457,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#sec-content-sha256" id="toc-sec-content-sha256" class="nav-link" data-scroll-target="#sec-content-sha256"><span class="header-section-number">B.4.1</span> The checksum of a workbook’s content</a></li>
   <li><a href="#the-baseline-object" id="toc-the-baseline-object" class="nav-link" data-scroll-target="#the-baseline-object"><span class="header-section-number">B.4.2</span> The <code>baseline</code> object</a></li>
   <li><a href="#sec-z-copy" id="toc-sec-z-copy" class="nav-link" data-scroll-target="#sec-z-copy"><span class="header-section-number">B.4.3</span> The <code>z_copy</code> object</a></li>
-  <li><a href="#sec-read-record" id="toc-sec-read-record" class="nav-link" data-scroll-target="#sec-read-record"><span class="header-section-number">B.4.4</span> A record that a read made</a></li>
-  <li><a href="#sec-unzip-record" id="toc-sec-unzip-record" class="nav-link" data-scroll-target="#sec-unzip-record"><span class="header-section-number">B.4.5</span> The <code>metadata</code> of an extracted file</a></li>
+  <li><a href="#sec-places-record" id="toc-sec-places-record" class="nav-link" data-scroll-target="#sec-places-record"><span class="header-section-number">B.4.4</span> The <code>places</code> object</a></li>
+  <li><a href="#sec-read-record" id="toc-sec-read-record" class="nav-link" data-scroll-target="#sec-read-record"><span class="header-section-number">B.4.5</span> A record that a read made</a></li>
+  <li><a href="#sec-unzip-record" id="toc-sec-unzip-record" class="nav-link" data-scroll-target="#sec-unzip-record"><span class="header-section-number">B.4.6</span> The <code>metadata</code> of an extracted file</a></li>
   </ul></li>
   <li><a href="#the-stata-sidecar-same-shape-one-difference-that-matters" id="toc-the-stata-sidecar-same-shape-one-difference-that-matters" class="nav-link" data-scroll-target="#the-stata-sidecar-same-shape-one-difference-that-matters"><span class="header-section-number">B.5</span> The Stata sidecar: same shape, one difference that matters</a></li>
   <li><a href="#a-note-on-the-remote-url-freeze-sidecar" id="toc-a-note-on-the-remote-url-freeze-sidecar" class="nav-link" data-scroll-target="#a-note-on-the-remote-url-freeze-sidecar"><span class="header-section-number">B.6</span> A note on the remote-URL freeze sidecar</a></li>
@@ -537,7 +538,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>path</code></td>
 <td>string</td>
-<td>Absolute path of the primary file the sidecar describes.</td>
+<td>Absolute path of the primary file the sidecar describes. In a project that sets <code>places</code> (from v0.23.0), the file’s name in the project, such as <code>wrk/ed/dw_ed_edu.csv</code>, the same in every clone and place.</td>
 <td>R / Py / Stata</td>
 </tr>
 <tr class="even">
@@ -891,7 +892,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="sec-z-copy" class="level3" data-number="B.4.3">
 <h3 data-number="B.4.3" class="anchored" data-anchor-id="sec-z-copy"><span class="header-section-number">B.4.3</span> The <code>z_copy</code> object</h3>
-<p>From v0.22.0. Only a record on Z: can have it: a reviewer’s run found the deposit’s file, or only its record, missing on Z: and <a href="../chapters/31-io.html#sec-review-z">added it</a>. The rest of the record is the producer’s, byte for byte, so the two records still count as the same. From v0.23.0 a block <code>places</code>, which will say where a file’s original is kept, is left out of the comparison too.</p>
+<p>From v0.22.0. Only a record on Z: can have it: a reviewer’s run found the deposit’s file, or only its record, missing on Z: and <a href="../chapters/31-io.html#sec-review-z">added it</a>. The rest of the record is the producer’s, byte for byte, so the two records still count as the same. From v0.23.0 the block <a href="#sec-places-record"><code>places</code></a> is left out of the comparison too.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -980,8 +981,60 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.</p>
 </section>
-<section id="sec-read-record" class="level3" data-number="B.4.4">
-<h3 data-number="B.4.4" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.4</span> A record that a read made</h3>
+<section id="sec-places-record" class="level3" data-number="B.4.4">
+<h3 data-number="B.4.4" class="anchored" data-anchor-id="sec-places-record"><span class="header-section-number">B.4.4</span> The <code>places</code> object</h3>
+<p>From v0.23.0, in the record of a producer’s save in a project whose <code>cso_project.yml</code> sets <a href="../chapters/31-io.html#sec-places"><code>places</code></a>. It says where the original of the file is, and what became of the copies:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="st">"places"</span><span class="er">:</span> <span class="fu">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"repo"</span><span class="fu">:</span> <span class="st">"original"</span><span class="fu">,</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"teams"</span><span class="fu">:</span> <span class="st">"copy"</span><span class="fu">,</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"z"</span><span class="fu">:</span> <span class="st">"not connected"</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>original</code></td>
+<td>the file was saved here first</td>
+</tr>
+<tr class="even">
+<td><code>copy</code></td>
+<td>a copy, whose checksum was compared with the original’s</td>
+</tr>
+<tr class="odd">
+<td><code>manifest only</code></td>
+<td>the repository has the record and not the file, because the original is on Teams or Z:</td>
+</tr>
+<tr class="even">
+<td><code>not connected</code></td>
+<td>Z: could not be reached when the file was saved, so it has no copy or an earlier one</td>
+</tr>
+<tr class="odd">
+<td><code>not used</code></td>
+<td>the project has no Z:</td>
+</tr>
+<tr class="even">
+<td><code>failed</code></td>
+<td>the copy could not be made, and the save said so</td>
+</tr>
+<tr class="odd">
+<td><code>pending</code></td>
+<td>the save ended before the copies were finished</td>
+</tr>
+</tbody>
+</table>
+<p>These records have LF line ends in the three languages, since Git keeps them. A save that changes nothing leaves the earlier record as it was, so there is nothing to commit. In these projects <code>takeover.overrode</code> can also say <code>never_read</code>, <code>deposit_changed</code> or <code>local_changed</code>.</p>
+</section>
+<section id="sec-read-record" class="level3" data-number="B.4.5">
+<h3 data-number="B.4.5" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.5</span> A record that a read made</h3>
 <p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>. It says what was read, and nothing of who saved the file.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1056,33 +1109,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>Such a record is not the producer’s. <code>dw_publish()</code> stops on it, <code>dw_api_fetch()</code> treats the file as one with no record, and the lists of inputs and of outputs leave it out. <code>dw_save()</code>, a download or a fetch writes its own record in its place.</p>
 </section>
-<section id="sec-unzip-record" class="level3" data-number="B.4.5">
-<h3 data-number="B.4.5" class="anchored" data-anchor-id="sec-unzip-record"><span class="header-section-number">B.4.5</span> The <code>metadata</code> of an extracted file</h3>
+<section id="sec-unzip-record" class="level3" data-number="B.4.6">
+<h3 data-number="B.4.6" class="anchored" data-anchor-id="sec-unzip-record"><span class="header-section-number">B.4.6</span> The <code>metadata</code> of an extracted file</h3>
 <p>A file that <a href="../chapters/31-io.html#sec-unzip"><code>dw_unzip()</code></a> extracted has the fields of a saved file, and in <code>metadata</code>: <code>zip</code>, the zip’s name from the project’s folders; <code>zip_sha256</code>; <code>zip_member</code>, the file’s name in the zip; <code>bytes</code>; and <code>url</code> and <code>fetched_at</code> from the zip’s own record, null when it has none. The folder’s <code>unzip_manifest.json</code> has <code>format</code> (<code>dw_unzip.manifest/1</code>), <code>zip</code>, <code>zip_sha256</code>, <code>zip_bytes</code>, <code>url</code>, <code>fetched_at</code>, <code>unzipped_at</code>, <code>unzipped_by</code>, <code>written_with</code>, and <code>files</code>: for each file its name, <code>bytes</code>, <code>sha256</code> and the <code>zip_sha256</code> of the zip it came from.</p>
 </section>
 </section>
 <section id="the-stata-sidecar-same-shape-one-difference-that-matters" class="level2" data-number="B.5">
 <h2 data-number="B.5" class="anchored" data-anchor-id="the-stata-sidecar-same-shape-one-difference-that-matters"><span class="header-section-number">B.5</span> The Stata sidecar: same shape, one difference that matters</h2>
 <p>Stata emits a sidecar built to interoperate with the R and Python siblings — the comment in <code>dw_save.ado</code> states the intent plainly: “Write a sibling .provenance.json sidecar with the same shape the R helpers emit, so reviewer-mode integrity checks work across both languages.” Two fields nonetheless cannot be identical, for reasons rooted in the Stata environment:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"format"</span><span class="fu">:</span> <span class="st">"dw_save.provenance/1"</span><span class="fu">,</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"path"</span><span class="fu">:</span> <span class="st">"C:</span><span class="ch">\\</span><span class="st">Users</span><span class="ch">\\</span><span class="st">...</span><span class="ch">\\</span><span class="st">teamsWrkData</span><span class="ch">\\</span><span class="st">ed</span><span class="ch">\\</span><span class="st">dw_ed_edu.dta"</span><span class="fu">,</span></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_at"</span><span class="fu">:</span> <span class="st">"2026-06-28T14:03:51Z"</span><span class="fu">,</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"user"</span><span class="fu">:</span> <span class="st">"jdoe"</span><span class="fu">,</span></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"dw_mode"</span><span class="fu">:</span> <span class="st">"producer"</span><span class="fu">,</span></span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_with"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"language"</span><span class="fu">:</span> <span class="st">"Stata"</span><span class="fu">,</span> <span class="dt">"version"</span><span class="fu">:</span> <span class="st">"17"</span><span class="fu">,</span> <span class="dt">"toolkit"</span><span class="fu">:</span> <span class="st">"0.21.0"</span><span class="fu">},</span></span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"datasignature"</span><span class="fu">:</span> <span class="st">"9:9(12345):1234567890:0987654321"</span><span class="fu">,</span></span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"sha256"</span><span class="fu">:</span> <span class="st">"4b7e0c9d2a…"</span><span class="fu">,</span></span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"schema"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"rows"</span><span class="fu">:</span> <span class="dv">48213</span><span class="fu">,</span> <span class="dt">"cols"</span><span class="fu">:</span> <span class="dv">9</span> <span class="fu">},</span></span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"idvars"</span><span class="fu">:</span> <span class="st">"DATAFLOW REF_AREA INDICATOR TIME_PERIOD"</span><span class="fu">,</span></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"isid"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"DATAFLOW"</span><span class="ot">,</span> <span class="st">"REF_AREA"</span><span class="ot">,</span> <span class="st">"INDICATOR"</span><span class="ot">,</span> <span class="st">"TIME_PERIOD"</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"metadata"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Education indicators — UNICEF DW format"</span><span class="fu">,</span></span>
-<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"producer"</span><span class="fu">:</span> <span class="st">"01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R"</span><span class="fu">,</span></span>
-<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"vintage"</span><span class="fu">:</span> <span class="st">"2026-05"</span><span class="fu">,</span></span>
-<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"_end"</span><span class="fu">:</span> <span class="st">"true"</span></span>
-<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
-<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"format"</span><span class="fu">:</span> <span class="st">"dw_save.provenance/1"</span><span class="fu">,</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"path"</span><span class="fu">:</span> <span class="st">"C:</span><span class="ch">\\</span><span class="st">Users</span><span class="ch">\\</span><span class="st">...</span><span class="ch">\\</span><span class="st">teamsWrkData</span><span class="ch">\\</span><span class="st">ed</span><span class="ch">\\</span><span class="st">dw_ed_edu.dta"</span><span class="fu">,</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_at"</span><span class="fu">:</span> <span class="st">"2026-06-28T14:03:51Z"</span><span class="fu">,</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"user"</span><span class="fu">:</span> <span class="st">"jdoe"</span><span class="fu">,</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"dw_mode"</span><span class="fu">:</span> <span class="st">"producer"</span><span class="fu">,</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"written_with"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"language"</span><span class="fu">:</span> <span class="st">"Stata"</span><span class="fu">,</span> <span class="dt">"version"</span><span class="fu">:</span> <span class="st">"17"</span><span class="fu">,</span> <span class="dt">"toolkit"</span><span class="fu">:</span> <span class="st">"0.21.0"</span><span class="fu">},</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"datasignature"</span><span class="fu">:</span> <span class="st">"9:9(12345):1234567890:0987654321"</span><span class="fu">,</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"sha256"</span><span class="fu">:</span> <span class="st">"4b7e0c9d2a…"</span><span class="fu">,</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"schema"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"rows"</span><span class="fu">:</span> <span class="dv">48213</span><span class="fu">,</span> <span class="dt">"cols"</span><span class="fu">:</span> <span class="dv">9</span> <span class="fu">},</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"idvars"</span><span class="fu">:</span> <span class="st">"DATAFLOW REF_AREA INDICATOR TIME_PERIOD"</span><span class="fu">,</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"isid"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"DATAFLOW"</span><span class="ot">,</span> <span class="st">"REF_AREA"</span><span class="ot">,</span> <span class="st">"INDICATOR"</span><span class="ot">,</span> <span class="st">"TIME_PERIOD"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"metadata"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Education indicators — UNICEF DW format"</span><span class="fu">,</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"producer"</span><span class="fu">:</span> <span class="st">"01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R"</span><span class="fu">,</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"vintage"</span><span class="fu">:</span> <span class="st">"2026-05"</span><span class="fu">,</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"_end"</span><span class="fu">:</span> <span class="st">"true"</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The <code>datasignature</code> value above — <code>"9:9(12345):..."</code> — is a colon-delimited string of variable count, observation count, and two checksums, opaque by design. It is written alongside <code>sha256</code>, and is the only hash when no route gives Stata a <code>sha256</code> (see the <code>sha256</code> row above): that sidecar has no <code>sha256</code> key. A session where <code>shell</code> cannot run writes a local <code>written_at</code> (<code>28 Jun 2026 14:03:51</code>).</p>
 <div class="callout callout-style-simple callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -1180,23 +1233,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-2-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-2-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>prov <span class="ot">&lt;-</span> <span class="fu">dw_provenance_read</span>(<span class="st">"ed/dw_ed_edu.csv"</span>)</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">identical</span>(prov<span class="sc">$</span>sha256, digest<span class="sc">::</span><span class="fu">digest</span>(<span class="at">file =</span> <span class="st">"ed/dw_ed_edu.csv"</span>,</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">algo =</span> <span class="st">"sha256"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>prov <span class="ot">&lt;-</span> <span class="fu">dw_provenance_read</span>(<span class="st">"ed/dw_ed_edu.csv"</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">identical</span>(prov<span class="sc">$</span>sha256, digest<span class="sc">::</span><span class="fu">digest</span>(<span class="at">file =</span> <span class="st">"ed/dw_ed_edu.csv"</span>,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">algo =</span> <span class="st">"sha256"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_provenance_read</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>prov <span class="op">=</span> dw_provenance_read(<span class="st">"ed/dw_ed_edu.csv"</span>)</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>h <span class="op">=</span> hashlib.sha256(<span class="bu">open</span>(<span class="st">"ed/dw_ed_edu.csv"</span>, <span class="st">"rb"</span>).read()).hexdigest()</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>prov[<span class="st">"sha256"</span>] <span class="op">==</span> h</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_provenance_read</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>prov <span class="op">=</span> dw_provenance_read(<span class="st">"ed/dw_ed_edu.csv"</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>h <span class="op">=</span> hashlib.sha256(<span class="bu">open</span>(<span class="st">"ed/dw_ed_edu.csv"</span>, <span class="st">"rb"</span>).read()).hexdigest()</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>prov[<span class="st">"sha256"</span>] <span class="op">==</span> h</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>dw_provenance_read <span class="st">"ed/dw_ed_edu.dta"</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> recorded <span class="st">"`r(datasignature)'"</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kw">use</span> <span class="st">"ed/dw_ed_edu.dta"</span>, <span class="kw">clear</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>datasignature</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="kw">assert</span> <span class="st">"`r(datasignature)'"</span> == <span class="st">"`recorded'"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dw_provenance_read <span class="st">"ed/dw_ed_edu.dta"</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> recorded <span class="st">"`r(datasignature)'"</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kw">use</span> <span class="st">"ed/dw_ed_edu.dta"</span>, <span class="kw">clear</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>datasignature</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="kw">assert</span> <span class="st">"`r(datasignature)'"</span> == <span class="st">"`recorded'"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
