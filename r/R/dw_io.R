@@ -1521,6 +1521,7 @@ dw_save <- function(x,
  vintage = NULL,
  allow_canonical_write = FALSE,
  takeover = FALSE,
+ original = NULL,
  review = TRUE,
  fill_z = NULL,
  verbose = NULL,
@@ -1576,6 +1577,15 @@ dw_save <- function(x,
 	is_canon <- dw_is_canonical(path)
 	is_reviewer <- identical(.dw_mode("dw_save"), "reviewer")
 	is_producer <- identical(.dw_mode("dw_save"), "producer")
+	# A project that sets `places`: the original goes to its home, and this
+	# clone's base is compared with the deposit before anything is written.
+	at <- if (is_producer && !isTRUE(allow_canonical_write)) .dw_save_at(path, original, takeover)
+	if (!is.null(at)) {
+		path <- at$path
+		teams_mirror <- at$teams_copy
+		z_mirror <- at$z_copy
+		is_canon <- FALSE
+	}
 	.dw_msg("dw_save", "writing ", basename(path), v = v)
 	.dw_dbg("dw_save", "path=", path, " | fmt=", fmt, d = d)
 	.dw_dbg("dw_save", "mode=", .try_get("dw_mode"), " | canonical=", is_canon, " | teams=", teams_mirror, " | z=", z_mirror, d = d)
@@ -1620,7 +1630,7 @@ dw_save <- function(x,
 	# === A producer saves in the deposit; Z: is its copy ===
 	# A file saved straight on Z: would not be in the deposit, or would
 	# differ from the one there, and nothing would say so.
-	if (is_producer && !isTRUE(allow_canonical_write) && .dw_is_only_on_z(path)) {
+	if (is.null(at) && is_producer && !isTRUE(allow_canonical_write) && .dw_is_only_on_z(path)) {
 		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.dw_save] A producer's file is not saved straight on the Z: drive: %s\n Why: Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there is missing from the deposit, or differs from the one it has.\n Fix: save it at its place in the deposit (under teamsWrkData or teamsRawData), or pass `allow_canonical_write = TRUE` to write on Z: alone on purpose.",
 			path
@@ -1632,7 +1642,7 @@ dw_save <- function(x,
 	# canonical artifact), at least one of Teams or Z: must be reachable
 	# so the deposit is recoverable. Skip when allow_canonical_write
 	# bypasses the contract (rare DBM bootstrap path).
-	if (is_producer && !isTRUE(allow_canonical_write) && !is_canon) {
+	if (is.null(at) && is_producer && !isTRUE(allow_canonical_write) && !is_canon) {
 		if (is.na(teams_mirror) && is.na(z_mirror)) {
 			stop(
 				"[cso_toolkit.dw_save] A producer's file must also go to the ",
@@ -1684,8 +1694,12 @@ dw_save <- function(x,
 	# when it was changed outside dw_save() or written by another user after
 	# this session started, unless `takeover = TRUE`; reviewer sessions write
 	# to the sandbox and skip the guards. See dw_project.R.
-	lineage <- .dw_collab_preflight(path, takeover = takeover,
-	                                is_reviewer = is_reviewer, v = v, d = d)
+	lineage <- .dw_collab_preflight(if (is.null(at)) path else at$deposit, takeover = takeover,
+	                                is_reviewer = is_reviewer, based = !is.null(at), v = v, d = d)
+	# With `places`, every project records what a takeover replaced.
+	if (!is.null(at) && length(at$overrode)) {
+		lineage$takeover <- list(user = .dw_current_user(), at = .dw_now_iso(), overrode = I(at$overrode))
+	}
 
 	# === Producer overwrite confirmation ===
 	# Overwriting an EXISTING producer deposit is destructive, so it requires
@@ -1765,7 +1779,7 @@ dw_save <- function(x,
 	# The record first, then the file's final name.
 	prov_sha <- .dw_commit(tmp_path, path, record = if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
 		function() .write_provenance(path, x, fmt = fmt_for_dispatch, vintage = vintage, metadata = metadata,
-		                             isid = isid, lineage = lineage, file = tmp_path)
+		                             isid = isid, lineage = lineage, file = tmp_path, at = at)
 	})
 
 	# === The reviewer's check against the deposit (dw_review.R) ===
@@ -1794,7 +1808,9 @@ dw_save <- function(x,
 	# warnings.  Both helpers carbon-copy non-blocking.
 	# A canonical primary has no Teams mirror, so only Z: gets a copy: a
 	# producer's usual save, and one with allow_canonical_write in any mode.
-	if (will_fan_out) {
+	if (!is.null(at)) {
+		.dw_save_copies(at, v = v)
+	} else if (will_fan_out) {
 		sidecar <- paste0(path, ".provenance.json")
 		if (!is.na(teams_mirror)) {
 			.dw_mirror_to_teams(path, teams_mirror, verbose = v)
@@ -1824,6 +1840,204 @@ dw_save <- function(x,
 	if (!is.null(produced)) .dw_produced_after(path, produced, if (is.data.frame(x)) nrow(x) else NA_real_, isid, prov_sha)
 
 	invisible(path)
+}
+
+#' Where a producer's save goes in a project that sets `places`, and whether it may
+#'
+#' Compares what this clone last had with the deposit, so that a colleague's
+#' file is never replaced without `takeover`. Nothing is written here.
+#' @return `NULL`: no `places`, or not one of its files; the save goes on as
+#'   without it. Else [.dw_where()]'s list with `path` (the original),
+#'   `deposit` (the shared file it was compared with), `teams_copy` and
+#'   `z_copy` (`NA`: none), `pending` (the block `places` while the copies are
+#'   being made) and `overrode` (what a takeover passed).
+#' @keywords internal
+#' @noRd
+.dw_save_at <- function(path, original = NULL, takeover = FALSE) {
+	if (!is.null(original) && !(is.character(original) && length(original) == 1L && original %in% c("teams", "z"))) {
+		stop("[cso_toolkit.dw_save] `original` must be \"teams\" or \"z\".\n Fix: leave it out to use the folder's home in cso_project.yml.", call. = FALSE)
+	}
+	at <- .dw_where(path, original)
+	if (is.null(at)) {
+		if (is.null(original)) return(NULL)
+		stop(sprintf("[cso_toolkit.dw_save] `original` is for a file of the raw or the working data, and %s is neither.\n Fix: drop `original`, or save under teamsRawData or teamsWrkData.", path), call. = FALSE)
+	}
+	on_z <- at$home == "z"
+	z_here <- !is.na(at$z) && dir.exists(.try_get("dwZDrive"))
+	z_named <- !is.na(.dw_str1(.try_get("dwZDrive")))
+	canon <- .try_get(if (startsWith(at$name, "raw/")) "teamsRawDataCanonical" else "teamsWrkDataCanonical")
+	teams_here <- !is.na(at$teams) && dir.exists(canon)
+	at$path <- switch(at$home, repo = at$repo, teams = at$teams, z = at$z)
+	at$deposit <- if (on_z) at$z else at$teams
+	reached <- teams_here && (!on_z || z_here)
+	if (!reached) {
+		.dw_stop("SAVE_PLACE_NOT_REACHED", sprintf(
+			"[cso_toolkit.dw_save] %s cannot be reached, so %s was not saved.\n Why: %s.\n Fix: %s, load the profile again, and save again.",
+			if (teams_here) "Z:" else "The Teams folder", at$name,
+			if (teams_here) "the original of this file is kept on Z:" else "nobody can tell whether a colleague has changed the file there, and it would have no copy",
+			if (teams_here) "connect Z:" else "check that the Teams folder is synchronised on this computer and that the profile points to it"),
+			path = at$name)
+	}
+	if (at$home == "repo" && .dw_git_would_track(at$repo)) {
+		.dw_stop("SAVE_FILE_IN_GIT", sprintf(
+			"[cso_toolkit.dw_save] Git would track %s, so it was not saved.\n Why: the project keeps this folder's data out of Git; only the record of each file is committed.\n Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git if it is there already: git rm --cached.",
+			at$repo), path = at$name)
+	}
+	base <- .dw_base_get(at$root, at$name)
+	do <- .dw_base_decide(base, if (at$home == "repo") .dw_base_key(at$repo) else "", .dw_base_key(at$deposit))[["save"]]
+	at$overrode <- character(0)
+	if (do != "save") {
+		rec <- if (file.exists(at$deposit)) .dw_read_record(at$deposit)
+		by <- .dw_str1(rec$user)
+		who <- if (is.na(by)) "" else sprintf(" The deposit's file was saved by %s%s.", by, if (is.na(.dw_str1(rec$written_at))) "" else paste0(" at ", rec$written_at))
+		if (!isTRUE(takeover)) {
+			.dw_stop("FILE_DIFFERS", sprintf(
+				"[cso_toolkit.dw_save] %s was not saved: it would replace a file that this copy of the repository has not read.\n Why: %s.%s\n Fix: read it first with dw_use(), which brings the deposit's file here, and run the step again; or, if you have checked it and mean to replace it, pass `takeover = TRUE`, which the record keeps.",
+				at$name,
+				switch(do, stop_unread = "the deposit has a file with this name, and it was never read or saved from here",
+				       stop_theirs = if (file.exists(at$deposit)) "the deposit's file has changed since it was last read or saved here" else "somebody has deleted the deposit's file since it was last read or saved here",
+				       stop_both = "the file here and the deposit's file have both changed since they were last the same"),
+				who), path = at$name)
+		}
+		at$overrode <- switch(do, stop_unread = "never_read", stop_theirs = "deposit_changed", stop_both = c("deposit_changed", "local_changed"))
+	}
+	at$teams_copy <- if (at$home == "teams") NA_character_ else at$teams
+	at$z_copy <- if (on_z || !z_here) NA_character_ else at$z
+	at$pending <- c(repo = if (at$home == "repo") "original" else "manifest only",
+	                teams = if (at$home == "teams") "original" else "pending",
+	                z = if (on_z) "original" else if (z_here) "pending" else if (z_named) "not connected" else "not used")
+	at
+}
+
+#' Whether Git would track a file: it does already, or no rule ignores it
+#' @return `FALSE` also outside a repository and when git does not answer.
+#' @keywords internal
+#' @noRd
+.dw_git_would_track <- function(path) {
+	dir <- dirname(path)
+	while (!dir.exists(dir) && !identical(dirname(dir), dir)) dir <- dirname(dir)
+	st <- tryCatch(suppressWarnings(system2("git", c("-C", shQuote(dir), "check-ignore", "-q", shQuote(path)),
+	                                        stdout = FALSE, stderr = FALSE, timeout = .dw_git_timeout())), error = function(e) 127L)
+	identical(as.integer(st), 1L)
+}
+
+#' Whether the record that is there says the same as a new one would
+#'
+#' The file's SHA-256, its keys, vintage and metadata are the same, and the
+#' copies were made. Then it stays as it is, so that a run that changes
+#' nothing leaves nothing to commit.
+#' @keywords internal
+#' @noRd
+.dw_record_stands <- function(sidecar, new) {
+	old <- if (file.exists(sidecar)) tryCatch(jsonlite::read_json(sidecar), error = function(e) NULL)
+	if (!is.list(old) || .dw_made_by_read(old)) return(FALSE)
+	new <- tryCatch(jsonlite::fromJSON(jsonlite::toJSON(new, auto_unbox = TRUE), simplifyVector = FALSE), error = function(e) NULL)
+	if (is.null(new) || is.na(.dw_str1(old$sha256))) return(FALSE)
+	for (k in c("path", "format", "sha256", "isid", "vintage", "metadata", "schema")) if (!identical(old[[k]], new[[k]])) return(FALSE)
+	want <- unlist(new$places)
+	had <- unlist(old$places)
+	if (!identical(names(had), names(want))) return(FALSE)
+	all(had == want | (want == "pending" & had == "copy") | (want == "not connected" & had == "copy"))
+}
+
+#' Write what became of the copies into a record, and leave every other byte
+#' @param places Named character: `repo`, `teams`, `z`.
+#' @keywords internal
+#' @noRd
+.dw_record_places <- function(sidecar, places) {
+	txt <- rawToChar(readBin(sidecar, "raw", n = file.size(sidecar)))
+	Encoding(txt) <- "UTF-8"
+	new <- sprintf("\"places\": {\n    \"repo\": \"%s\",\n    \"teams\": \"%s\",\n    \"z\": \"%s\"\n  }", places[["repo"]], places[["teams"]], places[["z"]])
+	out <- sub("\"places\": \\{[^}]*\\}", new, txt)
+	if (!identical(out, txt)) writeBin(charToRaw(enc2utf8(out)), sidecar)
+	invisible(NULL)
+}
+
+#' Make the copies of a saved original, check them, and finish the records
+#'
+#' In each place the copy is compared with the original by SHA-256 before it
+#' takes the file's name, and the record goes before it. A failed copy on Teams stops, with the
+#' original kept and the base as it was; one on Z: warns.
+#' @param at From [.dw_save_at()].
+#' @keywords internal
+#' @noRd
+.dw_save_copies <- function(at, v = TRUE) {
+	ext <- ".provenance.json"
+	rec <- paste0(at$path, ext)
+	has_rec <- file.exists(rec)
+	sha <- .dw_sha256_file(at$path)
+	places <- at$pending
+	if (has_rec) {
+		had <- unlist(tryCatch(jsonlite::read_json(rec)$places, error = function(e) NULL))
+		if (identical(places[["z"]], "not connected") && identical(unname(had["z"]), "copy")) places[["z"]] <- "copy"
+	}
+	# The copy is made and checked under another name; then the record, then the
+	# file's own name. If that fails, the record that was there is put back.
+	put <- function(to) {
+		dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+		tmp <- paste0(to, ".tmp")
+		to_rec <- paste0(to, ext)
+		before <- if (file.exists(to_rec)) tryCatch(readBin(to_rec, "raw", n = file.size(to_rec)), error = function(e) NULL)
+		wrote <- FALSE
+		ok <- tryCatch({
+			good <- .dw_copy_file(at$path, tmp) && identical(.dw_sha256_file(tmp), sha)
+			if (good && has_rec) {
+				wrote <- TRUE
+				good <- .dw_copy_file(rec, to_rec)
+			}
+			good && file.rename(tmp, to)
+		}, warning = function(w) FALSE, error = function(e) FALSE)
+		if (!isTRUE(ok)) {
+			if (file.exists(tmp)) unlink(tmp)
+			if (wrote) try(if (is.null(before)) unlink(to_rec) else writeBin(before, to_rec), silent = TRUE)
+		}
+		isTRUE(ok)
+	}
+	finish <- function() {
+		if (!has_rec) return(invisible(NULL))
+		.dw_record_places(rec, places)
+		to <- c(if (at$home != "repo") at$repo, if (places[["teams"]] == "copy") at$teams, if (places[["z"]] == "copy" && !is.na(at$z_copy)) at$z)
+		for (f in paste0(to, ext)) {
+			dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+			if (!isTRUE(tryCatch(.dw_copy_file(rec, f), warning = function(w) FALSE, error = function(e) FALSE))) {
+				.dw_warn("SAVE_RECORD_INCOMPLETE", "dw_save", path = at$name,
+					message = sprintf("The record could not be written: %s. The file itself was saved.", f),
+					why = "the folder cannot be written to, or the record is open in another program.",
+					fix = "check the folder, then save again with overwrite = TRUE.")
+			}
+		}
+	}
+	if (!is.na(at$teams_copy)) {
+		ok <- put(at$teams_copy)
+		places[["teams"]] <- if (ok) "copy" else "failed"
+		if (!ok) {
+			finish()
+			.dw_stop("SAVE_COPY_FAILED", sprintf(
+				"[cso_toolkit.dw_save] %s was saved, but its copy on Teams could not be made or is not the same: %s\n Why: colleagues and reviewers read the file there, and would get the earlier one or none.\n Fix: check that the Teams folder can be written to and that the file is not open, then save again with overwrite = TRUE.",
+				at$path, at$teams_copy), path = at$name)
+		}
+		if (v) message("[dw_save] Teams copy -> ", at$teams_copy)
+	}
+	if (!is.na(at$z_copy)) {
+		ok <- put(at$z_copy)
+		places[["z"]] <- if (ok) "copy" else "failed"
+		if (ok) {
+			if (v) message("[dw_save] Z: copy -> ", at$z_copy)
+		} else {
+			.dw_warn("SAVE_MIRROR_FAILED", "dw_save", path = at$path,
+				message = sprintf("The copy on Z: could not be made, or is not the same: %s. The file itself was saved.", at$z_copy),
+				why = "Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder cannot be written to.",
+				fix = "check that Z: can be reached, then save again with overwrite = TRUE.")
+		}
+	} else if (at$pending[["z"]] == "not connected") {
+		.dw_warn("SAVE_NO_Z_COPY", "dw_save", path = at$path,
+			message = sprintf("Z: is not connected, so %s was saved without its copy there.", basename(at$path)),
+			why = "Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file that Z: lacks.",
+			fix = "connect Z: and load the profile again, then save the file again with overwrite = TRUE (and force = TRUE in a script).")
+	}
+	finish()
+	.dw_base_set(at$root, at$name, .dw_base_key(at$path))
+	invisible(places)
 }
 
 #' Write a file's record, then give the file its final name
@@ -2083,7 +2297,7 @@ dw_save <- function(x,
 #' @keywords internal
 #' @noRd
 .write_provenance <- function(path, x, fmt, vintage = NULL,
- metadata = NULL, isid = NULL, lineage = NULL, file = path) {
+ metadata = NULL, isid = NULL, lineage = NULL, file = path, at = NULL) {
 	if (!requireNamespace("jsonlite", quietly = TRUE)) return(invisible(NULL))
 	sha <- if (requireNamespace("digest", quietly = TRUE)) {
 		.dw_sha256_file(file)
@@ -2093,7 +2307,7 @@ dw_save <- function(x,
 	} else list()
 	prov <- c(
 		list(
-			path = path,
+			path = if (is.null(at)) path else at$name,
 			format = fmt,
 			written_at = .dw_now_iso(),
 			user = .dw_current_user(),
@@ -2104,6 +2318,7 @@ dw_save <- function(x,
 		),
 		# An Excel file only: SharePoint changes its bytes on upload (issue 679).
 		if (.dw_is_workbook(path)) list(content_sha256 = .dw_content_sha256(file)),
+		if (!is.null(at)) list(places = as.list(at$pending)),
 		list(
 			# I(): a one-column key stays a JSON array under auto_unbox, as
 			# Python and Stata write it (review of #319).
@@ -2120,9 +2335,16 @@ dw_save <- function(x,
 	# than rolling back the primary file write. Sidecar is metadata;
 	# the asset is what matters. Backported from DW-Production; see B3
 	# in docs/dw-production-alignment-2026-05-25.md.
+	sidecar <- paste0(path, ".provenance.json")
+	# A record that Git keeps does not change when the file says the same.
+	if (!is.null(at) && !length(at$overrode) && .dw_record_stands(sidecar, prov)) return(invisible(sha))
 	tryCatch(
-		jsonlite::write_json(prov, path = paste0(path, ".provenance.json"),
-		 auto_unbox = TRUE, pretty = TRUE),
+		if (is.null(at)) {
+			jsonlite::write_json(prov, path = sidecar, auto_unbox = TRUE, pretty = TRUE)
+		} else {
+			# LF on every system: the record is committed.
+			writeBin(charToRaw(paste0(enc2utf8(as.character(jsonlite::toJSON(prov, auto_unbox = TRUE, pretty = TRUE))), "\n")), sidecar)
+		},
 		error = function(e) {
 			.dw_warn("SAVE_RECORD_INCOMPLETE", "dw_save", path = path,
 				message = sprintf("Provenance sidecar write failed for %s: %s. The file itself was written.", path, conditionMessage(e)),
@@ -5173,8 +5395,11 @@ dw_current_user <- function() .dw_current_user()
 	RUN_OUTPUT_EMPTY            = list(producer = "warning", reviewer = "warning", file = FALSE),
 	RUN_RECORD_INCOMPLETE       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SAVE_ARGUMENT_IGNORED       = list(producer = "warning", reviewer = "warning", file = FALSE),
+	SAVE_COPY_FAILED            = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	SAVE_FILE_IN_GIT            = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	SAVE_MIRROR_FAILED          = list(producer = "warning", reviewer = "warning", file = TRUE),
 	SAVE_NO_Z_COPY              = list(producer = "warning", reviewer = "warning", file = TRUE),
+	SAVE_PLACE_NOT_REACHED      = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	SAVE_RECORD_INCOMPLETE      = list(producer = "warning", reviewer = "warning", file = TRUE),
 	SOURCE_NO_ANSWER            = list(producer = "stop",    reviewer = "stop",    file = FALSE),
 	SOURCE_REFUSED              = list(producer = "stop",    reviewer = "stop",    file = FALSE),
@@ -5876,7 +6101,7 @@ dw_collaboration <- function(root = NULL, reload = FALSE, verbose = NULL, debug 
 #' Returns `NULL` in a single-producer project, so the sidecar is unchanged.
 #' @keywords internal
 #' @noRd
-.dw_collab_preflight <- function(path, takeover = FALSE, is_reviewer = FALSE, v = TRUE, d = FALSE) {
+.dw_collab_preflight <- function(path, takeover = FALSE, is_reviewer = FALSE, based = FALSE, v = TRUE, d = FALSE) {
 	if (!identical(dw_collaboration(), "multi-producer")) return(NULL)
 	me <- .dw_current_user()
 	sidecar <- paste0(path, ".provenance.json")
@@ -5914,7 +6139,7 @@ dw_collaboration <- function(root = NULL, reload = FALSE, verbose = NULL, debug 
 			# it arrived through git (a pull), so this write builds on it (#178).
 			.dw_dbg("dw_save", basename(path), ": ", prev_user, "'s write at ", prev_at,
 			        " is committed and unmodified (arrived through git); not concurrent", d = d)
-		} else if (!is.na(prev_user) && !identical(prev_user, me) &&
+		} else if (!based && !is.na(prev_user) && !identical(prev_user, me) &&
 		    isTRUE(.dw_parse_iso(prev_at) > .dw_parse_iso(start))) {
 			fired <- c(fired, "concurrent")
 			why <- c(why, sprintf(
