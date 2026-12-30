@@ -382,3 +382,60 @@ Result:    GATE RED
 Failed:    collab_guards(rc9 at META-01) dw_map_drive(rc198 at DET-01) dw_run(no-result at DET-10) indent_guard(rc199 at EDGE-01) stata_aggregation(rc9 at XPLAT-01)
 Logs:      stata/qa/logs/test_<suite>.log
 ==============================================================================
+
+==============================================================================
+Test Run:  30 Dec 2026
+Started:   14:25:09
+Ended:     14:35:29
+Duration:  10m 20s
+Branch:    feat/stata-qa-release-gate
+Commit:    964d132f3ff8ec633612d872fd024cec2ee768af
+Dirty:     no
+Version:   0.22.0
+Stata:     StataMP-64.exe, set by STATA_EXE; the runner: 17 MP (Windows)
+Suites:    39 run, 39 green, 0 red
+Checks:    530 of 530
+Families:  ENV 5, SMOKE 5, DET 154, REGR 1, ERR 159, EDGE 51, DATA 9, TRANS 7, META 67, DISC 5, SYNC 10, INT 9, DOC 43, XPLAT 5
+Asserts:   1925
+  - collab_guards              passed      15 checks   89 asserts    24s
+  - config_user_block          passed      9 checks    20 asserts    5s
+  - cso_toolkit_vendoring      passed      10 checks   43 asserts    18s
+  - dw_api_cache               passed      6 checks    25 asserts    5s
+  - dw_api_fetch_publish       passed      11 checks   71 asserts    10s
+  - dw_api_frozen              passed      12 checks   64 asserts    29s
+  - dw_api_kept                passed      15 checks   51 asserts    49s
+  - dw_api_own                 passed      9 checks    38 asserts    14s
+  - dw_api_places              passed      6 checks    24 asserts    16s
+  - dw_compare                 passed      20 checks   71 asserts    3s
+  - dw_compare_report          passed      20 checks   42 asserts    3s
+  - dw_deposit                 passed      8 checks    37 asserts    12s
+  - dw_download                passed      33 checks   158 asserts   80s
+  - dw_fetch_age               passed      11 checks   38 asserts    14s
+  - dw_map_drive               passed      6 checks    12 asserts    7s
+  - dw_provenance              passed      7 checks    75 asserts    3s
+  - dw_publish_check           passed      8 checks    43 asserts    32s
+  - dw_require_no_api          passed      5 checks    18 asserts    2s
+  - dw_review                  passed      13 checks   60 asserts    23s
+  - dw_review_reports          passed      8 checks    53 asserts    4s
+  - dw_review_z                passed      9 checks    32 asserts    25s
+  - dw_run                     passed      109 checks  209 asserts   69s
+  - dw_save_contract           passed      11 checks   31 asserts    3s
+  - dw_save_places             passed      8 checks    30 asserts    10s
+  - dw_set_collaboration       passed      6 checks    30 asserts    2s
+  - dw_unzip                   passed      7 checks    26 asserts    16s
+  - dw_use_guards              passed      22 checks   60 asserts    13s
+  - dw_use_records             passed      8 checks    15 asserts    11s
+  - dw_warnings                passed      8 checks    22 asserts    5s
+  - examples                   passed      39 checks   80 asserts    28s
+  - indent_guard               passed      1 checks    4 asserts     2s
+  - native_helpers             passed      6 checks    126 asserts   22s
+  - project_scaffold           passed      17 checks   64 asserts    12s
+  - recorded_identity          passed      5 checks    18 asserts    2s
+  - reviewer_guard             passed      9 checks    2 asserts     1s
+  - shared_places              passed      4 checks    25 asserts    1s
+  - stata_aggregation          passed      12 checks   48 asserts    9s
+  - stata_core                 passed      16 checks   67 asserts    6s
+  - use_cases                  passed      1 checks    4 asserts     29s
+Result:    GATE GREEN
+Logs:      stata/qa/logs/test_<suite>.log
+==============================================================================
