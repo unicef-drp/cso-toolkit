@@ -17,7 +17,8 @@
 #
 # dw_mode is REQUIRED and has no default: "producer" writes the canonical
 # deposit and may call external APIs; "reviewer" reads the deposit and
-# writes only to sandboxRoot. Start as a reviewer. dw_mode_by_project sets
+# writes only to sandboxRoot; "publisher" checks what was deposited and
+# publishes it. Start as a reviewer. dw_mode_by_project sets
 # the mode for one repository (its folder name) and wins over dw_mode.
 # The project's collaboration model is NOT set here: it is in
 # cso_project.yml at the repository root, the same for everyone.
@@ -26,7 +27,7 @@
 
 your_user_name:
   teamsRoot: "C:/Users/your_user_name/UNICEF/Documents"    # folder that contains 060.DW-MASTER
-  dw_mode: "reviewer"                                      # producer | reviewer
+  dw_mode: "reviewer"                                      # producer | reviewer | publisher
   sandboxRoot: "C:/Users/your_user_name/dw-repro"          # reviewer writes; outside the repo and OneDrive
   # dw_mode_by_project:                                    # optional, per repository
   #   {{project_name}}: "producer"

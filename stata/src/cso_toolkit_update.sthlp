@@ -104,6 +104,10 @@ call). {it:tag} is a release tag such as {bf:v0.16.0}; {bf:0.16.0} gets the
 {synopt:{cmd:r(action}{it:#}{cmd:)}}{bf:updated}, {bf:added}, {bf:skipped_local_edit}, {bf:kept}, {bf:none}, {bf:would_update} or {bf:would_add}{p_end}
 {synopt:{cmd:r(nwarnings)}, {cmd:r(warning}{it:#}{cmd:)}, {cmd:r(warning)}}the warnings given (each also printed), and all of them joined{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

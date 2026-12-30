@@ -70,6 +70,10 @@ A {cmd:method(sum)} with no weight gives missing, where R gives NaN or Inf. On e
 {synopt:{cmd:r(N)}}rows{p_end}
 {synopt:{cmd:r(method)}}the method{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

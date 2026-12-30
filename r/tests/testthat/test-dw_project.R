@@ -399,6 +399,24 @@ test_that("dw_set_collaboration is idempotent", {
   expect_identical(tools::md5sum(files), md5)
 })
 
+test_that("a record that cannot be replaced is left as it was, with a warning (#602)", {
+  skip_on_os(c("mac", "linux", "solaris"))   # there a read-only file can still be replaced
+  d <- local_tempdir()
+  dir.create(file.path(d, ".git"))
+  local_state(dw_collaboration_model = "single-producer", dw_project_file = NULL, dw_mode = NULL)
+  out <- file.path(d, "x.csv")
+  save_as("karen", data.frame(a = 1:2), out)
+  sc <- paste0(out, ".provenance.json")
+  before <- readLines(sc)
+  Sys.chmod(sc, "444")
+  on.exit(Sys.chmod(sc, "666"), add = TRUE)
+  w <- testthat::capture_warnings(res <- suppressMessages(dw_set_collaboration("multi-producer", root = d)))
+  expect_match(w, "PROJECT_RECORD_NOT_UPDATED: Could not update ", fixed = TRUE, all = FALSE)
+  expect_identical(res$sidecars_updated, 0L)
+  expect_identical(readLines(sc), before)
+  expect_false(file.exists(paste0(sc, ".tmp")))
+})
+
 test_that("after the switch, the first write over a baselined output is silent and clean", {
   d <- local_tempdir()
   dir.create(file.path(d, ".git"))

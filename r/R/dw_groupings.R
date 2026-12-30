@@ -122,37 +122,33 @@
 	known <- .DW_GROUPING_RELEASES[[ref]]
 	if (!is.null(known)) {
 		if (!identical(got, known$sha256) && isTRUE(fetched)) {
-			stop(sprintf(
+			.dw_stop("COPY_DAMAGED", sprintf(
 				"[cso_toolkit.dw_groupings] The fetched file is not the release of %s, so it was not frozen.\n  SHA-256 expected: %s\n  SHA-256 found:    %s\n  Fix: fetch again. If the hash differs again, something between this computer and GitHub changes the download (a proxy or a sign-in page): copy the frozen file and its .provenance.json from the deposit.",
 				known$date, known$sha256, got
-			), call. = FALSE)
+			))
 		}
 		if (!identical(got, known$sha256)) {
-			stop(sprintf(
+			.dw_stop("COPY_DAMAGED", sprintf(
 				"[cso_toolkit.dw_groupings] The region file is not the release of %s.\n  File: %s\n  SHA-256 expected: %s\n  SHA-256 found:    %s\n  Fix: delete the file and its .provenance.json, then fetch it again in producer mode, or copy the frozen file from the deposit.",
 				known$date, path, known$sha256, got
-			), call. = FALSE)
+			), path = path)
 		}
 		return(invisible(got))
 	}
 	if (isTRUE(fetched)) return(invisible(got))
-	sidecar <- paste0(path, ".provenance.json")
-	recorded <- NULL
-	if (file.exists(sidecar)) {
-		.require("jsonlite")
-		recorded <- tryCatch(jsonlite::fromJSON(sidecar)$sha256, error = function(e) NULL)
-	}
+	.require("jsonlite")
+	recorded <- .dw_read_record(path)$sha256
 	if (!is.character(recorded) || length(recorded) != 1L || is.na(recorded) || !nzchar(recorded)) {
-		stop(sprintf(
+		.dw_stop("RECORD_NOT_READABLE", sprintf(
 			"[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n  File: %s\n  The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the `sha256` in its .provenance.json, which is missing or cannot be read.\n  Fix: copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with overwrite = TRUE.",
 			path
-		), call. = FALSE)
+		), path = path)
 	}
 	if (!identical(tolower(recorded), got)) {
-		stop(sprintf(
+		.dw_stop("COPY_DAMAGED", sprintf(
 			"[cso_toolkit.dw_groupings] The region file does not match its provenance record.\n  File: %s\n  SHA-256 recorded: %s\n  SHA-256 found:    %s\n  Fix: delete the file and its .provenance.json, then fetch it again in producer mode.",
 			path, tolower(recorded), got
-		), call. = FALSE)
+		), path = path)
 	}
 	invisible(got)
 }
@@ -314,10 +310,10 @@
 	}
 	got <- .dw_git_blob_id(path)
 	if (!identical(got, remote)) {
-		stop(sprintf(
+		.dw_stop("COPY_DAMAGED", sprintf(
 			"[cso_toolkit.dw_groupings] The fetched file is not the file of commit %s, so it was not frozen.\n  Git blob id at the commit: %s\n  Git blob id of the file:   %s\n  Fix: fetch again. If the id differs again, something between this computer and GitHub changes the download (a proxy or a sign-in page): copy the frozen file and its .provenance.json from the deposit.",
 			ref, remote, got
-		), call. = FALSE)
+		))
 	}
 	invisible(got)
 }
@@ -330,26 +326,27 @@
 	resolved <- .dw_frozen_root_resolved()
 	.dw_frozen_root_notify_once(resolved)
 	frozen <- file.path(resolved$path, sub("^https?://", "", url))
-	is_reviewer <- isTRUE(.try_get("dw_mode") == "reviewer")
+	mode <- .dw_mode("dw_groupings")
 	.dw_dbg("dw_groupings", "frozen file: ", frozen, d = d)
 	if (file.exists(frozen) && !isTRUE(overwrite)) {
 		.dw_grouping_verify(frozen, ref)
+		.dw_run_fetch("dw_groupings", frozen, "frozen", url = url)
 		return(frozen)
 	}
-	if (is_reviewer) {
-		stop(sprintf(
-			"[cso_toolkit.dw_groupings] Reviewer mode forbids fetching from the network.\n  Missing frozen copy: %s\n  Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_groupings() once and deposit the frozen file and its .provenance.json.",
-			frozen
-		), call. = FALSE)
+	if (mode %in% c("reviewer", "publisher")) {
+		.dw_stop("NETWORK_NOT_ALLOWED", sprintf(
+			"[cso_toolkit.dw_groupings] %s mode forbids fetching from the network.\n  Missing frozen copy: %s\n  Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_groupings() once and deposit the frozen file and its .provenance.json.",
+			if (identical(mode, "publisher")) "Publisher" else "Reviewer", frozen
+		))
 	}
 	tmp <- tempfile(fileext = ".csv")
 	on.exit(unlink(tmp), add = TRUE)
 	.dw_msg("dw_groupings", "fetching the region release at ", ref, v = v)
 	if (!.dw_grouping_download(ref, tmp) || !.dw_grouping_layout_ok(tmp)) {
-		stop(sprintf(
+		.dw_stop("SOURCE_NO_ANSWER", sprintf(
 			"[cso_toolkit.dw_groupings] Could not fetch the region release (%s at %s): no route returned a file with the header of %s.\n  The repository is private, so the fetch needs your GitHub access.\n  Fix: any one of\n   1. Sign in to the GitHub CLI (`gh auth login`) with an account that can read the repository.\n   2. Set GH_TOKEN to a token that can read it.\n   3. Copy the frozen file and its .provenance.json from the deposit to: %s",
 			.DW_GROUPING_REPO, ref, .DW_GROUPING_FILE, frozen
-		), call. = FALSE)
+		))
 	}
 	blob <- .dw_grouping_check_commit(tmp, ref, .dw_grouping_remote_blob(ref), frozen)
 	if (!is.null(blob)) .dw_dbg("dw_groupings", "git blob id ", blob, " is the commit's", d = d)
@@ -365,6 +362,7 @@
 	                                    extra = if (!is.null(blob)) list(git_blob = blob))
 	.dw_msg("dw_groupings", "frozen to ", frozen, "; deposit it with ", basename(sidecar),
 	        " so that later runs read the same bytes", v = v)
+	.dw_run_fetch("dw_groupings", frozen, "fetched", url = url)
 	frozen
 }
 
@@ -462,10 +460,11 @@
 	by_code <- lapply(split(name[keep], code[keep]), function(n) sort(unique(n), method = "radix"))
 	several <- names(by_code)[lengths(by_code) > 1L]
 	if (length(several) > 0) {
-		warning(sprintf(
-			"[cso_toolkit.dw_groupings] %d country code(s) have more than one UNICEF name in this release: %s\n  Used: the first name in byte order.\n  Fix: read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.",
-			length(several), paste(utils::head(sort(several, method = "radix"), 10), collapse = ", ")
-		), call. = FALSE)
+		.dw_warn("GROUP_SEVERAL_NAMES", "dw_groupings",
+			sprintf("%d country code(s) have more than one UNICEF name in this release: %s",
+			        length(several), paste(utils::head(sort(several, method = "radix"), 10), collapse = ", ")),
+			why = "one name is needed for each country, so the first in byte order is used.",
+			fix = "read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.")
 	}
 	vapply(by_code, function(n) n[[1L]], character(1))
 }

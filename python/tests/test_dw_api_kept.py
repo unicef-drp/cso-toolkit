@@ -27,7 +27,7 @@ def roots(tmp_path, monkeypatch):
         d.mkdir()
     for k, v in {"teamsRawData": str(r.sandbox), "teamsRawDataCanonical": str(r.canon), "teamsWrkData": None,
                  "teamsWrkDataCanonical": None, "teamsFolderCanonical": None, "dw_mode": "producer",
-                 "dw_apis_allowed": True, "dw_z_available": False, "dwZDrive": None}.items():
+                 "dw_apis_allowed": True, "dw_z_available": None, "dwZDrive": None}.items():
         monkeypatch.setattr(_state, k, v, raising=False)
 
     def call(method, url, **kw):
@@ -218,7 +218,7 @@ def test_the_inventory_lists_earlier_copies_only_when_asked(roots, caplog):
         fetch(roots, i, v)
     with caplog.at_level("INFO", logger="cso_toolkit.dw_api"):
         inv = dw_api_inventory()
-    assert inv.columns.tolist() == ["api", "fetch_key", "ext", "size_bytes", "mtime", "fetched_at"]
+    assert inv.columns.tolist() == ["api", "fetch_key", "ext", "size_bytes", "mtime", "fetched_at", "age_days"]
     assert inv["fetched_at"].tolist() == [T[2]]
     assert "2 earlier copies" in caplog.text and "history=True" in caplog.text
     inv = dw_api_inventory("csv", history=True)

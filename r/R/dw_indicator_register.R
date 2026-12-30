@@ -2112,7 +2112,9 @@
 	txt
 }
 
-#' One kind's findings, as lines of a message
+#' One kind's findings: what a message says of them
+#' @return `list(what, why, fix)`: `what` is the first line and one line per
+#'   finding, up to five.
 #' @keywords internal
 #' @noRd
 .dw_reg_block <- function(kind, f, stops, schema_file, base = "") {
@@ -2127,13 +2129,12 @@
 	# The file and line, unless the message starts with the file
 	where <- ifelse(is.na(shown$file) | startsWith(shown$message, ifelse(is.na(shown$file), "", shown$file)), "",
 	                ifelse(is.na(shown$line), paste0(shown$file, ": "), sprintf("%s line %d: ", shown$file, shown$line)))
-	c(sprintf("%d %s finding%s: %s.", n, kind, if (n == 1L) "" else "s", txt[1]),
-	  paste0("  - ", where, shown$message),
-	  if (n > 5L) sprintf("  - and %d more, in the result's `findings`.", n - 5L),
-	  paste("  Why:", txt[2]),
-	  paste("  Fix:", txt[3]),
-	  if (stops) sprintf("  This kind stops: `enforcement:` in %s sets it to error, or strict = TRUE was passed.", schema_file)
-	  else sprintf("  This kind warns. To make it stop, set `%s: error` under `enforcement:` in %s, or pass strict = TRUE for one call.", kind, schema_file))
+	what <- c(sprintf("%d %s finding%s: %s.", n, kind, if (n == 1L) "" else "s", txt[1]),
+	          paste0("  - ", where, shown$message),
+	          if (n > 5L) sprintf("  - and %d more, in the result's `findings`.", n - 5L))
+	level <- if (stops) sprintf("This kind stops: `enforcement:` in %s sets it to error, or strict = TRUE was passed.", schema_file)
+	         else sprintf("This kind warns. To make it stop, set `%s: error` under `enforcement:` in %s, or pass strict = TRUE for one call.", kind, schema_file)
+	list(what = paste(what, collapse = "\n"), why = txt[2], fix = paste0(txt[3], "\n  ", level))
 }
 
 # ============================================================================
@@ -2349,16 +2350,21 @@
 	kinds <- .dw_reg_kinds[.dw_reg_kinds %in% findings$kind]
 	for (k in kinds) {
 		f <- findings[findings$kind == k & findings$severity == "warn", , drop = FALSE]
-		if (nrow(f)) warning(paste0("[cso_toolkit.", fn, "] ", paste(.dw_reg_block(k, f, FALSE, schema_file, base), collapse = "\n")), call. = FALSE)
+		if (!nrow(f)) next
+		b <- .dw_reg_block(k, f, FALSE, schema_file, base)
+		.dw_warn("REGISTER_FINDINGS", fn, b$what, why = b$why, fix = b$fix)
 	}
 	err <- findings[findings$severity == "error", , drop = FALSE]
 	if (nrow(err)) {
 		ks <- kinds[kinds %in% err$kind]
 		n <- vapply(ks, function(k) sum(err$kind == k), 0L)
+		block <- function(k) {
+			b <- .dw_reg_block(k, err[err$kind == k, , drop = FALSE], TRUE, schema_file, base)
+			paste0(b$what, "\n  Why: ", b$why, "\n  Fix: ", b$fix)
+		}
 		msg <- paste0("[cso_toolkit.", fn, "] The register has findings of kinds that stop", stopped, ": ",
 		              paste(sprintf("%s (%d)", ks, n), collapse = ", "), ".\n",
-		              paste(vapply(ks, function(k) paste(.dw_reg_block(k, err[err$kind == k, , drop = FALSE], TRUE, schema_file, base), collapse = "\n"), ""),
-		                    collapse = "\n"))
+		              paste(vapply(ks, block, ""), collapse = "\n"))
 		stop(structure(class = c("dw_register_error", "error", "condition"),
 		               list(message = msg, call = NULL, findings = err)))
 	}

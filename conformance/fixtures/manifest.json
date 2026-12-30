@@ -106,6 +106,26 @@
       "sha256": "6bdff13da06ee4f8eff629f4e6d73db50d134be1d790b54254f31d0776a49517",
       "about": "The first half of a gzip file, standing for a download that stopped part way: the check refuses it and nothing is saved."
     },
+    "download/names_kept.zip": {
+      "bytes": 254,
+      "sha256": "07d040aefc3d8df75abc427fc3ad9aba893bca752918c3ff6e81f2a6a719bc53",
+      "about": "A zip with a file that has the name of a record the toolkit writes."
+    },
+    "download/names_outside.zip": {
+      "bytes": 240,
+      "sha256": "e49e42c639f54881dfdf103aee77a5cea587aca48b3cca90e4c4f548fc81b576",
+      "about": "A zip with a file whose name starts with ../: extracted by its name it would be saved outside the zip's folder."
+    },
+    "download/names_twice.zip": {
+      "bytes": 228,
+      "sha256": "57f185e826511f1633b8aa9491735bb6d38546fcadfdca6d1e05955e272660e1",
+      "about": "A zip with two files whose names differ only in case: on Windows they are one file."
+    },
+    "download/password.zip": {
+      "bytes": 137,
+      "sha256": "ccfafef7a37af94da77c715db70a61f36bec6c5aff35d9a4189c56b25a1c7a35",
+      "about": "A zip whose file is protected with a password (\"secret\")."
+    },
     "download/population.csv.gz": {
       "bytes": 104,
       "sha256": "c50c39264f654bf7c4bee9ab39efeffa364a63d84a602b4e342b992b919ce72d",
@@ -116,6 +136,21 @@
       "sha256": "afc59a192a3507a7f53a029661bf359be950de0ab853bf3375901a696e1d252b",
       "about": "The same file after the source corrected one figure: a second download finds a different file, which stops unless a replacement is asked for."
     },
+    "download/tables.zip": {
+      "bytes": 249,
+      "sha256": "d64a6c5a1decd342c80e8b800a06f495802775d6badf60ccd994740f9725005e",
+      "about": "A zip file of two files, one in a folder, standing for the tables a source publishes together (dw_unzip)."
+    },
+    "download/tables_damaged.zip": {
+      "bytes": 145,
+      "sha256": "4d705f0a31f3f2021fc1f27c8955dccaf360ffcf12d7b4d54970bed91485f911",
+      "about": "A zip whose file is not compressed and was changed after it was stored: only its checksum in the zip's own list shows it."
+    },
+    "download/tables_new.zip": {
+      "bytes": 252,
+      "sha256": "f314f322efd74469f02807b1d1fa71ea15a29196035f773664d6665d3ee9c9af",
+      "about": "The same zip after the source replaced it: one file changed, one is new and one is gone."
+    },
     "download/two_members.csv.gz": {
       "bytes": 209,
       "sha256": "4db4e0716921ae53cc7d4cb2abadab9883d2ebfe6eadd7c248a4cf72941d2640",
@@ -125,6 +160,11 @@
       "bytes": 189,
       "sha256": "b29e385401be5794d8ce6eb711a35ad98f8de582a9d328919971c54266c749f0",
       "about": "two_members.csv.gz without its last 20 bytes, standing for a download of such a file that stopped part way: the check refuses it and nothing is saved."
+    },
+    "download/zip64.zip": {
+      "bytes": 201,
+      "sha256": "041717c6edac808ecf4ef1b1e3b6dd381dd5986d7dbd16ca1b4fe3b43afe683b",
+      "about": "A zip in the format for large files (zip64), as some sources publish: the place of its list is in a second record."
     },
     "duplicate_keys.csv": {
       "bytes": 64,
@@ -140,6 +180,16 @@
       "bytes": 201,
       "sha256": "84f5361453e53d6fb100a4bddcee5b1ecc3ed9dbd09d613b0c0e0a8c1b11e72e",
       "about": "Quotes, commas, very small and very large numbers: the CSV round trip keeps them."
+    },
+    "excel_codes.xlsx": {
+      "bytes": 5169,
+      "sha256": "fd066034d1131f2ebb6d78675172111e95b4addba40c2b861c0ab8243e0ed707",
+      "about": "An Excel sheet of codes with leading zeros, columns that mix text with numbers, dates and logical values, and number columns with a blank, NA and an error cell."
+    },
+    "excel_late_text.xlsx": {
+      "bytes": 17141,
+      "sha256": "a2da2aba61b278f7226dce286d0632aea46843b62f57136bc957f7b3e5b141d0",
+      "about": "An Excel column of 1,200 numbers, then five texts: a reader that goes by the first 1,000 rows loses them."
     },
     "excel_missing.xlsm": {
       "bytes": 2356,
@@ -167,8 +217,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 30392,
-      "sha256": "3f21ef9165a15e005de5becd0466717eb8098f7f27160ba933c40ce3b42c5341",
+      "bytes": 31231,
+      "sha256": "946ca77a5e4f6af5a6e3a4e37e50e8796e402c59fc7afc98a2fcfd89265ecbed",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {
@@ -205,6 +255,11 @@
       "bytes": 76,
       "sha256": "cc6dbe07a45ca161889979594719ee007f9c8c9205aa6ecbc82e1693c692da07",
       "about": "Golden output of the parity case time_window_latest: each country's latest year in the window."
+    },
+    "fetched.csv": {
+      "bytes": 102,
+      "sha256": "b1e95b3b78ba8aa1a2616dd04bb134305ded591b58ea77033e823523dd6f1a7e",
+      "about": "A CSV as an address sends it, with 01, None, N/A, null, NA, a blank, NaN and #N/A."
     },
     "indicator_register/reference/cl_unicef_indicator.csv": {
       "bytes": 211,
@@ -326,9 +381,14 @@
       "sha256": "ec670897fce55c027e9e20ccb16fe15ed7e29390df9e6b454ac83441c0e9e407",
       "about": "Strata with missing values: dw_nestweight() moves each stratum's weight onto its observed rows."
     },
+    "number_spellings.csv": {
+      "bytes": 288,
+      "sha256": "33e2f571ac85dab055808615a52cfbd479277de478429477681699317b6570c0",
+      "about": "Number columns with every spelling that R's fread() reads as missing, and two columns with spellings that it reads as text."
+    },
     "options/aggregation.json": {
-      "bytes": 22290,
-      "sha256": "8268551105d68848990c6f7fdf8df09b4dd40405bb14cfcac4695b08166ca970",
+      "bytes": 22277,
+      "sha256": "3e6ccb1bb5f747e7a592c5a2986ab3369985dbccbbd6c3205d6bea7e5a245c75",
       "about": "Options table for the aggregation family (aggregate_data_v2, aggregate_data, apply_time_window, generate_agg_footnote, dw_nestweight): one row per argument setting with its hand-worked result or refusal, run by test-options.R and test_options.py."
     },
     "options_aggregate_input.csv": {
@@ -390,6 +450,11 @@
       "bytes": 160,
       "sha256": "6cea2de55bfe8f0b09eea85f9102e5fe66fbb7bfcb59a9e8b1ab894014989f69",
       "about": "Use cases (examples/): made-up population weights for AAA-FFF in 2022 and 2023, in the cached World Bank layout (iso3c, date, value)."
+    },
+    "wb_answer.json": {
+      "bytes": 6020,
+      "sha256": "8259e922647fd64fcafdf9fec03b790acfcac4a809140d15ae85728db255cef6",
+      "about": "A made-up answer of the World Bank's API: two countries, the world and an income group, two years, two indicators."
     },
     "wb_population_cache.csv": {
       "bytes": 238,

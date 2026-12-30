@@ -6,6 +6,391 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.22.0 (2026-12-30)
+
+The release of the publisher. `dw_mode` can be `publisher`, and in that mode
+`dw_publish()` stops unless the deposit and Z: hold the same file with the
+same record. Each role keeps a report. A reviewer's run adds a reproduced
+file to Z: when it is missing there, and replaces nothing. A producer's Stata
+session writes to the deposit and to Z:, as R and Python do. A replaced
+download is kept, a source of your own can be fetched and frozen, the age of
+a frozen fetch is shown and checked, a run lists every file it read and
+fetched, a read leaves a record of a file that has none, a source's zip is
+extracted with a record of each file, and every warning, and each error a
+script can act on, has a code.
+Called with their defaults, R, Python and Stata give the same results.
+
+**Before you update**, check these. Each has its entry below:
+
+1. A do-file that saves or fetches in producer mode: it now writes to the
+   deposit and to Z:.
+2. A producer's script that saves straight to a path on Z:: save in the
+   deposit, or pass `allow_canonical_write`.
+3. A reviewer's session with Z: connected: it can add a missing file there.
+   Set `dw_fill_z` to `"none"` for a run that must not.
+4. A Python script that uses the World Bank's aggregates from
+   `dw_api_fetch("wb", ...)`: pass `country = "all"`.
+5. `dw_publish(dry_run = FALSE)`: only in publisher mode. A profile generated
+   by an earlier version does not accept `publisher`: generate it again.
+6. A Stata profile that sets `$dwZDrive` and not `$dw_z_available`: set both,
+   or nothing is read from Z:.
+7. A script that looks for the words of a warning or an error: look for the
+   code.
+8. Code that reads the columns of `dw_api_inventory()` by position: there is
+   one more, `age_days`.
+9. A file made from fetches of one source more than 90 days apart: a
+   publisher's `dw_publish()` stops on it, when the file's record names them.
+   Accept it with `acknowledge`, or set `dw_fetch_max_spread`.
+10. A record of a CSV's SHA-256 kept outside the toolkit: a file saved again
+    from R or Python can get another one, once, with the same data.
+11. A producer's session that reads files of the deposit: `dw_use()` now writes
+    a `.provenance.json` beside a file that has none, and on Z:. Set
+    `dw_record_reads` to `FALSE` for a run that must leave no trace.
+
+### `dw_use()` leaves a record of what it reads
+
+- **A file of the deposit that has no record gets one when it is read (R,
+  Python, Stata).** It has the file's SHA-256, size and date, its rows and
+  columns, and who read it and when. A producer's read writes it beside the
+  file, and on Z: when the copy there is the same; a reviewer's or a
+  publisher's goes to the project's folder for records, never to the deposit.
+  It says `"record_origin": "read"`, and that who saved the file is not known.
+  `dw_publish()` still stops on such a file, until the producer saves it.
+- **`reads.yml` lists every file of a folder that was read**, with its SHA-256,
+  the state of its record and who first read this content as the producer, a
+  reviewer and the publisher. Each role's report has a new last section, "Files
+  read", and is written if it is not there. Before, `reads.yml` had only the
+  files a review read that were not complete on Z:.
+- A file that is not the one its record describes is read with the warning
+  `USE_FILE_CHANGED`, now in R and Python as well. Office files are left out.
+- A record that is there is never changed. What cannot be written warns with
+  the new code `USE_RECORD_NOT_WRITTEN`, and the data are returned.
+- `record = FALSE` (Stata: `norecord`) turns it off for a call, and the setting
+  `dw_record_reads` for the session. The first read of a large file takes
+  longer, because its SHA-256 is calculated once in a session.
+
+### `dw_unzip()` extracts a source's zip
+
+- **New: `dw_unzip()` (R, Python, Stata).** It extracts all the files of a zip
+  of the raw data folder, or those named in `files`, into a folder beside it.
+  The zip stays as the source sent it. Each file has a record that names the
+  zip and its SHA-256, `unzip_manifest.json` lists them all, and `dw_use()`
+  reads them as any other file.
+- When the source replaces the zip, a file that is different stops the call,
+  or is replaced with `overwrite` and kept in `_superseded`. The new code
+  `UNZIP_FILES_OLD` names the files that are still of the earlier zip.
+- Each file is checked against the zip's own checksum before anything is
+  saved. A reviewer extracts into the sandbox. In Stata it needs version 17.
+
+### A run lists every file it read and every file it fetched
+
+- **`inputs.jsonl` in the run's folder has every file `dw_use()` read (R,
+  Python, Stata).** Each line gives the file's name from the project's folders,
+  which is the same for a producer and a reviewer, its full path, size and
+  SHA-256, what the record beside it says (its SHA-256, who saved it and when,
+  when it was fetched and from where), the node that read it and the time.
+  `dw_merge(using = "<file>")` is listed too. The SHA-256 is calculated once in
+  a run for each file, so the first read of a large file takes longer.
+- **`fetches.jsonl` has every file fetched**: each answer of an API, each
+  download, each web address `dw_use()` froze and the region release, with
+  whether it was fetched in this run or read from a frozen copy.
+- `run.json` has both lists, as `inputs` and `fetches`, and the end of the log
+  names each file. Outside a run nothing is listed, and a file that a script
+  reads without `dw_use()` is not either. A list that cannot be written stops
+  nothing: `RUN_RECORD_INCOMPLETE` names the file, now in Python as well.
+
+### Fetch from a source of your own, and see how old a frozen fetch is
+
+- **`dw_api_fetch()` takes a function of yours (R, Python, Stata; issue
+  608).** `fetch` gets the data and `request` says what it asks for, for a
+  source the toolkit does not know. The toolkit calls the function only for a
+  producer who has no copy, or with `overwrite`; the frozen copy then has the
+  same record, the same checks and the same earlier copies as any other. In
+  Stata, `fetch()` takes a command or a program that leaves the data in
+  memory. The name of a source the toolkit fetches itself is refused.
+- **The age of a frozen fetch is shown (R, Python, Stata; issue 603).**
+  `dw_api_inventory()` has a new last column, `age_days` (with `history`, before
+  `fetched_by`). A run that keeps records lists the copies it read with their
+  dates (see below). **Check before you update:** code that reads the columns of
+  `dw_api_inventory()` by position, or compares all of them, finds one more.
+- **Two new codes say when the dates are a problem.** `FETCH_OLD`: the copy is
+  older than the project's limit for its source, which the profile sets in
+  `dw_fetch_max_age`; without the setting nothing is said. `FETCH_DATES_MIXED`:
+  the copies of one source that one run read were fetched more than
+  `dw_fetch_max_spread` days apart, 90 when not set. Both are warnings for a
+  producer and notes for a reviewer.
+- **`dw_publish()` checks the dates of the frozen fetches behind a file, and a
+  publisher can accept them with `acknowledge` (R, Python, Stata; issues 603
+  and 604).** It looks at the fetches among the inputs the file's record names.
+  Either code stops a publisher unless `acknowledge` names it; no other code
+  can be accepted. The kept check and the report say what was accepted and by
+  whom, and the report lists the fetches behind each file. When the project's
+  raw data folder in the deposit is not there, the dates cannot be looked at,
+  and `PUBLISH_NOT_CHECKED` stops a publisher. **Check before you
+  update:** the 90 days hold without any setting, so a publisher's
+  `dw_publish()` can stop on a file that passed before.
+- **A warning in Stata gives the time a copy was fetched.** `Fetched:` showed
+  when the record was written; the two differ for a converted copy.
+- **Stata writes a CSV from a table that has no rows.** `dw_save` stopped with
+  a Mata error (3200) on data with no observations; it now writes the names of
+  the variables, as R and Python do.
+
+### A producer's Stata session now writes to the shared stores
+
+- **`dw_save` in Stata copies a producer's file and its record to the
+  deposit and to Z:, as in R and Python (part of issue 604).** Before, they
+  stayed in the folder of the call. Three things follow. A copy in the
+  deposit or on Z: counts as an existing file, so replacing it needs
+  `overwrite`, and `force` in a script. A producer's save of a file that has
+  no place in either stops and writes nothing; for a scratch file, use
+  Stata's `save`. A copy that fails gives the warning `SAVE_MIRROR_FAILED`,
+  and the save stands. A reviewer's session, and one without a mode, copy
+  nothing. **Check before you update:** a do-file that saves in producer mode
+  starts to write to the folders `$teamsWrkDataCanonical`,
+  `$teamsRawDataCanonical` and `$dwZDrive` point to.
+- **`dw_api_fetch` in Stata writes the frozen copy and its record to the
+  deposit and to Z:, as in R and Python (part of issue 604).** Before, it
+  wrote to the session's raw data folder only, and somebody had to deposit
+  the files. With `overwrite`, the copy each place has is first kept in its
+  own `_superseded` folder; before, the deposit's was kept in the sandbox. A
+  place that cannot be written gives the warning `SAVE_MIRROR_FAILED`, and
+  the fetch goes on. When the only copy is on Z:, a fetch without
+  `overwrite` stops with `FILE_EXISTS` before it calls the API. A reviewer's
+  session still writes nothing to the deposit or to Z:. **Check before you
+  update:** a do-file that fetches in producer mode starts to write to the
+  folders `$teamsRawDataCanonical` and `$dwZDrive` point to.
+
+### `dw_use` in Stata looks where R and Python look
+
+- **`dw_use` in Stata finds a file as R and Python do.** Three things change.
+  Z: is read and compared only when `$dw_z_available` is set (1 or TRUE);
+  before, a session without Z: got the warning `USE_COPIES_DIFFER` for each
+  file of the deposit it read. A reviewer who gives a file's path in the
+  deposit gets the Z: copy when only Z: has the file; before, the call
+  stopped. A producer's read also falls back from `$teamsFolder` to
+  `$teamsFolderCanonical`, for a file outside the raw and the working data.
+  **Check before you update:** a profile that sets `$dwZDrive` and not
+  `$dw_z_available` no longer reads from Z:. The generated profiles set both.
+
+### `dw_save` and `dw_use` say when Z: and the deposit do not hold the same files
+
+- **A producer's save with Z: not connected says so (R, Python, Stata).** The
+  save stands and gives the new warning `SAVE_NO_Z_COPY`. Before, nothing was
+  said, and `dw_publish()` stopped later. It is given when the profile looked
+  for Z: and did not find it (`dw_z_available` is false), also for a fetched
+  copy that `dw_api_fetch()` deposits. A project that does not set
+  `dw_z_available` sees no change.
+- **A reviewer's or a publisher's read from Z: says so (R, Python, Stata).**
+  When the deposit does not have the file, `dw_use` reads the copy on Z: and
+  gives the new warning `USE_Z_COPY`. Messages of a publisher's read no longer
+  call the session a reviewer's.
+- **A producer no longer saves straight on Z: (R, Python, Stata).** Such a
+  save stops with `WRITE_NOT_ALLOWED`: the file would be missing from the
+  deposit, or differ from the one there. Save it in the deposit, and the copy
+  on Z: is made from there. **Check before you update:** a script that means
+  to write on Z: alone passes `allow_canonical_write`.
+- **`allow_canonical_write` outside producer mode copies the file and its
+  record to Z: in the three languages.** Before, R copied the file without its
+  record, so an earlier record on Z: could stay beside a new file, and Stata
+  copied nothing. In Stata a copy that is only on Z: now counts as an existing
+  file, as in R and Python.
+- **R and Python say why a producer's save outside the working folders
+  stops.** The message said that neither Teams nor Z: was available, also when
+  both were; it now says that neither has a place for the file, as in Stata.
+
+### Added
+
+- **Publisher mode (R, Python, Stata; part of issue 604).** `dw_mode` can now
+  be `publisher`. Such a session reads the deposit and writes no data: saving,
+  staging, downloading, live API calls and runs stop. In that mode
+  `dw_publish()` checks that the deposit and Z: both hold the file and its
+  record, that the two copies are the same, and that the record has the file's
+  SHA-256. It does not run the script again and copies nothing. A problem
+  stops it, with one of five new codes: `PUBLISH_NOT_CHECKED`,
+  `PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING`, `PUBLISH_COPIES_DIFFER`
+  and `PUBLISH_RECORD_DIFFERS`. An Office file (Excel, Word, PowerPoint) with
+  another SHA-256 than its record is only listed in the report, because
+  SharePoint changes such a file on upload. With `dw_records_dir` set, each
+  check is kept in `<folder>/publish/`, and `report_publisher.md` is written
+  from them. A
+  producer's session gets the same problems as warnings. A project with no
+  Z: is checked in the deposit only. Submission itself still waits for
+  issue 15.
+- **A reviewer's run adds a reproduced file to Z: when it is missing there
+  (R, Python, Stata; part of issue 663).** When `dw_save()` in reviewer mode
+  finds that the file is the same as the deposit's, or has the same rows, it
+  also looks at the file's place on Z:. A file or a record that is not there
+  is copied from the deposit, and the record on Z: gets the block `z_copy`:
+  who added it, when, why, from what and with which code. Nothing on Z: is
+  replaced, and nothing is written to the deposit. Three new codes say what
+  happened: `REVIEW_Z_FILLED`, `REVIEW_Z_DIFFERS` and `REVIEW_Z_NOT_FILLED`.
+  Each entry of `review.yml` has a new line, `z`. A reviewer's download that
+  equals the deposit's file does the same, and `dw_download_raw()` and
+  `dw_download_files()` return `z` and `z_filled_by`. **Check before you
+  update:** a reviewer's session with Z: connected now writes there. Set
+  `dw_fill_z` to `"none"` in the profile, or pass `fill_z = "none"` (Stata:
+  `fillz(none)`), for a run that must not.
+- **A report for the producer and one for the reviewer (R, Python, Stata; part
+  of issue 663).** With `dw_records_dir` set, `dw_save()` keeps
+  `<folder>/report_reviewer.md`, made from `review.yml`, and, in producer
+  mode, `<folder>/report_producer.md`, made from the new file `produced.yml`:
+  one entry per saved file, with who and when, whether it changed since the
+  last deposit, whether it is in the deposit and on Z:, the codes of its
+  warnings, and its inputs. `dw_run()` copies them into the run's folder. A
+  producer's report that cannot be written gives the new code
+  `REPORT_NOT_WRITTEN`, and the save stands. In `review.yml`, the line
+  `deposited` also gives the time of the deposit, `at`.
+- **The files a review only reads are listed when Z: lacks them (R, Python,
+  Stata; part of issue 663).** When `dw_use()` in reviewer mode reads a file
+  of the deposit that the run does not write itself, and the file or its
+  record is not on Z:, the file goes into the new `<folder>/reads.yml`, and
+  the reviewer's report names it. With `fill_z = "all"` (Stata: `fillz(all)`),
+  or `dw_fill_z` set to `"all"`, the file is added to Z: instead, and the mark
+  in its record says `not reproduced`. `dw_use()` has the new argument
+  `fill_z`; `dw_run()` copies `reads.yml` into the run's folder. The files are
+  written with `dw_records_dir` set.
+- **A mode the toolkit does not know now stops every function that depends on
+  the mode (R, Python, Stata).** Before, most took a misspelt mode for no
+  mode at all. **Check before you update:** `dw_publish(dry_run = FALSE)` is
+  refused outside publisher mode, and a profile generated by an earlier
+  version does not accept `publisher`: generate it again.
+- **`dw_download_raw()` and `dw_download_files()` keep the file they replace
+  (R, Python, Stata; the rest of issue 601).** With `overwrite`, the file
+  that is there and its record are first copied to the folder `_superseded`
+  beside it, in each place that is overwritten, as `dw_api_fetch()` does
+  since v0.21.0. Before, only the file's SHA-256 stayed. The call shows the
+  note `DOWNLOAD_REPLACED`, which names the kept file and its size, and the
+  record of the download names it in the new field `kept_as`. A file that
+  cannot be kept is not replaced: in the raw data folder the call stops, and
+  in the deposit or on Z: it warns. The toolkit never deletes a kept file, so
+  each takes its space until somebody removes it. In Stata the two commands
+  also return what `dw_warnings` returns.
+- **Codes for the warnings of reading, saving, staging, comparing, merging,
+  reviewing and downloading (R, Python, Stata; part of issue 602).** 24 new
+  codes, such as `USE_COPIES_DIFFER`, `SAVE_MIRROR_FAILED`,
+  `MERGE_HOW_DIFFERS` and `DOWNLOAD_COPY_FAILED`; Appendix C has them all.
+  Each of these warnings now has one text in the three languages, with a "Why"
+  and a "Fix", is listed by `dw_warnings()`, and is written to the
+  `warnings.jsonl` of a run. What raises a warning, and when, does not
+  change, but its text does: a script that looks for the old words must look
+  for the code. In Stata `dw_compare`, `dw_merge`, `dw_provenance_diff`,
+  `dw_save`, `dw_stage` and `dw_use` also return what `dw_warnings` returns. In
+  Python, the warning about `mirror_to_z` is a `DwDeprecationWarning`, which
+  is still a `DeprecationWarning`. A warning that the toolkit silences in a
+  call of its own is not listed.
+- **Every other warning has a code too, and a test keeps it so (R, Python,
+  Stata; part of issue 602).** 18 more codes, for country groups and
+  aggregation, `dw_run()`, the indicator register, the vendored copy, mapped
+  drives, project records and Markdown reports: for example
+  `GROUP_COUNTRY_OUTSIDE`, `AGGREGATE_ROWS_DROPPED` and `SYNC_BEHIND_TARGET`.
+  A test now fails when a warning without a code is added in any of the
+  three languages. As above, the texts change: look for the code. With
+  `quiet = FALSE`, `cso_toolkit_check()` tells of a newer release in a note,
+  `SYNC_NEWER_RELEASE`, not in a box; in Python the box about a target that
+  is ahead goes to stderr, as in R, not to the log. In Stata each command
+  that can raise a warning returns its codes; `r(warning)` and `r(nwarnings)`
+  of the `cso_toolkit_*` commands stay.
+
+- **Codes for the errors a script can act on (R, Python, Stata; part of issue
+  602).** 12 codes, the same in the three languages: `ARGUMENT_RENAMED`,
+  `COPY_DAMAGED`, `FILE_DIFFERS`, `FILE_EXISTS`, `FILE_NOT_FOUND`,
+  `FORMAT_NOT_SUPPORTED`, `KEYS_NOT_UNIQUE`, `NETWORK_NOT_ALLOWED`,
+  `RECORD_NOT_READABLE`, `SOURCE_NO_ANSWER`, `SOURCE_REFUSED` and
+  `WRITE_NOT_ALLOWED`. The code comes after the function's name in the
+  message, whose text is otherwise the same (in Stata, a line "Reason:" is now
+  "Why:"), and `dw_warnings()` and a run's `warnings.jsonl` list the error. The
+  type of an error stays: in Python it is still the `FileNotFoundError`,
+  `PermissionError` or other class it was, and now a `DwError` too; R's classes
+  and Stata's error numbers do not change. A script that looks for the words
+  right after `[cso_toolkit.<func>]` must now look for the code. What is kept
+  of a warning or an error has no password, token or key of a web address in
+  it.
+
+- **A check that each function gives the same result by default in the three
+  languages.** `conformance/defaults.json` names, for each of the 53 functions
+  that R, Python and Stata share, the parity case that calls it with no
+  options, and `sh tools/certify --lint` fails when a function has none. Two
+  new cases, `defaults_files` and `defaults_analysis`, call the functions that
+  had no such call. The handbook chapter "How the three languages stay in
+  step" describes the check.
+
+### Changed
+
+- **`dw_compare()` compares number columns as numbers by default in R and
+  Python too, as Stata does.** Without `numeric_value_cols`, R and Python
+  compared every value as text, so 3 and 3.0000000001 counted as a change.
+  They now take each value column that holds numbers on both sides as numbers,
+  within `tol` (`1e-5`). `numeric_value_cols = character(0)` (Python: `[]`)
+  gives the old comparison. `dw_log_compare()`, `dw_run()` and the check of a
+  reviewer's save follow: **the check now reports `same rows` for numbers less
+  than 0.00001 apart in R and Python, as it did in Stata.** For values that
+  small, pass a smaller `tol` to `dw_compare()`.
+- **A CSV holds the same numbers, byte for byte, in the three languages.** Up
+  to 15 significant digits, no decimal point after a whole number, and an
+  exponent only from 1e15 up and below 0.00001: `2` and `100000`, where Python
+  wrote `2.0` and `100000.0`, and R wrote `1e+05`. **A file saved again from R
+  or Python can therefore get another SHA-256 once, with the same data;** the
+  check of a reviewer's save then says `same rows`. Python wrote up to 17
+  digits and now writes 15, and a column of whole numbers now reads back as
+  integers (`int64`, not `float64`), as in R. In R, a large table with decimals takes longer to
+  save, about 2.5 seconds for each million of them. The settings `quote`,
+  `dec` and `scipen` (R), `float_format`, `quoting` and `decimal` (Python) and
+  R's `dialect = "base"` still go to the library's own writer.
+- **Stata's `dw_compare` calls a comparison `compare` by default**, as R and
+  Python do, on the screen and in the report's title. It was `dw_compare`.
+
+### Fixed
+
+- **The World Bank source gives the same table in Python as in R.** By default
+  `dw_api_fetch("wb", ...)` returns countries only in Python too, with the
+  columns `iso2c`, `unit`, `obs_status`, `footnote` and `last_updated` that R
+  has; `country = "all"` adds the aggregates. **A Python script that used the
+  aggregates must now pass `country="all"`.** A frozen copy keeps its rows until
+  a producer fetches it again. Python asks the World Bank itself, so `wbgapi`
+  is no longer needed.
+- **An Excel column with a text cell is text in Python too.** `dw_use()` read
+  the codes `01` and `02` as the numbers 1 and 2. In R, a column whose first
+  1,000 rows are numbers lost the text further down, which became `NA`: every
+  row is now looked at. In the three languages the numbers, dates and logical
+  values of a text column are written in the same way.
+- **`NaN`, `#N/A` and the like are a missing number in the three languages.** In
+  a text file, in a column whose other cells are all numbers, Python and Stata
+  read the whole column as text. They now read what R's `fread()` reads as
+  missing, and all three say so with the new code `USE_CELLS_AS_MISSING`.
+- **A fetched CSV is frozen with its cells as the source sent them (R, Python,
+  Stata).** Python read `None`, `N/A` and `null` as missing before it froze
+  them, and Stata froze `01` as `1`. In R and Python, a copy in a format that
+  has types, such as Parquet, gets its types before it is written. The first `overwrite` of an older copy can
+  therefore say that the data differ when only the way the cells are written
+  does.
+- **R's `dw_save(..., mirror_to_z = TRUE)` saves the file again.** The
+  argument has had no effect since v0.4.0 and is documented as ignored with a
+  warning. In R it was still passed on to the function that writes the file,
+  so the save stopped with "unused argument". Python was right.
+- **A file's place in the deposit and on Z: is found by one rule (R, Python,
+  Stata).** It is the same path below the other root, and whole folder names
+  must match. Before, R, Python and Stata's `dw_use` took a folder whose name
+  only starts like the root's, such as `060.DW-MASTER-old` beside
+  `060.DW-MASTER`, as part of it. In R a `(` or a `+` in the root's name gave
+  a wrong place on Z:, or none in the deposit, and nothing was under the root
+  of a drive that is not connected. On Windows R and Python now ignore letter
+  case in these comparisons, as Windows and Stata do. A path that was right
+  stays the same.
+- **A provenance record that differs only by a block `z_copy` is the same
+  record (R, Python, Stata).** The block is for a copy that a review adds to
+  Z: (see Added). `dw_check_deposit()`, `dw_fetch_inputs()`,
+  `dw_stage()` and `dw_verify_z()` leave it out when they compare two records,
+  and `dw_download_raw()` does not carry it into the producer's record.
+
+### Documentation
+
+- **The codes and the error numbers are in one place (part of issue 602).**
+  Appendix C of the handbook lists every code a warning, a note or a stop
+  can carry, with its level, its meaning and, new, what to do about it; how
+  to read a code in R, Python and Stata; and what each of Stata's error
+  numbers means in the toolkit. The list `conformance/warning_codes.json`
+  has the new field `fix`.
+
 ## v0.21.0 (2026-12-29)
 
 The release of the frozen fetch. What `dw_api_fetch()` gets from a source

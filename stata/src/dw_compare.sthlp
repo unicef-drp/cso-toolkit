@@ -145,7 +145,7 @@ in another format: the header reads the record of this file.{p_end}
 
 {phang}
 {cmdab:label(}{it:string}{cmd:)} — label printed in the summary header
-and the Markdown report title (default {bf:dw_compare}).{p_end}
+and the Markdown report title (default {bf:compare}, as in R and Python).{p_end}
 
 {phang}
 {cmdab:diagnose} — profile where the mismatch comes from, as R's
@@ -251,6 +251,10 @@ With {cmd:diagnose}, also:{p_end}
 {cmd:r(diag_nlines)}, {cmd:r(diag_line1)} ... — the profile as printed{p_end}
 {pstd}
 A value with spaces is listed in double quotes.{p_end}
+
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
 
 {marker seealso}{...}
 {title:See also}

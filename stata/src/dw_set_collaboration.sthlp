@@ -78,6 +78,10 @@ mode (459), for a model other than {cmd:single-producer} or
 {synopt:{cmd:r(sidecars_updated)}}sidecars baselined by this call{p_end}
 {synopt:{cmd:r(updated)}}those sidecars, relative to {cmd:root()} (a name with spaces in double quotes){p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

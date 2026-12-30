@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -683,90 +683,96 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes: the list from a CSV file (<code>using</code>) or the data in memory; the statuses in <code>r()</code> and, with <code>frame()</code>, a frame; the same <code>download.json</code></td>
 </tr>
 <tr class="even">
+<td><code>dw_unzip</code></td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes: <code>dw_unzip "zip"</code>, the files in <code>r()</code>, numbered; needs Stata 17 or later (Java) and stops in Stata 16</td>
+</tr>
+<tr class="odd">
 <td><code>dw_provenance_read</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_provenance_read "path"</code> returns the sidecar in <code>r()</code>; <code>saving()</code> keeps a copy for the next comparison</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_provenance_diff</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_provenance_diff, previous() current()</code>, the same five statuses; <code>dw_save</code>’s <code>inputs()</code> records the input files and their SHA-256</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_collaboration</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes (<code>dw_collaboration.ado</code>, #168)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_set_collaboration</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_set_collaboration multi-producer, root() members()</code>; results in <code>r()</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_current_user</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_current_user</code>; the name is in <code>r(user)</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_save</code> multi-producer guards + lineage fields (<code>takeover</code>)</td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes (#168), without Python since #334: the OS hasher, clock and git through <code>shell</code>; where <code>shell</code> cannot run a multi-producer write stops unless <code>takeover</code>. No git timeout (<code>CSO_GIT_TIMEOUT</code> is R and Python only)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_root</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_resolve_path</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_is_canonical</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_mkdir</code></td>
 <td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (<code>dw_mkdir.ado</code>: Stata’s built-in cannot nest)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_warnings</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_warnings</code>; each warning and note is in <code>r()</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_verbosity</code></td>
 <td>Yes (session verbose/debug switch)</td>
 <td>Yes (session verbose/debug switch in <code>_state</code>; also sets the <code>cso_toolkit</code> logger’s level)</td>
 <td>Yes (session switches <code>$dw_verbose</code> and <code>$dw_debug</code>; the <code>dw_*</code> commands follow them)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_toolkit_version</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_default_unicef_allowlist</code></td>
 <td>Yes (remote-URL freeze allowlist)</td>
 <td>Yes</td>
 <td>Yes: <code>dw_default_unicef_allowlist, set</code> puts the patterns in <code>$dw_url_allowlist</code>, which <code>dw_use</code> checks before it reads a URL</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_map_drive</code></td>
 <td>Yes (Windows; <code>net use</code>, from <code>dwZDrive</code> / <code>dwZDriveUNC</code>)</td>
 <td>Yes (Windows; <code>net use</code>, from <code>dwZDrive</code> / <code>dwZDriveUNC</code>)</td>
@@ -845,9 +851,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><code>dw_publish</code> (Helix submission)</td>
-<td>Yes: a dry-run stub (<code>dry_run = TRUE</code>, the default, returns a validated payload); <code>dry_run = FALSE</code> stops until live submission lands (#15)</td>
-<td>Yes: the same dry-run stub (<code>dry_run=True</code> returns the validated payload); <code>dry_run=False</code> raises until live submission lands (#15)</td>
-<td>Yes: the same dry-run stub (the payload in <code>r()</code>); <code>live</code> stops until live submission lands (#15)</td>
+<td>Yes: a dry run (<code>dry_run = TRUE</code>, the default) returns a validated payload, and in publisher mode checks the deposit and Z:; <code>dry_run = FALSE</code> stops until live submission lands (#15)</td>
+<td>Yes: the same dry run (<code>dry_run=True</code>); <code>dry_run=False</code> raises until live submission lands (#15)</td>
+<td>Yes: the same dry run (the payload in <code>r()</code>); <code>live</code> stops until live submission lands (#15)</td>
 </tr>
 </tbody>
 </table>
@@ -1341,8 +1347,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="summary-how-complete-is-each-sibling" class="level2" data-number="A.7">
 <h2 data-number="A.7" class="anchored" data-anchor-id="summary-how-complete-is-each-sibling"><span class="header-section-number">A.7</span> Summary: how complete is each sibling?</h2>
 <ul>
-<li><strong>R</strong> is the reference implementation, with the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.21.0, level with Python. If a behaviour is ambiguous, R defines it.</li>
-<li><strong>Python</strong> has full type hints, but no generated reference site. Its version stamp matches R at 0.21.0, as the three siblings are versioned together.</li>
+<li><strong>R</strong> is the reference implementation, with the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.22.0, level with Python. If a behaviour is ambiguous, R defines it.</li>
+<li><strong>Python</strong> has full type hints, but no generated reference site. Its version stamp matches R at 0.22.0, as the three siblings are versioned together.</li>
 <li><strong>Stata</strong> installs with <code>net install</code> (<code>stata/cso_toolkit.pkg</code>) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.</li>
 </ul>
 <p>When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks “Route via R/Python,” plan that crossing explicitly. <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> and <a href="../chapters/40-new-repository.html">Starting a repository</a> walk through how to wire a multi-language sector so the crossings are clean.</p>

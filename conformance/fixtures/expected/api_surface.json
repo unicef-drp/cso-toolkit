@@ -147,6 +147,8 @@
       "ext = NULL",
       "ignore_args = NULL",
       "fetched_at = NULL",
+      "fetch = NULL",
+      "request = NULL",
       "metadata = NULL",
       "takeover = FALSE",
       "verbose = NULL",
@@ -234,6 +236,7 @@
       "sector",
       "vintage = NULL",
       "overwrite = character(0)",
+      "fill_z = NULL",
       "verbose = NULL",
       "debug = NULL",
       "replace"
@@ -243,6 +246,7 @@
       "rel_path",
       "vintage = NULL",
       "overwrite = FALSE",
+      "fill_z = NULL",
       "verbose = NULL",
       "debug = NULL",
       "replace"
@@ -448,6 +452,7 @@
       "...",
       "endpoint = \"helix\"",
       "dry_run = TRUE",
+      "acknowledge = NULL",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -514,6 +519,7 @@
       "allow_canonical_write = FALSE",
       "takeover = FALSE",
       "review = TRUE",
+      "fill_z = NULL",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -545,6 +551,13 @@
     "dw_toolkit_version": [
       "debug = NULL"
     ],
+    "dw_unzip": [
+      "path",
+      "files = NULL",
+      "overwrite = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_use": [
       "path = NULL",
       "...",
@@ -558,6 +571,8 @@
       "verify_z = TRUE",
       "stage = NULL",
       "overwrite = FALSE",
+      "fill_z = NULL",
+      "record = NULL",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -715,6 +730,8 @@
       "ext=None",
       "ignore_args=None",
       "fetched_at=None",
+      "fetch=None",
+      "request=None",
       "metadata=None",
       "takeover=False",
       "**kwargs"
@@ -786,6 +803,7 @@
       "sector",
       "vintage=None",
       "overwrite=()",
+      "fill_z=None",
       "verbose=None",
       "debug=None",
       "*",
@@ -796,6 +814,7 @@
       "rel_path",
       "vintage=None",
       "overwrite=False",
+      "fill_z=None",
       "verbose=None",
       "debug=None",
       "*",
@@ -946,6 +965,7 @@
       "sector=None",
       "endpoint='helix'",
       "dry_run=True",
+      "acknowledge=None",
       "verbose=None",
       "debug=None",
       "**kwargs"
@@ -980,6 +1000,7 @@
       "allow_canonical_write=False",
       "takeover=False",
       "review=True",
+      "fill_z=None",
       "**kwargs"
     ],
     "dw_set_collaboration": [
@@ -1004,6 +1025,13 @@
       "verbose=None"
     ],
     "dw_toolkit_version": [],
+    "dw_unzip": [
+      "path",
+      "files=None",
+      "overwrite=False",
+      "verbose=None",
+      "debug=None"
+    ],
     "dw_use": [
       "path=None",
       "*",
@@ -1016,6 +1044,8 @@
       "verify_z=True",
       "stage=None",
       "overwrite=False",
+      "fill_z=None",
+      "record=None",
       "**kwargs"
     ],
     "dw_verbosity": [
@@ -1043,7 +1073,7 @@
     "dw_aggregate_data_v2": "syntax , value(string) weight(string) by(string) [method(string) countryid(string) noglobal globallabel(string asis) coveragethreshold(string) nopopcoverage nocountrycoverage totalpopulation numberaffected novalidate]",
     "dw_aggregate_groupings": "syntax , value(string) [weight(string) method(string) groupings(string asis) by(string) ref(string)]",
     "dw_api_cached": "syntax [anything(everything)] [, * ]",
-    "dw_api_fetch": "syntax anything(name=api id=\"api\") , [ FETCHkey(string) EXT(string) OVERWRITE URL(string) OWNERrepo(string) REF(string) PATH(string) IGNOREargs(string) FETCHEDat(string) IDvars(string) METAdata(string asis) TAKEover CACHEkey(string) REFRESH ]",
+    "dw_api_fetch": "syntax anything(name=api id=\"api\") , [ FETCHkey(string) EXT(string) OVERWRITE URL(string) OWNERrepo(string) REF(string) PATH(string) IGNOREargs(string) FETCHEDat(string) IDvars(string) METAdata(string asis) TAKEover FETCH(string asis) REQuest(string asis) CACHEkey(string) REFRESH ]",
     "dw_api_inventory": "syntax [anything(name=only id=\"api\")] [, HISTory]",
     "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]",
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
@@ -1052,8 +1082,8 @@
     "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
     "dw_current_user": "syntax",
     "dw_default_unicef_allowlist": "syntax [, SET ]",
-    "dw_download_files": "syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) REPLACE(string) ]",
-    "dw_download_raw": "syntax [anything(name=url id=\"address\" everything)] , [ TO(string) VINtage(string) OVERWRITE REPLACE ]",
+    "dw_download_files": "syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) FILLZ(string) REPLACE(string) ]",
+    "dw_download_raw": "syntax [anything(name=url id=\"address\" everything)] , [ TO(string) VINtage(string) OVERWRITE FILLZ(string) REPLACE ]",
     "dw_fetch_inputs": "syntax , LOCALroot(string) RELdir(string) [ PATtern(string asis) NOCOPY NOGITKEEP TEAMSroot(string) Zroot(string) FRAME(name) ]",
     "dw_generate_agg_footnote": "syntax , countrycoverage(real) totalcountries(real) popcoverage(real) [startyear(string) endyear(string) exemptions(string asis) exclusions(string asis)]",
     "dw_generate_markdown_report": "syntax anything(name=csv id=\"CSV file\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string) noREFResh]",
@@ -1072,19 +1102,20 @@
     "dw_profile_review": "syntax anything(name=path id=\"profile\") [, noREQUIREDwmode REQUIREZdrive]",
     "dw_provenance_diff": "syntax , CURrent(string) [ PREVious(string) INPutskey(string) noWARN ]",
     "dw_provenance_read": "syntax anything(name=path id=\"path\") [, INPutskey(string) SAVing(string) REPLACE]",
-    "dw_publish": "syntax [anything(name=path id=\"path\")] [, INDicator(string asis) VINTage(string asis) SECtor(string asis) ENDpoint(string) LIVE ]",
+    "dw_publish": "syntax [anything(name=path id=\"path\")] [, INDicator(string asis) VINTage(string asis) SECtor(string asis) ENDpoint(string) LIVE ACKnowledge(string) ]",
     "dw_require_no_api": "syntax , [ CONtext(string) ]",
     "dw_resolve_path": "syntax , [KINd(string) Path(string) Name(string) SECtor(string) VIntage(string)]",
     "dw_root": "syntax [anything(name=kind)]",
     "dw_run": "syntax [, SECtor(string) DOMain(string) INDicator(string) ACTion(string) ON_error(string) PLAN(string) LOG_file(string) noLOG STRICT VERbose DEBUG]",
     "dw_run_indicators": "syntax [, VERbose DEBUG]",
     "dw_run_scope": "syntax [, VERbose DEBUG]",
-    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) METAFile(string) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite FORCE noREView ]",
+    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) METAFile(string) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite FORCE noREView FILLZ(string) ]",
     "dw_set_collaboration": "syntax anything(name=model id=\"model\") [, ROOT(string) MEMbers(string) NOBASEline ]",
     "dw_stage": "syntax anything(name=path id=\"path\") [, OVERwrite]",
     "dw_test_scripts": "syntax anything(name=path id=\"path\") [, PATtern(string) noRECursive IGNOREFiles(string asis) IGNOREDirs(string asis) CUSTOMrules(string asis) ERRORonviolation CLEAR]",
     "dw_toolkit_version": "syntax",
-    "dw_use": "syntax , FILEname(string) [ Path(string) AS(string) COLs(string) VERIFY_z(string) CASE(string) noFALLBACK_canonical ]",
+    "dw_unzip": "syntax anything(name=zip id=\"the zip\") [, FILES(string asis) OVERWRITE ]",
+    "dw_use": "syntax , FILEname(string) [ Path(string) AS(string) COLs(string) VERIFY_z(string) CASE(string) FILLz(string) noRECORD noFALLBACK_canonical ]",
     "dw_verbosity": "syntax [, noVERbose noDEBug] | syntax [, VERbose DEBug]",
     "dw_verify_z": "syntax [anything(name=p everything)] [, COMPare(string)]",
     "dw_warnings": "syntax [, CLEAR FROM(integer 0) ]"

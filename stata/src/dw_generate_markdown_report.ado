@@ -32,6 +32,7 @@
 cap program drop dw_generate_markdown_report
 program define   dw_generate_markdown_report, rclass
     version 16
+    local n_before = 0$DW_WARN_N
     syntax anything(name=csv id="CSV file") , COUNTRY(string) YEAR(string) ///
         INDICATOR(string) VALUE(string) [OUTputpath(string) noREFResh]
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -40,9 +41,9 @@ program define   dw_generate_markdown_report, rclass
     local csv = subinstr(`"`csv'"', "\", "/", .)
     mata: st_local("isfile", strofreal(fileexists(st_local("csv")) & !direxists(st_local("csv"))))
     if !`isfile' {
-        noi di as error `"{phang}[cso_toolkit.dw_generate_markdown_report] Input CSV not found: `csv'{p_end}"'
-        noi di as error `"{phang}  Fix: confirm the path; relative paths are resolved against the current working directory (`c(pwd)').{p_end}"'
-        error 601
+        _dw_warn FILE_NOT_FOUND, fn(dw_generate_markdown_report) rc(601) path(`"`csv'"') ///
+            message(`"Input CSV not found: `csv'"') ///
+            fix(`"confirm the path; relative paths are resolved against the current working directory (`c(pwd)')."')
     }
     local name = substr(`"`csv'"', strrpos(`"`csv'"', "/") + 1, .)
     local stem = cond(strrpos(`"`name'"', ".") > 1, substr(`"`name'"', 1, strrpos(`"`name'"', ".") - 1), `"`name'"')
@@ -113,9 +114,10 @@ program define   dw_generate_markdown_report, rclass
             foreach nm of local names {
                 local cols = cond(`"`cols'"' == "", `"`nm'"', `"`cols', `nm'"')
             }
-            noi di as txt `"{phang}[cso_toolkit.dw_generate_markdown_report] Column '`value'' not found in data. Skipping summary statistics for '``gl'''.{p_end}"'
-            noi di as txt `"{phang}  Data columns: `cols'{p_end}"'
-            noi di as txt "{phang}  Fix: pass value() as one of the data columns; the preamble and the variable table are still written.{p_end}"
+            _dw_warn REPORT_COLUMN_NOT_FOUND, fn(dw_generate_markdown_report) ///
+                message(`"Column '`value'' not found in data. Skipping summary statistics for '``gl'''."') ///
+                why(`"the data have these columns: `cols'."') ///
+                fix("pass value() as one of the data columns; the preamble and the variable table are still written.")
         }
     }
 
@@ -130,6 +132,8 @@ program define   dw_generate_markdown_report, rclass
     }
     mata: _dwmr_write(st_local("out"))
     if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_generate_markdown_report] report saved to `out'{p_end}"'
+    quietly dw_warnings, from(`n_before')
+    return add
     return local file `"`out'"'
     return scalar N = `N'
     return scalar k = `k'

@@ -18,7 +18,7 @@
 
 {p 8 17 2}
 {cmd:dw_download_files} [{cmd:using} {it:list.csv}] {cmd:,} {cmdab:sec:tor(}{it:name}{cmd:)}
-[{cmdab:vin:tage(}{it:string}{cmd:)} {cmd:overwrite(}{it:keys}{cmd:)} {cmd:frame(}{it:name}{cmd:)}]
+[{cmdab:vin:tage(}{it:string}{cmd:)} {cmd:overwrite(}{it:keys}{cmd:)} {cmd:frame(}{it:name}{cmd:)} {cmd:fillz(}{it:word}{cmd:)}]
 
 {marker description}{...}
 {title:Description}
@@ -54,7 +54,11 @@ producer may use it. It was {cmd:replace()} before v0.21.0; that name stops
 with error 198.{p_end}
 {phang}{cmd:frame(}{it:name}{cmd:)} puts the files that were downloaded in
 a frame: {bf:key}, {bf:file}, {bf:status}, {bf:bytes}, {bf:sha256},
-{bf:last_modified}, {bf:same_as_deposit}.{p_end}
+{bf:last_modified}, {bf:same_as_deposit}, {bf:z}, {bf:z_filled_by}.{p_end}
+{phang}{cmd:fillz(}{it:word}{cmd:)}, in reviewer mode, says whether a file
+that equals the deposit's and is not on Z: is added there, as in
+{help dw_save##review:dw_save}: {bf:reproduced} (the default), {bf:all} or
+{bf:none}. Without the option, {cmd:$dw_fill_z} decides.{p_end}
 
 {marker manifest}{...}
 {title:The manifest}
@@ -69,8 +73,8 @@ of its own beside the folders of the runs:
 mode and from which commit, and has one entry for every file of the list,
 also for one that failed: its {cmd:key}, {cmd:file}, {cmd:url},
 {cmd:status} ({bf:new}, {bf:same}, {bf:replaced} or {bf:failed}),
-{cmd:bytes}, {cmd:sha256}, {cmd:last_modified}, {cmd:same_as_deposit}, and
-the {cmd:error} of a file that failed. It is written before the errors stop
+{cmd:bytes}, {cmd:sha256}, {cmd:last_modified}, {cmd:same_as_deposit},
+{cmd:z}, {cmd:z_filled_by}, and the {cmd:error} of a file that failed. It is written before the errors stop
 the command.{p_end}
 
 {pstd}
@@ -97,6 +101,7 @@ written, and the command says so.{p_end}
 {synopt:{cmd:r(status)}}each file's status: {bf:new}, {bf:same}, {bf:replaced} or {bf:failed}{p_end}
 {synopt:{cmd:r(sha256)}}each file's SHA-256, in double quotes; empty for a file that failed{p_end}
 {synopt:{cmd:r(record)}}the path of the manifest; empty when none was written{p_end}
+{synopt:{cmd:r(note_codes)}}{cmd:DOWNLOAD_REPLACED} for each file replaced; with the other results of {helpb dw_warnings}{p_end}
 
 {marker author}{...}
 {title:Author}

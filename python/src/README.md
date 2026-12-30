@@ -97,7 +97,7 @@ API-specific (lazy-imported by `dw_api_fetch`):
 | -------------------- | --------------- |
 | `"uis"` / `"http"` / `"json_get"` / `"sdmx_codelist"` / `"unsd_sdg"` / `"github_raw"` | `requests` |
 | `"sdmx"` / `"ilo"`   | `sdmx1` (provides the `sdmx` import name) |
-| `"wb"` | `wbgapi`  |
+| `"wb"` | `requests`  |
 
 ## See also
 

@@ -12,6 +12,8 @@ dw_api_fetch(
   ext = NULL,
   ignore_args = NULL,
   fetched_at = NULL,
+  fetch = NULL,
+  request = NULL,
   metadata = NULL,
   takeover = FALSE,
   verbose = NULL,
@@ -22,7 +24,8 @@ dw_api_fetch(
 \item{api}{Character. API identifier. One of `"uis"`, `"sdmx"`,
 `"sdmx_codelist"`, `"wb"`, `"ilo"`, `"unsd_sdg"`, `"github_raw"`,
 `"http"`, `"json_get"`, `"csv"`. See file header for details.
-`"wb_indicators"` was removed in v0.21.0 and stops with a message.}
+`"wb_indicators"` was removed in v0.21.0 and stops with a message. With
+`fetch`, a name of your own for the source.}
 
 \item{fetch_key}{Character. Short snake_case identifier used as the
 file's basename. One key stands for one request.}
@@ -56,6 +59,16 @@ one copy, such as `"2026-12-29"`; or a `Date` or `POSIXct`. Two copies of
 the same second are told apart by the start of their SHA-256, after two
 underscores: `"2026-12-29T05:31:00Z__4a7f58ea"`.
 `dw_api_inventory(history = TRUE)` lists the times.}
+
+\item{fetch}{A function without arguments that returns a data frame, for a
+source the toolkit does not know. It is called only where a live call is
+allowed: in a producer's session that has no frozen copy, or with
+`overwrite = TRUE`. The copy then follows the same rules as any other.}
+
+\item{request}{Named list: what `fetch` asks for, such as
+`list(year = 2025)`. The toolkit cannot read it out of the function; it is
+kept in the record, and a later call with another request stops with
+`FETCH_REQUEST_DIFFERS`. Without it nothing is compared.}
 
 \item{metadata}{Named list merged into the copy's
 `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
@@ -122,6 +135,22 @@ What the call may do follows from the session's mode:
 See [dw_warnings()] for the codes.
 }
 
+\section{How old a copy is}{
+
+A copy never expires, and [dw_api_inventory()] gives its age in days. Two
+settings of the project profile, also used by [dw_publish()]:
+\itemize{
+  \item `dw_fetch_max_age`: days for each source, such as
+        `c(uis = 365, wb = 180)`, or one number for all. A read of an older
+        copy gives `FETCH_OLD`: a warning for a producer, a note for a
+        reviewer. Not set, nothing is said.
+  \item `dw_fetch_max_spread`: in a run of [dw_run()] that keeps records,
+        `FETCH_DATES_MIXED` says when the copies of one source that the run
+        read were fetched more than this many days apart. 90 when not set.
+}
+Such a run lists every copy it read or fetched in `fetches.jsonl`, in its folder.
+}
+
 \section{Formats}{
 
 A copy is in a format R, Python and Stata share. A table is a `.csv` (or
@@ -161,6 +190,15 @@ entrance_age_primary <- dw_api_fetch(
   endpoint = "indicators",
   params   = list(indicator = "299905"),
   fetch_key = "uis_entrance_age_primary"
+)
+
+# A source of your own: the function is called only for a first fetch or
+# with overwrite = TRUE
+dw_api_fetch(
+  api       = "my_source",
+  fetch_key = "births_2025",
+  fetch     = function() read.csv("https://example.org/births.csv?year=2025"),
+  request   = list(year = 2025)
 )
 }
 }

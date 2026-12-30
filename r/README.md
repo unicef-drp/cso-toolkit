@@ -10,7 +10,7 @@ functions each language has.
 Defined in [`DESCRIPTION`](DESCRIPTION):
 
 - **Name** — `csotoolkit`
-- **Version** — `0.21.0` (`Version` in `DESCRIPTION`;
+- **Version** — `0.22.0` (`Version` in `DESCRIPTION`;
   `dw_toolkit_version()` at run time)
 - **License** — MIT + file [`LICENSE`](LICENSE)
 - **Authors** — Joao Pedro Azevedo (cre, aut); UNICEF Data & Analytics
@@ -184,7 +184,7 @@ went wrong, and end with a `Fix:` line; most also give the reason
 (`Why`). For example:
 
 ```text
-[cso_toolkit.dw_save] Reviewer mode forbids writes to canonical (Teams) deposit: /path
+[cso_toolkit.dw_save] WRITE_NOT_ALLOWED: Reviewer mode forbids writes to canonical (Teams) deposit: /path
  Reviewer sessions must keep canonical / Z: deposits read-only to preserve
  vintage permanence; writes go to the local repo sandbox.
  Fix:

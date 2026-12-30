@@ -43,9 +43,15 @@ program define dw_run, rclass
 
     local pwd0 `"`c(pwd)'"'
     local run_dir0 `"$CSO_RUN_DIR"'
+    local n_before = 0$DW_WARN_N
     capture noisily _dw_run_main `0'
     local rc = _rc
-    if `rc' == 0 return add
+    if `rc' == 0 {
+        return add
+        * The codes only: r(n_notes) and r(note#) are the plan's notes.
+        quietly dw_warnings, from(`n_before')
+        return local warning_codes "`r(warning_codes)'"
+    }
     * Whatever happened: no selection left behind, the step log closed, the
     * working directory as it was.
     capture log close __dw_run_step
@@ -65,6 +71,7 @@ program define _dw_run_main, rclass
     local v = ("$dw_verbose" != "0") | ("$dw_debug" == "1") | ("`verbose'" != "") | ("`debug'" != "")
     local d = ("$dw_debug" == "1") | ("`debug'" != "")
     if `"`action'"' == "" local action "export"
+    if `"`action'"' == "export" _dw_mode, fn(dw_run) notpublisher("runs no code")
     if `"`on_error'"' == "" local on_error = cond("`c(mode)'" == "batch", "continue", "stop")
     local nolog = ("`log'" == "nolog")
 
@@ -121,6 +128,7 @@ program define _dw_run_main, rclass
         local have 0
         tempfile acc cur
         forvalues j = 1/`LN' {
+            global CSO_UNLISTED 1
             quietly dw_use, filename(`"`wrk'/`L`j'_out'"')
             if !`L`j'_whole' {
                 capture confirm variable `L`j'_col'
@@ -132,9 +140,10 @@ program define _dw_run_main, rclass
                 }
                 _dw_run_keepcodes `L`j'_col', codes(`L`j'_codes')
                 if _N == 0 {
-                    di as text `"{p 0 4 2}[cso_toolkit.dw_run] warning: `L`j'_out' has no row of `L`j'_codes'.{p_end}"'
-                    di as text "{p 2 6 2}Why: the deposited file holds none of those codes.{p_end}"
-                    di as text "{p 2 6 2}Fix: check the codes, and that the node makes them.{p_end}"
+                    _dw_warn RUN_OUTPUT_EMPTY, fn(dw_run) ///
+                        message(`"`L`j'_out' has no row of `L`j'_codes'."') ///
+                        why("the deposited file holds none of those codes.") ///
+                        fix("check the codes, and that the node makes them.")
                 }
             }
             * The files read before this one first: the plan's order, as R's
@@ -401,7 +410,10 @@ program define _dw_run_main, rclass
         local NV 0
         if `"`run_dir'"' != "" {
             capture noisily mata: _dwrun_records(0)
-            if _rc di as text "[cso_toolkit.dw_run] warning: the record of this run could not be completed; the run itself is not affected. Its folder is `run_dir'"
+            if _rc _dw_warn RUN_RECORD_INCOMPLETE, fn(dw_run) ///
+                message("The record of this run could not be completed.") ///
+                why(`"a file could not be written in the run's folder, `run_dir', or copied to the shared stores. The run itself is not affected."') ///
+                fix("check that you can write there; the next run writes its own record.")
         }
         exit `stop_rc'
     }
@@ -410,10 +422,29 @@ program define _dw_run_main, rclass
     * The verdict, the record of the run, and what is returned
     *------------------------------------------------------------------
     mata: _dwrun_verdict()
+    if `"`run_dir'"' != "" {
+        quietly _dw_run_list summary `"`run_dir'"'
+        foreach w in fetch input {
+            local n_`w' = r(n_`w's)
+            forvalues i = 1/`n_`w'' {
+                local `w'`i' `"`r(`w'`i')'"'
+            }
+        }
+        foreach w in fetch input {
+            local what = cond("`w'" == "fetch", "Files fetched, or read from a frozen copy", "Files read with dw_use")
+            if `n_`w'' mata: _dwrun_say(st_local("what") + ": " + st_local("n_`w'"), 0, 1)
+            forvalues i = 1/`n_`w'' {
+                mata: _dwrun_say("   " + st_local("`w'`i'"), 0, 1)
+            }
+        }
+    }
     if `"`logfile'"' != "" mata: _dwrun_say(_dwrun_icon("log") + " Log saved to: " + st_local("logfile"), 1, 1)
     if `"`run_dir'"' != "" {
         capture noisily mata: _dwrun_records(1)
-        if _rc di as text "[cso_toolkit.dw_run] warning: the record of this run could not be completed; the run itself is not affected. Its folder is `run_dir'"
+        if _rc _dw_warn RUN_RECORD_INCOMPLETE, fn(dw_run) ///
+            message("The record of this run could not be completed.") ///
+            why(`"a file could not be written in the run's folder, `run_dir', or copied to the shared stores. The run itself is not affected."') ///
+            fix("check that you can write there; the next run writes its own record.")
     }
 
     local n_ok 0
@@ -541,6 +572,7 @@ program define _dw_run_compare, rclass
                 * Read where it is: with no mode, dw_use does not look for
                 * the file in the deposit.
                 global dw_mode ""
+                global CSO_UNLISTED 1
                 quietly dw_use, filename(`"`path'"') verify_z(off)
                 global dw_mode `"`mode0'"'
                 if lower(substr(`"`path'"', -4, .)) != ".dta" capture quietly destring, replace
@@ -950,11 +982,20 @@ void _dwrun_stop(string scalar what, string colvector lines, string scalar why, 
     exit(rc)
 }
 
-void _dwrun_warn(string scalar what, string scalar why, string scalar fix)
+// A local macro as a quoted argument, its text not expanded again.
+string scalar _dwrun_mac(string scalar name)
 {
-    printf("{txt}{p 0 4 2}[cso_toolkit.dw_run] warning: %s{p_end}\n", _dwrun_esc(what))
-    printf("{txt}{p 2 6 2}Why: %s{p_end}\n", _dwrun_esc(why))
-    printf("{txt}{p 2 6 2}Fix: %s{p_end}\n", _dwrun_esc(fix))
+    return(char(96) + char(34) + char(96) + "macval(" + name + ")" + char(39) + char(34) + char(39))
+}
+
+// A warning with a code. In macros, and macval(): a text can hold a quote.
+void _dwrun_warn(string scalar code, string scalar what, string scalar why, string scalar fix)
+{
+    st_local("w_what", what)
+    st_local("w_why", why)
+    st_local("w_fix", fix)
+    stata("_dw_warn " + code + ", fn(dw_run) message(" + _dwrun_mac("w_what") + ") why(" + _dwrun_mac("w_why") +
+        ") fix(" + _dwrun_mac("w_fix") + ")")
 }
 
 // The call as text: dw_run, sector(a b) action(plan)
@@ -2537,7 +2578,7 @@ void _dwrun_prep2()
                 }
             }
         }
-        if (rows(empty)) _dwrun_warn(sprintf("The plan lists no output for %s, so nothing of %s was read.", _dwrun_join(empty, ", "), (rows(empty) > 1 ? "them" : "it")), "action(load) reads the outputs the plan lists: per-indicator outputs and the outputs of `compare:` blocks.", "add a `compare:` block with the outputs of the node to the plan.")
+        if (rows(empty)) _dwrun_warn("RUN_OUTPUT_EMPTY", sprintf("The plan lists no output for %s, so nothing of %s was read.", _dwrun_join(empty, ", "), (rows(empty) > 1 ? "them" : "it")), "action(load) reads the outputs the plan lists: per-indicator outputs and the outputs of compare blocks.", "add a compare block with the outputs of the node to the plan.")
         if (rows(r_out) == 0) _dwrun_stop("The selection has no output in the plan to read.", J(0, 1, ""), "action(load) reads the outputs the plan lists: per-indicator outputs and the outputs of `compare:` blocks.", "add the outputs to the plan, or read the files with dw_use.", 198)
         st_local("LN", strofreal(rows(r_out)))
         for (i = 1; i <= rows(r_out); i++) {
@@ -3079,22 +3120,22 @@ real scalar _dwrun_false(string scalar s)
 }
 
 // Close a run's folder: the current records of each folder of the working
-// data (manifest.yml, review.yml), run.json, and the copies in the shared
+// data (manifest.yml, review.yml, produced.yml, the reports), run.json, and the copies in the shared
 // stores. finished 0: the run stopped at a step (verdict STOPPED).
 void _dwrun_records(real scalar finished)
 {
     string scalar dir, rec, from, fin, s, w, sha, mode, user
     string colvector folders, L, files, nodes, obj
-    real scalar i, j, n, fh, v, NV, N
+    real scalar i, j, k, n, fh, v, NV, N
     string rowvector two
     dir = st_local("run_dir")
     rec = st_local("recdir")
     v = strtoreal(st_local("v"))
     n = strtoreal(st_local("FN"))
     folders = _dwrun_locals("F", n, "")
-    two = ("manifest.yml", "review.yml")
+    two = ("manifest.yml", "review.yml", "reads.yml", "produced.yml", "report_producer.md", "report_reviewer.md")
     for (i = 1; i <= rows(folders); i++) {
-        for (j = 1; j <= 2; j++) {
+        for (j = 1; j <= cols(two); j++) {
             from = rec + "/" + folders[i] + "/" + two[j]
             if (!fileexists(from)) continue
             (void) _dwrun_mkdirs(dir + "/records/" + folders[i])
@@ -3170,6 +3211,19 @@ void _dwrun_records(real scalar finished)
             L = L \ obj
         }
         L = L \ "  ],"
+    }
+    // The files the run read and fetched, a line of JSON each (_dw_run_list).
+    for (k = 1; k <= 2; k++) {
+        s = (k == 1 ? "inputs" : "fetches")
+        obj = J(0, 1, "")
+        if (fileexists(dir + "/" + s + ".jsonl")) obj = cat(dir + "/" + s + ".jsonl")
+        if (rows(obj)) obj = select(obj, (substr(strtrim(obj), 1, 1) :== "{") :& (substr(strtrim(obj), -1, 1) :== "}"))
+        if (length(obj) == 0) L = L \ ("  " + _dwrun_js(s) + ": [],")
+        else {
+            L = L \ ("  " + _dwrun_js(s) + ": [")
+            for (i = 1; i <= rows(obj); i++) L = L \ ("    " + obj[i] + (i < rows(obj) ? "," : ""))
+            L = L \ "  ],"
+        }
     }
     files = _dwrun_walk(dir, "")
     if (rows(files)) files = sort(select(files, files :!= "run.json"), 1)

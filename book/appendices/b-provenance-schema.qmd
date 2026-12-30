@@ -54,7 +54,7 @@ The following fields appear in every sidecar. The table gives the JSON key, its 
 
 ::: {.callout-note}
 ## When the session mode is unset
-`dw_mode` reflects whatever the profile placed in the session state. If no profile set a mode, the key is still emitted as `null`, in R and Python alike. The key is therefore always present — a sidecar with a `null` `dw_mode` was written by a session that never declared producer or reviewer mode. (The remote-URL freeze sidecar below substitutes the literal `"unknown"` in this case; the write sidecar does not.)
+`dw_mode` reflects whatever the profile placed in the session state. If no profile set a mode, the key is still emitted as `null`, in R and Python alike. The key is therefore always present — a sidecar with a `null` `dw_mode` was written by a session that never declared a mode. It is never `publisher`: such a session saves no data. (The remote-URL freeze sidecar below substitutes the literal `"unknown"` in this case; the write sidecar does not.)
 :::
 
 ### The `schema` object
@@ -180,6 +180,54 @@ A frozen fetch written with `overwrite = TRUE` over an earlier one also records 
 
 The object is inserted as text, before the sidecar's closing brace, so `sha256` and every other field keep their bytes and the out-of-band check still holds. It marks the artefact as project-owned: the first multi-producer write over it does not report a change of producer, and that write's `previous_sha256` is the baselined hash, so the lineage chain starts from the last single-producer state. Sidecars that already carry a `baseline`, or that were written under the multi-producer rules (they have `collaboration`), are left alone, which is what makes the call idempotent. A new multi-producer sidecar never carries a `baseline`. Stata sidecars receive the object too, since it is added to every `*.provenance.json`. Stata writes the lineage fields too and runs the guards (#168), without Python since #334 (the operating system's hasher and git through `shell`); where `shell` cannot run, a multi-producer Stata write stops unless `takeover` is passed, and its `takeover.overrode` is then `["unguarded"]`.
 
+### The `z_copy` object {#sec-z-copy}
+
+From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposit's file, or only its record, missing on Z: and [added it](../chapters/31-io.qmd#sec-review-z). The rest of the record is the producer's, byte for byte, so the two records still count as the same.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `what` | string | `copied to Z: by a reviewer` |
+| `reason` | string | `not found on Z:`, or `record not found on Z:` when the file was there |
+| `copied_by` | string | the user of the session |
+| `copied_at` | string | when, in UTC |
+| `dw_mode` | string | the session's mode: `reviewer` |
+| `agent` | boolean | `true` when the session ran under an AI coding agent that says so |
+| `copied_from` | string | `Teams folder`: the copy is the deposit's file, not the reviewer's |
+| `file` | string | the file's path below the deposit's folder |
+| `sha256` | string | the checksum of the copied file |
+| `review` | string | what the check found: `same` or `same rows`; `not reproduced` for [a file that the run only read](../chapters/31-io.qmd#sec-only-read) |
+| `reviewed_sha256` | string | the checksum of the reviewer's own file |
+| `code_commit` | string or null | the commit of the project's code |
+| `run` | string or null | the name of the run's folder, when the file was saved in a `dw_run` that keeps one |
+| `method` | string | the function that made the check: `dw_save` or `dw_download_raw` |
+| `written_with` | object | the language, its version and the toolkit's |
+
+When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.
+
+### A record that a read made {#sec-read-record}
+
+From v0.22.0. `dw_use()` leaves this record for [a file of the deposit that had none](../chapters/31-io.qmd#sec-read-records). It says what was read, and nothing of who saved the file.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `path` | string | the file's name from the project's folders, such as `raw/ed/schools.csv` |
+| `format` | string | the file's type, from its extension |
+| `record_origin` | string | `read`. No other record has this field |
+| `written_at`, `user` | null | not known |
+| `dw_mode` | string | the mode of the session that read the file |
+| `sha256`, `bytes` | string, integer | the checksum and the size of the file |
+| `file_modified_at` | string | when the file was last changed, in UTC |
+| `schema` | object or null | `rows`, `cols` and `columns`; for a workbook those of the first sheet, with `sheet: 1`. Null when the read passed options to the reader |
+| `read_at`, `read_by` | string | when it was first read (UTC), and by whom |
+| `read_with` | object | the language, its version and the toolkit's |
+| `note` | string | the same in words |
+
+Such a record is not the producer's. `dw_publish()` stops on it, `dw_api_fetch()` treats the file as one with no record, and the lists of inputs and of outputs leave it out. `dw_save()`, a download or a fetch writes its own record in its place.
+
+### The `metadata` of an extracted file {#sec-unzip-record}
+
+A file that [`dw_unzip()`](../chapters/31-io.qmd#sec-unzip) extracted has the fields of a saved file, and in `metadata`: `zip`, the zip's name from the project's folders; `zip_sha256`; `zip_member`, the file's name in the zip; `bytes`; and `url` and `fetched_at` from the zip's own record, null when it has none. The folder's `unzip_manifest.json` has `format` (`dw_unzip.manifest/1`), `zip`, `zip_sha256`, `zip_bytes`, `url`, `fetched_at`, `unzipped_at`, `unzipped_by`, `written_with`, and `files`: for each file its name, `bytes`, `sha256` and the `zip_sha256` of the zip it came from.
+
 ## The Stata sidecar: same shape, one difference that matters
 
 Stata emits a sidecar built to interoperate with the R and Python siblings — the comment in `dw_save.ado` states the intent plainly: "Write a sibling .provenance.json sidecar with the same shape the R helpers emit, so reviewer-mode integrity checks work across both languages." Two fields nonetheless cannot be identical, for reasons rooted in the Stata environment:
@@ -241,7 +289,7 @@ The other differences are smaller but worth cataloguing:
 | `metadata.fetched_at` | string | The time of the last download. |
 | `metadata.downloads` | array\<object\> | One entry for every completed download, oldest first. |
 
-Each entry of `downloads` has `fetched_at`, `user`, `bytes`, `sha256`, `status` (`new`, `same` or `replaced`), `last_modified` (the date of the file on the server, null when the server gives none) and `replaced_sha256` (the checksum of the file the download replaced, null otherwise). A download that finds the same file adds an entry and leaves `written_at` and `user` as they were, so the record shows both who saved the file and every time it was checked against the source. A field added by hand is kept. A download that stops adds nothing.
+Each entry of `downloads` has `fetched_at`, `user`, `bytes`, `sha256`, `status` (`new`, `same` or `replaced`), `last_modified` (the date of the file on the server, null when the server gives none), `replaced_sha256` (the checksum of the file the download replaced, null otherwise) and, from v0.22.0, `kept_as` (where that file is kept, from the file's own folder, such as `_superseded/population__20261201T053100Z__c50c3926.csv.gz`; null when nothing was replaced). A download that finds the same file adds an entry and leaves `written_at` and `user` as they were, so the record shows both who saved the file and every time it was checked against the source. A field added by hand is kept. A download that stops adds nothing.
 
 The record has no `schema` or `isid`: the toolkit does not read the file's content, only checks that it is whole. A list downloaded with `dw_download_files()` also leaves a manifest of the download, `download.json` (format `dw_download.record/1`), in the records of the runs; [Input and output](../chapters/31-io.qmd) describes it.
 

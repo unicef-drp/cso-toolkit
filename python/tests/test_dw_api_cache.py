@@ -59,7 +59,7 @@ def producer(tmp_path, monkeypatch):
     _set_state(monkeypatch, teamsRawData=str(raw), teamsRawDataCanonical=str(raw),
                teamsWrkDataCanonical=str(raw), teamsFolderCanonical=None,
                dw_mode="producer", dw_apis_allowed=True,
-               dw_z_available=False, dwZDrive=None)
+               dw_z_available=None, dwZDrive=None)
     return raw
 
 
@@ -278,7 +278,7 @@ def test_inventory_columns_and_the_written_at_fallback(tmp_path, monkeypatch):
         '{"written_at": "2026-02-03T04:05:06+0000"}', encoding="utf-8")
     _set_state(monkeypatch, teamsRawDataCanonical=str(tmp_path))
     inv = m.dw_api_inventory()
-    assert list(inv.columns) == ["api", "fetch_key", "ext", "size_bytes", "mtime", "fetched_at"]
+    assert list(inv.columns) == ["api", "fetch_key", "ext", "size_bytes", "mtime", "fetched_at", "age_days"]
     assert inv["fetched_at"].tolist() == ["2026-02-03T04:05:06+0000"]
 
 

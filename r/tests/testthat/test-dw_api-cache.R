@@ -125,7 +125,7 @@ test_that("dw_api_inventory keys a cache by its name without the last extension"
   expect_identical(got, sort(c("un rates.pkl_2024 csv", "un un.csv.v2 csv",
                                "wb gdp csv", "wb pop csv")))
   expect_identical(names(inv), c("api", "fetch_key", "ext", "size_bytes",
-                                 "mtime", "fetched_at"))
+                                 "mtime", "fetched_at", "age_days"))
 })
 
 test_that("every key dw_api_inventory lists reads back with dw_api_fetch", {

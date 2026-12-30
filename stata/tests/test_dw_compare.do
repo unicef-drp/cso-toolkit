@@ -64,7 +64,7 @@ assert r(n_added) == 2 & r(n_removed) == 1 & r(n_common) == 3
 assert r(n_changed) == 2 & r(n_changed_rows) == 2
 assert `"`r(col_changed)'"' == " v(1) s(1)"
 assert `"`r(col_identical)'"' == " w"
-_log_has "`lf'" "dw_compare [dw_compare]"
+_log_has "`lf'" "dw_compare [compare]"
 assert "`r(found)'" == "1"
 
 * DET-02. tol(): 0.5 within tol(1); 1e-10 counted with tol(1e-12)
@@ -137,7 +137,7 @@ assert _N == 2 & keepme[2] == 2
 _run "`lf'" dw_compare, current("`d'/nope.dta") reference("`d'/ref.dta") idvars(id)
 assert r(rc) == 601
 * (the log wraps the long temp path mid-word, so only the text before it)
-foreach t in "[cso_toolkit.dw_compare] File not found (current):" "Fix:" {
+foreach t in "[cso_toolkit.dw_compare] FILE_NOT_FOUND: File not found (current):" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
@@ -179,7 +179,7 @@ replace id = 1 if id == 2
 quietly save "`d'/cur_dup.dta"
 _run "`lf'" dw_compare, current("`d'/cur_dup.dta") reference("`d'/ref.dta") idvars(id)
 assert r(rc) == 459
-foreach t in "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify current" "Fix:" {
+foreach t in "[cso_toolkit.dw_compare] KEYS_NOT_UNIQUE: idvars [id] do not uniquely identify current" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
@@ -219,7 +219,7 @@ foreach side in reference current {
     assert `rc' == 0
     if "`side'" == "reference" assert `na' == 5 & `nr' == 0
     else assert `na' == 0 & `nr' == 4
-    foreach t in "[cso_toolkit.dw_compare] Warning: `side' is empty" "Fix:" {
+    foreach t in "[cso_toolkit.dw_compare] COMPARE_`=upper("`side'")'_EMPTY: `side' is empty" "Fix:" {
         _log_has "`lf'" "`t'"
         assert "`r(found)'" == "1"
     }
@@ -228,7 +228,8 @@ foreach side in reference current {
 quietly log using "`lf'", text replace name(_sg)
 dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
 quietly log close _sg
-_log_has "`lf'" "Warning:"
+assert "`r(warning_codes)'" == ""
+_log_has "`lf'" "COMPARE_"
 assert "`r(found)'" == "0"
 * Two empty files are compared too, with both warnings and nothing added or
 * removed, as R and Python compare two zero-row frames (only NULL / None on
@@ -242,7 +243,7 @@ local nr = r(n_removed)
 quietly log close _sg
 assert `rc' == 0
 assert `na' == 0 & `nr' == 0
-foreach t in "[cso_toolkit.dw_compare] Warning: reference is empty" "[cso_toolkit.dw_compare] Warning: current is empty" {
+foreach t in "COMPARE_REFERENCE_EMPTY: reference is empty" "COMPARE_CURRENT_EMPTY: current is empty" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
@@ -321,7 +322,7 @@ foreach side in current reference {
     else                     local args current("`d'/kcur.dta") reference("`d'/kcur2.dta")
     _run "`lf'" dw_compare, `args' idvars(id)
     assert r(rc) == 459
-    _log_has "`lf'" "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify `side'"
+    _log_has "`lf'" "[cso_toolkit.dw_compare] KEYS_NOT_UNIQUE: idvars [id] do not uniquely identify `side'"
     assert "`r(found)'" == "1"
 }
 
@@ -366,7 +367,7 @@ local nref = r(n_ref)
 quietly log close _sg
 assert `rc' == 0
 assert `na' == 5 & `nr' == 0 & `nref' == 0
-foreach t in "[cso_toolkit.dw_compare] Warning: reference is empty (no file:" "first deposit" "Fix:" {
+foreach t in "COMPARE_REFERENCE_EMPTY: reference is empty (no file:" "first deposit" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }

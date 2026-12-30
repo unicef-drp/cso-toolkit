@@ -68,6 +68,27 @@ assert `n'
 global dw_verbose ""
 
 *------------------------------------------------------------------
+* DET-04. a command returns what it raised itself, beside its own results
+*------------------------------------------------------------------
+quietly dw_warnings, clear
+_dw_warn FETCH_NEW, fn(f) message("Before.") why("w") fix("x")
+clear
+input str1 k byte v
+"x" 1
+"x" 2
+end
+quietly dw_save, filename(left.csv) path("`d'") idvars(k v)
+assert r(n_warnings) == 0 & r(n_notes) == 0 & r(n_rows) == 2
+quietly keep in 1
+quietly dw_save, filename(right.csv) path("`d'") idvars(k)
+quietly dw_use, filename("`d'/left.csv")
+assert "`r(warning_codes)'" == "" & r(n_rows) == 2
+rename v w
+quietly dw_merge 1:1 k using "`d'/right.csv"
+assert "`r(warning_codes)'" == "MERGE_HOW_DIFFERS" & "`r(warnings)'" == "left" & r(N) == 2
+assert "`r(warning1_function)'" == "dw_merge" & r(n_notes) == 0
+
+*------------------------------------------------------------------
 * ERR-01. a code that is not in the list stops (198)
 *------------------------------------------------------------------
 capture noisily _dw_warn NOT_A_CODE, fn(f) message("m") why("w") fix("x")
@@ -83,6 +104,30 @@ global CSO_RUN_DIR ""
 mata: st_local("line", cat("`d'/run/warnings.jsonl")[1])
 assert strpos(`"`macval(line)'"', `""message":"A \"quoted\" word.""') > 0
 assert strpos(`"`macval(line)'"', `""fix":"x\\y""') > 0 & strpos(`"`macval(line)'"', `""path":null"') > 0
+
+*------------------------------------------------------------------
+* ERR-02. a stop ends with the number it had, is kept, and is not kept
+* when a command deals with it itself ($DW_WARN_OFF)
+*------------------------------------------------------------------
+quietly dw_warnings, clear
+capture noisily dw_use, filename("`d'/none.csv")
+assert _rc == 601
+dw_warnings
+assert r(n_stops) == 1 & "`r(stop_codes)'" == "FILE_NOT_FOUND" & "`r(stop1_function)'" == "dw_use"
+quietly dw_warnings, clear
+global DW_WARN_OFF 1
+capture noisily dw_use, filename("`d'/none.csv")
+assert _rc == 601
+global DW_WARN_OFF ""
+dw_warnings
+assert r(n_stops) == 0
+
+*------------------------------------------------------------------
+* EDGE-02. no credential of an address is kept
+*------------------------------------------------------------------
+local item = "?a=1&to" + "ken=zz&design=2#x"
+_dw_warn FETCH_NEW, fn(f) message("From https://h.org/x`item' now.") why("w") fix("x")
+assert `"$DW_WARN1_message"' == "From https://h.org/x?a=1&to" + "ken=<redacted>&design=2#x now."
 
 quietly dw_warnings, clear
 display as result "PASS: warnings with a code."

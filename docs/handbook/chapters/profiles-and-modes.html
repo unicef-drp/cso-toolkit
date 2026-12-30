@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -508,7 +508,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>Every session in a CSO repository starts by sourcing one script, the <strong>profile</strong> (<code>profile_&lt;repo&gt;.R</code> or <code>.py</code>, or a profile do-file in Stata). It works out who is running, reads their personal configuration, settles whether the session is a producer or a reviewer, and sets the globals every toolkit helper reads. <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a> explains the two modes. This chapter is the operational side: how a repository makes its own code honour that contract, and the helpers that write and audit the scripts involved.</p>
+<p>Every session in a CSO repository starts by sourcing one script, the <strong>profile</strong> (<code>profile_&lt;repo&gt;.R</code> or <code>.py</code>, or a profile do-file in Stata). It works out who is running, reads their personal configuration, settles whether the session is a producer, a reviewer or a publisher, and sets the globals every toolkit helper reads. <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a> explains the three modes. This chapter is the operational side: how a repository makes its own code honour that contract, and the helpers that write and audit the scripts involved.</p>
 <p>The idea that holds it together is <em>single-switch routing</em>. You set <code>dw_mode</code> once, in one file, and everything downstream is derived from it: where writes land, whether live API calls are allowed, where reads fall back to. No script needs editing and no call needs a flag. Get one step wrong, though, and the failure the contract prevents comes back silently: a reviewer overwriting the canonical deposit, or a reviewer run reaching a live API and breaking provenance.</p>
 <section id="the-switch-dw_mode-in-user_config.yml" class="level2" data-number="10.1">
 <h2 data-number="10.1" class="anchored" data-anchor-id="the-switch-dw_mode-in-user_config.yml"><span class="header-section-number">10.1</span> The switch: <code>dw_mode</code> in <code>user_config.yml</code></h2>
@@ -516,7 +516,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">jdoe</span><span class="kw">:</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">githubFolder</span><span class="kw">:</span><span class="at"> </span><span class="st">"C:/GitHub/mytasks"</span><span class="co">                  # read by DW-Production's profile, not the toolkit's templates</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">teamsRoot</span><span class="kw">:</span><span class="at"> </span><span class="st">"C:/Users/jdoe/UNICEF/Chief Statistician Office - Documents"</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">dw_mode</span><span class="kw">:</span><span class="at"> </span><span class="st">"reviewer"</span><span class="co">                                # producer | reviewer</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">dw_mode</span><span class="kw">:</span><span class="at"> </span><span class="st">"reviewer"</span><span class="co">                                # producer | reviewer | publisher</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">sandboxRoot</span><span class="kw">:</span><span class="at"> </span><span class="st">"C:/Users/jdoe/dw-repro"</span><span class="co">         # used only when dw_mode = reviewer</span></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">dw_mode_by_project</span><span class="kw">:</span><span class="co">                                # optional, per repository</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">learning-mobility</span><span class="kw">:</span><span class="at"> </span><span class="st">"producer"</span></span>
@@ -543,8 +543,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="no-default" class="level3" data-number="10.1.3">
 <h3 data-number="10.1.3" class="anchored" data-anchor-id="no-default"><span class="header-section-number">10.1.3</span> No default</h3>
-<p><code>dw_mode</code> must be exactly <code>"producer"</code> or <code>"reviewer"</code>. If neither key gives a valid value, the profile stops. Defaulting either way is unsafe. A default of <code>producer</code> would let a reviewer corrupt the canonical deposit the first time they forgot the key; a default of <code>reviewer</code> would divert a database manager’s writes into a sandbox in the middle of a legitimate deposit. There is no safe default, so the profile refuses to guess and prints the YAML to add, with your user name and the project filled in:</p>
-<pre><code>[X] No valid dw_mode ("producer" or "reviewer") for Proj-X.
+<p><code>dw_mode</code> must be exactly <code>"producer"</code>, <code>"reviewer"</code> or <code>"publisher"</code> (since v0.22.0). If neither key gives a valid value, the profile stops. Defaulting either way is unsafe. A default of <code>producer</code> would let a reviewer corrupt the canonical deposit the first time they forgot the key; a default of <code>reviewer</code> would divert a database manager’s writes into a sandbox in the middle of a legitimate deposit. There is no safe default, so the profile refuses to guess and prints the YAML to add, with your user name and the project filled in:</p>
+<pre><code>[X] No valid dw_mode ("producer", "reviewer" or "publisher") for Proj-X.
     Add it to C:/Users/tester/.config/user_config.yml, in your user block:
       tester:
         dw_mode: "reviewer"
@@ -564,7 +564,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>dw_mode <span class="ot">&lt;-</span> <span class="fu">user_setting</span>(<span class="st">"dw_mode_by_project"</span>)[[repo_name]]</span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(dw_mode)) dw_mode <span class="ot">&lt;-</span> <span class="fu">user_setting</span>(<span class="st">"dw_mode"</span>)</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span>(<span class="fu">is.character</span>(dw_mode) <span class="sc">&amp;&amp;</span> <span class="fu">length</span>(dw_mode) <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;&amp;</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>      dw_mode <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"producer"</span>, <span class="st">"reviewer"</span>))) {</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>      dw_mode <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"producer"</span>, <span class="st">"reviewer"</span>, <span class="st">"publisher"</span>))) {</span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(...)  <span class="co"># names the file and shows the YAML to add</span></span>
 <span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>dw_apis_allowed <span class="ot">&lt;-</span> <span class="fu">identical</span>(dw_mode, <span class="st">"producer"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -577,7 +577,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>dw_mode <span class="op">=</span> (user_setting(<span class="st">"dw_mode_by_project"</span>) <span class="kw">or</span> {}).get(repo_name)</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> dw_mode <span class="kw">is</span> <span class="va">None</span>:</span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    dw_mode <span class="op">=</span> user_setting(<span class="st">"dw_mode"</span>)</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> dw_mode <span class="kw">not</span> <span class="kw">in</span> (<span class="st">"producer"</span>, <span class="st">"reviewer"</span>):</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> dw_mode <span class="kw">not</span> <span class="kw">in</span> (<span class="st">"producer"</span>, <span class="st">"reviewer"</span>, <span class="st">"publisher"</span>):</span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">ValueError</span>(...)  <span class="co"># names the file and shows the YAML to add</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-1-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-3-tab">
@@ -698,6 +698,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
+<p>A publisher’s session has the producer’s paths, because it looks at the deposit itself, and <code>dw_apis_allowed</code> is <code>FALSE</code>. It writes no data: <code>dw_save()</code> stops in that mode, and so does every other function that writes to the deposit, the sandbox or Z:.</p>
 <p>Two patterns matter. First, the split between diverted write globals and preserved read aliases. In reviewer mode <code>teamsRawData</code> and <code>teamsWrkData</code> lead into the sandbox, but the <code>*Canonical</code> aliases still lead to the deposit. Reviewer code can therefore <em>read</em> canonical inputs and outputs for a compare-against-warehouse step without being able to <em>write</em> over them. In producer mode the aliases and the working globals are the same paths, because the producer reads and writes the same place.</p>
 <p>Second, <code>dw_apis_allowed</code>. This one boolean is <code>TRUE</code> only in producer mode. It is what <code>dw_api_fetch</code> consults before going to the network, and it is the single place the “reviewers never touch live APIs” rule is encoded. (In the templates it is set right after <code>dw_mode</code> resolves, not in the deposit block.)</p>
 <p>The deposit block also does some housekeeping. It warns, without stopping, when the deposit folder is not there (Teams not synced). In reviewer mode it creates the two sandbox folders. It sets the repository’s own stage folders (<code>dwMetaData</code>, <code>dwCodes</code>, <code>dwWrkData</code> under <code>01_dw_prep/</code>), which hold local copies only and never reach git. And it probes the Z: mirror of the deposit (<code>zDrive</code> in your block overrides the default <code>"Z:/"</code>), setting <code>dw_z_available</code> and <code>dwZDrive</code>. The probe runs <code>vol</code> in a child process capped at three seconds, because <code>dir.exists()</code> on a mapped but unreachable drive letter (Z: off VPN) can block for the full SMB timeout. A missing mirror prints a warning and never stops the session.</p>
@@ -728,9 +729,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>* dw_load_config sets <span class="ot">$dw_mode</span> and whichever team* / canonical /</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>* sandboxRoot keys the YAML holds, but derives nothing. The profile</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>* <span class="kw">do</span>-file makes the producer/reviewer swap itself after it returns,</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>* <span class="fu">e</span>.g. <span class="ot">$teamsWrkData</span> <span class="fu">at</span> the canonical root <span class="kw">for</span> a producer and under</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>* <span class="ot">$sandboxRoot</span> <span class="kw">for</span> a reviewer.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>* <span class="kw">do</span>-file makes the <span class="kw">switch</span> <span class="kw">by</span> <span class="kw">mode</span> itself after it returns,</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>* <span class="fu">e</span>.g. <span class="ot">$teamsWrkData</span> <span class="fu">at</span> the canonical root <span class="kw">for</span> a producer <span class="kw">or</span> a</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>* publisher, and under <span class="ot">$sandboxRoot</span> <span class="kw">for</span> a reviewer.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -740,7 +741,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 data-number="10.2.2" class="anchored" data-anchor-id="the-mode-banner"><span class="header-section-number">10.2.2</span> The mode banner</h3>
 <p>A profile should announce its mode at load time, so you can never be unsure which side of the contract you are on. The official-statistics profile prints one of:</p>
 <pre><code>[!] PRODUCER mode: writes go to the canonical deposit, &lt;teamsFolder&gt;
-[OK] REVIEWER mode: writes go to &lt;sandboxRoot&gt;; the deposit is read only.</code></pre>
+[OK] REVIEWER mode: writes go to &lt;sandboxRoot&gt;; the deposit is read only.
+[OK] PUBLISHER mode: the deposit is read only; dw_publish() keeps its record in the project.</code></pre>
 <p>and ends with a summary line: <code>[OK] profile_&lt;project&gt;.R loaded: user &lt;name&gt;, dw_mode &lt;mode&gt;, &lt;collaboration model&gt;, cso-toolkit &lt;version&gt;</code>. The banner is cheap and catches most accidental cross-mode runs: you notice the wrong banner scroll past. DW-Production’s own profile prints the same message with emoji markers; if your terminal renders emoji poorly, use the plain <code>[OK]</code> / <code>[!]</code> / <code>[X]</code> markers the toolkit uses everywhere else. A profile from <code>dw_profile_create()</code> prints no mode banner, only the collaboration model and a loaded line, so add one when you add the path derivation.</p>
 </section>
 </section>
@@ -766,13 +768,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <p>It returns, and the script goes on, only when <code>dw_mode</code> is <code>producer</code> <strong>and</strong> <code>dw_apis_allowed</code> is true. The profile sets both. It stops:</p>
 <ul>
-<li>in a reviewer’s session, whatever <code>dw_apis_allowed</code> says;</li>
+<li>in a reviewer’s or a publisher’s session, whatever <code>dw_apis_allowed</code> says;</li>
 <li>in a session with no mode, such as one where no profile ran;</li>
 <li>in a producer’s session where a script switched live calls off with <code>dw_apis_allowed &lt;- FALSE</code>;</li>
 <li>when <code>dw_mode</code> is a word it does not know.</li>
 </ul>
 <p>Call the guard at the top of any script that reaches a remote outside <code>dw_api_fetch</code>. <code>dw_api_fetch</code> follows the same rule, after it has looked for a frozen copy and before any HTTP request. The messages are in <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>; the fetch helper is in <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
-<p>A profile from <code>dw_profile_create()</code> also defines a function of this name (when <code>include_dw_mode</code> is on), for sessions that do not load the toolkit. It stops a reviewer’s session with a one-line <code>[X]</code> message.</p>
+<p>A profile from <code>dw_profile_create()</code> also defines a function of this name (when <code>include_dw_mode</code> is on), for sessions that do not load the toolkit. It stops a reviewer’s or a publisher’s session with a one-line <code>[X]</code> message.</p>
 </section>
 <section id="the-conductor-shadow-pattern" class="level2" data-number="10.4">
 <h2 data-number="10.4" class="anchored" data-anchor-id="the-conductor-shadow-pattern"><span class="header-section-number">10.4</span> The conductor shadow pattern</h2>
@@ -938,7 +940,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Repository name and root</strong>: the literal <code>repo_name &lt;- "DW-Production"</code>, then <code>rootFolder</code> (the working directory, unless you set <code>rootFolder</code> before sourcing the profile) and <code>projectFolder &lt;- rootFolder</code>, the folder that sector scripts build their paths from.</li>
 <li><strong>Z: drive advisory</strong> (only with <code>include_z_drive_check</code>). Non-blocking, with the three-second <code>vol</code> probe described above.</li>
 <li><strong>Config load.</strong> Reads <code>~/.config/user_config.yml</code> with <code>yaml::read_yaml()</code> / <code>yaml.safe_load()</code> and stops if the file is missing (the R profile first checks that the <code>yaml</code> package is installed). Defines <code>user_block</code> and <code>user_setting()</code>: your block first, then top-level keys. Copies <code>dw_user_id</code> from your block into <code>CSO_USER_ID</code> when that is not set.</li>
-<li><strong>Producer/reviewer mode</strong> (only with <code>include_dw_mode</code>). Resolves <code>dw_mode</code> as above, rejects a scalar <code>dw_mode_by_project</code>, sets <code>dw_apis_allowed</code>, prints the agent notice, and defines <code>dw_require_no_api()</code>.</li>
+<li><strong>Producer/reviewer/publisher mode</strong> (only with <code>include_dw_mode</code>). Resolves <code>dw_mode</code> as above, rejects a scalar <code>dw_mode_by_project</code>, sets <code>dw_apis_allowed</code>, prints the agent notice, and defines <code>dw_require_no_api()</code>.</li>
 <li><strong>Collaboration model.</strong> Calls <code>dw_collaboration(reload = TRUE)</code> when the toolkit is loaded and prints the model read from <code>cso_project.yml</code>; otherwise it says the model is resolved on the first <code>dw_save()</code>.</li>
 <li><strong>Packages / imports.</strong> The R block lists <code>dplyr</code>, <code>tidyr</code>, <code>readr</code> and <code>yaml</code> for you to edit, and never installs anything: a missing package stops the session with the list and the <code>install.packages()</code> call to run once. The Python block imports <code>pandas</code>.</li>
 <li><strong>Profile sentinel.</strong> Sets <code>profile_&lt;repo&gt; &lt;- TRUE</code> (R) or <code>profile_&lt;repo&gt; = True</code> (Python) and prints a confirmation. Sector scripts can refuse to run without it.</li>
@@ -1264,7 +1266,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Three alerts use plain characters instead of an icon or a colour, so that they read the same in RStudio, in a terminal and in the log file:</p>
 <ul>
 <li>A box of <code>!</code> rows that says <code>!!! PRODUCER MODE</code>: this session writes to the canonical deposit, not to a sandbox. The profile also raises an R warning, so the alert shows again when the profile finishes.</li>
-<li><code>[!] Network drive (Z:) not mounted — NON-BLOCKING</code>: the run goes on, without the Z: copy and the check against it.</li>
+<li><code>[!] Network drive (Z:) not mounted — NON-BLOCKING</code>: the run goes on, without the Z: copy and the check against it, and each producer’s save says so (<code>SAVE_NO_Z_COPY</code>).</li>
 <li>The end-of-run box of <code>!</code> rows around the verdicts above.</li>
 </ul>
 <p>RStudio adds some behaviour of its own:</p>
@@ -1536,6 +1538,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>no</td>
 </tr>
 <tr class="even">
+<td><code>dw_fetch_max_age</code>, <code>dw_fetch_max_spread</code></td>
+<td>the profile, optional</td>
+<td><code>dw_api_fetch</code>, <code>dw_run</code> and <code>dw_publish</code>: the days after which a frozen fetch is old, and how far apart those of one source may be (<a href="../chapters/32-external-api.html#sec-fetch-age">How old a copy is</a>)</td>
+<td>no</td>
+</tr>
+<tr class="odd">
 <td><code>dw_collaboration_model</code>, <code>dw_project_file</code>, <code>dw_session_start</code></td>
 <td><code>dw_collaboration()</code>; never set them by hand</td>
 <td><code>dw_save</code>’s multi-producer guards (<a href="../chapters/21-roles-and-modes.html#modes-are-per-session-the-collaboration-model-is-per-project">Roles and the mode contract</a>)</td>
@@ -1615,9 +1623,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>The name to record in place of your login: the <code>user</code> in every sidecar, which the multi-producer guards compare, <code>fetched_by</code>, <code>pulled_by</code>, the records of a run, and the user in report preambles and generated headers. The profile sets it from <code>dw_user_id</code> (<a href="#sec-recorded-name">The name that is recorded</a>). In Stata a global of the same name comes first.</td>
 </tr>
 <tr class="odd">
-<td><code>CSO_RUN_DIR</code></td>
-<td>the warnings with a code</td>
-<td>The folder of the run that is on; <code>dw_run()</code> sets it and puts it back. <code>warnings.jsonl</code> there gets one line for each warning or note (<a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a>). In Stata it is a global.</td>
+<td><code>CSO_RUN_DIR</code>, <code>CSO_RUN_NODE</code></td>
+<td>the warnings with a code, <code>dw_use</code>, the fetches and the downloads</td>
+<td>The folder of the run that is on, and the node that is running; <code>dw_run()</code> sets them and puts them back. <code>inputs.jsonl</code> there gets one line for each file read, <code>fetches.jsonl</code> one for each file fetched, and <code>warnings.jsonl</code> one for each warning or note (<a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a>). In Stata the folder is a global, and so is the node, <code>$DW_RUN_NODE</code>.</td>
 </tr>
 <tr class="even">
 <td><code>USERPROFILE</code>, <code>HOME</code></td>

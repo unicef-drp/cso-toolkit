@@ -37,18 +37,17 @@
 #' @export
 dw_require_no_api <- function(context = NULL) {
 	refusal <- .dw_live_refusal()
-	mode <- .dw_str1(.try_get("dw_mode"))
+	mode <- .dw_mode("dw_require_no_api")
 	if (!is.null(refusal)) {
 		ctx <- if (!is.null(context) && nzchar(context)) paste0(" (context: ", context, ")") else ""
-		stop(paste0(
+		.dw_stop("NETWORK_NOT_ALLOWED", paste0(
 			"[cso_toolkit.dw_require_no_api] ", refusal, " forbids live API calls", ctx, ".\n",
 			if (identical(mode, "reviewer"))
 				paste0("  Why: reviewer sessions must read frozen producer caches to preserve vintage permanence; any live API call breaks provenance.\n",
 				       "  Fix: switch the call to dw_use() against the frozen cache, or re-run in producer mode.")
 			else
 				paste0("  Why: a live call needs a producer's session: dw_mode is producer and dw_apis_allowed is TRUE.\n",
-				       "  Fix: run the profile, which sets both; or read a frozen copy with dw_api_fetch() or dw_use().")),
-			call. = FALSE)
+				       "  Fix: run the profile, which sets both; or read a frozen copy with dw_api_fetch() or dw_use().")))
 	}
 	invisible(list(dw_mode = mode, context = context))
 }

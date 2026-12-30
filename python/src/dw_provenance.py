@@ -19,12 +19,12 @@ from __future__ import annotations
 
 import json
 import os
-import warnings
 from typing import Any, Dict, Optional, Union
 
 import pandas as pd
 
 from . import _state
+from .dw_warnings import _stop, _warn
 
 __all__ = ["dw_provenance_read", "dw_provenance_diff"]
 
@@ -88,11 +88,11 @@ def dw_provenance_read(path: Union[str, os.PathLike], verbose: Optional[bool] = 
         with open(sidecar, encoding="utf-8") as fh:
             prov = json.load(fh)
     except ValueError as e:
-        raise ValueError(
+        raise _stop("RECORD_NOT_READABLE", ValueError,
             f"[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON: {sidecar}\n"
             f"  Parser said: {e}\n"
             "  Fix: rewrite the output with dw_save() to regenerate its sidecar, or restore the "
-            "sidecar from version control."
+            "sidecar from version control.", path=str(sidecar)[:-len(".provenance.json")]
         ) from None
     return _records_to_frames(prov)
 
@@ -180,7 +180,7 @@ def dw_provenance_diff(previous: Any, current: Any, inputs_key: str = "inputs",
     prev = _as_provenance(previous, verbose, debug)
     curr = _as_provenance(current, verbose, debug)
     if curr is None:
-        raise FileNotFoundError(
+        raise _stop("RECORD_NOT_READABLE", FileNotFoundError,
             "[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.\n"
             "  Fix: write the output with dw_save() (provenance=True, the default) before "
             "comparing runs."
@@ -223,14 +223,12 @@ def dw_provenance_diff(previous: Any, current: Any, inputs_key: str = "inputs",
     elif out["same_inputs"]:
         out["status"] = "output_changed"
         if warn:
-            warnings.warn(
-                "[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different "
-                f"output (SHA-256 {str(out['previous_sha256'])[:12]} -> "
-                f"{str(out['current_sha256'])[:12]}).\n"
-                "  The code or the environment changed between the two runs.\n"
-                "  Fix: if the change is intended, record it (commit, NEWS); otherwise run "
-                "dw_compare() on the two outputs to find the records that moved.",
-                UserWarning, stacklevel=2)
+            _warn("PROVENANCE_OUTPUT_CHANGED", "dw_provenance_diff",
+                  message="Same inputs as the previous run but a different output (SHA-256 "
+                          f"{str(out['previous_sha256'])[:12]} -> {str(out['current_sha256'])[:12]}).",
+                  why="the code or the environment changed between the two runs.",
+                  fix="if the change is intended, record it (commit, NEWS); otherwise run dw_compare() on the two "
+                      "outputs to find the records that moved.")
     else:
         out["status"] = "inputs_changed"
         parts = []

@@ -140,7 +140,7 @@ _data 1
 _logged "`root'/oob.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 * The out-of-band guard fired, alone, with the envelope and the Fix.
-_log_has "`root'/oob.log" "[cso_toolkit.dw_save] Multi-producer project: refusing to replace"
+_log_has "`root'/oob.log" "[cso_toolkit.dw_save] FILE_DIFFERS: Multi-producer project: refusing to replace"
 assert "`r(found)'" == "1"
 _log_has "`root'/oob.log" "Why (out-of-band change): the file's SHA-256"
 assert "`r(found)'" == "1"
@@ -163,7 +163,9 @@ assert "`r(to_at)'" == "`r(written_at)'"
 assert "`r(prev_sha)'" == "`oob_sha'"
 
 * ERR-01b. The guards apply in producer mode set explicitly, not only with no mode.
+* The folder is the deposit: a producer's save anywhere else needs a place there.
 global dw_mode "producer"
+global teamsWrkDataCanonical "`d'"
 _data 5
 quietly save "`d'/x.dta", replace                   // changed without dw_save again
 _data 2
@@ -172,6 +174,7 @@ assert r(rc) == 459
 _log_has "`root'/prod.log" "Why (out-of-band change)"
 assert "`r(found)'" == "1"
 global dw_mode ""
+global teamsWrkDataCanonical ""
 
 * ERR-02. Concurrent write: someone else wrote it after this session started.
 local d "`root'/conc"

@@ -16,11 +16,12 @@ Python port of ``r/R/aggregate_data.R`` and ``r/R/aggregate_data_v2.R``.
 
 from __future__ import annotations
 
-import warnings
 from typing import Iterable, Optional, Sequence
 
 import numpy as np
 import pandas as pd
+
+from .dw_warnings import _warn
 
 
 def _as_list(x):
@@ -322,13 +323,12 @@ def dw_aggregate_data_v2(
                 "`weight=`, and each entry of `by=`."
             )
         if country_coverage and country_id not in data.columns:
-            import warnings as _warn
-            _warn.warn(
-                f"[cso_toolkit.dw_aggregate_data_v2] `country_id` column "
-                f"{country_id!r} not found. Country coverage will use row "
-                "count instead, which may overcount when a country has "
-                "multiple rows.",
-                stacklevel=2,
+            _warn(
+                "AGGREGATE_NO_COUNTRY_COLUMN", "dw_aggregate_data_v2",
+                f"`country_id` column {country_id!r} not found. Country coverage will use row "
+                "count instead, which may overcount when a country has multiple rows.",
+                why="the countries behind each aggregate are counted from this column.",
+                fix="name the column that holds the country codes in `country_id`, or pass country_coverage=False.",
             )
         if coverage_threshold is not None and not (0 <= coverage_threshold <= 1):
             raise ValueError(
@@ -677,12 +677,12 @@ def dw_apply_time_window(
                          "year, and only the first in data order was kept "
                          f"(for example {example(int(np.argmax(tie)))})")
         per = keys[0] if len(keys) == 1 else "combination of " + ", ".join(keys)
-        warnings.warn(
-            f"[cso_toolkit.dw_apply_time_window] Only one row is kept per {per}, so rows of "
-            f"other series may have been dropped: {'; '.join(parts)}.\n"
-            "  Fix: name the columns that tell the series apart in `by`, for example "
-            'by="INDICATOR" or by=["INDICATOR", "SEX"].',
-            stacklevel=2,
+        _warn(
+            "AGGREGATE_ROWS_DROPPED", "dw_apply_time_window",
+            f"Only one row is kept per {per}, so rows of other series may have been dropped: {'; '.join(parts)}.",
+            why="the window keeps the latest row of each group, and `by` says what a group is.",
+            fix='name the columns that tell the series apart in `by`, for example by="INDICATOR" or '
+                'by=["INDICATOR", "SEX"].',
         )
 
     # Drop only the two helper columns: a user column whose name starts with

@@ -67,7 +67,9 @@ Z: mirror). In order:
 \details{
 1. Lists the input files (matching `pattern`) in `local_root` and in the
    deposit folder `<root>/<rel_dir>` on Teams and on Z:.
-2. Stops if Teams and Z: hold different versions of the same file.
+2. Stops if Teams and Z: hold different versions of the same file. A
+   provenance record that differs only by the block `z_copy`, the mark of a
+   copy that a review added to Z:, is the same.
 3. Files in the deposit but not in `local_root`: with `copy = TRUE`
    (default) copies them into `local_root` at the same relative path,
    preferring Z: as [dw_stage()] does, and verifies each copy's SHA-256;
@@ -139,6 +141,7 @@ Other io:
 \code{\link{dw_save}()},
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
 \code{\link{dw_verify_z}()},

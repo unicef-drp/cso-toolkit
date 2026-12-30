@@ -120,12 +120,12 @@ _log_has "`lf'" "[cso_toolkit.dw_pop] Unexpected wbstats response shape"
 assert r(found) == "1"
 _run "`lf'" dw_pop, fetchkey(absent)
 assert r(rc) == 459
-_log_has "`lf'" "Reason: no frozen copy at"
+_log_has "`lf'" "Why: no frozen copy at"
 assert r(found) == "1"
 * ERR-03. dw_pop: cachekey() stops with 198 and names fetchkey()
 _run "`lf'" dw_pop, cachekey(kids)
 assert r(rc) == 198
-_log_has "`lf'" "[cso_toolkit.dw_pop] The option cachekey() was renamed fetchkey() in v0.21.0."
+_log_has "`lf'" "[cso_toolkit.dw_pop] ARGUMENT_RENAMED: The option cachekey() was renamed fetchkey() in v0.21.0."
 assert r(found) == "1"
 
 foreach g in dw_mode dw_verbose teamsRawDataCanonical teamsRawData {

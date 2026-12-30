@@ -69,7 +69,7 @@ test_that("a new file is saved with its provenance", {
 	s <- local_download_session("producer")
 	local_fetch(fake("a,1"))
 	r <- dw_download_raw(URL, REL, vintage = "2024")
-	expect_identical(names(r), c("file", "status", "bytes", "sha256", "last_modified", "same_as_deposit"))
+	expect_identical(names(r), c("file", "status", "bytes", "sha256", "last_modified", "same_as_deposit", "z", "z_filled_by"))
 	expect_identical(r$status, "new")
 	expect_identical(r$sha256, sha(file.path(s$raw, REL)))
 	expect_identical(r$last_modified, "Fri, 13 Dec 2024 19:11:17 GMT")
@@ -145,6 +145,75 @@ test_that("the checksum of a replaced file is kept, also for a file placed by ha
 	expect_identical(downloads(s$raw)[[1]]$replaced_sha256, was)
 	dw_download_raw(URL, REL)
 	expect_null(downloads(s$raw)[[2]]$replaced_sha256)
+})
+
+kept_in <- function(folder) {
+	list.files(file.path(dirname(file.path(folder, REL)), "_superseded"), pattern = "\\.gz$")
+}
+
+test_that("a replaced file is kept, and the note names it", {
+	s <- local_download_session("producer")
+	local_fetch(fake("a,1"))
+	dw_download_raw(URL, REL)
+	was <- sha(file.path(s$raw, REL)); size <- file.size(file.path(s$raw, REL))
+	local_fetch(fake("a,2"))
+	dw_warnings(clear = TRUE)
+	expect_message(dw_download_raw(URL, REL, overwrite = TRUE), class = "DOWNLOAD_REPLACED")
+	name <- kept_in(s$raw)
+	expect_match(name, paste0("^a__[0-9]{8}T[0-9]{6}Z__", substr(was, 1, 8), "\\.csv\\.gz$"))
+	expect_identical(sha(file.path(dirname(file.path(s$raw, REL)), "_superseded", name)), was)
+	expect_identical(kept_in(s$z), name)
+	last <- downloads(s$raw)
+	expect_identical(last[[length(last)]]$kept_as, paste0("_superseded/", name))
+	note <- dw_warnings(clear = TRUE)
+	expect_identical(c(note$code, note$level, note[["function"]]), c("DOWNLOAD_REPLACED", "note", "dw_download_raw"))
+	expect_match(note$message, "in the raw data folder and Z:", fixed = TRUE)
+	expect_match(note$fix, sprintf("_superseded/%s (%d bytes).", name, as.integer(size)), fixed = TRUE)
+})
+
+test_that("two places with different files keep each its own", {
+	s <- local_download_session("producer")
+	for (x in list(c(s$raw, "a,1"), c(s$z, "a,2"))) {
+		dir.create(dirname(file.path(x[1], REL)), recursive = TRUE)
+		fake(x[2])("", file.path(x[1], REL))
+	}
+	local_fetch(fake("a,3"))
+	dw_warnings(clear = TRUE)
+	suppressMessages(dw_download_raw(URL, REL, overwrite = TRUE))
+	expect_false(identical(kept_in(s$raw), kept_in(s$z)))
+	fix <- dw_warnings(clear = TRUE)$fix
+	expect_match(fix, paste0(kept_in(s$raw), " \\([0-9]+ bytes\\) in the raw data folder"))
+	expect_match(fix, paste0(kept_in(s$z), " \\([0-9]+ bytes\\) in Z:"))
+})
+
+test_that("a file that cannot be kept is not replaced", {
+	s <- local_download_session("producer")
+	local_fetch(fake("a,1"))
+	dw_download_raw(URL, REL)
+	was <- sha(file.path(s$raw, REL))
+	local_fetch(fake("a,2"))
+	# A file in the place of the folder: nothing can be kept there.
+	in_the_way <- function(folder) file.path(dirname(file.path(folder, REL)), "_superseded")
+	writeLines("x", in_the_way(s$raw))
+	e <- expect_error(dw_download_raw(URL, REL, overwrite = TRUE), "could not be kept")
+	expect_envelope(e, "dw_download_raw")
+	expect_match(conditionMessage(e), "Nothing was replaced", fixed = TRUE)
+	expect_identical(c(sha(file.path(s$raw, REL)), sha(file.path(s$z, REL))), c(was, was))
+	expect_length(downloads(s$raw), 1L)
+	unlink(in_the_way(s$raw))
+	writeLines("x", in_the_way(s$z))
+	dw_warnings(clear = TRUE)
+	said <- capture_warnings(suppressMessages(dw_download_raw(URL, REL, overwrite = TRUE)))
+	expect_match(said, "copy to Z: failed: the file there could not be kept", fixed = TRUE)
+	expect_identical(sha(file.path(s$raw, REL)), sha_of("a,2"))
+	expect_identical(sha(file.path(s$z, REL)), was)
+	expect_identical(dw_warnings()$code, c("DOWNLOAD_COPY_FAILED", "DOWNLOAD_REPLACED"))
+	expect_match(dw_warnings()$message[[2]], "replaced in the raw data folder by", fixed = TRUE)
+})
+
+test_that("the whole end of a name stays at the end", {
+	names <- c("a.csv.gz", "a.b.zip", "a.population.gz", "a.gz", "A.CSV.GZ", "csv.gz")
+	expect_identical(vapply(names, .dw_download_ext, "", USE.NAMES = FALSE), c("csv.gz", "zip", "gz", "gz", "CSV.GZ", "gz"))
 })
 
 test_that("a broken download leaves nothing behind", {
@@ -271,11 +340,13 @@ test_that("a single download that is not in a list is kept, and so are notes", {
 	dw_download_raw(URL, REL)
 	p <- jsonlite::read_json(side_of(s$raw))
 	p$note <- "checked by hand"
+	p$z_copy <- list(copied_by = "a reviewer")
 	p$metadata$downloads <- p$metadata$downloads[[1]]
 	jsonlite::write_json(p, side_of(s$raw), auto_unbox = TRUE, null = "null")
 	dw_download_raw(URL, REL)
 	p <- jsonlite::read_json(side_of(s$raw))
 	expect_identical(p$note, "checked by hand")
+	expect_null(p$z_copy)      # the mark of a review's copy: this file is the producer's
 	expect_identical(vapply(p$metadata$downloads, function(x) x$status, ""), c("new", "same"))
 })
 
@@ -295,11 +366,13 @@ test_that("reviewer mode downloads into the sandbox, and says whether the file i
 	expect_true(is.na(dw_download_raw(URL, REL)$same_as_deposit))   # the deposit does not have it
 	dir.create(dirname(file.path(s$canonical, REL)), recursive = TRUE)
 	fake("a,1")("", file.path(s$canonical, REL))
-	expect_true(dw_download_raw(URL, REL)$same_as_deposit)
+	expect_true(dw_download_raw(URL, REL, fill_z = "none")$same_as_deposit)
+	expect_identical(dw_download_raw(URL, REL, fill_z = "none")$z, "missing")
 	fake("a,2")("", file.path(s$canonical, REL))
 	was <- sha(file.path(s$canonical, REL))
 	expect_false(dw_download_raw(URL, REL)$same_as_deposit)
-	# nothing of the reviewer's reaches the deposit or Z:
+	# nothing of the reviewer's reaches the deposit or Z: (test-dw_review_z.R
+	# has the copy of the deposit's file that a review adds)
 	expect_identical(sha(file.path(s$canonical, REL)), was)
 	expect_false(file.exists(side_of(s$canonical)))
 	expect_length(list.files(s$z, recursive = TRUE), 0L)
@@ -434,7 +507,7 @@ test_that("a download leaves a manifest with every file of the list", {
 	expect_identical(vapply(m$files, function(x) x$key, ""), FILES$key)
 	expect_identical(vapply(m$files, function(x) x$file, ""), FILES$rel_path)
 	expect_identical(vapply(m$files, function(x) x$sha256, ""), r$sha256)
-	expect_identical(names(m$files[[1]]), c("key", "file", "url", "status", "bytes", "sha256", "last_modified", "same_as_deposit"))
+	expect_identical(names(m$files[[1]]), c("key", "file", "url", "status", "bytes", "sha256", "last_modified", "same_as_deposit", "z", "z_filled_by"))
 	# No path of this computer is in the manifest
 	expect_false(any(grepl(s$top, readLines(attr(r, "record")), fixed = TRUE)))
 })

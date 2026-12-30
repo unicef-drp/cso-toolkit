@@ -70,22 +70,17 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 .dw_run_cmp_keys <- c("output", "reference", "by", "numeric_value_cols", "value_cols", "tol",
                       "label", "indicator_col", "report", .dw_run_rep_keys)
 
-#' Stop, or warn, in the toolkit's envelope
+#' Stop in the toolkit's envelope
 #'
 #' @param what The first line: what happened.
 #' @param lines Detail lines, indented under it.
 #' @param why,fix The Why and Fix lines.
 #' @param fn The function the message is for.
-#' @return Nothing: `.dw_run_stop()` stops; `.dw_run_warn()` warns and
-#'   returns `NULL`, invisibly.
+#' @return Nothing: it stops.
 #' @keywords internal
 #' @noRd
 .dw_run_stop <- function(what, lines = character(0), why, fix, fn = "dw_run") {
 	stop(.dw_run_envelope(fn, what, lines, why, fix), call. = FALSE)
-}
-.dw_run_warn <- function(what, lines = character(0), why, fix, fn = "dw_run") {
-	warning(.dw_run_envelope(fn, what, lines, why, fix), call. = FALSE)
-	invisible(NULL)
 }
 .dw_run_envelope <- function(fn, what, lines, why, fix) {
 	paste0("[cso_toolkit.", fn, "] ", what,
@@ -338,10 +333,34 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	                                                         error = function(e) NA_character_)))
 }
 
+#' Say which files a run fetched and read, with their dates (#603)
+#' @param dir The run's folder.
+#' @keywords internal
+#' @noRd
+.dw_run_say_files <- function(dir) {
+	s <- function(x) if (is.null(x) || is.na(x)) "" else as.character(x)
+	by <- function(x) if (nzchar(s(x))) paste0(", by ", x) else ""
+	say <- function(what, lines) {
+		lines <- unique(sort(lines, method = "radix"))
+		if (!length(lines)) return(invisible())
+		.dw_run_say(sprintf("%s: %d", what, length(lines)))
+		for (l in lines) .dw_run_say(paste0("   ", l))
+	}
+	say("Files fetched, or read from a frozen copy", vapply(.dw_run_lines(dir, "fetches.jsonl"), function(f) sprintf("%s: %s%s (%s, %s)",
+		if (nzchar(s(f$api))) paste(s(f$api), s(f$fetch_key), sep = "/") else s(f$file),
+		if (nzchar(s(f$fetched_at))) sprintf("fetched at %s, %s days old", s(f$fetched_at), s(f$age_days)) else "fetch time not known",
+		by(f$fetched_by), s(f[["function"]]), s(f$status)), ""))
+	say("Files read with dw_use", vapply(.dw_run_lines(dir, "inputs.jsonl"), function(f) sprintf("%s: SHA-256 %s, %s", s(f$file), substr(s(f$sha256), 1L, 12L),
+		if (nzchar(s(f$saved_at))) paste0("saved at ", f$saved_at, by(f$saved_by))
+		else if (nzchar(s(f$fetched_at))) paste0("fetched at ", f$fetched_at, by(f$saved_by))
+		else "with no record of when it was saved"), ""))
+}
+
 #' Close a run's folder: the current records, `run.json`, and the copies
 #'
 #' Called once the log is closed. Copies the `manifest.yml` and
-#' `review.yml` of each folder of the working data the run writes to, as
+#' `review.yml` of each folder of the working data the run writes to, and
+#' the producer's and the reviewer's report with `produced.yml` and `reads.yml`, as
 #' they are now, into `records/<folder>/` in the run's folder, writes
 #' `run.json` (who, when, the commit, the verdict, the steps, and the
 #' folder's files with their SHA-256), and then copies the folder to the
@@ -357,7 +376,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	tryCatch({
 		dir <- rec$dir
 		for (folder in rec$folders) {
-			for (f in c("manifest.yml", "review.yml")) {
+			for (f in c("manifest.yml", "review.yml", "reads.yml", "produced.yml", "report_producer.md", "report_reviewer.md")) {
 				from <- file.path(rec$records_dir, folder, f)
 				if (!file.exists(from)) next
 				dir.create(file.path(dir, "records", folder), recursive = TRUE, showWarnings = FALSE)
@@ -375,6 +394,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		            verdict = if (is.null(rec$verdict)) "STOPPED" else rec$verdict,
 		            node_verdicts = rows(rec$node_verdicts, names(rec$node_verdicts)),
 		            steps = rows(rec$steps, c("order", "node", "kind", "step", "status", "duration_s")),
+		            inputs = .dw_run_lines(dir, "inputs.jsonl"),
+		            fetches = .dw_run_lines(dir, "fetches.jsonl"),
 		            files = .dw_run_folder_files(dir))
 		.require("jsonlite")
 		con <- file(file.path(dir, "run.json"), open = "wb")
@@ -385,8 +406,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		.dw_run_records_mirror(rec$records_dir, dir, producer = identical(rec$mode, "producer"), v = v,
 		                       folders = rec$folders)
 	}, error = function(e) {
-		warning(sprintf("[cso_toolkit.dw_run] The record of this run could not be completed: %s\n The run itself is not affected; its folder is %s.",
-		                conditionMessage(e), rec$dir), call. = FALSE)
+		.dw_warn("RUN_RECORD_INCOMPLETE", "dw_run",
+			sprintf("The record of this run could not be completed: %s", conditionMessage(e)),
+			why = sprintf("a file could not be written in the run's folder, %s, or copied to the shared stores. The run itself is not affected.", rec$dir),
+			fix = "check that you can write there; the next run writes its own record.")
 	})
 	invisible(NULL)
 }
@@ -403,14 +426,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @noRd
 .dw_run_records_mirrors <- function(records_dir, root) {
 	if (isFALSE(.try_get("dw_records_mirror"))) return(character(0))
-	rn <- sub("/+$", "", .normalize_for_comparison(root))
-	dn <- .normalize_for_comparison(records_dir)
-	if (is.na(rn) || is.na(dn) || !startsWith(dn, paste0(rn, "/"))) return(character(0))
-	rel <- substring(dn, nchar(rn) + 2L)
+	rel <- .dw_rel_under(records_dir, root)
+	if (is.na(rel) || !nzchar(rel)) return(character(0))
 	roots <- c(teams = .dw_run_global_str("teamsFolderCanonical"),
 	           z = if (isTRUE(.try_get("dw_z_available"))) .dw_run_global_str("dwZDrive") else NA_character_)
 	roots <- roots[!is.na(roots)]
-	roots <- roots[vapply(roots, function(r) !identical(sub("/+$", "", .normalize_for_comparison(r)), rn), logical(1))]
+	roots <- roots[vapply(roots, function(r) !identical(.dw_rel_under(r, root), ""), logical(1))]
 	if (!length(roots)) return(character(0))
 	stats::setNames(file.path(roots, rel), names(roots))
 }
@@ -1744,7 +1765,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		}
 	}
 	if (length(empty)) {
-		.dw_run_warn(sprintf("The plan lists no output for %s, so nothing of %s was read.", paste(empty, collapse = ", "),
+		.dw_warn("RUN_OUTPUT_EMPTY", "dw_run", sprintf("The plan lists no output for %s, so nothing of %s was read.", paste(empty, collapse = ", "),
 		                     if (length(empty) > 1) "them" else "it"),
 		             why = "action = \"load\" reads the outputs the plan lists: per-indicator outputs and the outputs of `compare:` blocks.",
 		             fix = "add a `compare:` block with the node's outputs to the plan.")
@@ -1757,7 +1778,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	frames <- list()
 	for (o in names(reads)) {
 		r <- reads[[o]]
-		x <- as.data.frame(dw_use(file.path(wrk, o), verbose = v, debug = d))
+		x <- as.data.frame(.dw_unlisted(dw_use(file.path(wrk, o), verbose = v, debug = d)))
 		if (!r$whole) {
 			if (!(r$col %in% names(x))) {
 				.dw_run_stop(sprintf("%s has no column %s, so the rows of %s cannot be picked.", o, r$col, paste(r$codes, collapse = ", ")),
@@ -1766,7 +1787,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			}
 			x <- x[as.character(x[[r$col]]) %in% r$codes, , drop = FALSE]
 			if (!nrow(x)) {
-				.dw_run_warn(sprintf("%s has no row of %s.", o, paste(r$codes, collapse = ", ")),
+				.dw_warn("RUN_OUTPUT_EMPTY", "dw_run", sprintf("%s has no row of %s.", o, paste(r$codes, collapse = ", ")),
 				             why = "the deposited file holds none of those codes.",
 				             fix = "check the codes, and that the node makes them.")
 			}
@@ -1862,7 +1883,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	nested <- isTRUE(ctx$depth > 0)
 	# Producer mode: a code made by shared steps, whether its node was named or
 	# found through the register, would leave a partial file in the deposit.
-	if (identical(.try_get("dw_mode"), "producer")) {
+	.dw_not_publisher("dw_run", "runs no code")
+	if (identical(.dw_mode("dw_run"), "producer")) {
 		shared <- unique(unlist(lapply(sel$nodes, `[[`, "shared"), use.names = FALSE))
 		if (length(shared)) {
 			at <- names(Filter(function(i) length(i$shared) > 0, sel$nodes))
@@ -2051,6 +2073,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		               error = function(e) { .dw_run_say(paste(ic[["warn"]], "run-summary JSON failed for", ran, "--", conditionMessage(e)), always = TRUE); NULL })
 		if (!is.null(js)) .dw_run_say(paste(ic[["json"]], "Run summary JSON:", js))
 	}
+	if (!is.null(ctx$run_record)) .dw_run_say_files(ctx$run_record$dir)
 	if (!is.null(ctx$log_file)) .dw_run_say(paste(ic[["log"]], "Log saved to:", ctx$log_file), always = TRUE)
 	res <- list(call = call_txt, action = "export", nested = FALSE, steps = to_df(ctx$steps),
 	            nodes = vv$nodes, exempt = vv$exempt, records = recs,
@@ -2214,13 +2237,17 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' holds `log.txt` (the run log), `compare/` (the reports of its
 #' comparisons), and, written when the run ends, `run.json`: the run's
 #' name, when it began and ended (UTC), the call, the nodes, the mode, the
-#' user, the branch and commit, the toolkit version, the verdict
+#' user, the branch and commit, the toolkit version, every file [dw_use()]
+#' read (`inputs`, also in `inputs.jsonl`) and every file fetched or read
+#' from a frozen copy (`fetches`, also in `fetches.jsonl`), both also at the
+#' end of the log, the verdict
 #' (`STOPPED` for a run an error ended), the steps with their status and
 #' time, and every other file of the folder with its SHA-256. The run's
 #' folder also gets `records/<folder>/manifest.yml` and
 #' `records/<folder>/review.yml`, copies of the files
 #' `<dw_records_dir>/<folder>/` has when the run ends (`review.yml` is the
-#' file a reviewer's [dw_save()] keeps). `<folder>` is each folder of the
+#' file a reviewer's [dw_save()] keeps), and of `reads.yml`, `produced.yml`,
+#' `report_producer.md` and `report_reviewer.md` when they are there. `<folder>` is each folder of the
 #' working data the run writes to: the sector's own, and the first folder
 #' of every output the plan lists for the nodes that ran, since a sector
 #' may write into a folder of another name. `run.json` lists them as

@@ -22,7 +22,8 @@ single- or multi-producer.
 {title:Description}
 
 {pstd}
-Session modes stay per person ({bf:dw_mode}: producer | reviewer). How many
+Session modes stay per person ({bf:dw_mode}: producer | reviewer |
+publisher). How many
 people may {it:produce} is a property of the project, committed as
 {bf:cso_project.yml} at the repository root:{p_end}
 

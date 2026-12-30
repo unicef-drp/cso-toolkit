@@ -10,7 +10,7 @@ A direct API call ties together three concerns that belong apart: *what* you wan
 
 ## The two entry points
 
-`dw_api_fetch(api, fetch_key, ...)` does the work. It looks for a frozen copy first; with none, it either fetches live (producer) or stops (reviewer). A producer and a reviewer make the same call. Besides `api` and `fetch_key` it takes `overwrite`, `ext`, `metadata`, `ignore_args` and `takeover` (the last only matters in multi-producer projects), and passes every other argument to the fetcher for that source.
+`dw_api_fetch(api, fetch_key, ...)` does the work. It looks for a frozen copy first; with none, it either fetches live (producer) or stops (reviewer). A producer and a reviewer make the same call. Besides `api` and `fetch_key` it takes `overwrite`, `ext`, `metadata`, `ignore_args` and `takeover` (the last only matters in multi-producer projects), `fetch` and `request` for [a source of your own](#sec-own-source), and passes every other argument to the fetcher for that source.
 
 {{< include ../_generated/badges/dw_api_fetch.md >}}
 
@@ -100,7 +100,7 @@ _apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv
 _apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv.provenance.json
 ```
 
-The name has the key, the fetch time in UTC and the start of the file's SHA-256. This happens in every place the overwrite writes to: the sandbox, the deposit and the Z: copy. (Stata writes to the sandbox only, so it keeps the copies there, the deposit's too. When you deposit the new file, deposit the `_superseded` folder with it, or the deposit loses its earlier copy.) If the copy cannot be kept, the call stops and nothing is replaced. The new record names the kept copy in `metadata.previous_fetch`, so the records form a chain back to the first fetch.
+The name has the key, the fetch time in UTC and the start of the file's SHA-256. This happens in every place the overwrite writes to: the sandbox, the deposit and the Z: copy (in Stata since v0.22.0; before, it wrote to the sandbox only). If the copy cannot be kept, the call stops and nothing is replaced. The new record names the kept copy in `metadata.previous_fetch`, so the records form a chain back to the first fetch.
 
 To read an earlier copy, give its fetch time, in full or the part of it that names one copy:
 
@@ -167,7 +167,7 @@ dw_api_fetch csv, fetchkey(ilo_rates) url("$ilo_url") ignoreargs(url)
 
 A call that gives only the `api` and the `fetch_key` asks for nothing in particular, so nothing is compared. A default that the fetcher works out from today's date (the `end_date` of `wb`) is never compared either. Passwords, tokens and keys are left out of the request, and so are `timeout`, `config` and `headers`: a new token is not a new request.
 
-**The deposit has it too.** A producer's session reads its own raw data folder first. If the deposit has no copy, or another one, a reviewer gets no data or other data, and nobody else can check the result. The call then goes on with the warning `FETCH_NOT_DEPOSITED`, on each read until somebody deposits the file and its record. It appears when the write to the deposit failed, and after every fetch in Stata, which writes to the session's folder only. A reviewer sees it when the only copy is in their own folder. When the two folders are one, as in the project template, there is nothing to compare.
+**The deposit has it too.** A producer's session reads its own raw data folder first. If the deposit has no copy, or another one, a reviewer gets no data or other data, and nobody else can check the result. The call then goes on with the warning `FETCH_NOT_DEPOSITED`, on each read until somebody deposits the file and its record. It appears when the write to the deposit failed, and for a copy that Stata fetched before v0.22.0, when it wrote to the session's folder only. A reviewer sees it when the only copy is in their own folder. When the two folders are one, as in the project template, there is nothing to compare.
 
 **The record can be compared.** A record written before v0.21.0 holds the arguments, not the request, and an option of R's own reader means nothing to Python. Nor can an argument that is an object with no text, such as R's `col_types = cols(...)` or a function. What cannot be compared is said with `FETCH_REQUEST_NOT_COMPARED`, and the copy is read.
 
@@ -188,7 +188,7 @@ Each source has a thin internal fetcher that loads its package only when that so
 | `"uis"`           | `endpoint` (`"indicators"`), `params`                                            | `httr`, `jsonlite` | `requests`          |
 | `"sdmx"`          | `providerId`, `flowRef`, `key`, `version` (R `"1.0"`; Python: in `flowRef`), `start`, `end` | `rsdmx`            | `sdmx1`             |
 | `"sdmx_codelist"` | `agency`, `codelist`, `version` (`"1.0"`)                                        | `httr`, `tibble`   | `requests`          |
-| `"wb"`            | `indicator`, `start_date` (2000), `end_date` (current year)                       | `wbstats`          | `wbgapi`            |
+| `"wb"`            | `indicator`, `start_date` (2000), `end_date` (current year), `country` (countries only) | `wbstats`          | `requests`          |
 | `"ilo"`           | `flowRef`, `key`, `version` (`"1.0"`), `start`, `end`                            | `rsdmx`            | `sdmx1`             |
 | `"unsd_sdg"`      | `series_codes`, `endpoint` (the UNSD `Series/DataCSV` URL)                       | `httr`, `readr`    | `requests`          |
 | `"github_raw"`    | `owner_repo`, `ref` (`"main"`), `path`                                           | `httr`, `readr`    | `requests`          |
@@ -198,9 +198,11 @@ Each source has a thin internal fetcher that loads its package only when that so
 
 `uis` returns a table built from the body's `records` member, any top-level array (an empty one gives an empty table), or an object of scalars as one row (a null reads as missing). Any other body is refused, with a pointer to `api = "json_get"`, which keeps the body as it was sent. `json_get` and `http` fetch an http(s) URL only; `csv` also reads a local path. For `github_raw`, pin `ref` to a tag or commit when the file must not change under you; `"main"` follows the branch, and the copy records the name, not the commit. The file's extension decides how it is parsed: `.csv`, `.tsv` and `.json` become a table or a parsed object, anything else a vector of lines.
 
-R and Python differ in what happens to extra arguments. R passes them through `...` to the underlying call (`httr::GET()`, `readr::read_csv()`, `rsdmx::readSDMX()` and so on). Python's fetchers stop on a keyword they do not name, except `csv` and `json_get`, which pass them to `pandas.read_csv()` and `json.loads()`. What a source is asked for, and so what the check compares, has the same names and defaults in the three languages (`conformance/fetch_arguments.json`). Python's HTTP fetchers take a `timeout` in seconds (`dw_api_fetch(..., timeout = 600)`), with a default per source of 60 to 300 seconds; R relies on `httr`'s own, and for `sdmx_codelist`, `unsd_sdg` and `http` accepts `config = httr::timeout(600)` among the extra arguments. Name it `config =`: passed unnamed, it lands in the fetcher's next argument (`headers`, `version` or `endpoint`). R and Python decode a body by the charset the server declares; without one, as UTF-8 when the bytes are valid UTF-8, and otherwise as Latin-1 with a warning, so a wrongly encoded accent shows up in the data rather than the table being lost. If a Python fetcher fails on a missing or wrong argument, `dw_api_fetch` re-raises the `TypeError` or `KeyError` as a `RuntimeError` that names the fetch key and the arguments, with credentials replaced by `<redacted>` as in the provenance sidecar. `sdmx1` takes a dataflow version only inside `flowRef` (`"AGENCY,FLOW,VERSION"`), so the Python `sdmx` fetcher warns, rather than sending it, when `version` is given separately. The `ilo` fetcher, whose agency is always ILO, puts the version in `flowRef` itself (`"ILO,<flow>,1.0"` by default), so R and Python ask ILO for the same version. The World Bank sources call different clients (`wbstats` in R, `wbgapi` in Python); the Python fetcher reshapes `wbgapi`'s result to the layout `wbstats` gives, one row per country and year with `iso3c`, `country`, `date` and a column per indicator, so `dw_pop()` reads a `wb` copy written by either language.
+R and Python differ in what happens to extra arguments. R passes them through `...` to the underlying call (`httr::GET()`, `readr::read_csv()`, `rsdmx::readSDMX()` and so on). Python's fetchers stop on a keyword they do not name, except `csv` and `json_get`, which pass them to `pandas.read_csv()` and `json.loads()`. What a source is asked for, and so what the check compares, has the same names and defaults in the three languages (`conformance/fetch_arguments.json`). Python's HTTP fetchers take a `timeout` in seconds (`dw_api_fetch(..., timeout = 600)`), with a default per source of 60 to 300 seconds; R relies on `httr`'s own, and for `sdmx_codelist`, `unsd_sdg` and `http` accepts `config = httr::timeout(600)` among the extra arguments. Name it `config =`: passed unnamed, it lands in the fetcher's next argument (`headers`, `version` or `endpoint`). R and Python decode a body by the charset the server declares; without one, as UTF-8 when the bytes are valid UTF-8, and otherwise as Latin-1 with a warning, so a wrongly encoded accent shows up in the data rather than the table being lost. If a Python fetcher fails on a missing or wrong argument, `dw_api_fetch` re-raises the `TypeError` or `KeyError` as a `RuntimeError` that names the fetch key and the arguments, with credentials replaced by `<redacted>` as in the provenance sidecar. `sdmx1` takes a dataflow version only inside `flowRef` (`"AGENCY,FLOW,VERSION"`), so the Python `sdmx` fetcher warns, rather than sending it, when `version` is given separately. The `ilo` fetcher, whose agency is always ILO, puts the version in `flowRef` itself (`"ILO,<flow>,1.0"` by default), so R and Python ask ILO for the same version. For the World Bank, R calls `wbstats`, and Python asks the same address itself and gives the table `wbstats` gives, so `dw_pop()` reads a `wb` copy written by either language.
 
-**The source `wb` returns more rows in Python than in R.** R's `wbstats` returns countries only; Python's `wbgapi` also returns the World Bank's aggregates, such as its regions and income groups. For the same table in both, keep the country codes you need, or in R ask for all with `country = "all"`. The frozen copy is one file, so a script that reads a copy gets the rows of the language that fetched it.
+**The source `wb` returns the same table in R and Python.** There is one row per country and year, with `iso2c`, `iso3c`, `country`, `date` and a column per indicator; a call for one indicator also has `unit`, `obs_status`, `footnote` and `last_updated`. By default the rows are countries only. `country = "all"` adds the World Bank's aggregates, such as its regions and income groups, `"aggregates_only"` gives those alone, and a list of codes or names gives those you name. The World Bank sends no `iso3c` for an income group, so `iso2c` and `country` say which one it is. Before v0.22.0 Python returned the aggregates by default, and had fewer columns: a copy that Python froze then still holds them, until a producer fetches it again with `overwrite`.
+
+**A CSV is frozen with its cells as the source sent them.** This holds for `csv`, `unsd_sdg` and the tables of `github_raw`, in the three languages; the types and the missing cells are settled when the copy is read, by the rules of `dw_use()`. In R and Python, a copy in a format that has types, such as Parquet (`ext = "parquet"`), gets them by the same rules before it is written. If you pass an option of the reader about types or missing cells, such as `na_values` in Python or `col_types` in R, the reader's own rules apply before the copy is frozen. An option about the layout, such as the separator, does not change the rule.
 
 An answer that is not a table is frozen as the text that was sent. `json_get` keeps a `.json` and returns it parsed; the options you pass, such as `simplifyVector = FALSE` in R, are the reader's, so they apply on every read and are not part of the request. `http` keeps a `.txt` and returns one string. A UIS response that is not flat goes this way too: `uis` refuses it, so fetch it with `json_get` and the full URL:
 
@@ -289,6 +291,36 @@ lp_data = dw_api_fetch(
 ```
 :::
 
+## A source of your own {#sec-own-source}
+
+For a source the toolkit does not know, pass the function that gets its data as `fetch`. `api` is then a name you choose, and the folder of the copies. The toolkit decides when the function runs: only in a producer's session that has no frozen copy, or with `overwrite = TRUE`. Everything else is as for any other source: the record, the checks before a read, the earlier copies, and a reviewer who reads the copy without a call.
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+births <- dw_api_fetch("my_source", "births_2025",
+                       fetch   = function() my_download(year = 2025),
+                       request = list(year = 2025))
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+births = dw_api_fetch("my_source", "births_2025",
+                      fetch=lambda: my_download(year=2025),
+                      request={"year": 2025})
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+* fetch() takes a command, or a program of yours, that leaves the data in memory
+dw_api_fetch my_source, fetchkey(births_2025) fetch(my_download 2025) request(year=2025)
+```
+:::
+
+- **`fetch` takes no arguments and gives a table.** Anything else stops, and nothing is frozen. An error of the function is shown as it is.
+- **`request` says what the function asks for.** The toolkit cannot read that out of the function. It is kept in the record, without credentials, and a later call with another request stops with `FETCH_REQUEST_DIFFERS`. A call without `request` has nothing to compare, so give it whenever the function asks for something that can change.
+- **`api` is a new name**: letters, digits, `-` and `_`, with a letter first. The name of a source above is refused, because a copy under `uis` must be what UIS sent.
+
 ## The frozen copy and its provenance
 
 Every fetch writes two files, at a fixed place keyed by `api` and `fetch_key`:
@@ -323,22 +355,58 @@ Frozen copies **never expire on their own**. One is replaced only by a producer'
 
 A record written before v0.21.0 has `cache_key` where a newer one has `fetch_key`. The toolkit reads both, because it finds a copy by its file name; a script of yours that reads the field from the records should look for either.
 
-Stata reads any copy that is a table, whichever language froze it, with the same checks and the same reviewer refusal. It keeps one table in memory and has no form for a JSON document or free text, so it stops on a `.json` or `.txt` copy and says to read it in R or Python. It fetches two sources itself, with Stata's `copy`: `csv` (`url()`) and `github_raw` (`ownerrepo()`, `ref()`, `path()`, a `.csv` or `.tsv` file). Any other source stops with error 198 and says to fetch it in R or Python. Its record has the same metadata:
+Stata reads any copy that is a table, whichever language froze it, with the same checks and the same reviewer refusal. It keeps one table in memory and has no form for a JSON document or free text, so it stops on a `.json` or `.txt` copy and says to read it in R or Python. It fetches two sources itself, with Stata's `copy`: `csv` (`url()`) and `github_raw` (`ownerrepo()`, `ref()`, `path()`, a `.csv` or `.tsv` file). Any other source in the table above stops with error 198 and says to fetch it in R or Python; one the toolkit does not know needs [`fetch()`](#sec-own-source). Its record has the same metadata:
 
 ```stata
 dw_api_fetch csv, fetchkey(ilo_rates) url("https://rplumber.ilo.org/data/indicator/?id=X&format=.csv")
 dw_api_fetch wb, fetchkey(wb_learning_poverty_primary)   // reads the copy R or Python froze
 ```
 
+## How old a copy is {#sec-fetch-age}
+
+Because a copy never expires, the toolkit says how old it is, in four places:
+
+- `dw_api_inventory()` has the column `age_days`.
+- A run of `dw_run()` that keeps records lists each copy it read or fetched, with its date and age, at the end of its log, in `run.json` and in `fetches.jsonl` ([The files a run read and fetched](running-the-pipeline.qmd#sec-run-files)).
+- A read says when a copy is too old, or when a run mixes copies of different dates.
+- `dw_publish()` looks at the copies behind the file ([The publisher and `dw_publish`](21-roles-and-modes.qmd#sec-publish-age)).
+
+Two settings in the project's profile decide what is too old. Neither ever fetches anything.
+
+| Setting | What it says | Not set |
+|---|---|---|
+| `dw_fetch_max_age` | the days after which a copy is old, for each source or one number for all; an older copy gives `FETCH_OLD` | no limit, and nothing is said |
+| `dw_fetch_max_spread` | how many days apart the copies of one source may be fetched that one run reads, or that one file was made from; more gives `FETCH_DATES_MIXED` | 90 days |
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+dw_fetch_max_age    <- c(uis = 365, wb = 180)
+dw_fetch_max_spread <- 60
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+from cso_toolkit import _state
+_state.configure(dw_fetch_max_age={"uis": 365, "wb": 180}, dw_fetch_max_spread=60)
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+global dw_fetch_max_age "uis 365 wb 180"
+global dw_fetch_max_spread 60
+```
+:::
+
+Both codes are a warning for a producer, who can fetch again, and a note for a reviewer, who cannot. Dates far apart do not prove that the copies disagree: check whether the source had a release in between. A copy that `fetched_at` chose is listed and not warned about, because the call asked for that one. Outside a run that keeps records, reads are not compared with each other.
+
 ## Warnings a program can read {#sec-warning-codes}
 
 {{< include ../_generated/badges/dw_warnings.md >}}
 
-Some findings carry a **code**, so that a script, a check in CI or a language model can act on them without reading the sentence. The codes are the same in R, Python and Stata:
+Some findings carry a **code**, so that a script, a check in CI or a language model can act on them without reading the sentence. The codes are the same in R, Python and Stata. [Appendix C](../appendices/c-error-taxonomy.qmd#sec-codes) lists them all, each with its level, its meaning and what to do.
 
-{{< include ../_generated/warning-codes.md >}}
-
-A finding is a **warning**, a **note** or a **stop**, and the level can depend on the mode. A stop ends the call with an error. A note is shown and kept, but nothing is wrong: a producer who fetches a new series has asked for `FETCH_NEW`. Seeing that note for a series you fetched last month probably means a mistyped key.
+A finding is a **warning**, a **note** or a **stop**, and the level can depend on the mode. A stop ends the call with an error, and is kept too, so a script that catches the error can still ask what it was. A note is shown and kept, but nothing is wrong: a producer who fetches a new series has asked for `FETCH_NEW`. Seeing that note for a series you fetched last month probably means a mistyped key.
 
 **Shown.** Each one appears when it happens, whatever `verbose` is set to:
 
@@ -401,24 +469,24 @@ if _rc == 459 {
 
 Each has these fields: `code`, `level`, `function`, `mode`, `user` ([the recorded name](profiles-and-modes.qmd#sec-recorded-name)), `language`, `toolkit_version`, `at` (UTC), `message`, `why` and `fix`; and, about a file, `path`, `sha256`, `fetched_at`, `fetched_by` and `fetched_with`.
 
-The toolkit's other warnings have no code yet.
+Every warning the toolkit raises has a code, whatever the function: [Appendix C](../appendices/c-error-taxonomy.qmd#sec-codes) has them all.
 
 ## Auditing what is frozen
 
-`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per frozen copy with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime` and `fetched_at`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), so old copies stand out. It lists the canonical root only, and returns an empty frame when nothing is frozen there. With `history = TRUE` (Stata: `history`) it also lists the [earlier copies](#sec-kept-copies), and adds the columns `fetched_by`, `sha256` and `current`.
+`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per frozen copy with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime`, `fetched_at` and `age_days`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), and `age_days` is the whole days since then, so old copies stand out. It lists the canonical root only, and returns an empty frame when nothing is frozen there. With `history = TRUE` (Stata: `history`) it also lists the [earlier copies](#sec-kept-copies), and adds the columns `fetched_by`, `sha256` and `current`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
 dw_api_inventory()
-#   api fetch_key                   ext size_bytes mtime               fetched_at
-# 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31Z
+#   api fetch_key                   ext size_bytes mtime               fetched_at           age_days
+# 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31Z      221
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
 inv = dw_api_inventory()
-# DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at
+# DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days
 ```
 :::
 

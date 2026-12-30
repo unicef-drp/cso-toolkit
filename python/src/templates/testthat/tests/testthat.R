@@ -50,6 +50,8 @@ local({
 
 # 1. Reviewer mode: no API calls, no canonical writes.
 assign("dw_mode", "reviewer", envir = globalenv())
+# A test must not add a copy to Z:, also when the drive is connected.
+assign("dw_fill_z", "none", envir = globalenv())
 assign("dw_apis_allowed", FALSE, envir = globalenv())
 
 # 2. Vendored toolkit helpers (dw_io.R defines internals the others use).

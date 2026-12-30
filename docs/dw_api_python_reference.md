@@ -27,6 +27,17 @@ project (`cso_project.yml`). It is passed on to `dw_save`, so that
 `overwrite=True` can replace a copy that was changed outside `dw_save` or
 written by another user after this session started.
 
+## A source of your own
+
+```python
+dw_api_fetch("my_source", "births_2025",
+             fetch=lambda: my_download(year=2025), request={"year": 2025})
+```
+
+`fetch` takes no arguments and returns a DataFrame. It is called only where a
+live call is allowed, and the copy follows the rules above. `request` says what
+it asks for; a later call with another request raises `FETCH_REQUEST_DIFFERS`.
+
 ## The copy an overwrite replaces
 
 `overwrite=True` keeps the copy it replaces, with its record, in
@@ -66,7 +77,7 @@ SHA-256: `"2026-12-01T05:31:00Z__4a7f58ea"`.
 | `"uis"`              | UNESCO UIS REST              | `requests`            | `csv`         |
 | `"sdmx"`             | Generic SDMX                 | `sdmx1`               | `csv`         |
 | `"sdmx_codelist"`    | UNICEF SDMX codelist         | `requests`            | `csv`         |
-| `"wb"`               | World Bank WDI               | `wbgapi`              | `csv`         |
+| `"wb"`               | World Bank WDI               | `requests`            | `csv`         |
 | `"ilo"`              | ILO SDMX                     | `sdmx1`               | `csv`         |
 | `"unsd_sdg"`         | UNSD SDG API                 | `requests`            | `csv`         |
 | `"github_raw"`       | Pinned-commit raw.githubusercontent.com | `requests` | `csv`, `tsv` or `json`, as the file; else `txt` |
@@ -117,9 +128,9 @@ In a reviewer session, or without `_state.dw_apis_allowed`, when there is no cop
 `dw_api_fetch` raises `PermissionError`:
 
 ```text
-[cso_toolkit.dw_api] Reviewer mode forbids live API calls.
+[cso_toolkit.dw_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls.
   Call:   dw_api_fetch('sdmx_codelist', fetch_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
-  Reason: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
+  Why: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
   Fix:
     1. The expected workflow is that a Database Manager has already frozen the
        answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.
@@ -130,10 +141,9 @@ In a reviewer session, or without `_state.dw_apis_allowed`, when there is no cop
 
 ## HTTP error envelope
 
-The `requests`-based fetchers (`uis`, `sdmx_codelist`, `unsd_sdg`,
+The `requests`-based fetchers (`uis`, `sdmx_codelist`, `wb`, `unsd_sdg`,
 `github_raw`, `http`, `json_get`, `csv`) route through `_http_call`;
-`sdmx`, `ilo` and `wb` raise the errors of `sdmx1`
-and `wbgapi`. `_http_call` translates
+`sdmx` and `ilo` raise the errors of `sdmx1`. `_http_call` translates
 `requests.RequestException` subclasses into the same three-part
 envelope (Timeout / Connection / HTTPError → wrapped with URL, status,
 body snippet, and a fix hint).
@@ -167,7 +177,7 @@ from cso_toolkit import dw_api_inventory, dw_api_fetch
 
 # What is frozen?
 inv = dw_api_inventory()
-# DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at
+# DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days
 # history=True also lists the earlier copies, with fetched_by / sha256 / current
 
 # Fetch one again and replace the copy (producer only)

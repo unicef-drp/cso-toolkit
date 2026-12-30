@@ -21,7 +21,8 @@
 {p 8 17 2}
 {cmd:dw_use} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)}
 {break}    [ {cmdab:p:ath(}{it:string}{cmd:)} {cmd:as(}{it:string}{cmd:)} {cmdab:col:s(}{it:string}{cmd:)}
-{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:case(}{it:string}{cmd:)} {cmd:nofallback_canonical} ]
+{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:case(}{it:string}{cmd:)} {cmd:fillz(}{it:word}{cmd:)} {cmd:norecord}
+{break}      {cmd:nofallback_canonical} ]
 
 {marker description}{...}
 {title:Description}
@@ -51,8 +52,18 @@ R and Python read it and {help dw_save:dw_save} writes it.{p_end}
 In an {bf:.xlsx} or {bf:.xlsm} the same cells are missing: a blank, a cell
 that is exactly {bf:NA} and a cell of whitespace only (#605). A column of
 numbers or dates with such a cell is one of numbers or dates; a column that
-holds any other text stays text. No other spelling is missing: {bf:None},
-{bf:NULL}, {bf:nan} or {bf:N/A} is text, in every file type.{p_end}
+holds any other text stays text. In such a column a number is written as
+{bf:0.5}, a logical value as {bf:TRUE} or {bf:FALSE}, and a date as the
+number Excel holds for it (43832 for 2 January 2020), as in R and Python. No
+other spelling is missing: {bf:None}, {bf:NULL} or {bf:N/A} is text, in every
+file type.{p_end}
+
+{pstd}
+In a CSV or TSV, a column whose other cells are all numbers has one more rule:
+{bf:NaN}, {bf:nan}, {bf:NAN} and Excel's error values in capitals, such as
+{bf:#N/A} and {bf:#DIV/0!}, are missing, as in R and Python. The warning
+{bf:USE_CELLS_AS_MISSING} gives the columns, the spellings and how many cells
+there are. In a column of text they are text.{p_end}
 
 {marker mode}{...}
 {title:Mode contract (v0.4.0)}
@@ -64,12 +75,15 @@ The read resolution order depends on {bf:$dw_mode}.{p_end}
 {bf:Producer / unknown mode (v0.3.0 preserved).} Local-first: try the
 literal path first; if missing and {bf:nofallback_canonical} is not
 set, retry under the canonical equivalent
-({bf:$teamsWrkDataCanonical} / {bf:$teamsRawDataCanonical}).{p_end}
+({bf:$teamsRawDataCanonical}, {bf:$teamsWrkDataCanonical} or
+{bf:$teamsFolderCanonical}).{p_end}
 
 {phang}
-{bf:Reviewer mode.} Network-first: try the Teams canonical equivalent
-first, then the Z: drive mirror (when {bf:$dwZDrive} and
-{bf:$teamsFolderCanonical} are set), then fall back to the repo-local
+{bf:Reviewer and publisher mode.} Network-first: try the Teams canonical
+equivalent first, then the Z: drive mirror (when {bf:$dw_z_available} is 1 or
+TRUE, and {bf:$dwZDrive} and {bf:$teamsFolderCanonical} are set), also for a
+file asked for by its path in the deposit, with the warning {bf:USE_Z_COPY},
+then fall back to the repo-local
 literal path with an envelope-shaped provenance warning. If all four
 miss, the helper aborts with the "contact the sector producer"
 envelope (Stata error 601).{p_end}
@@ -78,9 +92,9 @@ envelope (Stata error 601).{p_end}
 {title:Z: drive integrity check}
 
 {pstd}
-For canonical reads (path under {bf:$teamsFolderCanonical}) the helper
-optionally compares the Teams primary against the Z: mirror. Cheap
-default {bf:verify_z(size)} compares byte counts; {bf:verify_z(sha256)}
+For canonical reads (path under {bf:$teamsFolderCanonical}), when
+{bf:$dw_z_available} is 1 or TRUE, the helper optionally compares the Teams
+primary against the Z: mirror. Cheap default {bf:verify_z(size)} compares byte counts; {bf:verify_z(sha256)}
 loads both sides in turn and compares Stata-native {bf:datasignature}
 content hashes; {bf:verify_z(off)} disables the check. Failures emit a
 warning but do NOT abort the read -- the integrity status is surfaced
@@ -91,6 +105,40 @@ The sibling {bf:.provenance.json} sidecar (when present) is parsed
 for the recorded {bf:datasignature}; the helper computes the live
 signature post-read and reports mismatches via {bf:r(prov_status)}.
 This is also non-blocking.{p_end}
+
+{pstd}
+In a run of {helpb dw_run} that keeps records, the file is listed in
+{bf:inputs.jsonl} in the run's folder, with its size, its SHA-256 and what its
+record says.{p_end}
+
+{marker records}{...}
+{title:What a read records}
+
+{pstd}
+In a session with a {bf:$dw_mode}, a read of a file of the deposit leaves:{p_end}
+
+{phang2}- {bf:A record, when the file has none.} A producer's read writes
+{it:file}{bf:.provenance.json} beside the file, and on Z: when the copy there
+is the same file. A reviewer or a publisher writes nothing in the deposit:
+theirs is {it:dw_records_dir}/{it:folder}/read/{it:file}{bf:.json}. It has the
+file's SHA-256, size and date, its rows and columns (of the first sheet, for a
+workbook), and who read it, when and with what. Its {bf:record_origin} is
+{bf:read}, and {bf:written_at} and {bf:user} are empty: nobody recorded who
+saved the file. Such a record does not count as the producer's:
+{helpb dw_publish} still stops. A record that is there is never changed;
+{helpb dw_save}, a download or a fetch writes its own in its place.{p_end}
+{phang2}- {bf:A line in} {it:dw_records_dir}/{it:folder}/{bf:reads.yml}, and in
+the section "Files read" of that folder's report for the session's mode, which
+is written when it is not there. Neither says that the file was reproduced or
+compared.{p_end}
+
+{pstd}
+When the file is not the one its record describes, the read warns with
+{bf:USE_FILE_CHANGED}; for an Excel file only the data signature is compared,
+since SharePoint changes Office files on upload. What cannot be written warns
+with {bf:USE_RECORD_NOT_WRITTEN}, and the data are read all the same. The
+option {cmd:norecord}, or {bf:$dw_record_reads} set to 0, turns the records
+off.{p_end}
 
 {marker remote}{...}
 {title:Remote URLs (the URL freeze)}
@@ -157,6 +205,20 @@ variables to keep. Only honoured for {bf:.dta} reads (passed as the
 script that relies on that working.{p_end}
 
 {phang}
+{cmd:fillz(}{it:word}{cmd:)} -- reviewer mode only: what to do with a file of
+the deposit that this run only reads and that is not complete on Z:.
+{bf:reproduced} (the default) and {bf:none} list it, in
+the {bf:reads.yml} of its folder and in the reviewer's report;
+{bf:all} adds the deposit's file and record to Z:, with a mark that says it
+was not reproduced. Without the option, {bf:$dw_fill_z} decides. Another word
+stops with error 198.{p_end}
+
+{phang}
+{cmd:norecord} -- leave no record of this read, and no line in {bf:reads.yml}
+or in the report ({help dw_use##records:What a read records}).
+{bf:$dw_record_reads} set to 0 does the same for the session.{p_end}
+
+{phang}
 {cmd:nofallback_canonical} -- in producer mode, skip the canonical
 fallback when the literal path is missing. In reviewer mode, skip the
 local fallback so a missing Teams / Z: artefact aborts immediately
@@ -201,6 +263,10 @@ exists){break}
 {bf:sha256_mismatch}, {bf:sha256_unavailable},
 {bf:sha256_unsupported_for_ext}{break}
 {cmd:r(n_rows)}, {cmd:r(n_cols)} -- shape of the read dataset.{p_end}
+
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
 
 {marker author}{...}
 {title:Author}

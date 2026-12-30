@@ -17,6 +17,10 @@
 *           r(warning) (a copy to a shared store that failed)
 *   when 0: r(rc) r(what) r(why) r(fix), the parts of the error envelope.
 *
+*   _dw_download keep "<file>" "<sha256>"
+*       Keeps a file that is about to be replaced (dw_unzip): r(kept_as), or
+*       r(why) when it could not be kept.
+*
 * The download, the server's size and checksum, and the reading of a gzip
 * or zip file use Java, which Stata has from version 17. In Stata 16 the
 * command refuses to download, because it could not check what it saved.
@@ -26,6 +30,12 @@
 cap program drop _dw_download
 program define _dw_download, rclass
     version 16
+    gettoken sub rest : 0
+    if `"`sub'"' == "keep" {
+        _dwdl_keep `rest'
+        return add
+        exit
+    }
     global DWDL_WHAT ""
     global DWDL_WHY ""
     global DWDL_FIX ""
@@ -66,6 +76,16 @@ program define _dwdl_stop
     exit `rc'
 end
 
+* The same, for a stop that a script can act on: its code is in the message and
+* in dw_warnings.
+cap program drop _dwdl_coded
+program define _dwdl_coded
+    args code rc what why fix path
+    _dw_warn `code', fn(dw_download_raw) keeponly path(`"`path'"') ///
+        message(`"`macval(what)'"') why(`"`macval(why)'"') fix(`"`macval(fix)'"')
+    _dwdl_stop `rc' `"`code': `macval(what)'"' `"`macval(why)'"' `"`macval(fix)'"'
+end
+
 * Copy a file beside its target, then give it the target's name, so that a
 * copy that stops half way never has the file's name. r(ok) 1 or 0.
 cap program drop _dwdl_put
@@ -77,10 +97,68 @@ program define _dwdl_put, rclass
     return scalar ok = ("`jok'" == "1")
 end
 
+* Keep the file that a download is about to replace, and its record, in the
+* folder _superseded beside it (#601), as dw_api_fetch does. A copy, not a
+* move: until the new file takes its place, the file is where it was. The name
+* carries the fetch time and the start of the SHA-256, so keeping the same file
+* twice changes nothing. r(kept) the copy, r(kept_as) its name from the file's
+* folder, r(bytes); or r(why), and nothing else, when it could not be kept.
+cap program drop _dwdl_keep
+program define _dwdl_keep, rclass
+    args file sha
+    local cut = strrpos(`"`file'"', "/")
+    local dir = substr(`"`file'"', 1, `cut' - 1)
+    local name = substr(`"`file'"', `cut' + 1, .)
+    * csv.gz stays whole at the end of the name
+    local dot = strrpos(`"`name'"', ".")
+    local key = substr(`"`name'"', 1, `dot' - 1)
+    local stem `"`key'"'
+    if ustrregexm(`"`name'"', "^(.+?)([.][A-Za-z][A-Za-z0-9]{0,4})?[.][Gg][Zz]$") local stem = ustrregexs(1)
+    local end = substr(`"`name'"', length(`"`stem'"') + 1, .)
+    local stamp ""
+    quietly _dw_api_versions `"`dir'"', key(`"`key'"')
+    forvalues i = 1/`r(n)' {
+        if lower(`"`r(path_`i')'"') != lower(`"`file'"') continue
+        local stamp "`r(stamp_`i')'"
+        continue, break
+    }
+    if length("`sha'") != 64 | "`stamp'" == "" {
+        return local why "it could not be read"
+        exit
+    }
+    local kept_as `"_superseded/`stem'__`stamp'__`=substr("`sha'", 1, 8)'`end'"'
+    local kept `"`dir'/`kept_as'"'
+    local now ""
+    capture confirm file `"`kept'"'
+    if !_rc {
+        quietly _dw_sha256 using `"`kept'"'
+        local now = lower("`r(sha256)'")
+    }
+    if "`now'" != "`sha'" {
+        foreach x in ".provenance.json" "" {
+            capture confirm file `"`file'`x'"'
+            if _rc continue
+            _dwdl_put `"`file'`x'"' `"`kept'`x'"'
+            if r(ok) continue
+            return local why "cannot write `kept'`x'"
+            exit
+        }
+        quietly _dw_sha256 using `"`kept'"'
+        if lower("`r(sha256)'") != "`sha'" {
+            return local why "`kept' is not the same as the original"
+            exit
+        }
+    }
+    quietly _dw_files size `"`kept'"'
+    return local bytes = r(size)
+    return local kept `"`kept'"'
+    return local kept_as `"`kept_as'"'
+end
+
 cap program drop _dwdl_body
 program define _dwdl_body, rclass
     version 16
-    syntax [anything(name=url everything)] , [ TO(string) VINtage(string) OVERWRITE ]
+    syntax [anything(name=url everything)] , [ TO(string) VINtage(string) OVERWRITE FILLZ(string) ]
     local url `url'
     local fn "dw_download_raw"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -100,13 +178,13 @@ program define _dwdl_body, rclass
     local type ""
     if strpos(`"`name'"', ".") local type = lower(substr(`"`name'"', strrpos(`"`name'"', ".") + 1, .))
     if !inlist("`type'", "gz", "zip", "xlsx") {
-        _dwdl_stop 198 `"`name': a file of this type cannot be checked, so it is not downloaded."' "a download is kept only when its content can be checked: .gz, .zip and .xlsx files." "download the compressed file the source publishes, or place this file by hand."
+        _dwdl_coded FORMAT_NOT_SUPPORTED 198 `"`name': a file of this type cannot be checked, so it is not downloaded."' "a download is kept only when its content can be checked: .gz, .zip and .xlsx files." "download the compressed file the source publishes, or place this file by hand."
     }
     quietly _dw_url_allowed `"`url'"'
     if !r(allowed) {
         local allow `"$dw_url_allowlist"'
         if strtrim(`"`allow'"') == "" local allow "<empty>"
-        _dwdl_stop 459 `"This address is not in the global dw_url_allowlist: `url'"' `"the toolkit fetches only from the sites the project profile lists (now: `allow')."' "add the site, as a quoted pattern, to the global dw_url_allowlist in the project profile."
+        _dwdl_coded NETWORK_NOT_ALLOWED 459 `"This address is not in the global dw_url_allowlist: `url'"' `"the toolkit fetches only from the sites the project profile lists (now: `allow')."' "add the site, as a quoted pattern, to the global dw_url_allowlist in the project profile."
     }
     if strtrim(`"$teamsRawData"') == "" {
         _dwdl_stop 198 "The project profile is not loaded: the global teamsRawData is not set, so nothing was downloaded." "the file is saved under the raw data folder that the profile sets." "run the project profile, then call again."
@@ -116,12 +194,13 @@ program define _dwdl_body, rclass
         local raw = substr(`"`raw'"', 1, length(`"`raw'"') - 1)
     }
     local dest `"`raw'/`rel'"'
+    _dw_mode, fn(dw_download_raw) notpublisher("downloads nothing")
     local mode "$dw_mode"
     if "`mode'" == "" local mode "unknown"
     quietly dw_is_canonical `"`dest'"'
     local iscanon = r(canonical)
     if "`mode'" == "reviewer" & `iscanon' {
-        _dwdl_stop 459 `"A reviewer session does not download into the deposit: `dest'"' "only a producer session writes to the deposit and to Z:." "use the profile's reviewer mode, where the raw data folder is your sandbox."
+        _dwdl_coded WRITE_NOT_ALLOWED 459 `"A reviewer session does not download into the deposit: `dest'"' "only a producer session writes to the deposit and to Z:." "use the profile's reviewer mode, where the raw data folder is your sandbox." `"`dest'"'
     }
     if c(stata_version) < 17 {
         _dwdl_stop 693 `"`name' was not downloaded: this command needs Stata 17 or later."' "a download is kept only when its content is checked, and Stata reads a gzip or zip file through Java, which it has from version 17." "run it in Stata 17 or later, or use dw_download_raw() in R or Python."
@@ -133,7 +212,9 @@ program define _dwdl_body, rclass
     local place1 `"`dest'"'
     local label1 "the raw data folder"
     if "`mode'" == "producer" {
-        mata: _dwdl_places(st_local("raw"), st_local("rel"), st_local("dest"), strtoreal(st_local("iscanon")))
+        _dw_places `"`dest'"'
+        local m_teams `"`r(teams)'"'
+        local m_z `"`r(z)'"'
         if `"`m_teams'"' != "" {
             local ++np
             local place`np' `"`m_teams'"'
@@ -150,7 +231,7 @@ program define _dwdl_body, rclass
         local side`i' `"`place`i''.provenance.json"'
         mata: st_local("bad", _dwdl_record_problem(st_local("side`i'")))
         if `"`bad'"' != "" {
-            _dwdl_stop 459 `"The provenance file cannot be read: `side`i'' (`bad'). Nothing was saved."' "it holds the record of the earlier downloads of this file, which a new record would replace." "repair it, or move it away to start a new record; then call again."
+            _dwdl_coded RECORD_NOT_READABLE 459 `"The provenance file cannot be read: `side`i'' (`bad'). Nothing was saved."' "it holds the record of the earlier downloads of this file, which a new record would replace." "repair it, or move it away to start a new record; then call again." `"`=subinstr(`"`side`i''"', ".provenance.json", "", .)'"'
         }
         if `debug' noi di as txt `"{pstd}[cso_toolkit.`fn'] place `i': `place`i''{p_end}"'
     }
@@ -171,7 +252,8 @@ program define _dwdl_body, rclass
         local how "Java could not read the address (r(`jrc'))"
         if "`jcode'" != "" & real("0`jcode'") >= 300 local how "the server answered `jcode'"
         capture erase `"`jtmp'"'
-        _dwdl_stop 631 `"`name' could not be downloaded: `how'. Nothing was saved."' `"the address is `url'"' "check the address and the connection, then call again."
+        if substr("`how'", 1, 10) == "the server" _dwdl_coded SOURCE_REFUSED 631 `"`name' could not be downloaded: `how'. Nothing was saved."' `"the address is `url'"' "check the address and the connection, then call again."
+        _dwdl_coded SOURCE_NO_ANSWER 631 `"`name' could not be downloaded: `how'. Nothing was saved."' `"the address is `url'"' "check the address and the connection, then call again."
     }
     foreach v in jmd5 jlm jenc {
         if `"``v''"' == "null" local `v' ""
@@ -230,7 +312,7 @@ program define _dwdl_body, rclass
     }
     if "`problem'" != "" {
         capture erase `"`jtmp'"'
-        _dwdl_stop 459 `"`name': `problem'. Nothing was saved."' "a file that is incomplete or of another type would be read as the source's." "call again; if it happens again, open the address in a browser to see what the site sends."
+        _dwdl_coded COPY_DAMAGED 459 `"`name': `problem'. Nothing was saved."' "a file that is incomplete or of another type would be read as the source's." "call again; if it happens again, open the address in a browser to see what the site sends."
     }
     quietly _dw_sha256 using `"`jtmp'"'
     local sha = lower("`r(sha256)'")
@@ -263,9 +345,31 @@ program define _dwdl_body, rclass
         capture erase `"`jtmp'"'
         local dofix "find out what changed; then call again with the option overwrite."
         if "$dw_mode" == "reviewer" local dofix "find out what changed. A reviewer session does not replace the file: delete the sandbox copy, then call again."
-        _dwdl_stop 459 `"`name' is different from the file already in `differ'. Nothing was saved. (`=strtrim(`"`differ_paths'"')')"' "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one." "`dofix'"
+        _dwdl_coded FILE_DIFFERS 459 `"`name' is different from the file already in `differ'. Nothing was saved. (`=strtrim(`"`differ_paths'"')')"' "a file that is there is never replaced unless asked: the source may have corrected it, or the file there may be another one." "`dofix'" `"`dest'"'
     }
     local status = cond(`n_differ', "replaced", cond("`was1'" == "", "new", "same"))
+
+    * Each file that is about to be replaced is kept first, where it is
+    * (#601). Where that cannot be done, the file is not replaced: in the raw
+    * data folder the command stops, and elsewhere it warns, as for a failed
+    * copy.
+    local kept_as ""
+    local n_seen 0
+    forvalues i = 1/`np' {
+        local nokeep`i' ""
+        local kept_as`i' ""
+        if "`was`i''" == "" | `same`i'' continue
+        _dwdl_keep `"`place`i''"' "`was`i''"
+        local nokeep`i' `"`r(why)'"'
+        local kept_as`i' `"`r(kept_as)'"'
+        local kbytes`i' "`r(bytes)'"
+        local ++n_seen
+        if `n_seen' == 1 local kept_as `"`kept_as`i''"'
+        if `i' == 1 & `"`nokeep`i''"' != "" {
+            capture erase `"`jtmp'"'
+            _dwdl_stop 603 `"The file that would be replaced could not be kept: `place`i'' (`nokeep`i''). Nothing was replaced."' "an overwrite never drops a file that a result may have been made from." "check that you can write to the _superseded folder beside it, then call again."
+        }
+    }
 
     quietly _dw_utc
     local now "`r(now)'"
@@ -283,7 +387,12 @@ program define _dwdl_body, rclass
     local warning ""
     forvalues i = 1/`np' {
         local ok 1
-        if !`same`i'' {
+        local reason ""
+        if `"`nokeep`i''"' != "" {
+            local ok 0
+            local reason `": the file there could not be kept, `nokeep`i''"'
+        }
+        if `ok' & !`same`i'' {
             _dwdl_put `"`jtmp'"' `"`place`i''"'
             local ok = r(ok)
         }
@@ -296,17 +405,51 @@ program define _dwdl_body, rclass
             _dwdl_stop 603 `"`name': could not write `place1' or its record."' "the file or its record could not be written in the raw data folder." "close the file if it is open, check the folder, then call again."
         }
         if !`ok' {
-            local warning `"`name' is saved in the raw data folder, but the copy to `label`i'' failed (`place`i'')."'
-            noi di as error `"{phang}[cso_toolkit.`fn'] `warning'{p_end}"'
-            noi di as error "{phang}  Fix: when `label`i'' can be reached, call again; the call completes the copy.{p_end}"
+            local warning `"`name' is saved in the raw data folder, but the copy to `label`i'' failed (`place`i'')`reason'."'
+            _dw_warn DOWNLOAD_COPY_FAILED, fn(`fn') path(`"`place1'"') message(`"`warning'"') ///
+                why("`label`i'' has an earlier version of the file, or none, or not its record.") ///
+                fix("when `label`i'' can be reached, call again; the call completes the copy.")
+            local kept_as`i' ""
         }
     }
     capture erase `"`jtmp'"'
 
+    * What was replaced, and where the earlier file is.
+    local first 0
+    local where ""
+    local copies ""
+    local n_copies 0
+    forvalues i = 1/`np' {
+        if `"`kept_as`i''"' == "" continue
+        if !`first' local first `i'
+        local where = cond("`where'" == "", "`label`i''", "`where' and `label`i''")
+        local c 0
+        forvalues j = 1/`n_copies' {
+            if `"`copy`j''"' == `"`kept_as`i''"' local c `j'
+        }
+        if `c' local in`c' "`in`c'' and `label`i''"
+        else {
+            local ++n_copies
+            local copy`n_copies' `"`kept_as`i''"'
+            local size`n_copies' "`kbytes`i''"
+            local in`n_copies' "`label`i''"
+        }
+    }
+    if `first' {
+        forvalues j = 1/`n_copies' {
+            local copies `"`copies'`=cond(`j' > 1, ", ", "")'`copy`j'' (`size`j'' bytes)`=cond(`n_copies' > 1, " in `in`j''", "")'"'
+        }
+        _dw_warn DOWNLOAD_REPLACED, fn(`fn') path(`"`place`first''"') ///
+            message(`"`name' was replaced in `where' by a file that is different."') ///
+            why("overwrite was given, and what the address sends now is not the file that was there.") ///
+            fix(`"nothing, if you meant to bring the new file. The earlier one is kept beside it: `copies'."')
+    }
+
     if `verbose' {
-        local where = cond(`n_differ', " (in `differ')", "")
+        local where = cond(`first', " (in `where')", "")
         noi di as txt `"{pstd}[cso_toolkit.`fn'] `name': `status'`where'{p_end}"'
     }
+    _dw_run_list fetch `"`dest'"', fn(`fn') status(`status') url(`"`url'"')
     local same_as_deposit ""
     if strtrim(`"$teamsRawDataCanonical"') != "" {
         local canon = subinstr(strtrim(`"$teamsRawDataCanonical"'), "\", "/", .)
@@ -319,20 +462,29 @@ program define _dwdl_body, rclass
             local same_as_deposit = (lower("`r(sha256)'") == "`sha'")
         }
     }
+    * A reviewer's download that gives the deposit's file again also looks at
+    * the file's place on Z:.
+    local z_status ""
+    local z_by ""
+    if "$dw_mode" == "reviewer" & "`same_as_deposit'" == "1" {
+        if "`fillz'" == "" local fillz "reproduced"
+        _dw_z_check check `"`dest'"', fn(`fn') review(same) sha(`sha') fill(`fillz')
+        local z_status "`r(status)'"
+        local z_by `"`r(filled_by)'"'
+    }
     return local file `"`rel'"'
     return local status "`status'"
     return scalar bytes = `bytes'
     return local sha256 "`sha'"
     return local last_modified `"`jlm'"'
     return local same_as_deposit "`same_as_deposit'"
+    return local z "`z_status'"
+    return local z_filled_by `"`z_by'"'
     return local path `"`dest'"'
     return local warning `"`warning'"'
 end
 
 capture mata: mata drop _dwdl_slash()
-capture mata: mata drop _dwdl_norm()
-capture mata: mata drop _dwdl_under()
-capture mata: mata drop _dwdl_places()
 capture mata: mata drop _dwdl_read()
 capture mata: mata drop _dwdl_trim()
 capture mata: mata drop _dwdl_split()
@@ -355,53 +507,6 @@ string scalar _dwdl_slash(string scalar p)
     s = subinstr(strtrim(p), char(92), "/")
     while (strlen(s) > 1 & substr(s, strlen(s), 1) == "/" & !ustrregexm(s, "^[A-Za-z]:/$")) s = substr(s, 1, strlen(s) - 1)
     return(s)
-}
-
-// A path for comparison: _dw_normpath's form (slashes, no . or .., lower
-// case on Windows).
-string scalar _dwdl_norm(string scalar p)
-{
-    if (strtrim(p) == "") return("")
-    st_local("__dwdl_p", p)
-    if (_stata("quietly _dw_normpath " + char(96) + char(34) + char(96) + "__dwdl_p'" + char(34) + char(39), 1)) return(_dwdl_slash(p))
-    return(st_global("r(path)"))
-}
-
-// The part of path after root, when path is under root; "" otherwise.
-string scalar _dwdl_under(string scalar path, string scalar root)
-{
-    string scalar p, r
-    if (strtrim(root) == "") return("")
-    p = _dwdl_norm(path)
-    r = _dwdl_norm(root)
-    if (substr(r, strlen(r), 1) != "/") r = r + "/"
-    if (substr(p, 1, strlen(r)) != r) return("")
-    // The same number of characters from the end of the path as given.
-    return(substr(_dwdl_slash(path), strlen(_dwdl_slash(path)) - (strlen(p) - strlen(r)) + 1, .))
-}
-
-// The copies a producer's file also has: in the deposit, when the raw data
-// folder is not the deposit itself, and on Z:. Leaves them in the locals
-// m_teams and m_z ("" for none).
-void _dwdl_places(string scalar raw, string scalar rel, string scalar dest, real scalar iscanon)
-{
-    string scalar canon, teams, z, cp, part
-    teams = z = ""
-    cp = dest
-    if (!iscanon) {
-        cp = ""
-        canon = _dwdl_slash(st_global("teamsRawDataCanonical"))
-        if (canon != "" & _dwdl_norm(canon) != _dwdl_norm(raw)) {
-            teams = canon + "/" + rel
-            cp = teams
-        }
-    }
-    if (cp != "" & anyof(("1", "true", "yes", "on", "t"), strlower(strtrim(st_global("dw_z_available")))) & strtrim(st_global("dwZDrive")) != "") {
-        part = _dwdl_under(cp, st_global("teamsFolderCanonical"))
-        if (part != "") z = _dwdl_slash(st_global("dwZDrive")) + "/" + part
-    }
-    st_local("m_teams", teams)
-    st_local("m_z", z)
 }
 
 // A file's whole text ("" when it cannot be read).
@@ -559,6 +664,7 @@ string scalar _dwdl_record_problem(string scalar side)
     if (!fileexists(side)) return("")
     st_local("__dwdl_p", side)
     if (_stata("quietly _dw_json using " + char(96) + char(34) + char(96) + "__dwdl_p'" + char(34) + char(39) + ", keys(metadata)", 1)) return("it is not JSON")
+    if (st_global("r(top)") == "read") return("")      // a record that a read made is replaced
     if (st_numscalar("r(ok)") != 1) return("it is not JSON")
     if (st_global("r(top)") == "null") return("")
     if (st_global("r(top)") != "object") return("it is not a provenance record")
@@ -641,6 +747,7 @@ void _dwdl_write()
     for (i = 1; i <= np; i++) {
         if (!fileexists(st_local("side" + strofreal(i)))) continue
         top = _dwdl_split(_dwdl_read(st_local("side" + strofreal(i))))
+        if (_dwdl_unq(_dwdl_get(top, "record_origin")) == "read") continue
         if (rows(base) == 0 & rows(top) > 0) base = top
         d = _dwdl_downloads(top)
         for (j = 1; j <= rows(d); j++) if (!anyof(hist, d[j])) hist = hist \ d[j]
@@ -666,7 +773,9 @@ void _dwdl_write()
         w_mode = _dwdl_get(base, "dw_mode")
         w_with = _dwdl_get(base, "written_with")
     }
-    top = base
+    // z_copy is the mark of a copy that a review put on Z:, and this is the
+    // producer's file.
+    top = (rows(base) ? select(base, base[., 1] :!= "z_copy") : base)
     top = _dwdl_set(top, "path", _dwdl_js(st_local("dest")))
     top = _dwdl_set(top, "format", _dwdl_js(st_local("type")))
     if (st_local("same1") != "1") {
@@ -696,7 +805,8 @@ void _dwdl_write()
         _dwdl_js("bytes") + ":" + st_local("bytes") + "," +
         _dwdl_js("sha256") + ":" + _dwdl_js(sha) + "," +
         _dwdl_js("status") + ":" + _dwdl_js(st_local("status")) + "," +
-        _dwdl_js("replaced_sha256") + ":" + _dwdl_jn(st_local("replaced_sha")) + "}"
+        _dwdl_js("replaced_sha256") + ":" + _dwdl_jn(st_local("replaced_sha")) + "," +
+        _dwdl_js("kept_as") + ":" + _dwdl_jn(st_local("kept_as")) + "}"
     hist = hist \ entry
     meta = _dwdl_set(meta, "downloads", "")
 

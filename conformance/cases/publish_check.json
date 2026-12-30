@@ -1,0 +1,96 @@
+{
+  "id": "publish_check",
+  "title": "In a publisher's session dw_publish stops when the deposit and Z: do not hold the same file and the same record, and keeps the check; a producer's session gets the same as warnings; an unknown mode and a reviewer are refused",
+  "surface": [
+    "dw_publish",
+    "dw_save"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "ready": [
+      "ok",
+      "ok"
+    ],
+    "by_z_path": [
+      "ok",
+      "ok"
+    ],
+    "by_project_path": [
+      "ok",
+      "FILE_NOT_FOUND"
+    ],
+    "file_not_on_z": [
+      "PUBLISH_FILE_MISSING",
+      "PUBLISH_FILE_MISSING"
+    ],
+    "file_not_in_deposit": [
+      "PUBLISH_FILE_MISSING",
+      "FILE_NOT_FOUND"
+    ],
+    "record_not_on_z": [
+      "PUBLISH_RECORD_MISSING",
+      "PUBLISH_RECORD_MISSING"
+    ],
+    "record_not_in_deposit": [
+      "PUBLISH_RECORD_MISSING",
+      "PUBLISH_RECORD_MISSING"
+    ],
+    "files_differ": [
+      "PUBLISH_COPIES_DIFFER",
+      "PUBLISH_COPIES_DIFFER"
+    ],
+    "records_differ": [
+      "PUBLISH_COPIES_DIFFER",
+      "PUBLISH_COPIES_DIFFER"
+    ],
+    "two_problems": [
+      "PUBLISH_RECORD_MISSING",
+      "PUBLISH_COPIES_DIFFER PUBLISH_RECORD_MISSING"
+    ],
+    "record_of_another_file": [
+      "PUBLISH_RECORD_DIFFERS",
+      "PUBLISH_RECORD_DIFFERS"
+    ],
+    "office_file_changed": [
+      "ok",
+      "ok"
+    ],
+    "z_away": [
+      "PUBLISH_NOT_CHECKED",
+      "PUBLISH_NOT_CHECKED"
+    ],
+    "no_z": [
+      "ok",
+      "ok"
+    ],
+    "no_place": [
+      "PUBLISH_NOT_CHECKED",
+      "PUBLISH_NOT_CHECKED"
+    ],
+    "no_file": [
+      "FILE_NOT_FOUND",
+      "FILE_NOT_FOUND"
+    ],
+    "reviewer": "NETWORK_NOT_ALLOWED",
+    "no_mode": "ok",
+    "unknown_mode": "refused",
+    "kept_by_others": false,
+    "live_producer": "NETWORK_NOT_ALLOWED",
+    "live_publisher": "refused",
+    "kept_by_publisher": [
+      "publish/a.csv.json",
+      "report_publisher.md"
+    ],
+    "save": "WRITE_NOT_ALLOWED",
+    "saved": false
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Every call gives only the path, the indicator, the vintage and the sector. Each pair is the publisher's codes, then the producer's: sorted, each once; ok is a dry run without a code, and refused a stop without a code (the live submission is not there yet, #15). The record on Z: has the mark of a copy that a review added (z_copy), which is not a difference. by_project_path names a file in the project's own folder that is only in the deposit and on Z:, which is enough for a publisher. two_problems is a file whose copy on Z: is another version and has no record there: a publisher's stop names both, with the code of the first. z_away is a profile that names a Z: that cannot be reached, no_z one that names none. kept_by_others is whether a producer, a session with no mode or a refused session wrote in the folder for records; kept_by_publisher lists the files of that folder.",
+  "gaps": {},
+  "divergences": {}
+}

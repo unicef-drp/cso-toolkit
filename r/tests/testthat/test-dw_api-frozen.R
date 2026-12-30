@@ -386,7 +386,7 @@ test_that("a session that reads a copy the deposit does not have says so, on eac
   local_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)   # with no copy in the deposit, a reviewer reads the local one
   dw_warnings(clear = TRUE)
   call()
-  expect_identical(codes(), "FETCH_NOT_DEPOSITED")
+  expect_identical(codes(), c("FETCH_NOT_DEPOSITED", "USE_LOCAL_COPY"))
 
   local_state(teamsRawDataCanonical = r$sandbox)               # one folder: nothing to compare
   dw_warnings(clear = TRUE)

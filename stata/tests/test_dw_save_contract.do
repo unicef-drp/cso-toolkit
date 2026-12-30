@@ -158,6 +158,7 @@ assert _rc == 601
 * ERR-04. a producer's deposit is replaced in a script only with -overwrite-
 * and -force- (#614): r(602) and the file as it was, then replaced
 global dw_mode "producer"
+global teamsWrkDataCanonical "`d'"
 clear
 quietly set obs 1
 gen id = 1
@@ -180,6 +181,17 @@ quietly dw_save, filename(dep) path("`d'") idvars(id) overwrite force nosidecar
 use "`d'/dep.dta", clear
 assert id == 2
 global dw_mode ""
+global teamsWrkDataCanonical ""
+
+* Is a table without rows written with the names of its variables, as in R and Python?
+clear
+quietly set obs 1
+gen str3 iso = "AAA"
+gen v = 1
+quietly drop in 1
+quietly dw_save, filename(norows.csv) path("`d'") idvars(iso) nosidecar
+mata: st_local("text", invtokens(cat("`d'/norows.csv")', "|"))
+assert `"`text'"' == "iso,v"
 
 display as result "PASS: dw_save writes nothing on bad ids, and its sidecar JSON keeps quotes, backslashes, tabs and newlines."
 

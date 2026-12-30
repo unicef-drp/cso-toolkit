@@ -29,13 +29,9 @@ program define   dw_require_no_api, rclass
 
     syntax , [ CONtext(string) ]
 
-    if !inlist("$dw_mode", "", "producer", "reviewer") {
-        noi di as error `"{phang}[cso_toolkit.dw_api] Unknown dw_mode "$dw_mode".{p_end}"'
-        noi di as error "{phang}  Fix: set dw_mode to producer or reviewer.{p_end}"
-        error 198
-    }
+    _dw_mode, fn(dw_require_no_api)
     local refusal ""
-    if "$dw_mode" == "reviewer" local refusal "Reviewer mode"
+    if inlist("$dw_mode", "reviewer", "publisher") local refusal "`=strproper("$dw_mode")' mode"
     else if "$dw_mode" == "" local refusal "A session without dw_mode"
     else if !inlist(lower("$dw_apis_allowed"), "true", "1", "yes") local refusal "A session where dw_apis_allowed is not true"
     if "`refusal'" != "" {
@@ -43,21 +39,14 @@ program define   dw_require_no_api, rclass
         if `"`context'"' != "" {
             local ctx_clause `" (context: `context')"'
         }
-        noi di as error ///
-            "{phang}[cso_toolkit.dw_require_no_api] `refusal' forbids live API calls`ctx_clause'.{p_end}"
+        local why "a live call needs a producer's session: dw_mode is producer and dw_apis_allowed is true."
+        local fix "run the profile, which sets both; or read a frozen copy with dw_api_fetch or dw_use."
         if "$dw_mode" == "reviewer" {
-            noi di as error ///
-                "{phang}  Why: reviewer sessions must read frozen producer caches to preserve vintage permanence; any live API call breaks provenance.{p_end}"
-            noi di as error ///
-                "{phang}  Fix: switch the call to dw_use() against the frozen cache, or re-run in producer mode.{p_end}"
+            local why "reviewer sessions must read frozen producer caches to preserve vintage permanence; any live API call breaks provenance."
+            local fix "switch the call to dw_use() against the frozen cache, or re-run in producer mode."
         }
-        else {
-            noi di as error ///
-                "{phang}  Why: a live call needs a producer's session: dw_mode is producer and dw_apis_allowed is true.{p_end}"
-            noi di as error ///
-                "{phang}  Fix: run the profile, which sets both; or read a frozen copy with dw_api_fetch or dw_use.{p_end}"
-        }
-        error 459
+        _dw_warn NETWORK_NOT_ALLOWED, fn(dw_require_no_api) rc(459) ///
+            message(`"`refusal' forbids live API calls`ctx_clause'."') why("`why'") fix("`fix'")
     }
 
     return local dw_mode "$dw_mode"

@@ -1,6 +1,6 @@
 """Uniform read/write helpers for DW-Production Python pipelines.
 
-Toolkit version: 0.21.0
+Toolkit version: 0.22.0
 
 Python port of ``r/R/dw_io.R``.  Auto-dispatch by file extension; same
 mode contract (reviewer sessions cannot write to canonical without an
@@ -41,11 +41,12 @@ Public entry points:
 * :func:`dw_verify_z` — Teams vs Z: integrity check
 * :func:`dw_stage` — reviewer copy of a canonical input, hash-guarded
 * :func:`dw_isid` — Stata-style uniqueness check
-* :func:`dw_toolkit_version` — return the version stamp ("0.21.0")
+* :func:`dw_toolkit_version` — return the version stamp ("0.22.0")
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import getpass
 import gzip
@@ -58,16 +59,17 @@ import platform
 import re
 import shutil
 import sys
-import warnings
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Union
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
 
 from . import _state
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso,
-                         _report_header, _sha256_file)
+                         _report_header, _sha256_eol_variants, _sha256_file, _str1)
+from .dw_warnings import (_LOG, DwDeprecationWarning, DwError, _expecting, _made_by_read, _quiet, _record_of, _stop,
+                          _warn)
 
 _log = logging.getLogger(__name__)
 
@@ -83,10 +85,164 @@ _KINDS = ("wrk", "raw", "meta")
 _TABULAR = ("csv", "tsv", "txt", "xlsx", "xlsm", "dta", "parquet")
 
 
+#: Paths ignore letter case on Windows.
+_FOLD_CASE = os.name == "nt"
+
+
 def _normalize(p: Union[str, Path]) -> str:
     """Forward-slash, absolute path comparison form.  Equivalent to R's
     ``normalizePath(p, winslash = "/", mustWork = FALSE)``."""
     return str(Path(p).resolve(strict=False)).replace("\\", "/")
+
+
+def _join_under(root_n: str, rel: str) -> str:
+    """Join a normalised root and a relative path with one ``/``.
+
+    Keeps the root as it is: a UNC root (``//server/share``, which
+    :func:`_normalize` gives for a mapped network drive on Windows) must
+    keep its leading ``//``.  Collapsing every ``//`` turned
+    ``//server/share/x`` into ``/server/share/x``, a folder on the
+    current drive (#225).
+    """
+    stem = root_n.rstrip("/")
+    rel = rel.lstrip("/")
+    if rel:
+        return f"{stem}/{rel}"
+    # The root of a drive (Z:/) or of the file system keeps its slash.
+    return stem if stem and not stem.endswith(":") else stem + "/"
+
+
+def _rel_under(path: Union[str, Path], root: Union[str, Path]) -> Optional[str]:
+    """Where a path is below a folder: the part of ``path`` below ``root``.
+
+    The one rule for "is this path inside that folder", used wherever a path
+    is moved from one root to another (the sandbox, the deposit, Z:).  Whole
+    folder names must match, so ``.../deposit-old`` is not inside
+    ``.../deposit``.  On Windows, where paths ignore letter case, so does the
+    comparison.  Neither path has to exist.
+
+    Returns ``""`` when ``path`` is ``root``, and ``None`` when it is not
+    inside it.  The R sibling is ``.dw_rel_under`` in ``dw_io.R``.
+    """
+    return _rel_form(_normalize(path), _normalize(root))
+
+
+def _rel_form(path_n: str, root_n: str) -> Optional[str]:
+    """:func:`_rel_under` for two paths :func:`_normalize` already gave."""
+    p = path_n.rstrip("/").split("/")
+    r = root_n.rstrip("/").split("/")
+    head = p[:len(r)]
+    if _FOLD_CASE:
+        head, r = [x.lower() for x in head], [x.lower() for x in r]
+    return "/".join(p[len(r):]) if head == r else None
+
+
+def _swap_root(path: Union[str, Path], from_root: Optional[Union[str, Path]],
+               to_root: Optional[Union[str, Path]]) -> Optional[str]:
+    """The same place below another root, or ``None`` when ``path`` is not
+    inside ``from_root`` or a root is not set."""
+    if not from_root or not to_root:
+        return None
+    rel = _rel_under(path, from_root)
+    return None if rel is None else _join_under(_normalize(to_root), rel)
+
+
+def _same_record(a: Union[str, Path], b: Union[str, Path]) -> bool:
+    """Whether two records say the same, apart from the mark of a copy to Z:.
+
+    A copy that a review adds to Z: has one more block in its record
+    (``.provenance.json``), ``z_copy``, that says who copied it and why.  The
+    two records are still the same record.  Only that block is left out:
+    records that differ in anything else, or with no such block and different
+    bytes, are different.  ``False`` for files that are not records.
+    """
+    if not all(str(f).lower().endswith(".provenance.json") for f in (a, b)):
+        return False
+    try:
+        ra, rb = (json.loads(Path(f).read_text(encoding="utf-8")) for f in (a, b))
+    except (OSError, ValueError):
+        return False
+    if not (isinstance(ra, dict) and isinstance(rb, dict)) or not ("z_copy" in ra or "z_copy" in rb):
+        return False
+    ra.pop("z_copy", None)
+    rb.pop("z_copy", None)
+    return ra == rb
+
+
+def _two_places(path: str) -> Dict[str, Any]:
+    """A file's place in the deposit and on Z:, and its folder in the records.
+
+    ``teams`` and ``z`` (paths, or ``None``), ``folder`` (the first folder
+    under the working or the raw data, or ``"_root"``), ``key`` (the path
+    under it), ``wrk`` (whether it is of the working data), ``deposit``
+    (whether the deposit's folder is on this machine) and ``z_state``
+    (``"none"`` when the session names no Z:, ``"unreachable"`` or
+    ``"here"``).
+    """
+    def root(name: str) -> Optional[str]:
+        x = _state._get(name)
+        return str(x) if x not in (None, "") else None
+
+    z_root, teams_root = root("dwZDrive"), root("teamsFolderCanonical")
+    teams = _swap_root(path, z_root, teams_root) if z_root and teams_root else None
+    if teams is None:
+        teams = _normalize(path) if dw_is_canonical(path) else _dw_remote_mirrors(path)["teams"]
+        teams = None if teams is None else str(teams)
+    z = _swap_root(teams, teams_root, z_root) if teams and z_root and teams_root else None
+    named = z_root is not None or _state._get("dw_z_available") is not None
+    at: Dict[str, Any] = {
+        "teams": teams, "z": z, "folder": "_root", "key": os.path.basename(path), "wrk": False, "deposit": False,
+        "z_state": ("none" if not named else
+                    "here" if z_root and _state._get("dw_z_available") is True and os.path.isdir(z_root) else "unreachable")}
+    if teams is None:
+        return at
+    for name in ("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical"):
+        canon = root(name)
+        rel = _rel_under(teams, canon) if canon else None
+        if not canon or not rel:
+            continue
+        first, _, rest = rel.partition("/")
+        at["folder"], at["key"] = (first, rest) if rest else ("_root", rel)
+        at["wrk"], at["deposit"] = name == "teamsWrkDataCanonical", os.path.isdir(canon)
+        break
+    return at
+
+
+def _json_add(txt: str, name: str, value: Mapping[str, Any]) -> Optional[str]:
+    """Add a member to a JSON object's text, and leave every other byte as it
+    was.  ``None`` when ``txt`` is not an object, has the member already, or
+    would not read the same afterwards."""
+    try:
+        parsed = json.loads(txt)
+    except ValueError:
+        return None
+    if not isinstance(parsed, dict) or name in parsed:
+        return None
+    pos = txt.rfind("}")
+    nl = "\r\n" if "\r\n" in txt else "\n"
+    members = f",{nl}".join(f'    "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in value.items())
+    before = txt[:pos].rstrip()
+    out = (before + (nl if before.endswith("{") else "," + nl) + f'  "{name}": {{{nl}{members}{nl}  }}{nl}' + txt[pos:])
+    try:
+        chk = json.loads(out)
+    except ValueError:
+        return None
+    return out if {k: chk.get(k) for k in parsed} == parsed else None
+
+
+def _fill_z(fn: str, value: Optional[str] = None) -> str:
+    """What a reviewer's run does with a file that Z: lacks: the argument
+    ``fill_z``, else the session's ``dw_fill_z``, else ``"reproduced"``.
+    Another word than ``reproduced``, ``all`` or ``none`` stops."""
+    x = _state._get("dw_fill_z") if value is None else value
+    if x is None:
+        return "reproduced"
+    if x in ("reproduced", "all", "none"):
+        return str(x)
+    raise ValueError(
+        f'[cso_toolkit.{fn}] Unknown {"dw_fill_z" if value is None else "fill_z"} "{x}".\n'
+        "  Why: it says which files a reviewer's run may add to Z:, so another word is not guessed at.\n"
+        "  Fix: use reproduced (the default), all or none.")
 
 
 def _dw_root_for(kind: str) -> Optional[str]:
@@ -114,7 +270,7 @@ def _dw_root_for(kind: str) -> Optional[str]:
 #: both to ``0.4.0``).  Exposed publicly via :func:`dw_toolkit_version`
 #: so callers can stamp logs / provenance and assert minimum-contract
 #: requirements in profile scripts.
-_TOOLKIT_VERSION = "0.21.0"
+_TOOLKIT_VERSION = "0.22.0"
 
 
 def dw_toolkit_version() -> str:
@@ -123,13 +279,13 @@ def dw_toolkit_version() -> str:
     Returns
     -------
     str
-        Semver string (``"0.21.0"``).
+        Semver string (``"0.22.0"``).
 
     Examples
     --------
     >>> from cso_toolkit import dw_toolkit_version
     >>> dw_toolkit_version()
-    '0.21.0'
+    '0.22.0'
     """
     return _TOOLKIT_VERSION
 
@@ -397,33 +553,26 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
     roots = [r for r in roots if r]
     if not roots:
         return False
-    # Path-aware descendant check: a plain `startswith` would match
-    # `/data/wrk-canary/...` against root `/data/wrk-can` (Copilot
-    # finding on PR #7).  Compare equality OR root-plus-separator
-    # prefix so siblings of the root cannot spoof a match.
-    for r in roots:
-        root_n = _normalize(r).rstrip("/")
-        if path_n == root_n or path_n.startswith(root_n + "/"):
-            return True
-    return False
+    # Whole folder names only: `/data/wrk-canary` is not under `/data/wrk-can`.
+    return any(_rel_form(path_n, _normalize(r)) is not None for r in roots)
 
 
 # ---------------------------------------------------------------------------
 # Z: drive mirror
 # ---------------------------------------------------------------------------
 
-def _join_under(root_n: str, rel: str) -> str:
-    """Join a normalised root and a relative path with one ``/``.
+def _dw_is_only_on_z(path: Union[str, Path]) -> bool:
+    """Whether ``path`` is on Z: and in no root of the deposit.
 
-    Keeps the root as it is: a UNC root (``//server/share``, which
-    :func:`_normalize` gives for a mapped network drive on Windows) must
-    keep its leading ``//``.  Collapsing every ``//`` turned
-    ``//server/share/x`` into ``/server/share/x``, a folder on the
-    current drive (#225).
+    The deposit itself can be on a network drive.  Then a path under
+    ``dwZDrive`` is also under one of the ``*Canonical`` roots, and a
+    producer saves there.
     """
-    root_n = root_n.rstrip("/")
-    rel = rel.lstrip("/")
-    return f"{root_n}/{rel}" if rel else root_n
+    if not _dw_path_is_under_z(path):
+        return False
+    pn = _normalize(path)
+    roots = (_state._get(g) for g in ("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical"))
+    return not any(r and _rel_form(pn, _normalize(r)) is not None for r in roots)
 
 
 def _dw_z_mirror_path(path: Union[str, Path]) -> Optional[str]:
@@ -438,13 +587,7 @@ def _dw_z_mirror_path(path: Union[str, Path]) -> Optional[str]:
     z_root = _state._get("dwZDrive")
     if not teams_canon or not z_root:
         return None
-    tn = _normalize(teams_canon)
-    zn = _normalize(z_root)
-    pn = _normalize(path)
-    if not pn.startswith(tn):
-        return None
-    rel = pn[len(tn):].lstrip("/")
-    return _join_under(zn, rel)
+    return _swap_root(path, teams_canon, z_root)
 
 
 def _dw_mirror_to_z(primary_path: Union[str, Path], verbose: bool = True) -> Optional[str]:
@@ -459,11 +602,11 @@ def _dw_mirror_to_z(primary_path: Union[str, Path], verbose: bool = True) -> Opt
             _log.info("[dw_save] Z: mirror -> %s", z_path)
         return z_path
     except OSError as exc:
-        warnings.warn(
-            f"[dw_save] Z: mirror FAILED for: {z_path} ({exc!s}) "
-            "(write to Teams primary succeeded; Z: is now out of sync)",
-            stacklevel=2,
-        )
+        _warn("SAVE_MIRROR_FAILED", "dw_save", path=str(primary_path),
+            message=f"Z: mirror FAILED for: {z_path} ({exc!s}). The file in the deposit was written.",
+            why="Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder "
+                "cannot be written to.",
+            fix="check that Z: can be reached, then save again with overwrite=True.")
         return None
 
 
@@ -481,9 +624,7 @@ def _dw_path_is_under_z(path: Union[str, Path]) -> bool:
     z_root = _state._get("dwZDrive")
     if not z_root:
         return False
-    pn = _normalize(path)
-    zn = _normalize(z_root).rstrip("/")
-    return pn == zn or pn.startswith(zn + "/")
+    return _rel_under(path, z_root) is not None
 
 
 def _dw_teams_mirror_path(primary_path: Union[str, Path]) -> Optional[str]:
@@ -505,13 +646,11 @@ def _dw_teams_mirror_path(primary_path: Union[str, Path]) -> Optional[str]:
     for src, dst in pairs:
         if not (src and dst):
             continue
-        src_n = _normalize(src).rstrip("/")
-        dst_n = _normalize(dst).rstrip("/")
-        if src_n == dst_n:
+        if _rel_under(src, dst) == "":
             continue
-        if pn == src_n or pn.startswith(src_n + "/"):
-            rel = pn[len(src_n):].lstrip("/")
-            return _join_under(dst_n, rel)
+        out = _swap_root(pn, src, dst)
+        if out is not None:
+            return out
     return None
 
 
@@ -538,13 +677,11 @@ def _dw_canonical_to_sandbox(path: Union[str, Path]) -> str:
     for canon, local in pairs:
         if not (canon and local):
             continue
-        cn = _normalize(canon).rstrip("/")
-        ln = _normalize(local).rstrip("/")
-        if cn == ln:
+        if _rel_under(canon, local) == "":
             continue  # not redirected (e.g. producer mode); nothing to map
-        if pn == cn or pn.startswith(cn + "/"):
-            rel = pn[len(cn):].lstrip("/")
-            return f"{ln}/{rel}" if rel else ln
+        out = _swap_root(pn, canon, local)
+        if out is not None:
+            return out
     return pn
 
 
@@ -591,16 +728,11 @@ def _dw_mirror_to_teams(primary_path: Union[str, Path],
             _log.info("[dw_save] Teams mirror -> %s", teams_path)
         return teams_path
     except OSError as exc:
-        warnings.warn(
-            f"[cso_toolkit.dw_save] Teams mirror FAILED for: "
-            f"{teams_path} ({exc!s})\n"
-            "  Reason: Teams sync may be paused, the folder may be "
-            "locked, or the network share is unreachable.\n"
-            "  Fix: confirm the Teams folder is reachable / synced and "
-            "retry; the local primary write succeeded so no data is "
-            "lost — only the canonical deposit is out of sync.",
-            stacklevel=2,
-        )
+        _warn("SAVE_MIRROR_FAILED", "dw_save", path=str(primary_path),
+            message=f"Teams mirror FAILED for: {teams_path} ({exc!s}). The file itself was written.",
+            why="the deposit now has an earlier version of the file, or none: the folder cannot be written to, "
+                "or Teams is not in sync.",
+            fix="check that the Teams folder can be reached, then save again with overwrite=True.")
         return None
 
 
@@ -623,7 +755,9 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
         Keys ``status`` plus supporting fields.  ``status`` is one of:
         ``"no_z_mirror"``, ``"z_missing"``, ``"match_size"``,
         ``"size_mismatch"``, ``"match_sha256"``, ``"sha256_mismatch"``,
-        ``"verify_unavailable"``.
+        ``"verify_unavailable"``.  A provenance record
+        (``.provenance.json``) that differs only by the block ``z_copy``, the
+        mark of a copy that a review added to Z:, matches.
 
     Raises
     ------
@@ -666,7 +800,7 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
         ps = Path(path).stat().st_size
         zs = Path(z_path).stat().st_size
         return {
-            "status": "match_size" if ps == zs else "size_mismatch",
+            "status": "match_size" if ps == zs or _same_record(path, z_path) else "size_mismatch",
             "path": str(path), "z_path": z_path,
             "primary_size": ps, "z_size": zs,
         }
@@ -674,7 +808,7 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
     psha = _sha256_file(path)
     zsha = _sha256_file(z_path)
     return {
-        "status": "match_sha256" if psha == zsha else "sha256_mismatch",
+        "status": "match_sha256" if psha == zsha or _same_record(path, z_path) else "sha256_mismatch",
         "path": str(path), "z_path": z_path,
         "primary_sha": psha, "z_sha": zsha,
     }
@@ -740,7 +874,7 @@ def dw_isid(
     dups = df[df.duplicated(subset=list(keys), keep=False)]
     if len(dups) > 0:
         sample = dups.sort_values(list(keys)).head(5).to_string()
-        raise ValueError(
+        raise _stop("KEYS_NOT_UNIQUE", ValueError,
             f"[cso_toolkit.dw_isid] ({where}) {len(dups)} duplicate row(s) "
             f"on key ({', '.join(keys)}).\n"
             f"  First duplicates:\n{sample}\n"
@@ -754,6 +888,19 @@ def dw_isid(
 # ---------------------------------------------------------------------------
 # dw_save — uniform write
 # ---------------------------------------------------------------------------
+
+def _csv_number(v: float) -> str:
+    """A number as the text a CSV holds.
+
+    One rule in Python, R (``.dw_csv_numbers()``) and Stata
+    (``_dw_csv_write``), so the same data gives the same bytes: up to 15
+    significant digits, no decimal point after a whole number, and an exponent
+    only from 1e15 up and below 0.00001. pandas alone writes 2 as ``2.0``.
+    """
+    if 1e-5 <= abs(v) < 1e-4:
+        return f"{v:.19f}".rstrip("0")
+    return f"{v + 0.0:.15g}"                # + 0.0: no minus before a zero
+
 
 def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
                na: str = "", compress: bool = False, **kwargs: Any) -> None:
@@ -770,6 +917,15 @@ def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
     ``compression="gzip"`` records both.)
     """
     kwargs.setdefault("lineterminator", "\n")
+    # A caller's own settings for numbers or quotes go to pandas as they are.
+    if not {"float_format", "quoting", "decimal"} & set(kwargs):
+        kwargs["float_format"] = _csv_number
+        short = [i for i, t in enumerate(x.dtypes) if str(t).lower() == "float32"]
+        if short:                           # 2.1 in 7 digits, not 2.09999990463257
+            x = x.copy()
+            for i in short:
+                x.isetitem(i, x.iloc[:, i].astype(object).map(
+                    lambda v: float(f"{v:.7g}"), na_action="ignore").astype("float64"))
     if not compress:
         x.to_csv(path, sep=sep, na_rep=na, index=False, **kwargs)
         return
@@ -984,15 +1140,11 @@ def _write_provenance(
         with open(f"{path}.provenance.json", "w", encoding="utf-8") as f:
             json.dump(prov, f, indent=2, default=str)
     except (TypeError, OSError) as exc:
-        warnings.warn(
-            f"[cso_toolkit.dw_save] Provenance sidecar write failed for "
-            f"{path}: {exc}\n"
-            "  Primary file unaffected; metadata may contain "
-            "non-serialisable objects.\n"
-            "  Fix: ensure all metadata values are JSON-serialisable "
-            "(atomic types, lists of atomics, or dicts thereof).",
-            stacklevel=2,
-        )
+        _warn("SAVE_RECORD_INCOMPLETE", "dw_save", path=str(path),
+            message=f"Provenance sidecar write failed for {path}: {exc}. The file itself was written.",
+            why="a value in `metadata` that JSON cannot hold, or a folder that cannot be written to.",
+            fix="give `metadata` numbers, text, dates as text, or lists and dicts of them; then save again "
+                "with overwrite=True.")
     # The hash, for the reviewer's check (dw_review.py).
     return sha
 
@@ -1014,6 +1166,7 @@ def dw_save(
     allow_canonical_write: bool = False,
     takeover: bool = False,
     review: bool = True,
+    fill_z: Optional[str] = None,
     **kwargs: Any,
 ) -> str:
     """Save an object to disk, dispatching on the file extension.
@@ -1044,9 +1197,13 @@ def dw_save(
     * **Reviewer mode** — writes resolving to canonical Teams paths OR
       Z: drive paths raise ``PermissionError`` unless
       ``allow_canonical_write=True`` (Database Manager bootstrap).
-    * **Producer mode** — at least one of Teams (preferred) or Z: drive
-      must be available; otherwise :func:`dw_save` hard-stops.  Every
+    * **Producer mode** — the file must have a place in the deposit
+      (Teams) or on Z:; otherwise :func:`dw_save` hard-stops.  Every
       successful write fans out to BOTH mirrors when both are available.
+      When the profile says that Z: is not connected (``dw_z_available``
+      is ``False``), the save stands and warns (``SAVE_NO_Z_COPY``).  A
+      path on Z: itself stops (``WRITE_NOT_ALLOWED``) unless
+      ``allow_canonical_write=True``: Z: is the copy of the deposit.
 
     Overwrite gate: ``overwrite=None`` (the default) means ``True`` in
     reviewer mode for a sandbox target, where re-running a write is safe,
@@ -1110,7 +1267,9 @@ def dw_save(
     vintage
         Optional vintage tag recorded in the sidecar.
     allow_canonical_write
-        Bypass the reviewer-mode guard.
+        Bypass the reviewer-mode guard, and the producer-mode one that
+        forbids a save straight on Z:.  The file and its record are also
+        copied to Z: when the path is in the deposit.
     takeover
         Multi-producer projects only: replace an existing output although
         it was changed outside ``dw_save`` or written by another user after
@@ -1127,7 +1286,17 @@ def dw_save(
         ``dw_records_dir``, writes it into that folder's review file with
         the names of the producer and the reviewer.  The check never
         stops a save.  ``False`` leaves it out.  See
-        :mod:`cso_toolkit.dw_review`.
+        :mod:`cso_toolkit.dw_review`.  In producer mode, with the same
+        setting, each save of the working data also keeps an entry in
+        that folder's ``produced.yml`` and brings ``report_producer.md``
+        up to date.
+    fill_z
+        Reviewer mode only: which files the check may add to Z: when they
+        are not there.  ``"reproduced"`` adds the deposit's copy of a file
+        that this run gives again and ``"none"`` adds nothing; ``"all"`` does
+        the same here as ``"reproduced"``, and in :func:`dw_use` adds the
+        files that a run only reads.  ``None`` (the default) takes the session's
+        ``dw_fill_z``, and ``"reproduced"`` when that is not set.
     **kwargs
         Format-specific arguments passed through to the underlying writer.
 
@@ -1178,6 +1347,10 @@ def dw_save(
     >>> Path(out + ".provenance.json").exists()
     True
     """
+    from ._deprecation import not_publisher
+    not_publisher("dw_save", "saves no data")
+    fill_z = _fill_z("dw_save", fill_z)
+    said_before = len(_LOG)
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind, vintage=vintage)
     path = str(path)
@@ -1187,18 +1360,16 @@ def dw_save(
     # so old client code does not break hard.
     if "mirror_to_z" in kwargs:
         kwargs.pop("mirror_to_z")
-        warnings.warn(
-            "[cso_toolkit.dw_save] The `mirror_to_z` keyword is deprecated "
-            "as of v0.4.0 (Z: mirror is now automatic and paired with the "
-            "Teams mirror).  Ignoring.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+        _warn("SAVE_ARGUMENT_IGNORED", "dw_save", category=DwDeprecationWarning,
+            message="`mirror_to_z` is deprecated and ignored.",
+            why="since v0.4.0 a producer's save is copied to Teams and Z: by itself, whichever the session "
+                "makes available.",
+            fix="drop it from the call.")
 
     # --- Mode contract (v0.4.0: broadened reviewer guard) ---
     is_canon = dw_is_canonical(path)
     is_under_z = _dw_path_is_under_z(path)
-    dw_mode = _state._get("dw_mode")
+    dw_mode = _state._mode("dw_save")
     is_reviewer = dw_mode == "reviewer"
     is_producer = dw_mode == "producer"
 
@@ -1213,7 +1384,7 @@ def dw_save(
 
     if is_reviewer and not allow_canonical_write and (is_canon or is_under_z):
         where = "Z: drive" if is_under_z else "canonical (Teams) deposit"
-        raise PermissionError(
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_save] Reviewer mode forbids writes to "
             f"{where}: {path}\n"
             "  Reviewer sessions must keep canonical + Z: deposits "
@@ -1223,7 +1394,19 @@ def dw_save(
             "    1. Resolve a sandbox path instead (the profile's "
             "teamsWrkData usually points there in reviewer mode), OR\n"
             "    2. If this is a deliberate Database Manager bootstrap, "
-            "pass `allow_canonical_write=True` to bypass the guard."
+            "pass `allow_canonical_write=True` to bypass the guard.", path=path
+        )
+
+    # A producer saves in the deposit; Z: is its copy.  A file saved straight
+    # on Z: would not be in the deposit, or would differ from the one there,
+    # and nothing would say so.
+    if is_producer and not allow_canonical_write and _dw_is_only_on_z(path):
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
+            f"[cso_toolkit.dw_save] A producer's file is not saved straight on the Z: drive: {path}\n"
+            "  Why: Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there "
+            "is missing from the deposit, or differs from the one it has.\n"
+            "  Fix: save it at its place in the deposit (under teamsWrkData or teamsRawData), or pass "
+            "`allow_canonical_write=True` to write on Z: alone on purpose.", path=path
         )
 
     # Compression: append .gz for CSV/TSV/TXT, and auto-enable
@@ -1246,19 +1429,14 @@ def dw_save(
     if is_producer and not allow_canonical_write and not is_canon:
         if teams_mirror is None and z_mirror is None:
             raise PermissionError(
-                f"[cso_toolkit.dw_save] Producer-mode write requires at "
-                f"least one of Teams (preferred) or Z: drive to be "
-                f"available, but neither is configured / reachable "
-                f"for: {path}\n"
-                "  Producer outputs are redundant by design: every "
-                "deposit fans out to BOTH mirrors when possible, and "
-                "we refuse to ship a write that lives only on the "
-                "producer's laptop.\n"
-                "  Fix:\n"
-                "    1. Configure _state.teamsWrkDataCanonical / "
-                "teamsRawDataCanonical and ensure Teams is synced, AND/OR\n"
-                "    2. Mount the Z: drive and set _state.dwZDrive + "
-                "_state.dw_z_available=True, THEN re-run."
+                "[cso_toolkit.dw_save] A producer's file must also go to the "
+                f"deposit (Teams) or to Z:, and neither has a place for {path}\n"
+                "  Why: a producer's output that is only on one computer "
+                "cannot be reviewed or recovered.\n"
+                "  Fix: write under teamsWrkData or teamsRawData, with "
+                "teamsWrkDataCanonical or teamsRawDataCanonical set, and "
+                "dwZDrive with dw_z_available=True for Z:. For a scratch "
+                "file, use a plain writer such as DataFrame.to_csv()."
             )
 
     if isid is not None and isinstance(x, pd.DataFrame):
@@ -1334,12 +1512,12 @@ def dw_save(
     else:
         Path(tmp_path).unlink(missing_ok=True)
         supported = "csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml"
-        raise ValueError(
+        raise _stop("FORMAT_NOT_SUPPORTED", ValueError,
             f"[cso_toolkit.dw_save] Unsupported file extension "
             f"{fmt_dispatch!r} (path: {path}).\n"
             f"  Supported extensions: {supported}\n"
             "  Fix: rename the output so it has one of the supported "
-            "extensions, or extend dw_save's dispatch table."
+            "extensions, or extend dw_save's dispatch table.", path=path
         )
 
     # v0.4.0 overwrite gate: refuse if ANY of primary / Teams / Z: exists.
@@ -1362,12 +1540,18 @@ def dw_save(
         if existing:
             Path(tmp_path).unlink(missing_ok=True)
             where = "\n    ".join(f"{label}: {p}" for label, p in existing)
-            raise FileExistsError(
+            raise _stop("FILE_EXISTS", FileExistsError,
                 f"[cso_toolkit.dw_save] Refusing to overwrite existing "
                 f"deposit (overwrite=False):\n    {where}\n"
                 "  Fix: pass overwrite=True to replace the deposit, or "
-                "write to a different path / vintage."
+                "write to a different path / vintage.", path=path
             )
+    # What the producer's report compares with (dw_review.py).
+    produced = None
+    if is_producer:
+        from . import dw_review
+        produced = dw_review._produced_before(path, said_before)
+
     # The record first, then the file's final name.
     psha = _commit(tmp_path, path, record=(lambda: _write_provenance(
         path, x, fmt=fmt_dispatch, vintage=vintage, metadata=metadata,
@@ -1379,7 +1563,7 @@ def dw_save(
     if is_reviewer and not is_canon and review:
         from . import dw_review
 
-        dw_review._after_save(path, x, isid, sha=psha)
+        dw_review._after_save(path, x, isid, sha=psha, fill_z=fill_z)
 
     # --- v0.4.0 redundant mirror fan-out ---
     # Only producer-mode writes (and DBM-bootstrap canonical writes) fan
@@ -1396,11 +1580,10 @@ def dw_save(
                 try:
                     shutil.copy2(sidecar, f"{mirrored}.provenance.json")
                 except OSError as exc:
-                    warnings.warn(
-                        f"[cso_toolkit.dw_save] Z: sidecar mirror FAILED "
-                        f"for: {mirrored}.provenance.json ({exc!s})",
-                        stacklevel=2,
-                    )
+                    _warn("SAVE_MIRROR_FAILED", "dw_save", path=path,
+                        message=f"Z: sidecar mirror FAILED for: {mirrored}.provenance.json ({exc!s}). The file itself was copied.",
+                        why="the copy on Z: has no provenance record, or the one of an earlier version.",
+                        fix="check that Z: can be reached, then save again with overwrite=True.")
     else:
         # Standard producer write: fan out to BOTH mirrors.
         if teams_mirror is not None:
@@ -1409,12 +1592,11 @@ def dw_save(
                 try:
                     shutil.copy2(sidecar, f"{teams_done}.provenance.json")
                 except OSError as exc:
-                    warnings.warn(
-                        f"[cso_toolkit.dw_save] Teams sidecar mirror "
-                        f"FAILED for: {teams_done}.provenance.json "
-                        f"({exc!s})",
-                        stacklevel=2,
-                    )
+                    _warn("SAVE_MIRROR_FAILED", "dw_save", path=path,
+                        message=f"Teams sidecar mirror FAILED for: {teams_done}.provenance.json ({exc!s}). "
+                                "The file itself was copied.",
+                        why="the copy in the deposit has no provenance record, or the one of an earlier version.",
+                        fix="check that the Teams folder can be reached, then save again with overwrite=True.")
         if z_mirror is not None:
             # Carbon-copy directly from primary (Z: structure is derived
             # from Teams canonical; we DO NOT want a stale teams_mirror
@@ -1426,14 +1608,23 @@ def dw_save(
                 if provenance and Path(sidecar).exists():
                     shutil.copy2(sidecar, f"{z_mirror}.provenance.json")
             except OSError as exc:
-                warnings.warn(
-                    f"[cso_toolkit.dw_save] Z: mirror FAILED for: "
-                    f"{z_mirror} ({exc!s})\n"
-                    "  Reason: Z: drive may be unmounted or unreachable.\n"
-                    "  Fix: confirm the Z: drive is mounted and writable; "
-                    "the Teams + local writes succeeded so no data is lost.",
-                    stacklevel=2,
-                )
+                _warn("SAVE_MIRROR_FAILED", "dw_save", path=path,
+                    message=f"Z: mirror FAILED for: {z_mirror} ({exc!s}). The file itself was written.",
+                    why="Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder "
+                        "cannot be written to.",
+                    fix="check that Z: can be reached, then save again with overwrite=True.")
+    # Said only when the profile looked for Z: and did not find it: a project
+    # that sets no dw_z_available has no Z: to miss.
+    z_said = _state._get("dw_z_available")
+    if z_said is not None and not z_said and teams_mirror is not None and not _dw_is_only_on_z(path):
+        _warn("SAVE_NO_Z_COPY", "dw_save", path=path,
+            message=f"Z: is not connected, so {Path(path).name} was saved without its copy there.",
+            why="Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file "
+                "that Z: lacks.",
+            fix="connect Z: and load the profile again, then save the file again with overwrite=True (and "
+                "force=True in a script).")
+    if produced is not None:
+        dw_review._produced_after(path, produced, x, isid, psha)
 
     return path
 
@@ -1455,16 +1646,16 @@ def _confirm_overwrite(paths: Sequence[str]) -> None:
         if answer in ("y", "yes"):
             return
         if answer is not None:
-            raise FileExistsError(
+            raise _stop("FILE_EXISTS", FileExistsError,
                 "[cso_toolkit.dw_save] Overwrite declined at the prompt -- nothing written.\n"
-                "  Fix: run it again and answer 'y' to overwrite, or write to a different path."
+                "  Fix: run it again and answer 'y' to overwrite, or write to a different path.", path=paths[0]
             )
-    raise FileExistsError(
+    raise _stop("FILE_EXISTS", FileExistsError,
         "[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit "
         f"non-interactively:\n    {where}\n"
         "  Why: overwrite=True alone replaces a deposit only after a yes at the prompt.\n"
         "  Fix: pass force=True to replace it on purpose in a script, or run it in an "
-        "interactive session."
+        "interactive session.", path=paths[0]
     )
 
 
@@ -1494,9 +1685,10 @@ def _read_csv(path: str, sep: str, cols: Optional[Sequence[str]] = None,
     """CSV/TSV/TXT reader (pandas wrapper).
 
     A blank cell, an empty quoted field and a cell that is exactly ``NA``
-    read as ``NaN``, and no other spelling does: pandas' own list, with
-    ``None``, ``NULL``, ``nan``, ``N/A`` and a dozen more, is turned off, as
-    R and Stata read those as text (#605).
+    read as ``NaN``.  pandas' own list, with ``None``, ``NULL``, ``n/a`` and a
+    dozen more, is turned off, as R and Stata read those as text (#605).  In a
+    column whose other cells are all numbers, the spellings of ``_NO_NUMBER``,
+    such as ``NaN`` and ``#N/A``, are missing too, with a warning.
 
     A cell of whitespace only, quoted or not (spaces, tabs, a no-break space
     or any other character of ``_WS_CHARS``), reads as ``NaN``, as a blank
@@ -1508,11 +1700,56 @@ def _read_csv(path: str, sep: str, cols: Optional[Sequence[str]] = None,
     ``keep_default_na`` or ``na_filter`` gets pandas' own rules.
     """
     usecols = list(cols) if cols else None
+    used: Dict[str, Any] = {}
 
     def read(**na: Any) -> Any:
+        used.update(na)
         return pd.read_csv(path, sep=sep, usecols=usecols, **na, **kwargs)
 
-    return _read_with_na(read, kwargs)
+    x = _read_with_na(read, kwargs)
+    if not isinstance(x, pd.DataFrame) or any(k in kwargs for k in (
+            "na_values", "keep_default_na", "na_filter", "dtype", "converters")):
+        return x
+    found = _missing_spellings(x)
+    if not found:
+        return x
+    # Read again with them as missing, so that the column gets the type it
+    # would have had without them. The cells that are missing already, blank
+    # ones included, stay so.
+    gone = used["na_values"]
+    x = read(na_values={c: [*gone, *(found[c][1] if c in found else ())] for c in x.columns}, keep_default_na=False)
+    names = sorted({v.strip() for _, cells in found.values() for v in cells})
+    _warn("USE_CELLS_AS_MISSING", "dw_use", path=path if isinstance(path, str) else None,
+          message=f"{sum(n for n, _ in found.values())} cell(s) read as missing in the number column(s) "
+                  f"{', '.join(map(str, found))}: {', '.join(names)}.",
+          why="the other cells of each column are numbers, and these spellings, such as NaN and Excel's error values, stand for no number.",
+          fix="nothing, if no value is what they mean; otherwise correct them in the file or where it comes from.")
+    return x
+
+
+# The spellings of no number that R's fread() reads as missing in a column of
+# numbers; R (.DW_NO_NUMBER) and Stata (dw_use) have the same list. In a text
+# column they are text.
+_NO_NUMBER = re.compile(r"\s*[+-]?(NaN|nan|NAN|NaNQ|NaN%|qNaN|sNaN|1\.#(IND|QNAN|SNAN)"
+                        r"|#(N/A|VALUE!|REF!|NUM!|NAME\?|NULL!|DIV/0!))\s*")
+
+
+def _missing_spellings(x: pd.DataFrame) -> Dict[Any, Any]:
+    """The columns that are text only because of cells in ``_NO_NUMBER``: for
+    each, how many cells, and the strings they hold."""
+    found: Dict[Any, Any] = {}
+    for i, name in enumerate(x.columns):
+        col = x.iloc[:, i]
+        if not (col.dtype == object or pd.api.types.is_string_dtype(col)):
+            continue
+        cells = col.dropna()
+        hits = {v for v in pd.unique(cells) if isinstance(v, str) and _NO_NUMBER.fullmatch(v)}
+        if not hits:
+            continue
+        rest = cells[~cells.isin(hits)]
+        if not pd.to_numeric(rest, errors="coerce").isna().any():
+            found[name] = (int(cells.isin(hits).sum()), sorted(hits))
+    return found
 
 
 # What a cell must hold to be missing, in a text file and in an Excel file
@@ -1548,16 +1785,65 @@ def _read_with_na(read: Any, kwargs: Dict[str, Any]) -> Any:
     return read(na_values=[*_NA_CELLS, *sorted(blanks)], keep_default_na=False)
 
 
+#: Arguments of ``pandas.read_excel`` that say how to type the cells.
+_XLSX_OWN_TYPES = ("dtype", "converters", "true_values", "false_values", "na_values", "keep_default_na",
+                   "na_filter", "parse_dates", "date_format", "thousands", "decimal", "index_col")
+
+
+def _xlsx_cell_text(v: Any) -> Any:
+    """A cell of a text column as text, in the form R's ``readxl`` gives: a
+    date is the number Excel holds, and a logical value TRUE or FALSE."""
+    if isinstance(v, str) or pd.isna(v):
+        return v
+    if isinstance(v, (bool, np.bool_)):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, (_dt.datetime, _dt.date, _dt.time, _dt.timedelta)):
+        from openpyxl.utils.datetime import to_excel
+        v = to_excel(v)
+    return f"{v:.16g}"
+
+
+def _xlsx_types(raw: pd.DataFrame) -> pd.DataFrame:
+    """Type each column of a sheet read cell by cell.
+
+    A column with a text cell is text, so a code such as 01 stays 01.  A cell
+    of whitespace only is missing, and does not make its column text (#605).
+    """
+    out = []
+    for i in range(raw.shape[1]):
+        cells = [None if _is_blank_str(v) else v for v in raw.iloc[:, i]]
+        here = [v for v in cells if not pd.isna(v)]
+        if any(isinstance(v, str) for v in here):
+            col = pd.Series([_xlsx_cell_text(v) for v in cells], index=raw.index)
+        elif here and all(isinstance(v, _dt.datetime) for v in here):
+            col = pd.Series(pd.to_datetime(cells), index=raw.index)
+        else:
+            col = pd.Series(cells, index=raw.index, dtype=object).infer_objects()
+            if col.dtype == object and all(isinstance(v, (bool, int, float)) for v in here):
+                col = col.astype("float64")
+        out.append(col)
+    x = pd.concat(out, axis=1) if out else raw
+    x.columns = raw.columns
+    return x
+
+
 def _read_xlsx(path: str, sheet: Union[str, int] = 0,
                cols: Optional[Sequence[str]] = None, **kwargs: Any) -> pd.DataFrame:
     """XLSX and XLSM reader (pandas → openpyxl).
 
-    The rule for missing cells is the one of :func:`_read_csv` (#605).
+    The rule for missing cells is the one of :func:`_read_csv` (#605).  A
+    column with a text cell is text, as in R and Stata: ``pandas`` alone reads
+    the codes 01 and 02 as the numbers 1 and 2.  A caller who passes an
+    argument about types gets pandas' own rules.
     """
-    def read(**na: Any) -> Any:
-        return pd.read_excel(path, sheet_name=sheet, engine="openpyxl", **na, **kwargs)
+    def read(**own: Any) -> Any:
+        return pd.read_excel(path, sheet_name=sheet, engine="openpyxl", **own, **kwargs)
 
-    x = _read_with_na(read, kwargs)
+    if any(k in kwargs for k in _XLSX_OWN_TYPES):
+        x = _read_with_na(read, kwargs)
+    else:
+        x = read(dtype=object, na_values=list(_NA_CELLS), keep_default_na=False)
+        x = {k: _xlsx_types(v) for k, v in x.items()} if isinstance(x, dict) else _xlsx_types(x)
     if cols is not None:
         keep = [c for c in cols if c in x.columns]
         x = x[keep]
@@ -1644,11 +1930,10 @@ def _write_remote_provenance(url: str, frozen_path: str, extra: Optional[dict] =
         with open(sidecar, "w", encoding="utf-8") as f:
             json.dump(prov, f, indent=2, default=str)
     except (TypeError, OSError) as exc:
-        warnings.warn(
-            f"[cso_toolkit.dw_use] Remote-freeze sidecar write failed for "
-            f"{frozen_path}: {exc}",
-            stacklevel=2,
-        )
+        _warn("SAVE_RECORD_INCOMPLETE", "dw_use", path=str(frozen_path),
+            message=f"Remote-freeze sidecar write failed for {frozen_path}: {exc}. The file itself was frozen.",
+            why="the folder cannot be written to, or another program holds the record.",
+            fix="check the folder, then freeze the file again with overwrite=True.")
     return sidecar
 
 
@@ -1732,7 +2017,7 @@ def _resolve_remote_url(url: str) -> str:
     if not _is_allowlisted_url(url):
         allow = _state._get("dw_url_allowlist", ())
         allow_str = ", ".join(allow) if allow else "<empty>"
-        raise PermissionError(
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_use] URL not in `dw_url_allowlist`: {url}\n"
             f"  Configured allowlist: {allow_str}\n"
             "  Fix: extend dw_url_allowlist in the consumer's profile, "
@@ -1745,10 +2030,12 @@ def _resolve_remote_url(url: str) -> str:
     if Path(frozen_path).exists():
         _log.info("[dw_use:remote] Reading frozen: %s",
                   frozen_path.replace(_dw_frozen_root(), "<dw_frozen_root>"))
+        _run_fetch("dw_use", frozen_path, "frozen", url=url)
         return frozen_path
-    if _state._get("dw_mode") == "reviewer":
-        raise PermissionError(
-            f"[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching "
+    mode = _state._mode("dw_use")
+    if mode in ("reviewer", "publisher"):
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
+            f"[cso_toolkit.dw_use:remote] {mode.capitalize()} mode forbids fetching "
             f"from the network.\n"
             f"  Missing frozen copy: {frozen_path}\n"
             f"  URL:                 {url}\n"
@@ -1757,6 +2044,7 @@ def _resolve_remote_url(url: str) -> str:
             "read it."
         )
     _download_and_freeze(url, frozen_path)
+    _run_fetch("dw_use", frozen_path, "fetched", url=url)
     return frozen_path
 
 
@@ -1770,11 +2058,11 @@ def _resolve_for_read_producer(path: str, fallback_canonical: bool) -> str:
     if Path(path).exists():
         return path
     if not fallback_canonical:
-        raise FileNotFoundError(
+        raise _stop("FILE_NOT_FOUND", FileNotFoundError,
             f"[cso_toolkit.dw_use] File not found and fallback_canonical=False:\n"
             f"  {path}\n"
             "  Fix: drop the fallback_canonical=False argument, "
-            "or verify the path exists."
+            "or verify the path exists.", path=path
         )
     # Normalise both sides (Copilot finding on PR #7): the profile may
     # supply Windows-style roots with backslashes while `path` from
@@ -1790,29 +2078,27 @@ def _resolve_for_read_producer(path: str, fallback_canonical: bool) -> str:
     for src, dst in swaps:
         if not (src and dst and src != dst):
             continue
-        src_n = _normalize(src).rstrip("/")
-        dst_n = _normalize(dst).rstrip("/")
-        if path_n == src_n or path_n.startswith(src_n + "/"):
-            alt = dst_n + path_n[len(src_n):]
+        alt = _swap_root(path_n, src, dst)
+        if alt is not None:
             attempted.append(alt)
             if Path(alt).exists():
                 _log.info("[dw_use] Falling back to canonical: %s", alt)
                 return alt
     attempted_str = "\n    ".join(attempted)
-    raise FileNotFoundError(
+    raise _stop("FILE_NOT_FOUND", FileNotFoundError,
         f"[cso_toolkit.dw_use] File not found at literal path or under "
         f"any configured canonical root.\n"
         f"  Attempted:\n    {attempted_str}\n"
         "  Fix: confirm the file was produced by the upstream pipeline, "
-        "or that _state.team*Canonical globals are set to the right roots."
+        "or that _state.team*Canonical globals are set to the right roots.", path=path
     )
 
 
 def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
-    """Reviewer-mode read resolution — network-first.
+    """Reviewer- and publisher-mode read resolution — network-first.
 
-    Order (v0.4.0): Teams canonical → Z: drive mirror → repo-local
-    fallback (with provenance warning) → hard-stop with envelope-shaped
+    Order (v0.4.0): Teams canonical → Z: drive mirror (with
+    ``USE_Z_COPY``) → repo-local fallback (with provenance warning) → hard-stop with envelope-shaped
     ``FileNotFoundError``.  Reviewers should never silently pick up a
     local artefact that diverged from the canonical deposit; the
     warning makes the fallback auditable.
@@ -1823,6 +2109,8 @@ def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
     if dw_is_canonical(pn) and Path(pn).exists():
         return pn
 
+    mode = _state._mode("dw_use")
+    who = "Publisher" if mode == "publisher" else "Reviewer"
     mirrors = _dw_remote_mirrors(pn)
     teams_path = mirrors["teams"]
     z_path = mirrors["z"]
@@ -1833,42 +2121,40 @@ def _resolve_for_read_reviewer(path: str, fallback_canonical: bool) -> str:
     if teams_path is not None:
         attempted.append(teams_path)
         if Path(teams_path).exists():
-            _log.info("[dw_use:reviewer] Reading from Teams canonical: %s",
-                      teams_path)
+            _log.info("[dw_use:%s] Reading from Teams canonical: %s",
+                      mode, teams_path)
             return teams_path
 
     # 2. Z: drive mirror
     if z_path is not None:
         attempted.append(z_path)
         if Path(z_path).exists():
-            _log.info("[dw_use:reviewer] Reading from Z: drive mirror: %s",
-                      z_path)
+            _warn("USE_Z_COPY", "dw_use", path=z_path,
+                message=f"The deposit does not have {Path(path).name}, or cannot be reached: its copy on Z: was "
+                        f"read, {z_path}.",
+                why="the two shared stores should hold the same file, and only one has it.",
+                fix="check that Teams is in sync; if the file is not in the deposit, ask the producer to save it "
+                    "again.")
             return z_path
 
     # 3. Repo-local fallback (with warning)
     if fallback_canonical and Path(path).exists():
-        warnings.warn(
-            f"[cso_toolkit.dw_use] Reviewer mode: falling back to local "
-            f"copy because Teams + Z: mirrors are unavailable.\n"
-            f"  Local:  {path}\n"
-            f"  Teams:  {teams_path or '<not configured>'}\n"
-            f"  Z:     {z_path or '<not configured>'}\n"
-            "  WARNING: this local file's provenance is unverified — "
-            "it may diverge from the canonical deposit.  Reconnect to "
-            "Teams / Z: before publishing reviewer output.",
-            stacklevel=3,
-        )
+        _warn("USE_LOCAL_COPY", "dw_use", path=path,
+            message=f"{who} mode: falling back to local copy at {path}, because Teams "
+                    f"({teams_path or '<not configured>'}) and Z: ({z_path or '<not configured>'}) are unavailable.",
+            why="nothing says that this copy is the deposited file, so a result made from it is not a review.",
+            fix="reconnect to Teams or Z: and run it again.")
         return path
 
     # 4. Hard stop
     attempted.append(path)
     attempted_str = "\n    ".join(attempted)
-    raise FileNotFoundError(
-        f"[cso_toolkit.dw_use] Reviewer mode could not resolve a read "
+    raise _stop("FILE_NOT_FOUND", FileNotFoundError,
+        f"[cso_toolkit.dw_use] {who} mode could not resolve a read "
         f"path: file is missing in Teams, Z:, and locally.\n"
         f"  Attempted:\n    {attempted_str}\n"
         "  Fix: confirm the file exists on Teams / Z:, OR contact the "
-        "sector producer to publish the missing artefact."
+        "sector producer to publish the missing artefact.", path=path
     )
 
 
@@ -1883,7 +2169,7 @@ def _resolve_for_read(path: str, fallback_canonical: bool) -> str:
     if path.startswith("http://") or path.startswith("https://"):
         return _resolve_remote_url(path)
 
-    if _state._get("dw_mode") == "reviewer":
+    if _state._reads_deposit("dw_use"):
         return _resolve_for_read_reviewer(path, fallback_canonical)
     return _resolve_for_read_producer(path, fallback_canonical)
 
@@ -1900,6 +2186,8 @@ def dw_use(
     verify_z: Union[bool, str] = True,
     stage: Optional[bool] = None,
     overwrite: bool = False,
+    fill_z: Optional[str] = None,
+    record: Optional[bool] = None,
     **kwargs: Any,
 ) -> Any:
     """Read a file from disk, dispatching on the file extension.
@@ -1936,6 +2224,18 @@ def dw_use(
     overwrite
         Forwarded to :func:`dw_stage` when staging: re-copy from the
         canonical source even when a staged copy exists.
+    fill_z
+        Reviewer mode only.  ``"all"`` adds a file of the deposit that this
+        run only reads to Z: when it is not there, with its record and a mark
+        that says it was not reproduced.  ``"reproduced"`` and ``"none"`` only
+        list it, in the ``reads.yml`` of its folder of the session's
+        ``dw_records_dir`` and in the reviewer's report.  ``None`` (the
+        default) takes the session's ``dw_fill_z``, and ``"reproduced"`` when
+        that is not set.
+    record
+        Whether the read leaves a record of a file of the deposit; see the
+        notes.  ``None`` (the default) takes the session's
+        ``dw_record_reads``, and ``True`` when that is not set.
     **kwargs
         Format-specific arguments passed through to the underlying reader.
         For ``.csv``, ``.tsv`` and ``.txt`` that is ``pandas.read_csv``, and
@@ -1944,7 +2244,11 @@ def dw_use(
         (spaces, tabs, a no-break space or any other Unicode space, quoted
         or not) read as ``NaN``, as in R and Stata, and a number column with
         such a cell stays numeric (#320). No other spelling is missing:
-        ``None``, ``NULL``, ``nan`` or ``N/A`` is text (#605). Passing
+        ``None``, ``NULL`` or ``N/A`` is text (#605). In a text file, ``NaN``
+        and Excel's error values such as ``#N/A`` are missing in a column
+        whose other cells are all numbers, with the warning
+        ``USE_CELLS_AS_MISSING``. In an Excel file, a column with a text cell
+        is text, so a code such as 01 stays 01. Passing
         ``na_values``, ``keep_default_na`` or ``na_filter`` brings back
         pandas' own rules; ``keep_default_na=True`` alone is its default
         list. Passing ``dtype`` or ``converters`` leaves the whitespace
@@ -1954,7 +2258,37 @@ def dw_use(
     -------
     object
         The loaded object.  Tabular formats are returned as a
-        :class:`pandas.DataFrame`.
+        :class:`pandas.DataFrame`.  In a run of ``dw_run()`` (R or Stata)
+        that keeps records, the file is also listed in ``inputs.jsonl`` in
+        the run's folder, with its size, its SHA-256 and what its record
+        says.
+
+    Notes
+    -----
+    What a read records, in a session with a ``dw_mode``, for a file of the
+    deposit:
+
+    * A record, when the file has none.  A producer's read writes
+      ``<file>.provenance.json`` beside the file, and on Z: when the copy
+      there is the same file.  A reviewer or a publisher writes nothing in the
+      deposit: theirs is ``<dw_records_dir>/<folder>/read/<file>.json``.  It
+      has the file's SHA-256, size and date, its rows and columns (of the
+      first sheet, for a workbook; not when the read passed options to the
+      reader), and who read it, when and with what.  Its ``record_origin`` is
+      ``"read"``, and ``written_at`` and ``user`` are empty: nobody recorded
+      who saved the file.  Such a record does not count as the producer's:
+      :func:`dw_publish` still stops, and :func:`dw_api_fetch` still warns.
+      A record that is there is never changed; :func:`dw_save`, a download or
+      a fetch writes its own in its place.
+    * A line in ``<dw_records_dir>/<folder>/reads.yml``, and in the section
+      "Files read" of that folder's report for the session's mode, which is
+      written when it is not there.  Neither says that the file was
+      reproduced or compared.
+
+    When the file is not the one its record describes, the read warns with
+    the code ``USE_FILE_CHANGED``; Office files are left out, since
+    SharePoint changes them on upload.  What cannot be written warns with
+    ``USE_RECORD_NOT_WRITTEN``, and the data are returned.
 
     Raises
     ------
@@ -1962,7 +2296,8 @@ def dw_use(
         When the file is missing both at the literal path and (if
         ``fallback_canonical=True``) under canonical.
     ValueError
-        When the file extension is not in the supported set.
+        When the file extension is not in the supported set, or ``record``
+        is not ``True``, ``False`` or ``None``.
     ImportError
         Lazy-raised when the format-specific reader's package
         (``openpyxl`` for .xlsx, ``PyYAML`` for .yaml) is not installed.
@@ -1978,14 +2313,16 @@ def dw_use(
     ...             name="dw_ed_edu.csv", sector="ed", kind="wrk")
     >>> print(dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk").to_string(index=False))
     REF_AREA  OBS_VALUE
-         AAA        1.0
-         BBB        2.0
+         AAA          1
+         BBB          2
 
     A strict column subset:
 
     >>> list(dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk", cols=["OBS_VALUE"]).columns)
     ['OBS_VALUE']
     """
+    fill_z = _fill_z("dw_use", fill_z)
+    record = _record_reads(record)
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind)
     path = str(path)
@@ -1993,7 +2330,7 @@ def dw_use(
     # Reviewer auto-stage (R v0.4.9).  Opt-in per call (stage=True) or for
     # the session (dw_autostage).  Off by default: read in place as before.
     stage_on = bool(stage) if stage is not None else bool(_state._get("dw_autostage"))
-    if (stage_on and _state._get("dw_mode") == "reviewer"
+    if (stage_on and _state._mode("dw_use") == "reviewer"
             and not path.lower().startswith(("http://", "https://"))):
         resolved = dw_stage(path, overwrite=overwrite)
     else:
@@ -2004,11 +2341,11 @@ def dw_use(
         cmp = "sha256" if verify_z == "sha256" else "size"
         res = dw_verify_z(resolved, compare=cmp)
         if res["status"] not in ("match_size", "match_sha256", "no_z_mirror"):
-            warnings.warn(
-                f"[dw_use] Z: integrity check failed: {res['status']}\n"
-                f"  Teams: {res['path']}\n  Z:    {res.get('z_path')!s}",
-                stacklevel=2,
-            )
+            _warn("USE_COPIES_DIFFER", "dw_use", path=res["path"],
+                message=f"Z: integrity check failed: {res['status']}. The Teams file was read; Z: {res.get('z_path')!s}",
+                why="the two shared stores should hold the same file; one was not updated, or was changed by hand.",
+                fix='find out which copy is right (dw_verify_z() with compare="sha256"), then ask the producer to '
+                    "save the file again.")
 
     fmt = Path(resolved.removesuffix(".gz")).suffix.lower().lstrip(".")
     if fmt == "csv":
@@ -2031,14 +2368,356 @@ def dw_use(
         x = _read_yaml(resolved, **kwargs)
     else:
         supported = "csv, tsv, txt, xlsx, xlsm, pkl, dta, parquet, json, yml, yaml"
-        raise ValueError(
+        raise _stop("FORMAT_NOT_SUPPORTED", ValueError,
             f"[cso_toolkit.dw_use] Unsupported file extension {fmt!r} "
             f"(path: {resolved}).\n"
             f"  Supported extensions: {supported}\n"
-            "  Fix: ensure the file has one of the supported extensions."
+            "  Fix: ensure the file has one of the supported extensions.", path=resolved
         )
 
+    _read_keep(resolved, x, cols, not kwargs, fill_z, record)
+    _run_input(resolved)
     return x
+
+
+# ---------------------------------------------------------------------------
+# The files a run reads and fetches
+# ---------------------------------------------------------------------------
+# While a run is on (dw_run() in R or Stata sets CSO_RUN_DIR), two lists are
+# kept in its folder, a line of JSON for each file: inputs.jsonl has every file
+# dw_use() read, and fetches.jsonl every file brought in from a source and every
+# frozen copy of one that was read. run.json has both. A file the toolkit reads
+# for itself (the reference of a comparison, a frozen copy that dw_api_fetch()
+# reads) is no input of the step, so _unlisted() keeps it out. The same in R
+# (dw_io.R) and Stata (_dw_run_list.ado); parity case run_files_read.
+
+_UNLISTED = 0
+
+
+@contextlib.contextmanager
+def _unlisted() -> Iterator[None]:
+    """Read files for the toolkit itself: not listed among the run's inputs."""
+    global _UNLISTED
+    _UNLISTED += 1
+    try:
+        yield
+    finally:
+        _UNLISTED -= 1
+
+
+#: The SHA-256 of the files read in this session: size, time of change, hash.
+_SHA: Dict[str, Any] = {}
+
+
+def _sha_once(path: str) -> str:
+    """The SHA-256 of a file, calculated once in a session.
+
+    It is calculated again when the size or the time of change is another, or
+    when the file had just been changed: a second change within the clock's
+    step would not show.
+    """
+    path = _full_path(path)
+    st = os.stat(path)
+    was = _SHA.get(path)
+    if was is not None and was[:2] == (st.st_size, st.st_mtime_ns):
+        return str(was[2])
+    now = _dt.datetime.now().timestamp()
+    sha = _sha256_file(path).lower()
+    if st.st_mtime < now - 2:
+        _SHA[path] = (st.st_size, st.st_mtime_ns, sha)
+    else:
+        _SHA.pop(path, None)
+    return sha
+
+
+def _run_dir() -> Optional[str]:
+    """The folder of the run that is on, or ``None``."""
+    folder = os.environ.get("CSO_RUN_DIR", "")
+    return folder if folder and os.path.isdir(folder) else None
+
+
+def _run_lines(folder: str, name: str, about: Optional[str] = None) -> List[Dict[str, Any]]:
+    """One of a run's lists: a dictionary for each line that can be read, or
+    only for those that hold the text ``about``."""
+    out = []
+    try:
+        with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if about is not None and about not in line:
+                    continue
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    continue
+    except FileNotFoundError:
+        pass
+    return [x for x in out if isinstance(x, dict)]
+
+
+def _run_line(folder: str, name: str, line: Mapping[str, Any]) -> None:
+    """Add a line to one of a run's lists."""
+    with open(os.path.join(folder, name), "a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+def _run_list_failed(fn: str, name: str, path: str, exc: Exception) -> None:
+    """Say that a run's list lacks a file; the call itself goes on."""
+    _warn("RUN_RECORD_INCOMPLETE", fn, f"{os.path.basename(path)} could not be added to the run's list {name}: {exc}",
+          why="the list says which files the run used, and it lacks this one. The file itself was read or saved.",
+          fix="check that you can write to the run's folder, then run again if the list matters.")
+
+
+def _run_node() -> Optional[str]:
+    """The node of the plan that is running, or ``None``."""
+    return os.environ.get("CSO_RUN_NODE") or None
+
+
+def _place_name(path: str) -> str:
+    """A file's name from the project's folders, the same in every role.
+
+    ``wrk/``, ``raw/``, ``deposit/`` or ``project/`` and the path below that
+    folder, whether the file is in the deposit, on Z: or in a reviewer's
+    sandbox, so that a producer's list and a reviewer's can be compared.  The
+    full path for a file that is in none of them.
+    """
+    def root(name: str) -> Optional[str]:
+        x = _state._get(name)
+        return str(x) if x not in (None, "") else None
+
+    at = _swap_root(path, root("dwZDrive"), root("teamsFolderCanonical")) or path
+    for word, name in (("wrk", "teamsWrkDataCanonical"), ("wrk", "teamsWrkData"),
+                       ("raw", "teamsRawDataCanonical"), ("raw", "teamsRawData"),
+                       ("deposit", "teamsFolderCanonical"), ("deposit", "teamsFolder"), ("project", "rootFolder")):
+        r = root(name)
+        rel = _rel_under(at, r) if r else None
+        if rel:
+            return f"{word}/{rel}"
+    return path
+
+
+def _full_path(path: Union[str, Path]) -> str:
+    """A path as a run's list writes it: whole, with ``/``."""
+    p = str(path).replace("\\", "/")
+    return p if re.match(r"([A-Za-z]:|/|~)", p) else f"{os.getcwd()}/{p}".replace("\\", "/")
+
+
+def _run_input(path: Union[str, Path], fn: str = "dw_use") -> None:
+    """List a file that :func:`dw_use` read.
+
+    One line for each file, content and node.  The SHA-256 is calculated once
+    in a run: a file with the same size and time of change is not read again,
+    unless it changed in the second in which it was listed or later.
+    """
+    folder = _run_dir()
+    if folder is None or _UNLISTED:
+        return
+    path = _full_path(path)
+    try:
+        now, size, changed, node = _now_iso(), os.path.getsize(path), _stage_mtime_iso(path), _run_node()
+        before = [x for x in _run_lines(folder, "inputs.jsonl", os.path.basename(path)) if x.get("path") == path]
+        sha = next((x["sha256"] for x in reversed(before) if x.get("bytes") == size and x.get("modified_at") == changed
+                    and changed < (x.get("read_at") or "")), None) or _sha_once(path)
+        if any(x.get("sha256") == sha and x.get("node") == node for x in before):
+            return
+        rec = _record_of(path)
+        meta = rec["metadata"] if isinstance(rec.get("metadata"), dict) else {}
+
+        def first(*values: Any) -> Optional[str]:
+            return next((x for x in values if _str1(x)), None)
+
+        api = first(meta.get("api"))
+        _run_line(folder, "inputs.jsonl", {
+            "file": _place_name(path), "path": path, "bytes": size, "sha256": sha,
+            "recorded_sha256": (first(rec.get("sha256")) or "").lower() or None,
+            "saved_at": first(rec.get("written_at")), "saved_by": first(rec.get("user"), rec.get("fetched_by")),
+            "fetched_at": first(meta.get("fetched_at"), rec.get("fetched_at")),
+            "source": first(meta.get("url"), rec.get("url"), f"{api}/{first(meta.get('fetch_key'))}" if api else None),
+            "node": node, "read_at": now, "modified_at": changed, "language": "Python"})
+    except (OSError, ValueError) as exc:
+        _run_list_failed(fn, "inputs.jsonl", path, exc)
+
+
+# What a read leaves behind: a record of a file that has none, a line in the
+# folder's reads.yml and the section "Files read" of its report (dw_review.py).
+# The same in R (dw_io.R) and Stata (_dw_read_keep.ado); parity case
+# read_records.
+
+def _record_reads(value: Optional[bool] = None) -> bool:
+    """Whether reads leave a record: ``record``, or the session's
+    ``dw_record_reads``, or ``True``."""
+    x = _state._get("dw_record_reads") if value is None else value
+    if x is None:
+        return True
+    if isinstance(x, bool):
+        return x
+    raise ValueError(
+        f"[cso_toolkit.dw_use] `{'dw_record_reads' if value is None else 'record'}` must be True or False.\n"
+        "  Why: it says whether a read leaves a record of a file that has none.\n"
+        "  Fix: use True (the default) or False.")
+
+
+def _file_columns(path: str, fmt: str) -> Optional[List[str]]:
+    """The names of a table's columns, without its rows; ``None`` when they
+    cannot be read."""
+    try:
+        if fmt in ("csv", "tsv", "txt"):
+            return [str(c) for c in pd.read_csv(path, sep="," if fmt == "csv" else "\t", nrows=0).columns]
+        if fmt in ("xlsx", "xlsm"):
+            return [str(c) for c in pd.read_excel(path, nrows=0, engine="openpyxl").columns]
+        if fmt == "dta":
+            with pd.read_stata(path, iterator=True) as f:
+                return list(f.variable_labels())
+        if fmt == "parquet":
+            import pyarrow.parquet as pq
+            return list(pq.read_schema(path).names)
+    except Exception:  # noqa: BLE001 - the record says that they are not known
+        pass
+    return None
+
+
+def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]], plain: bool) -> str:
+    """The text of the record that a read makes.
+
+    Who saved the file, and when, is not known, so those fields are empty.
+    ``plain`` says that the reader got no options of its own: with them, ``x``
+    may be a part of the file.
+    """
+    fmt = Path(re.sub(r"\.gz$", "", path, flags=re.I)).suffix.lower().lstrip(".")
+    schema: Optional[Dict[str, Any]] = None
+    if isinstance(x, pd.DataFrame) and plain:
+        names = [str(c) for c in x.columns] if not cols else _file_columns(path, fmt)
+        if names is not None:
+            schema = {"rows": len(x), "cols": len(names), "columns": names}
+            if fmt in ("xlsx", "xlsm"):
+                schema["sheet"] = 1
+    return json.dumps({
+        "path": _place_name(path), "format": fmt, "record_origin": "read", "written_at": None, "user": None,
+        "dw_mode": _state._mode("dw_use"), "sha256": sha, "bytes": os.path.getsize(path),
+        "file_modified_at": _stage_mtime_iso(path), "schema": schema, "read_at": _now_iso(), "read_by": _current_user(),
+        "read_with": _written_with(),
+        "note": "Made by dw_use() for a file that had no record: who saved the file, when and from what is not known.",
+    }, indent=2, ensure_ascii=False) + "\n"
+
+
+def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool) -> None:
+    """Keep what a read of a file of the deposit says about it.
+
+    Never stops: the data were read.  In a session without a mode, nothing.
+    """
+    from . import dw_review
+    from .dw_publish import _OFFICE
+
+    mode = _state._mode("dw_use")
+    if mode is None:
+        return
+    if _UNLISTED or not record:
+        if mode == "reviewer":
+            dw_review._reads_note(path, fill)
+        return
+
+    def failed(what: str, exc: Exception) -> None:
+        _warn("USE_RECORD_NOT_WRITTEN", "dw_use", path=path,
+              message=f"{what} of {os.path.basename(path)} could not be written: {exc}. The file itself was read.",
+              why="a folder that cannot be written to, or another program that holds the file.",
+              fix="check the folder, then read the file again; or pass record=False.")
+
+    def put(file: str, text: str) -> None:
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        Path(file).write_bytes(text.encode("utf-8"))
+
+    def side(p: Any) -> str:
+        return f"{p}.provenance.json"
+
+    state, sha = "none", None
+    try:
+        path = _full_path(path)
+        sha = _sha_once(path)
+        at = _two_places(path)
+        here = at["teams"] is not None and os.path.isfile(at["teams"])
+        found = next((p for p in [side(path)] + ([side(at["teams"])] if here else []) if os.path.isfile(p)), None)
+        own: Optional[str] = None       # where a reviewer's or a publisher's record goes
+        if found is None and here and mode != "producer":
+            with _quiet():
+                folder = dw_review._dir("dw_use", "record of the read")
+            if folder is not None:
+                own = f"{str(folder).rstrip('/')}/{at['folder']}/read/{at['key']}.json"
+                if os.path.isfile(own):
+                    found = own
+        if found is not None:
+            try:
+                rec = json.loads(Path(found).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                rec = None
+            by_read = _made_by_read(rec)
+            said = (_str1(rec.get("sha256")) or "").lower() if isinstance(rec, dict) else ""
+            state = "read" if by_read else "found"
+            if said and said != sha and not _OFFICE.search(path) and said not in _sha256_eol_variants(path):
+                state = "differs"
+                _warn("USE_FILE_CHANGED", "dw_use", path=path,
+                      message=f"{os.path.basename(path)} is not the file its record describes: the SHA-256 differs. The data were read.",
+                      why="the file was changed after its record was written.",
+                      fix=(f"find out who changed it; if the new file is the right one, delete the record an earlier read made ({found}) "
+                           "and read it again." if by_read else "find out who changed it; the producer can save it again."))
+        elif mode == "producer" and here and _rel_under(path, at["teams"]) == "":
+            text = _read_record_text(path, sha, x, cols, plain)
+            put(side(path), text)
+            state = "read"
+            z = at["z"]
+            if (at["z_state"] == "here" and z is not None and os.path.isfile(z) and not os.path.exists(side(z))
+                    and os.path.getsize(z) == os.path.getsize(path) and _sha256_file(z).lower() == sha):
+                put(side(z), text)
+        elif own is not None:
+            put(own, _read_record_text(path, sha, x, cols, plain))
+            state = "read"
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        failed("The record", exc)
+    dw_review._reads_note(path, fill if mode == "reviewer" else "none",
+                          read={"mode": mode, "sha": sha, "state": state, "failed": failed})
+
+
+def _age_days(at: Any) -> Optional[int]:
+    """The whole days since a fetch time as records hold it, or ``None``."""
+    t = _parse_iso(at)
+    return None if t is None else max(0, (_dt.datetime.now(_dt.timezone.utc) - t).days)
+
+
+def _run_fetch(fn: str, path: Union[str, Path], status: str, api: Optional[str] = None, fetch_key: Optional[str] = None,
+               url: Optional[str] = None, rec: Optional[Mapping[str, Any]] = None,
+               chosen: bool = False) -> Optional[Dict[str, Any]]:
+    """List a file that was fetched, or a frozen copy that was read.
+
+    Every fetch is listed (``status`` ``fetched``, ``new``, ``same`` or
+    ``replaced``).  A ``frozen`` copy is listed once for each node that reads
+    it, and not at all after this run's own fetch of it.  Returns ``None``
+    outside a run; else ``mine`` (the line), ``before`` (the lines that were
+    there) and ``seen`` (whether they have this content).
+    """
+    folder = _run_dir()
+    if folder is None:
+        return None
+    path = _full_path(path)
+    try:
+        rec = _record_of(path) if rec is None else rec
+        meta = rec["metadata"] if isinstance(rec.get("metadata"), dict) else {}
+        sha = _sha256_file(path).lower()
+        at = _str1(rec.get("fetched_at")) or _str1(meta.get("fetched_at")) or _str1(rec.get("written_at"))
+        live = status != "frozen"
+        by = _current_user() if live else _str1(rec.get("user")) or _str1(rec.get("fetched_by"))
+        mine = {"api": api, "fetch_key": fetch_key, "file": _place_name(path), "url": url, "bytes": os.path.getsize(path),
+                "sha256": sha, "fetched_at": at, "fetched_by": by, "age_days": _age_days(at), "chosen": bool(chosen),
+                "status": status, "function": fn, "node": _run_node(), "language": "Python"}
+        before = _run_lines(folder, "fetches.jsonl")
+
+        def name(x: Mapping[str, Any]) -> Any:
+            return (x["api"], x.get("fetch_key")) if x.get("api") else x.get("file")
+
+        same = [x for x in before if name(x) == name(mine) and x.get("sha256") == sha]
+        if live or not any(x.get("node") == mine["node"] for x in same):
+            _run_line(folder, "fetches.jsonl", mine)
+        return {"mine": mine, "before": before, "seen": bool(same)}
+    except (OSError, ValueError) as exc:
+        _run_list_failed(fn, "fetches.jsonl", path, exc)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -2121,7 +2800,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
     >>> Path(p).read_text()
     'REF_AREA,OBS_VALUE\\nAAA,1\\n'
     """
-    if _state._get("dw_mode") != "reviewer":
+    if _state._mode("dw_stage") != "reviewer":
         return str(path)
 
     sandbox_path = _dw_canonical_to_sandbox(path)
@@ -2133,7 +2812,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
     # onto itself and leave a .staged.json beside it).  Stop before any
     # I/O.  dw_is_canonical() counts dwZDrive paths too.
     if dw_is_canonical(sandbox_path):
-        raise PermissionError(
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_stage] Refusing to stage '{Path(sandbox_path).name}': "
             "the target is inside the canonical deposit or its Z: copy.\n"
             f" Target: {sandbox_path}\n"
@@ -2141,7 +2820,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
             "does not map to one, so staging would write into the deposit.\n"
             " Fix: redirect teamsFolder, teamsRawData and teamsWrkData to the "
             "sandbox in reviewer mode (the standard profile does), or pass the "
-            "sandbox path."
+            "sandbox path.", path=sandbox_path
         )
     mirrors = _dw_remote_mirrors(sandbox_path)
     src_candidates = {k: mirrors.get(k) for k in ("z", "teams")}
@@ -2174,24 +2853,24 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         src = first_src()
         if src is None:
             looked = "\n        ".join(dict.fromkeys([sandbox_path, *src_candidates.values()]))
-            raise FileNotFoundError(
+            raise _stop("FILE_NOT_FOUND", FileNotFoundError,
                 f"[cso_toolkit.dw_stage] '{name}' not found in sandbox, Z:, or Teams.\n"
                 f" Looked: {looked}\n"
                 " Fix: ask the producer to deposit this input, or remount "
-                "the missing canonical drive."
+                "the missing canonical drive.", path=sandbox_path
             )
         src_path, src_root = src
         z_p, t_p = src_candidates.get("z"), src_candidates.get("teams")
         if z_p and t_p and Path(z_p).is_file() and Path(t_p).is_file():
             zsha, tsha = sha(z_p), sha(t_p)
-            if zsha and tsha and zsha != tsha:
-                raise RuntimeError(
+            if zsha and tsha and zsha != tsha and not _same_record(z_p, t_p):
+                raise _stop("FILE_DIFFERS", RuntimeError,
                     f"[cso_toolkit.dw_stage] CANONICAL INTEGRITY: Z: and Teams "
                     f"disagree for '{name}'.\n"
                     f" Z={short(zsha)} Teams={short(tsha)}\n"
                     " Fix: re-deposit the canonical artifact on whichever "
                     "mirror is stale and re-stage; the producer's deposit "
-                    "pipeline must converge Z: and Teams before any reviewer reads."
+                    "pipeline must converge Z: and Teams before any reviewer reads.", path=sandbox_path
                 )
         src_sha = sha(src_path)
         # Atomic copy: stage to a temp file, check its hash, then replace.
@@ -2227,13 +2906,13 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         finally:
             drop_tmp()
         if not ok_copy:
-            raise RuntimeError(
+            raise _stop("COPY_DAMAGED", RuntimeError,
                 f"[cso_toolkit.dw_stage] COPY INTEGRITY: sandbox copy of '{name}' "
                 f"does not match source after re-copy (src {short(src_sha)} != "
                 f"sandbox {short(sha(sandbox_path))}).\n"
                 f" Fix: investigate the filesystem between {src_root.upper()} "
                 "and the sandbox (disk full / antivirus / permission); re-stage "
-                "with overwrite=True once the filesystem is healthy."
+                "with overwrite=True once the filesystem is healthy.", path=sandbox_path
             )
         try:
             version: Optional[str] = dw_toolkit_version()
@@ -2256,10 +2935,10 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
 
     # ---- later run, overwrite=False: verify, do NOT re-copy ----
     if not Path(sidecar).exists():
-        raise RuntimeError(
+        raise _stop("RECORD_NOT_READABLE", RuntimeError,
             f"[cso_toolkit.dw_stage] '{name}' present in sandbox but has no "
             f"archived hash sidecar at {sidecar}.\n"
-            " Fix: re-stage with overwrite=True to establish the baseline."
+            " Fix: re-stage with overwrite=True to establish the baseline.", path=sandbox_path
         )
     try:
         sc: Optional[dict] = json.loads(Path(sidecar).read_text(encoding="utf-8"))
@@ -2269,23 +2948,23 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         sc = None
     # A missing `type` is tolerated (sidecars from the v0.4.5-dev era).
     if sc is not None and sc.get("type") and sc.get("type") != "dw_stage":
-        raise RuntimeError(
+        raise _stop("RECORD_NOT_READABLE", RuntimeError,
             f"[cso_toolkit.dw_stage] sidecar at {sidecar} has type='{sc['type']}' "
             "(expected 'dw_stage').\n"
             " Fix: re-stage with overwrite=True to refresh -- the sidecar was "
             "likely written by another tool (e.g. dw_save) and shouldn't be "
-            "interpreted as a dw_stage archive."
+            "interpreted as a dw_stage archive.", path=sandbox_path
         )
     live = sha(sandbox_path)
     if sc is None or live is None or live != sc.get("sha256"):
         archived = sc.get("sha256") if sc else None
-        raise RuntimeError(
+        raise _stop("FILE_DIFFERS", RuntimeError,
             f"[cso_toolkit.dw_stage] SANDBOX DRIFT: '{name}' no longer matches "
             f"its archived hash (archived {short(archived)} != live {short(live)}).\n"
             " The staged copy was modified out of band.\n"
             " Fix: re-stage with overwrite=True to restore the canonical "
             "version, or investigate which tool wrote to the sandbox before "
-            "re-running the review."
+            "re-running the review.", path=sandbox_path
         )
     # Upstream drift: size + mtime fast path, sha256 only on change.
     src = first_src()
@@ -2296,15 +2975,12 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         # local time with its offset.
         if st_size != sc.get("size", -1) or _parse_iso(sc.get("mtime")) != _parse_iso(_stage_mtime_iso(src_path)):
             if sha(src_path) != sc.get("sha256"):
-                warnings.warn(
-                    f"[cso_toolkit.dw_stage] UPSTREAM CHANGED: '{name}' on "
-                    f"{src_root.upper()} differs from the staged copy.\n"
-                    " Fix: re-stage with overwrite=True to refresh the sandbox "
-                    "to the new canonical bytes -- auto-refresh is intentionally "
-                    "not performed so the reviewer keeps explicit control of "
-                    "when canonical inputs roll forward.",
-                    stacklevel=2,
-                )
+                _warn("STAGE_SOURCE_CHANGED", "dw_stage", path=str(src_path),
+                    message=f"UPSTREAM CHANGED: '{name}' on {src_root.upper()} differs from the staged copy, "
+                            "which is the one read.",
+                    why="the file was deposited again after you staged it. It is not refreshed by itself, so that a "
+                        "reviewer decides when an input moves.",
+                    fix="stage it again with overwrite=True to read the new version.")
     _log.info("[dw_stage] verified staged copy of %s", name)
     return sandbox_path
 
@@ -2331,6 +3007,17 @@ def _norm_str(s: pd.Series) -> pd.Series:
     out = out.where(~out.isin({"NA", "N/A", "NULL", "."}), "")
     out = out.where(~s.isna(), "")
     return out
+
+
+def _dw_compare_numeric(a: pd.Series, b: pd.Series) -> bool:
+    """Whether a value column is compared as numbers when the caller names none.
+
+    It holds numbers on both sides, or on one with no value at all on the other.
+    """
+    def number(s: pd.Series) -> bool:
+        return pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s)
+    return ((number(a) and number(b)) or (number(a) and bool(b.isna().all()))
+            or (number(b) and bool(a.isna().all())))
 
 
 def _dw_compare_keys_problem(current, reference, by: Sequence[str]) -> Optional[dict]:
@@ -2430,7 +3117,10 @@ def dw_compare(
         Columns to value-compare.  Default ``None`` = all non-key columns
         present on both sides.
     numeric_value_cols
-        Subset of ``value_cols`` to treat as numeric (uses ``tol``).
+        Subset of ``value_cols`` to compare as numbers, within ``tol``; the
+        others are compared as text. ``None`` (default) takes the columns that
+        hold numbers on both sides, as Stata does. ``[]`` compares every column
+        as text.
     tol
         Numeric tolerance.
     label
@@ -2541,16 +3231,15 @@ def dw_compare(
     if isinstance(current, (str, Path)) and isinstance(reference, (str, Path)):
         def _res(p):
             try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
+                with _quiet():
                     return _resolve_for_read(str(p), True)
             except Exception:  # noqa: BLE001 -- unreadable: the normal path reports it
                 return None
         rc, rr = _res(current), _res(reference)
         if _same_file(rc, rr):
-            why = ("in reviewer mode dw_use() reads a sandbox path network-first from the "
+            why = (f"in {_state._mode('dw_compare')} mode dw_use() reads a sandbox path network-first from the "
                    "canonical deposit, so the new output was replaced by the deposited one."
-                   if _state._get("dw_mode") == "reviewer" else "both arguments point at one file.")
+                   if _state._reads_deposit("dw_compare") else "both arguments point at one file.")
             raise ValueError(
                 "[cso_toolkit.dw_compare] `current` and `reference` resolve to the same file, so "
                 "the comparison would report no change whatever the data:\n"
@@ -2560,14 +3249,14 @@ def dw_compare(
                 f"dw_compare(current=pd.read_csv({str(current)!r}), reference={str(reference)!r}, ...)."
             )
     if current is not None and not isinstance(current, pd.DataFrame):
-        current = dw_use(current)
+        with _unlisted():
+            current = dw_use(current)
     # The file the reference comes from, whose record names the producer in
     # the report.
     ref_file = None
     if report and write_report_to is not None and isinstance(reference, (str, Path)):
         try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
+            with _quiet():
                 ref_file = _resolve_for_read(str(reference), True)
         except Exception:  # noqa: BLE001 -- missing or unreadable: said below
             ref_file = None
@@ -2590,9 +3279,10 @@ def dw_compare(
                 "deposited one."
             )
         try:
-            reference = dw_use(reference)
+            with _expecting("FILE_NOT_FOUND"), _unlisted():
+                reference = dw_use(reference)
         except FileNotFoundError as exc:
-            ref_missing = str(exc)
+            ref_missing = exc.dw["message"] if isinstance(exc, DwError) else str(exc)
             reference = None
         except Exception as exc:  # noqa: BLE001 -- any other read failure
             raise _unreadable(str(exc)) from exc
@@ -2620,21 +3310,16 @@ def dw_compare(
         return z is None or (isinstance(z, pd.DataFrame) and len(z) == 0)
 
     if _empty(current):
-        warnings.warn(
-            "[cso_toolkit.dw_compare] `current` is empty -- no data loaded in "
-            "memory to compare; every `reference` row would report as removed.\n"
-            "  Fix: pass the recomputed rows into `current` (an in-memory "
-            "DataFrame); check the upstream step produced data.",
-            UserWarning, stacklevel=2)
+        _warn("COMPARE_CURRENT_EMPTY", "dw_compare",
+            message="`current` is empty: every `reference` row reports as removed.",
+            why="no data is in memory to compare, most often because an earlier step produced none.",
+            fix="pass the recomputed rows in `current` (a DataFrame), and check the step that makes them.")
     if _empty(reference):
         why = f" (no file: {ref_missing})" if ref_missing else ""
-        warnings.warn(
-            f"[cso_toolkit.dw_compare] `reference` is empty{why} -- treating "
-            "as a first deposit: nothing to compare against; every `current` "
-            "row reports as added.\n"
-            "  Fix: expected on a first deposit; otherwise check the "
-            "reference path/deposit is present and readable.",
-            UserWarning, stacklevel=2)
+        _warn("COMPARE_REFERENCE_EMPTY", "dw_compare",
+            message=f"`reference` is empty{why}: every `current` row reports as added.",
+            why="it is treated as a first deposit: there is nothing to compare with.",
+            fix="nothing, for a first deposit. Otherwise check that the reference file is there and can be read.")
 
     # A None side becomes a 0-row frame with the other side's columns.
     if current is None:
@@ -2660,17 +3345,21 @@ def dw_compare(
             lines += [f"columns of current: {_cols(current)}",
                       f"columns of the reference: {_cols(reference)}"]
         body = (":\n  " + "\n  ".join(lines)) if lines else "."
-        raise ValueError(
-            f"[cso_toolkit.dw_compare] {problem['what']}{body}\n"
-            f"  Why: {problem['why']}\n"
-            f"  Fix: {problem['fix']}"
-        )
+        text = (f"[cso_toolkit.dw_compare] {problem['what']}{body}\n"
+                f"  Why: {problem['why']}\n"
+                f"  Fix: {problem['fix']}")
+        if problem["kind"] == "duplicated":
+            raise _stop("KEYS_NOT_UNIQUE", ValueError, text)
+        raise ValueError(text)
 
     if value_cols is None:
         value_cols = [c for c in common if c not in by]
     else:
         value_cols = [c for c in value_cols if c in common]
-    numeric_value_cols = [c for c in (numeric_value_cols or []) if c in value_cols]
+    # The profile measures the drift of the columns the caller names.
+    measured = [c for c in ([] if numeric_value_cols is None else numeric_value_cols) if c in value_cols]
+    numeric_value_cols = measured if numeric_value_cols is not None else [
+        c for c in value_cols if _dw_compare_numeric(current[c], reference[c])]
 
     # The report's settings, checked before the comparison is made.
     if isinstance(level_names, str):
@@ -2710,7 +3399,7 @@ def dw_compare(
             an = pd.to_numeric(a, errors="coerce")
             bn = pd.to_numeric(b, errors="coerce")
             both_num = an.notna() & bn.notna()
-            num_eq = both_num & ((an - bn).abs() <= tol)
+            num_eq = both_num & ((an == bn) | ((an - bn).abs() <= tol))
             both_str = an.isna() & bn.isna()
             str_eq = both_str & (a == b)
             return both_missing | num_eq | str_eq
@@ -2753,7 +3442,7 @@ def dw_compare(
         changed.to_csv(out / f"{label}_changed_rows.csv", index=False)
     result = {"summary": summary, "added": added, "removed": removed, "changed": changed}
     if diagnose:
-        result["profile"] = dw_profile_diff(result, by=by, numeric_value_cols=numeric_value_cols)
+        result["profile"] = dw_profile_diff(result, by=by, numeric_value_cols=measured)
         if result["profile"]["text"]:
             print(f"[cso_toolkit.dw_compare] {label} profile:\n" + "\n".join(result["profile"]["text"]))
         if write_report_to is not None:
@@ -3268,16 +3957,18 @@ def dw_merge(
     expected_x = how in ("m:1", "m:m")
     expected_y = how in ("1:m", "m:m")
     if bool(x_dup) != expected_x:
-        warnings.warn(
-            f"dw_merge: left-side duplicates on `by` ({','.join(by)}) "
-            f"do not match how={how!r}",
-            stacklevel=2,
-        )
+        _warn("MERGE_HOW_DIFFERS", "dw_merge",
+            message=f"left-side duplicates on `by` ({','.join(by)}) do not match how={how!r}: "
+                    f"the left side has {'repeated keys' if x_dup else 'no repeated keys'}.",
+            why="a key that is repeated where one row is expected multiplies the rows of the result." if x_dup
+                else "the merge is not of the kind `how` names; the result is right, the description is not.",
+            fix="check that `by` names every key column; or pass the `how` that describes the data.")
     if bool(y_dup) != expected_y:
-        warnings.warn(
-            f"dw_merge: right-side duplicates on `by` ({','.join(by)}) "
-            f"do not match how={how!r}",
-            stacklevel=2,
-        )
+        _warn("MERGE_HOW_DIFFERS", "dw_merge",
+            message=f"right-side duplicates on `by` ({','.join(by)}) do not match how={how!r}: "
+                    f"the right side has {'repeated keys' if y_dup else 'no repeated keys'}.",
+            why="a key that is repeated where one row is expected multiplies the rows of the result." if y_dup
+                else "the merge is not of the kind `how` names; the result is right, the description is not.",
+            fix="check that `by` names every key column; or pass the `how` that describes the data.")
 
     return x.merge(y, on=list(by), how="left", **kwargs)

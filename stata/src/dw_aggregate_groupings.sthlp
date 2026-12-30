@@ -60,6 +60,10 @@ The weight is World Bank population by default, as in R and Python: {cmd:weight(
 {synopt:{cmd:r(N)}}rows{p_end}
 {synopt:{cmd:r(n_groups)}}group rows appended{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

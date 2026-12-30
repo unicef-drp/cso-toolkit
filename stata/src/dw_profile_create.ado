@@ -48,9 +48,9 @@ program define   dw_profile_create, rclass
     local path `"`outputpath'/profile_`repo'.do"'
     capture confirm file `"`path'"'
     if !_rc & "`overwrite'" == "" {
-        noi di as error `"{phang}[cso_toolkit.dw_profile_create] File already exists: `path'{p_end}"'
-        noi di as error "{phang}  Fix: pass overwrite to replace it, or delete the existing profile first.{p_end}"
-        error 602
+        _dw_warn FILE_EXISTS, fn(dw_profile_create) rc(602) path(`"`path'"') ///
+            message(`"File already exists: `path'"') ///
+            fix("pass overwrite to replace it, or delete the existing profile first.")
     }
     local sentinel = "profile_" + ustrregexra(`"`repo'"', "[-.]+", "_")
     local stamp = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD") + " " + substr(c(current_time), 1, 5)
@@ -153,10 +153,11 @@ void _dwpc_write(string scalar path, string scalar repo, string scalar title,
     L = L \ ""
     if (mode) {
         L = L \ "* ----------------------------------------"
-        L = L \ "* 5. Producer / reviewer mode (cso-toolkit contract)"
+        L = L \ "* 5. Producer / reviewer / publisher mode (cso-toolkit contract)"
         L = L \ "* ----------------------------------------"
         L = L \ "* A producer may call live APIs and write the canonical deposit; a"
-        L = L \ "* reviewer reads frozen caches and writes to the sandbox only."
+        L = L \ "* reviewer reads frozen caches and writes to the sandbox only; a"
+        L = L \ "* publisher checks what was deposited, and writes no data."
         L = L \ ("global dw_apis_allowed = cond(" + q + "" + char(36) + "dw_mode" + q + " == " + q + "producer" + q + ", " + q + "true" + q + ", " + q + "false" + q + ")")
         L = L \ "* Agent sessions: Claude Code sets CLAUDE_CODE_CHILD_SESSION=1 in the"
         L = L \ "* commands it runs. An agent works as reviewer unless the person running"
@@ -167,7 +168,7 @@ void _dwpc_write(string scalar path, string scalar repo, string scalar title,
         L = L \ "}"
         L = L \ "* A script about to make a live network call runs the guard first:"
         L = L \ ("*     dw_require_no_api, context(" + q + "<sector>/<script>" + q + ")")
-        L = L \ "* It stops in reviewer mode and returns silently otherwise."
+        L = L \ "* It stops in reviewer and publisher mode, and returns silently otherwise."
         L = L \ ""
     }
     L = L \ "* ----------------------------------------"

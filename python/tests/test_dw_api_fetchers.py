@@ -136,7 +136,7 @@ def test_unsd_sdg_posts_a_form_body_and_parses_the_csv_empty_codes_refused(monke
     assert seen["url"] == "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"
     assert seen["data"] == "seriesCodes=SL_DOM_TSPD&seriesCodes=SG_LGL_GENEQEMP"
     assert seen["headers"]["Content-Type"] == "application/x-www-form-urlencoded"
-    assert out["Value"].tolist() == [1.5]
+    assert out["Value"].tolist() == ["1.5"]     # as sent
     seen.clear()
     with pytest.raises(ValueError, match=r"^\[cso_toolkit\.dw_api/_fetch_unsd_sdg\] (?s:.*)Fix:"):
         dw_api._fetch_unsd_sdg([])
@@ -198,16 +198,16 @@ def test_http_call_translates_timeout_connection_and_status(monkeypatch):
         return get
 
     monkeypatch.setattr(requests, "get", raising(requests.Timeout("slow")))
-    with pytest.raises(TimeoutError, match=r"^\[cso_toolkit\.dw_api\] HTTP GET timed out: https://example\.org/a\n(?s:.*)Fix: pass a longer timeout"):
+    with pytest.raises(TimeoutError, match=r"^\[cso_toolkit\.dw_api\] SOURCE_NO_ANSWER: HTTP GET timed out: https://example\.org/a\n(?s:.*)Fix: pass a longer timeout"):
         dw_api._http_call("get", "https://example.org/a")
     monkeypatch.setattr(requests, "get", raising(requests.ConnectionError("refused")))
-    with pytest.raises(ConnectionError, match=r"^\[cso_toolkit\.dw_api\] HTTP GET could not reach: https://example\.org/a\n(?s:.*)Fix:"):
+    with pytest.raises(ConnectionError, match=r"^\[cso_toolkit\.dw_api\] SOURCE_NO_ANSWER: HTTP GET could not reach: https://example\.org/a\n(?s:.*)Fix:"):
         dw_api._http_call("get", "https://example.org/a")
     monkeypatch.setattr(requests, "get", lambda url, **kw: _response(404, b"no such series"))
     with pytest.raises(RuntimeError) as ei:
         dw_api._http_call("get", "https://example.org/a")
     msg = str(ei.value)
-    assert msg.startswith("[cso_toolkit.dw_api] HTTP GET https://example.org/a returned status 404.")
+    assert msg.startswith("[cso_toolkit.dw_api] SOURCE_REFUSED: HTTP GET https://example.org/a returned status 404.")
     assert "no such series" in msg and "Fix:" in msg
     assert isinstance(ei.value.__cause__, requests.HTTPError)
 

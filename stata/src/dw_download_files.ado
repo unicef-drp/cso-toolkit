@@ -33,9 +33,11 @@
 cap program drop dw_download_files
 program define   dw_download_files, rclass
     version 16
-    syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) REPLACE(string) ]
+    syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) FILLZ(string) REPLACE(string) ]
     local fn "dw_download_files"
     if `"`replace'"' != "" _dw_args renamed `fn' replace() overwrite()
+    _dw_z_check setting, fn(`fn') value(`"`fillz'"')
+    local fillz "`r(fill)'"
     if `"`overwrite'"' != "" _dw_args producer `fn' "a downloaded file"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
@@ -111,6 +113,7 @@ program define   dw_download_files, rclass
 
     * The folder of this download in the records of the runs, when the
     * profile says where they are.
+    _dw_mode, fn(dw_download_files) notpublisher("downloads nothing")
     local mode "$dw_mode"
     if "`mode'" == "" local mode "local"
     _dw_current_user me, session
@@ -121,10 +124,11 @@ program define   dw_download_files, rclass
     if `"`run_dir'"' == "" & `verbose' noi di as txt "{pstd}[cso_toolkit.`fn'] No manifest of this download is written: the project profile does not set the global dw_records_dir.{p_end}"
 
     local n_failed 0
+    local n_before = 0$DW_WARN_N
     forvalues i = 1/`n' {
         local rep : list posof `"`key`i''"' in overwrite
         local opt = cond(`rep', "overwrite", "")
-        _dw_download `"`url`i''"' , to(`"`rel`i''"') vintage(`"`vintage'"') `opt'
+        _dw_download `"`url`i''"' , to(`"`rel`i''"') vintage(`"`vintage'"') fillz(`fillz') `opt'
         local file`i' = subinstr(`"`rel`i''"', "\", "/", .)
         if r(ok) {
             local status`i' "`r(status)'"
@@ -132,6 +136,8 @@ program define   dw_download_files, rclass
             local sha`i' "`r(sha256)'"
             local lm`i' `"`r(last_modified)'"'
             local dep`i' "`r(same_as_deposit)'"
+            local z`i' "`r(z)'"
+            local zby`i' `"`r(z_filled_by)'"'
             local err`i' ""
         }
         else {
@@ -167,21 +173,30 @@ program define   dw_download_files, rclass
         if "`wrote'" == "1" {
             local record `"`run_dir'/download.json"'
             if `verbose' noi di as txt `"{pstd}[cso_toolkit.`fn'] Manifest: `record'{p_end}"'
+            local n_nocopy 0
             if "`mode'" == "producer" mata: _dwdf_mirror()
+            forvalues i = 1/`n_nocopy' {
+                _dw_warn DOWNLOAD_RECORD_NOT_COPIED, fn(`fn') ///
+                    message(`"The record of this download was not copied to `nocopy`i''."') ///
+                    why("the folder for records there cannot be written to; the download itself is not affected.") ///
+                    fix(`"copy the folder `run_dir' there by hand."')
+            }
         }
         else {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The manifest of this download could not be written in `run_dir'.{p_end}"'
-            noi di as error "{phang}  Fix: check the records folder; the files themselves are not affected.{p_end}"
+            _dw_warn DOWNLOAD_NO_MANIFEST, fn(`fn') ///
+                message(`"The manifest of this download could not be written in `run_dir'."') ///
+                why("the records folder cannot be written to; the files themselves are not affected.") ///
+                fix("check the records folder, then call again.")
         }
     }
 
     if "`frame'" != "" {
         capture frame drop `frame'
-        frame create `frame' str244 key strL file str10 status double bytes str64 sha256 str40 last_modified byte same_as_deposit
+        frame create `frame' str244 key strL file str10 status double bytes str64 sha256 str40 last_modified byte same_as_deposit str11 z str80 z_filled_by
         forvalues i = 1/`n' {
             if "`status`i''" == "failed" continue
             local d = cond("`dep`i''" == "", ".", "`dep`i''")
-            frame post `frame' (`"`key`i''"') (`"`file`i''"') ("`status`i''") (`bytes`i'') ("`sha`i''") (`"`lm`i''"') (`d')
+            frame post `frame' (`"`key`i''"') (`"`file`i''"') ("`status`i''") (`bytes`i'') ("`sha`i''") (`"`lm`i''"') (`d') ("`z`i''") (`"`zby`i''"')
         }
     }
     local statuses ""
@@ -196,6 +211,8 @@ program define   dw_download_files, rclass
     return local status "`=strtrim("`statuses'")'"
     return local sha256 `"`=strtrim(`"`shas'"')'"'
     return local record `"`record'"'
+    quietly dw_warnings, from(`n_before')
+    return add
 
     if `n_failed' {
         noi di as error "{phang}[cso_toolkit.`fn'] `n_failed' of `n' files failed:{p_end}"
@@ -355,7 +372,9 @@ void _dwdf_manifest()
             L = L \ ("      " + _dwdf_js("bytes") + ": " + st_local("bytes" + i_) + ",")
             L = L \ ("      " + _dwdf_js("sha256") + ": " + _dwdf_js(st_local("sha" + i_)) + ",")
             L = L \ ("      " + _dwdf_js("last_modified") + ": " + _dwdf_jn(st_local("lm" + i_)) + ",")
-            L = L \ ("      " + _dwdf_js("same_as_deposit") + ": " + (dep == "" ? "null" : (dep == "1" ? "true" : "false")))
+            L = L \ ("      " + _dwdf_js("same_as_deposit") + ": " + (dep == "" ? "null" : (dep == "1" ? "true" : "false")) + ",")
+            L = L \ ("      " + _dwdf_js("z") + ": " + _dwdf_jn(st_local("z" + i_)) + ",")
+            L = L \ ("      " + _dwdf_js("z_filled_by") + ": " + _dwdf_jn(st_local("zby" + i_)))
         }
         L = L \ ("    }" + (i < n ? "," : ""))
     }
@@ -377,7 +396,7 @@ void _dwdf_mirror()
 {
     string scalar root, rec, dir, rn, dn, rel, run, sector, dest, tmp
     string colvector roots
-    real scalar m, v, ok
+    real scalar m, v, ok, n
     if (anyof(("0", "false", "no", "off", "f"), strlower(strtrim(st_global("dw_records_mirror"))))) return
     root = st_local("root")
     rec = st_local("recdir")
@@ -413,8 +432,9 @@ void _dwdf_mirror()
             if (fileexists(tmp + "/download.json")) (void) _unlink(tmp + "/download.json")
             if (direxists(tmp)) (void) _rmdir(tmp)
             if (direxists(dest)) continue
-            printf("{err}{phang}[cso_toolkit.dw_download_files] The record of this download was not copied to %s.{p_end}\n", roots[m] + "/" + rel)
-            printf("{err}{phang}  Fix: copy the folder %s there by hand; the download itself is not affected.{p_end}\n", dir)
+            n = strtoreal(st_local("n_nocopy")) + 1
+            st_local("n_nocopy", strofreal(n))
+            st_local("nocopy" + strofreal(n), roots[m] + "/" + rel)
             continue
         }
         if (v) printf("{txt}{pstd}[cso_toolkit.dw_download_files] Record copied to %s{p_end}\n", dest)

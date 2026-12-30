@@ -198,6 +198,7 @@ quietly replace id = 2
 capture dw_save, filename(ow) path("`d'") idvars(id) nosidecar nooverwrite
 assert _rc == 602
 global dw_mode "producer"
+global teamsWrkDataCanonical "`d'"
 capture dw_save, filename(ow) path("`d'") idvars(id) nosidecar
 assert _rc == 602
 use "`d'/ow.dta", clear
@@ -205,6 +206,7 @@ assert id == 1
 quietly replace id = 2
 dw_save, filename(ow) path("`d'") idvars(id) nosidecar overwrite force
 assert r(overwrite) == 1
+global teamsWrkDataCanonical ""
 global dw_mode "reviewer"
 global teamsWrkData "`d'"
 quietly replace id = 3

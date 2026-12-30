@@ -182,7 +182,7 @@ assert "`r(v4)'" == "`r(v5)'" & "`r(v4)'" != "`written1'"
 *------------------------------------------------------------------
 _run "`lf'" dw_download_raw "`site'/population_corrected.csv.gz", to("src/2024/population.csv.gz")
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_download_raw] population.csv.gz is different from the file already in the raw data folder and Z:"
+_log_has "`lf'" "[cso_toolkit.dw_download_raw] FILE_DIFFERS: population.csv.gz is different from the file already in the raw data folder and Z:"
 assert r(found) == "1"
 _log_has "`lf'" "Fix:"
 assert r(found) == "1"
@@ -205,6 +205,57 @@ foreach root in "`T'" "`Z'" {
     assert "`r(v1)'" == "`sha_b'" & "`r(v2)'" == "3" & "`r(v3)'" == "replaced" & "`r(v4)'" == "`sha_a'"
     assert "`r(v5)'" == "new" & "`r(v6)'" == "105"
 }
+
+*------------------------------------------------------------------
+* DET-11. the replaced file is kept, with its record, in every place: the note names it, r() returns it, and a file that cannot be kept is not replaced
+* REG-601
+*------------------------------------------------------------------
+foreach root in "`T'" "`Z'" {
+    local kept : dir "`root'/raw/src/2024/_superseded" files "population__*.csv.gz", respectcase
+    assert `: word count `kept'' == 1
+    local kept : word 1 of `kept'
+    assert ustrregexm("`kept'", "^population__[0-9]{8}T[0-9]{6}Z__`=substr("`sha_a'", 1, 8)'[.]csv[.]gz$")
+    quietly _dw_sha256 using "`root'/raw/src/2024/_superseded/`kept'"
+    assert lower("`r(sha256)'") == "`sha_a'"
+    confirm file "`root'/raw/src/2024/_superseded/`kept'.provenance.json"
+    _dw_json using "`root'/raw/src/2024/population.csv.gz.provenance.json", keys(metadata.downloads[3].kept_as)
+    assert "`r(v1)'" == "_superseded/`kept'"
+}
+* one file in two places: both are kept, and the note names each
+_dw_files mkdir "`T'/raw/src/kept"
+_dw_files mkdir "`Z'/raw/src/kept"
+quietly copy "`S'/population.csv.gz" "`T'/raw/src/kept/a.csv.gz", replace
+quietly copy "`S'/two_members.csv.gz" "`Z'/raw/src/kept/a.csv.gz", replace
+dw_download_raw "`site'/population_corrected.csv.gz", to("src/kept/a.csv.gz") overwrite
+assert "`r(status)'" == "replaced" & r(n_notes) == 1 & "`r(note_codes)'" == "DOWNLOAD_REPLACED" & r(n_warnings) == 0
+assert strpos(`"`r(note1_message)'"', "a.csv.gz was replaced in the raw data folder and Z: by a file that is different.") == 1
+assert ustrregexm(`"`r(note1_fix)'"', "a__[0-9]{8}T[0-9]{6}Z__[0-9a-f]{8}[.]csv[.]gz [(][0-9]+ bytes[)] in the raw data folder, _superseded/a__[0-9]{8}T[0-9]{6}Z__[0-9a-f]{8}[.]csv[.]gz [(][0-9]+ bytes[)] in Z:[.]$")
+* a file named _superseded in the way: the raw data folder stops, Z: warns
+_dw_files mkdir "`T'/raw/src/way"
+_dw_files mkdir "`Z'/raw/src/way"
+foreach root in "`T'" "`Z'" {
+    quietly copy "`S'/population.csv.gz" "`root'/raw/src/way/a.csv.gz", replace
+}
+_put "`T'/raw/src/way/_superseded" "x"
+_run "`lf'" dw_download_raw "`site'/population_corrected.csv.gz", to("src/way/a.csv.gz") overwrite
+assert r(rc) == 603
+_log_has "`lf'" "The file that would be replaced could not be kept"
+assert r(found) == "1"
+_log_has "`lf'" "Nothing was replaced."
+assert r(found) == "1"
+foreach root in "`T'" "`Z'" {
+    quietly _dw_sha256 using "`root'/raw/src/way/a.csv.gz"
+    assert lower("`r(sha256)'") == "`sha_a'"
+}
+erase "`T'/raw/src/way/_superseded"
+_put "`Z'/raw/src/way/_superseded" "x"
+dw_download_raw "`site'/population_corrected.csv.gz", to("src/way/a.csv.gz") overwrite
+assert "`r(status)'" == "replaced" & strpos(`"`r(warning)'"', "the file there could not be kept") > 0
+assert strpos(`"`r(note1_message)'"', "replaced in the raw data folder by") > 0
+quietly _dw_sha256 using "`T'/raw/src/way/a.csv.gz"
+assert lower("`r(sha256)'") == "`sha_b'"
+quietly _dw_sha256 using "`Z'/raw/src/way/a.csv.gz"
+assert lower("`r(sha256)'") == "`sha_a'"
 
 *------------------------------------------------------------------
 * ERR-02. a gzip file cut short is refused (459): no file, no record, no temporary file
@@ -339,7 +390,7 @@ assert strpos(fileread("`T'/raw/src/broken/population.csv.gz.provenance.json"), 
 dw_download_raw "`site'/population.csv.gz", to("src/kept/population.csv.gz")
 local krec "`T'/raw/src/kept/population.csv.gz.provenance.json"
 local t = fileread("`krec'")
-local t = subinstr(`"`t'"', `""metadata": {"', `""note": "checked against the printed table", "metadata": {"', 1)
+local t = subinstr(`"`t'"', `""metadata": {"', `""note": "checked against the printed table", "z_copy": {"copied_by": "a reviewer"}, "metadata": {"', 1)
 assert strpos(`"`t'"', "printed table") > 0
 tempname fh
 file open `fh' using "`krec'", write text replace
@@ -347,8 +398,9 @@ file write `fh' `"`t'"'
 file close `fh'
 dw_download_raw "`site'/population.csv.gz", to("src/kept/population.csv.gz")
 assert "`r(status)'" == "same"
-_dw_json using "`krec'", keys(note metadata.downloads)
+_dw_json using "`krec'", keys(note metadata.downloads z_copy)
 assert "`r(v1)'" == "checked against the printed table" & "`r(v2)'" == "2"
+assert "`r(t3)'" == ""        // the mark of a review's copy to Z: is not the producer's
 
 *------------------------------------------------------------------
 * EDGE-01. a file placed by hand, without a record: the download finds it the same and records no one as having saved it
@@ -386,11 +438,11 @@ assert _rc != 0
 *------------------------------------------------------------------
 _run "`lf'" dw_download_raw "`site'/population.csv.gz", to("src/reviewer/population.csv.gz") overwrite
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_download_raw] A reviewer session does not replace a downloaded file."
+_log_has "`lf'" "[cso_toolkit.dw_download_raw] WRITE_NOT_ALLOWED: A reviewer session does not replace a downloaded file."
 assert r(found) == "1"
 _run "`lf'" dw_download_files using "`d'/any.csv", sector(census) overwrite(pop)
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_download_files] A reviewer session does not replace a downloaded file."
+_log_has "`lf'" "[cso_toolkit.dw_download_files] WRITE_NOT_ALLOWED: A reviewer session does not replace a downloaded file."
 assert r(found) == "1"
 _run "`lf'" dw_download_raw "`site'/population.csv.gz", to("src/reviewer/population.csv.gz") replace
 assert r(rc) == 198
@@ -526,7 +578,7 @@ local run2 : list runs - run1
 local run2 = strtrim("`run2'")
 _dw_json using "`P'/records/census/runs/`run2'/download.json", keys(files_listed files_failed files[1].status files[1].error files[1].sha256 files[2].status files[3].status files[3].error)
 assert "`r(v1)'" == "3" & "`r(v2)'" == "2" & "`r(v3)'" == "failed" & "`r(t5)'" == ""
-assert strpos(`"`r(v4)'"', "[cso_toolkit.dw_download_raw] absent.csv.gz could not be downloaded") == 1
+assert strpos(`"`r(v4)'"', "[cso_toolkit.dw_download_raw] SOURCE_NO_ANSWER: absent.csv.gz could not be downloaded") == 1
 assert "`r(v6)'" == "new" & "`r(v7)'" == "failed" & strpos(`"`r(v8)'"', "cannot be read to its end") > 0
 confirm file "`Z'/records/census/runs/`run2'/download.json"
 

@@ -24,6 +24,7 @@
         "dw_check_deposit",
         "dw_download_raw",
         "dw_download_files",
+        "dw_unzip",
         "dw_provenance_read",
         "dw_provenance_diff",
         "dw_collaboration",
@@ -166,6 +167,9 @@
     "dw_download_files": {
       "stata": "Yes: the list from a CSV file (`using`) or the data in memory; the statuses in `r()` and, with `frame()`, a frame; the same `download.json`"
     },
+    "dw_unzip": {
+      "stata": "Yes: `dw_unzip \"zip\"`, the files in `r()`, numbered; needs Stata 17 or later (Java) and stops in Stata 16"
+    },
     "dw_provenance_read": {
       "stata": "Yes: `dw_provenance_read \"path\"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison"
     },
@@ -230,9 +234,9 @@
     },
     "dw_publish": {
       "label": "`dw_publish` (Helix submission)",
-      "r": "Yes: a dry-run stub (`dry_run = TRUE`, the default, returns a validated payload); `dry_run = FALSE` stops until live submission lands (#15)",
-      "python": "Yes: the same dry-run stub (`dry_run=True` returns the validated payload); `dry_run=False` raises until live submission lands (#15)",
-      "stata": "Yes: the same dry-run stub (the payload in `r()`); `live` stops until live submission lands (#15)",
+      "r": "Yes: a dry run (`dry_run = TRUE`, the default) returns a validated payload, and in publisher mode checks the deposit and Z:; `dry_run = FALSE` stops until live submission lands (#15)",
+      "python": "Yes: the same dry run (`dry_run=True`); `dry_run=False` raises until live submission lands (#15)",
+      "stata": "Yes: the same dry run (the payload in `r()`); `live` stops until live submission lands (#15)",
       "chapter": "21-roles-and-modes"
     },
     "dw_aggregate_data": {

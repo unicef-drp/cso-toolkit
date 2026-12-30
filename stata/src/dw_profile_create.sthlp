@@ -39,7 +39,7 @@ blocks:{p_end}
 block of {bf:~/.config/user_config.yml} first, then top-level keys;
 {cmd:$dw_mode} as {bf:dw_mode_by_project} for this repository, then
 {bf:dw_mode}, with no default;{p_end}
-{phang2}- the producer / reviewer block: {cmd:$dw_apis_allowed}, the
+{phang2}- the producer / reviewer / publisher block: {cmd:$dw_apis_allowed}, the
 notice when a Claude Code session runs as producer, and the
 {help dw_require_no_api} guard a script runs before a live call;{p_end}
 {phang2}- {help dw_collaboration}, which resolves and shows the project's
@@ -63,7 +63,7 @@ adopath;{p_end}
 default the working directory.{p_end}
 
 {phang}
-{opt nodwmode} leaves out the producer / reviewer block.
+{opt nodwmode} leaves out the producer / reviewer / publisher block.
 {help dw_load_config} still resolves {cmd:$dw_mode}.{p_end}
 
 {phang}

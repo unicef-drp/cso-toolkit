@@ -240,13 +240,17 @@ With \code{dw_records_dir} set in the project profile, the folder of a run
 holds \code{log.txt} (the run log), \verb{compare/} (the reports of its
 comparisons), and, written when the run ends, \code{run.json}: the run's
 name, when it began and ended (UTC), the call, the nodes, the mode, the
-user, the branch and commit, the toolkit version, the verdict
+user, the branch and commit, the toolkit version, every file \code{\link[=dw_use]{dw_use()}}
+read (\code{inputs}, also in \code{inputs.jsonl}) and every file fetched or read
+from a frozen copy (\code{fetches}, also in \code{fetches.jsonl}), both also at the
+end of the log, the verdict
 (\code{STOPPED} for a run an error ended), the steps with their status and
 time, and every other file of the folder with its SHA-256. The run's
 folder also gets \verb{records/<folder>/manifest.yml} and
 \verb{records/<folder>/review.yml}, copies of the files
 \verb{<dw_records_dir>/<folder>/} has when the run ends (\code{review.yml} is the
-file a reviewer's \code{\link[=dw_save]{dw_save()}} keeps). \verb{<folder>} is each folder of the
+file a reviewer's \code{\link[=dw_save]{dw_save()}} keeps), and of \code{reads.yml}, \code{produced.yml},
+\code{report_producer.md} and \code{report_reviewer.md} when they are there. \verb{<folder>} is each folder of the
 working data the run writes to: the sector's own, and the first folder
 of every output the plan lists for the nodes that ran, since a sector
 may write into a folder of another name. \code{run.json} lists them as

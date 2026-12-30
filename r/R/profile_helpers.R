@@ -99,10 +99,10 @@ dw_profile_create <- function(repo_name,
   if (!dir.exists(output_path)) dir.create(output_path, recursive = TRUE)
   path <- file.path(output_path, filename)
   if (file.exists(path) && !overwrite) {
-    stop(sprintf(
+    .dw_stop("FILE_EXISTS", sprintf(
       "[cso_toolkit.dw_profile_create] File already exists: %s\n  Fix: pass overwrite = TRUE to replace it, or delete the existing profile first.",
       path
-    ), call. = FALSE)
+    ), path = path)
   }
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
@@ -225,7 +225,7 @@ dw_profile_create <- function(repo_name,
 
   mode_block <- if (include_dw_mode) c(
     "#----------------------------------------",
-    "# 6. Producer / reviewer mode (cso-toolkit contract)",
+    "# 6. Producer / reviewer / publisher mode (cso-toolkit contract)",
     "#----------------------------------------",
     "# dw_mode is a SESSION property read from user_config.yml; downstream",
     "# helpers (dw_save / dw_use / dw_api_fetch) route writes and forbid",
@@ -235,14 +235,14 @@ dw_profile_create <- function(repo_name,
     "dw_mode_by_project <- user_setting(\"dw_mode_by_project\")",
     "if (!is.null(dw_mode_by_project) && !is.list(dw_mode_by_project)) {",
     "  stop(\"[X] dw_mode_by_project in \", config_path, \" must map project names to \",",
-    "       \"\\\"producer\\\" or \\\"reviewer\\\", not a single value.\", call. = FALSE)",
+    "       \"\\\"producer\\\", \\\"reviewer\\\" or \\\"publisher\\\", not a single value.\", call. = FALSE)",
     "}",
     "dw_mode <- dw_mode_by_project[[repo_name]]",
     "if (is.null(dw_mode)) dw_mode <- user_setting(\"dw_mode\")",
     "if (!(is.character(dw_mode) && length(dw_mode) == 1 &&",
-    "      dw_mode %in% c(\"producer\", \"reviewer\"))) {",
+    "      dw_mode %in% c(\"producer\", \"reviewer\", \"publisher\"))) {",
     "  stop(sprintf(paste0(",
-    "    \"[X] No valid dw_mode (\\\"producer\\\" or \\\"reviewer\\\") for %s.\\n\",",
+    "    \"[X] No valid dw_mode (\\\"producer\\\", \\\"reviewer\\\" or \\\"publisher\\\") for %s.\\n\",",
     "    \"    Add it to %s, in your user block:\\n\",",
     "    \"      %s:\\n        dw_mode: \\\"reviewer\\\"\\n\",",
     "    \"    or, for this project only:\\n\",",
@@ -259,10 +259,10 @@ dw_profile_create <- function(repo_name,
     "          \"the person running the session chose producer (AGENTS.md).\")",
     "}",
     "",
-    "# Guard used by dw_api_fetch and analysis scripts in reviewer mode.",
+    "# Guard used by dw_api_fetch and analysis scripts in reviewer and publisher mode.",
     "dw_require_no_api <- function(context = NULL) {",
-    "  if (identical(dw_mode, \"reviewer\")) {",
-    "    msg <- \"[X] External API access is forbidden in reviewer mode.\"",
+    "  if (dw_mode %in% c(\"reviewer\", \"publisher\")) {",
+    "    msg <- sprintf(\"[X] External API access is forbidden in %s mode.\", dw_mode)",
     "    if (!is.null(context)) msg <- paste0(msg, \" Context: \", context)",
     "    stop(msg, call. = FALSE)",
     "  }",

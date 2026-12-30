@@ -1,6 +1,6 @@
 # Glossary
 
-This glossary defines the terms the handbook uses with a precise meaning, as of `cso-toolkit` **v0.21.0** (2026-12-29). Some carry contractual weight: a *canonical deposit*, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the [coverage matrix](a-coverage-matrix.qmd).
+This glossary defines the terms the handbook uses with a precise meaning, as of `cso-toolkit` **v0.22.0** (2026-12-30). Some carry contractual weight: a *canonical deposit*, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the [coverage matrix](a-coverage-matrix.qmd).
 
 ------------------------------------------------------------------------
 
@@ -134,7 +134,7 @@ The `<file>.provenance.json` written next to each output, recording when, by who
 
 ## Publisher
 
-The role (DBP) that pushes deposits the producer has signed off and the reviewer has checked to downstream platforms such as Helix. It reads canonical and writes only outside the deposit; `dw_publish()` so far supports only a dry run. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
+The role (DBP) that pushes deposits the producer has signed off and the reviewer has checked to downstream platforms such as Helix. Set with `dw_mode: publisher`. A publisher's session writes no data; `dw_publish()` checks that the deposit and Z: hold the same file and record, and so far submits nothing. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
 
 ## Review gate
 

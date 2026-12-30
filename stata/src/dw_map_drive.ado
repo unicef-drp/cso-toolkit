@@ -17,6 +17,7 @@
 capture program drop dw_map_drive
 program define dw_map_drive, rclass
     version 15
+    local n_before = 0$DW_WARN_N
     syntax [, LETTER(string) UNC(string) CONFIG(string) ///
               PERSISTENT(string) FORCE DRYrun DISCover]
 
@@ -103,10 +104,16 @@ program define dw_map_drive, rclass
         return local status "mapped"
     }
     else {
-        di as error `"{p}[cso_toolkit.dw_map_drive] Failed to map `letter' -> `unc'. net use said:{p_end}"'
+        di as text "net use said:"
         type "`out'"
+        _dw_warn DRIVE_NOT_MAPPED, fn(dw_map_drive) ///
+            message(`"Failed to map `letter' -> `unc'. What net use said is above."') ///
+            why("Windows could not reach the share, or was refused.") ///
+            fix("check the share name and that you are on the network (VPN), then run again.")
         return local status "failed"
     }
+    quietly dw_warnings, from(`n_before')
+    return add
     return local letter "`letter'"
     return local unc `"`unc'"'
 end

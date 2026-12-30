@@ -21,6 +21,11 @@
 * (replace before v0.21.0; that name stops). Only an address that matches
 * $dw_url_allowlist is downloaded.
 *
+* The file that overwrite replaces is never lost: it is kept first, with its
+* record, in the folder _superseded beside it, in each place that is
+* overwritten (#601). The command shows the note DOWNLOAD_REPLACED, which says
+* where, and returns it as dw_warnings does.
+*
 * Mode contract: in a producer session the file is saved in the deposit and
 * copied to Z: when it is available. In a reviewer session $teamsRawData is
 * the reviewer's sandbox, and the command stops if it is the deposit: a
@@ -33,10 +38,13 @@
 cap program drop dw_download_raw
 program define   dw_download_raw, rclass
     version 16
-    syntax [anything(name=url id="address" everything)] , [ TO(string) VINtage(string) OVERWRITE REPLACE ]
+    syntax [anything(name=url id="address" everything)] , [ TO(string) VINtage(string) OVERWRITE FILLZ(string) REPLACE ]
     if "`replace'" != "" _dw_args renamed dw_download_raw replace overwrite
+    _dw_z_check setting, fn(dw_download_raw) value(`"`fillz'"')
+    local fillz "`r(fill)'"
     if "`overwrite'" != "" _dw_args producer dw_download_raw "a downloaded file"
-    _dw_download `url' , to(`"`to'"') vintage(`"`vintage'"') `overwrite'
+    local n_before = 0$DW_WARN_N
+    _dw_download `url' , to(`"`to'"') vintage(`"`vintage'"') fillz(`fillz') `overwrite'
     if !r(ok) {
         local rc = r(rc)
         noi di as error `"{phang}[cso_toolkit.dw_download_raw] `r(what)'{p_end}"'
@@ -48,8 +56,12 @@ program define   dw_download_raw, rclass
     return local warning `"`r(warning)'"'
     return local path `"`r(path)'"'
     return local same_as_deposit "`r(same_as_deposit)'"
+    return local z "`r(z)'"
+    return local z_filled_by `"`r(z_filled_by)'"'
     return local last_modified `"`r(last_modified)'"'
     return local sha256 "`r(sha256)'"
     return local status "`r(status)'"
     return local file `"`r(file)'"'
+    quietly dw_warnings, from(`n_before')
+    return add
 end

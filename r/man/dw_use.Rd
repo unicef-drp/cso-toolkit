@@ -17,6 +17,8 @@ dw_use(
   verify_z = TRUE,
   stage = NULL,
   overwrite = FALSE,
+  fill_z = NULL,
+  record = NULL,
   verbose = NULL,
   debug = NULL
 )
@@ -34,7 +36,12 @@ a no-break space or any other Unicode space, quoted or not) read as
 a number column (#320). Pass `na.strings` to choose the missing strings
 yourself: `na.strings = NULL` keeps a blank as `""`. In an `.xlsx` or
 `.xlsm` the rule is the same, and a cell that is exactly `NA` is missing
-too (#605); pass `na = ""` to keep it as text.}
+too (#605); pass `na = ""` to keep it as text. A column with a text cell
+anywhere is text, so a code such as `01` stays `01`.
+
+In a text file, `NaN` and Excel's error values such as `#N/A` are missing in
+a column whose other cells are all numbers, and the read warns with the code
+`USE_CELLS_AS_MISSING`; in a column of text they are text.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()].}
 
@@ -84,6 +91,17 @@ fallback chain. Only applies in reviewer mode and only to local
 canonical source and re-archives the hash sidecar. No effect when
 `stage` is not active.}
 
+\item{fill_z}{Character or `NULL`. Reviewer mode only. `"all"` adds a file of
+the deposit that this run only reads to Z: when it is not there, with its
+record and a mark that says it was not reproduced. `"reproduced"` and
+`"none"` only list it, in the `reads.yml` of its folder of the profile's
+`dw_records_dir` and in the reviewer's report. `NULL` (the default) takes
+the session's `dw_fill_z`, and `"reproduced"` when that is not set.}
+
+\item{record}{`TRUE`, `FALSE` or `NULL`. Whether the read leaves a record of
+a file of the deposit; see the section on records. `NULL` (the default)
+takes the session's `dw_record_reads`, and `TRUE` when that is not set.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -94,7 +112,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 }
 \value{
 The loaded object. Tabular formats are coerced to the requested
-`as` shape.
+`as` shape. In a run of \code{\link[=dw_run]{dw_run()}} that keeps records, the file is also
+listed in \code{inputs.jsonl} in the run's folder, with its size, its SHA-256
+and what its record says.
 }
 \description{
 Companion to [dw_save()] with the same extension matrix and path
@@ -112,15 +132,41 @@ the Teams data). Skip via `verify_z = FALSE`. Use
 \item **Producer / unknown mode** (v0.3.0 preserved). Local-first:
 try the literal path; if missing and `fallback_canonical = TRUE`,
 walk the `teams*Data -> teams*DataCanonical` prefix map.
-\item **Reviewer mode** (network-first; new in v0.4.0). Tries the
-Teams canonical equivalent first, then the Z: drive mirror, then
-falls back to the repo-local copy with an envelope-shaped
+\item **Reviewer and publisher mode** (network-first; new in v0.4.0).
+Tries the Teams canonical equivalent first, then the Z: drive mirror
+(with the warning `USE_Z_COPY`), then falls back to the repo-local copy with an envelope-shaped
 `warning()` flagging the provenance gap. If the file is missing in
 all three locations, the helper raises an envelope-shaped `stop()`
 pointing the reviewer to the sector producer. Disable the local
 fallback with `fallback_canonical = FALSE`.
 }
 }
+\section{What a read records}{
+
+In a session with a `dw_mode`, a read of a file of the deposit leaves:
+\itemize{
+\item **A record, when the file has none.** A producer's read writes
+`<file>.provenance.json` beside the file, and on Z: when the copy there is
+the same file. A reviewer or a publisher writes nothing in the deposit:
+theirs is `<dw_records_dir>/<folder>/read/<file>.json`. It has the file's
+SHA-256, size and date, its rows and columns (of the first sheet, for a
+workbook; not when the read passed options to the reader), and who read it,
+when and with what. Its `record_origin` is `"read"`, and `written_at` and
+`user` are empty: nobody recorded who saved the file. Such a record does not
+count as the producer's: [dw_publish()] still stops, and [dw_api_fetch()]
+still warns. A record that is there is never changed; [dw_save()], a
+download or a fetch writes its own in its place.
+\item **A line in `<dw_records_dir>/<folder>/reads.yml`**, and in the
+section "Files read" of that folder's report for the session's mode, which
+is written when it is not there. Neither says that the file was reproduced
+or compared.
+}
+When the file is not the one its record describes, the read warns with the
+code `USE_FILE_CHANGED`; Office files are left out, since SharePoint changes
+them on upload. What cannot be written warns with `USE_RECORD_NOT_WRITTEN`,
+and the data are returned.
+}
+
 \examples{
 teamsWrkData <- file.path(tempfile("use_"), "wrk")
 dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
@@ -166,6 +212,7 @@ Other io:
 \code{\link{dw_save}()},
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_verbosity}()},
 \code{\link{dw_verify_z}()},
 \code{\link{dw_warnings}()}

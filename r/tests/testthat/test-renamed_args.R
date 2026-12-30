@@ -18,7 +18,7 @@ test_that("an argument's old name stops with the new one", {
   for (x in .old_calls) {
     err <- expect_error(eval(x[[4]]), class = "defunctError", label = deparse(x[[4]]))
     expect_identical(conditionMessage(err),
-                     sprintf("[cso_toolkit.%s] `%s` was renamed `%s` in v0.21.0.\n  Fix: write `%s =` in place of `%s =`.",
+                     sprintf("[cso_toolkit.%s] ARGUMENT_RENAMED: `%s` was renamed `%s` in v0.21.0.\n  Fix: write `%s =` in place of `%s =`.",
                              x[[1]], x[[2]], x[[3]], x[[3]], x[[2]]))
   }
   # Two old names in one call: both are named.

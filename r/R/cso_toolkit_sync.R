@@ -107,10 +107,11 @@
 	pins <- pins[intersect(.CSO_LANG_DIRS, names(pins))]
 	pins <- pins[!is.na(vapply(pins, .cso_version_norm, character(1)))]   # "inrepo"
 	if (length(unique(vapply(pins, .cso_tag, character(1)))) < 2L) return(invisible(FALSE))
-	warning(sprintf(
-		"[cso_toolkit.cso_toolkit_check] The languages' vendored copies are pinned to different cso-toolkit releases: %s.\n Why: the toolkit behaves the same in R, Python and Stata only within one release.\n Fix: in producer mode, update the older copies to the same release (the handbook, \"Vendoring and updates\", One folder per language).",
-		paste(sprintf("%s/ %s", names(pins), vapply(pins, .cso_tag, character(1))), collapse = ", ")),
-		call. = FALSE)
+	.dw_warn("SYNC_PINS_DIFFER", "cso_toolkit_check",
+		sprintf("The languages' vendored copies are pinned to different cso-toolkit releases: %s.",
+		        paste(sprintf("%s/ %s", names(pins), vapply(pins, .cso_tag, character(1))), collapse = ", ")),
+		why = "the toolkit behaves the same in R, Python and Stata only within one release.",
+		fix = "in producer mode, update the older copies to the same release (the handbook, \"Vendoring and updates\", One folder per language).")
 	invisible(TRUE)
 }
 
@@ -125,7 +126,9 @@
 #' @noRd
 .cso_load_manifest <- function() {
 	if (!requireNamespace("yaml", quietly = TRUE)) {
-		warning("cso_toolkit_sync: yaml package not installed; skipping checks")
+		.dw_warn("SYNC_NO_YAML", "cso_toolkit_check", "The package yaml is not installed, so the vendored copy was not checked.",
+			why = "the manifest that says which release is vendored is a YAML file.",
+			fix = "install.packages(\"yaml\"), then run it again.")
 		return(NULL)
 	}
 	mpath <- .cso_manifest_path()
@@ -512,9 +515,9 @@
 	}
 	tag <- .cso_upstream_latest_tag(m$source)
 	if (is.null(tag)) {
-		stop(sprintf(
+		.dw_stop("SOURCE_NO_ANSWER", sprintf(
 			"[cso_toolkit.%s] Could not find the latest release of %s.\n Why: neither the gh CLI, the GitHub API nor `git ls-remote` over HTTPS reached GitHub.\n Fix: check the network, or pass `target_version = \"vX.Y.Z\"`, or `toolkit_source = \"<a local cso-toolkit clone>\"`.",
-			fn, m$source), call. = FALSE)
+			fn, m$source))
 	}
 	.cso_norm_tag(tag)
 }
@@ -560,9 +563,11 @@
 		                      "--no-checkout", url, shQuote(dir)), 300)
 		if (!identical(as.integer(attr(out, "status")), 0L)) {
 			unlink(dir, recursive = TRUE, force = TRUE)
-			stop(sprintf(
+			# git's words for a tag the source does not have; otherwise it was not reached
+			gone <- any(grepl("not found in upstream", out, fixed = TRUE))
+			.dw_stop(if (gone) "SOURCE_REFUSED" else "SOURCE_NO_ANSWER", sprintf(
 				"[cso_toolkit.%s] Could not read tag %s from %s.\n   git: %s\n Why: the tag does not exist there, or GitHub is not reachable over HTTPS from this machine.\n Fix: check the tag name (cso_toolkit_check(quiet = FALSE) shows the latest) and the network; or pass `toolkit_source = \"<a local cso-toolkit clone>\"` after `git -C <clone> fetch --tags`.",
-				fn, tag, url, paste(utils::tail(out, 3), collapse = " | ")), call. = FALSE)
+				fn, tag, url, paste(utils::tail(out, 3), collapse = " | ")))
 		}
 		sha <- .cso_git_out(dir, "rev-parse", "HEAD")
 		tree <- list(dir = normalizePath(dir, winslash = "/"), tag = tag, sha = sha[1], local = FALSE,
@@ -1063,9 +1068,9 @@ cso_toolkit_diff <- function(target_version = NULL, toolkit_source = NULL,
 	if (is.null(m)) return(invisible(NULL))
 	local <- .cso_local_source(toolkit_source)
 	if (is.null(local) && !isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("NETWORK_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode without a local clone.\n Why: reading a release from GitHub is a network call, which the reviewer-mode contract forbids.\n Fix: pass `toolkit_source = \"<a local cso-toolkit clone>\"` (read offline), or switch the profile to producer mode (dw_mode: producer in user_config.yml).",
-			fn), call. = FALSE)
+			fn))
 	}
 	m <- .cso_require_manifest(fn)
 	mdir <- dirname(.cso_manifest_path())
@@ -1235,9 +1240,9 @@ cso_toolkit_sync <- function(target_version = NULL,
                            allow_downgrade, verbose, debug, sync, ctx = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode.\n Why: an update changes the vendored helpers and re-pins the manifest, a producer's decision (and reading a release from GitHub is a network call, which reviewer mode forbids).\n Fix: switch the profile to producer mode (set dw_mode: producer in user_config.yml) before re-running; to inspect only, use cso_toolkit_diff(toolkit_source = \"<a local clone>\").",
-			fn), call. = FALSE)
+			fn))
 	}
 	m <- if (!is.null(ctx$m)) ctx$m else .cso_require_manifest(fn)
 	mpath <- .cso_manifest_path()
@@ -1294,9 +1299,11 @@ cso_toolkit_sync <- function(target_version = NULL,
 
 	if (same) {
 		if (!is.null(m$pulled_commit) && !identical(m$pulled_commit, tree$sha)) {
-			warning(sprintf(
-				"[cso_toolkit.%s] Tag %s now points to %s, but the manifest records pulled_commit %s.\n Why: the tag was moved or re-created upstream after this repository vendored it.\n Fix: compare with cso_toolkit_diff(target_version = \"%s\") and ask the toolkit maintainers which commit is the release.",
-				fn, tag, substr(tree$sha, 1, 7), substr(m$pulled_commit, 1, 7), tag), call. = FALSE)
+			.dw_warn("SYNC_TAG_MOVED", fn,
+				sprintf("Tag %s now points to %s, but the manifest records pulled_commit %s.",
+				        tag, substr(tree$sha, 1, 7), substr(m$pulled_commit, 1, 7)),
+				why = "the tag was moved or re-created upstream after this repository vendored it.",
+				fix = sprintf("compare with cso_toolkit_diff(target_version = \"%s\") and ask the toolkit maintainers which commit is the release.", tag))
 		}
 		.dw_msg(fn, "already at ", tag, ": nothing written", v = v)
 		return(invisible(df))
@@ -1330,9 +1337,10 @@ cso_toolkit_sync <- function(target_version = NULL,
 
 	kept <- df$file[df$status == "missing_upstream"]
 	if (length(kept)) {
-		warning(sprintf(
-			"[cso_toolkit.%s] Not in cso-toolkit %s, kept as vendored: %s\n Why: the release no longer has these files (removed or renamed upstream).\n Fix: read NEWS.md for %s; delete them and their `vendored:` entries if nothing uses them.",
-			fn, tag, paste(kept, collapse = ", "), tag), call. = FALSE)
+		.dw_warn("SYNC_FILES_REMOVED", fn,
+			sprintf("Not in cso-toolkit %s, kept as vendored: %s", tag, paste(kept, collapse = ", ")),
+			why = "the release no longer has these files (removed or renamed upstream).",
+			fix = sprintf("read NEWS.md for %s; delete them and their `vendored:` entries if nothing uses them.", tag))
 	}
 	declined <- df$file[df$action == "skipped"]
 
@@ -1966,9 +1974,9 @@ cso_toolkit_update <- function(target_version,
 	fn <- "cso_toolkit_update"
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode.\n Why: an update changes the vendored helpers, makes a branch and commits, a producer's decision.\n Fix: switch the profile to producer mode (set dw_mode: producer in user_config.yml) before re-running; to inspect only, use cso_toolkit_diff(toolkit_source = \"<a local clone>\").",
-			fn), call. = FALSE)
+			fn))
 	}
 	if (missing(target_version) || is.null(target_version)) {
 		stop(sprintf(
@@ -2269,16 +2277,16 @@ cso_toolkit_update <- function(target_version,
 #'     manifest's optional `target_version:` key: the version a project
 #'     has decided it must run on. The comparison is offline, so it runs in
 #'     **both** producer and reviewer mode. When the vendored copy is
-#'     behind the target, the check is loud: it raises a warning (error
-#'     envelope) carrying the exact `cso_toolkit_sync(target_version = ...)`
+#'     behind the target, the check is loud: it raises a warning
+#'     (`SYNC_BEHIND_TARGET`) carrying the exact `cso_toolkit_sync(target_version = ...)`
 #'     command and, with `quiet = FALSE`, prints a boxed alert. Reviewer
 #'     mode only warns: it never polls GitHub or changes any file.}
 #'   \item{The latest upstream tag}{Producer mode only (the mode contract
 #'     forbids API calls in reviewer mode). The lookup tries the gh CLI,
 #'     the GitHub API, then `git ls-remote --tags` over HTTPS (for networks
 #'     that block api.github.com). A newer tag is informational: with
-#'     `quiet = FALSE` it prints a boxed notice with the same commands, but
-#'     it does not warn.}
+#'     `quiet = FALSE` it shows a note, `SYNC_NEWER_RELEASE`, with the same
+#'     commands, but it does not warn.}
 #' }
 #'
 #' Versions are compared numerically (`0.10.0` is newer than `0.9.1`); a
@@ -2406,23 +2414,18 @@ cso_toolkit_check <- function(quiet = TRUE, target_version = NULL,
 				sprintf("  cso_toolkit_sync(target_version = \"%s\")", tag)
 			)))
 		}
-		warning(sprintf(
-			"[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (%s) is behind its target version %s (from the %s).\n %s\n Fix: in producer mode, run cso_toolkit_sync(target_version = \"%s\"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring %s by hand also means updating pulled_version in .toolkit_manifest.yml.)",
-			.cso_tag(pinned), tag,
-			if (identical(target_source, "argument")) "target_version argument" else "manifest's target_version key",
-			if (reviewer) "Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor." else "Pipelines run on the older helpers until the re-vendor.",
-			tag, tag), call. = FALSE)
+		.dw_warn("SYNC_BEHIND_TARGET", "cso_toolkit_check",
+			sprintf("The vendored cso-toolkit (%s) is behind its target version %s (from the %s).", .cso_tag(pinned), tag,
+			        if (identical(target_source, "argument")) "target_version argument" else "manifest's target_version key"),
+			why = if (reviewer) "a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor." else
+				"pipelines run on the older helpers until the re-vendor.",
+			fix = sprintf("in producer mode, run cso_toolkit_sync(target_version = \"%s\"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring %s by hand also means updating pulled_version in .toolkit_manifest.yml.)", tag, tag))
 	} else if (isTRUE(res$updates_available) && !quiet) {
 		tag <- .cso_tag(res$upstream_version)
-		message(.cso_box(c(
-			"A newer cso-toolkit release is available",
-			sprintf("  vendored : %s", .cso_tag(pinned)),
-			sprintf("  latest   : %s  (%s)", tag, res$source),
-			"",
-			"To see the changes and update:",
-			sprintf("  cso_toolkit_diff(target_version = \"%s\")", tag),
-			sprintf("  cso_toolkit_sync(target_version = \"%s\")", tag)
-		)))
+		.dw_warn("SYNC_NEWER_RELEASE", "cso_toolkit_check",
+			sprintf("A newer cso-toolkit release is available: %s has %s, and %s is vendored here.", res$source, tag, .cso_tag(pinned)),
+			why = "the vendored copy has no target version, or has reached it, so nothing here asks for the newer release.",
+			fix = sprintf("nothing, to stay. To see the changes and update: cso_toolkit_diff(target_version = \"%s\"), then cso_toolkit_sync(target_version = \"%s\").", tag, tag))
 	} else if (!quiet && !is.na(res$upstream_version)) {
 		message(sprintf("[cso-toolkit] %s: vendored %s, latest upstream %s (up to date)",
 		                res$source, .cso_tag(pinned), .cso_tag(res$upstream_version)))
@@ -2447,9 +2450,11 @@ cso_toolkit_check <- function(quiet = TRUE, target_version = NULL,
 				message(.cso_box(c(
 					if (n) sprintf("%d call(s) to names %s removes", n, scan_tag) else
 						sprintf("No calls to names %s removes", scan_tag),
-					.cso_removed_lines(rc, "  "),
-					if (n) c("", "Rename each call to its new name before updating;",
-					         "cso_toolkit_update() lists them too, and does not rename them."))))
+					.cso_removed_lines(rc, "  "))))
+				if (n) .dw_warn("SYNC_NAMES_REMOVED", "cso_toolkit_check",
+					sprintf("%d call(s) here use names that %s removes.", n, scan_tag),
+					why = "these calls stop once that release is vendored.",
+					fix = "rename each call to its new name before updating; cso_toolkit_update() lists them too, and does not rename them.")
 			}
 		}
 	}

@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.11 26DEC2026}{...}
+{* *! version 1.13 30DEC2026}{...}
 {viewerjumpto "Syntax" "dw_save##syntax"}{...}
 {viewerjumpto "Description" "dw_save##description"}{...}
 {viewerjumpto "Options" "dw_save##options"}{...}
@@ -23,7 +23,7 @@
 {cmd:dw_save} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)} {cmdab:p:ath(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
 {break}    [ {cmdab:meta:data(}{it:string asis}{cmd:)} {cmdab:inp:uts(}{it:file sha256} [{it:file sha256} ...]{cmd:)} {cmdab:ti:tle(}{it:string asis}{cmd:)} {cmdab:pro:ducer(}{it:string asis}{cmd:)}
 {break}      {cmdab:so:urces(}{it:string asis}{cmd:)} {cmdab:con:tact(}{it:string}{cmd:)} {cmdab:vi:ntage(}{it:string}{cmd:)}
-{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:force} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} {cmd:noreview} ]
+{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:force} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} {cmd:noreview} {cmd:fillz(}{it:word}{cmd:)} ]
 
 {marker description}{...}
 {title:Description}
@@ -80,6 +80,21 @@ and any caller-supplied metadata. It records Stata's native
 {bf:datasignature} (a hash of the variables and values) and, when
 {help shell} can run, the file's SHA-256 ({bf:sha256}), the key R and
 Python compare.{p_end}
+
+{pstd}
+In producer mode the file and its sidecar are then copied to the deposit
+(the same place below {bf:$teamsWrkDataCanonical} or
+{bf:$teamsRawDataCanonical}) and to Z: ({bf:$dwZDrive}, when
+{bf:$dw_z_available} is set), as R's and Python's {bf:dw_save()} do (since
+v0.22.0; before, Stata wrote to {it:path} only). A copy that fails gives the
+warning {bf:SAVE_MIRROR_FAILED}, and the save stands. So does one while Z: is
+not connected ({bf:$dw_z_available} is 0), with the warning
+{bf:SAVE_NO_Z_COPY}. When neither has a place
+for the file, a producer's save stops with error 459 and writes nothing: for a
+scratch file use Stata's {helpb save}. A producer's save to a path on Z: itself
+stops too, because Z: holds the copy of the deposit. In reviewer mode, and with
+no mode, nothing is copied, except a file written into the deposit with
+{cmd:allow_canonical_write}, which goes to Z: with its record.{p_end}
 
 {pstd}
 The sidecar is written before the file takes its final name: {cmd:dw_save}
@@ -141,7 +156,7 @@ internal {cmd:_dw_sha256 using} {it:file}, which returns {cmd:r(sha256)}.{p_end}
 {phang}
 {cmd:allow_canonical_write} — escape hatch for reviewer-mode writes
 under canonical roots (DBM bootstraps only; never use in regular
-review work).{p_end}
+review work), and for a producer's save straight on Z:.{p_end}
 
 {phang}
 {cmd:nocompress} — skip the {bf:compress} step.{p_end}
@@ -163,6 +178,13 @@ the guards.{p_end}
 {cmd:noreview} — reviewer mode only: skip the check of the file against
 the deposit (see {help dw_save##review:The reviewer's check}). Ignored in
 any other mode, where there is no check.{p_end}
+
+{phang}
+{cmd:fillz(}{it:word}{cmd:)} — reviewer mode only: which files the check may
+add to Z: when they are missing there. {bf:reproduced} (the default) adds
+those the run reproduces, {bf:none} adds nothing, and {bf:all} does here
+the same as {bf:reproduced} (it matters for {help dw_use}). Without the option, {bf:$dw_fill_z} decides.
+Another word stops with error 198.{p_end}
 
 {marker overwrite}{...}
 {title:Overwrite}
@@ -256,7 +278,7 @@ under {bf:$teamsWrkDataCanonical}, or {bf:$teamsRawDataCanonical}), as R
 and Python's {bf:dw_save()} do. One line says the result:{p_end}
 
 {phang2}{bf:same} — the two files have the same bytes;{p_end}
-{phang2}{bf:same rows} — the bytes differ, the rows and the columns do not (the rows compared by {cmd:idvars()} with {help dw_compare});{p_end}
+{phang2}{bf:same rows} — the bytes differ, the rows and the columns do not (the rows compared by {cmd:idvars()} with {help dw_compare}, numbers within its default tolerance);{p_end}
 {phang2}{bf:differs} — the bytes differ, and the rows or the columns differ, or the rows were not compared;{p_end}
 {phang2}{bf:not deposited} — the deposit has no such file;{p_end}
 {phang2}{bf:not checked} — the file could not be checked here, and the line says why: the deposit's folder is not on this machine (a library that is not synced); the deposited file has no provenance record and is too large to hash, or could not be hashed; its record holds no SHA-256 and the file is not there; or the file just written could not be hashed (no hasher runs). Its entry is written to the review file all the same.{p_end}
@@ -288,10 +310,33 @@ of those parts that were not rerun ({bf:not_rerun}) and the deposit's other
 parts ({bf:not_covered}), and gives a verdict on the parts covered:
 {bf:reproduces}, {bf:differs} or {bf:incomplete}. An entry stays while its
 file is in the sandbox; one whose file is gone (an output renamed or
-removed) is dropped, and said. It holds no date and no path, and R,
+removed) is dropped, and said. The only date in it is the deposit's, and it holds no path. R,
 Python and Stata write the same bytes, so a rerun with the same result
 leaves it as it was (but for a {bf:.dta}, whose checksum changes with the
-time it holds), and it can be committed.{p_end}
+time it holds), and it can be committed. The reviewer's report,
+report_reviewer.md, is written beside it from the same entries, with the time
+of the review.{p_end}
+
+{pstd}
+In producer mode, with the same setting, each save of the working data puts an
+entry into {it:dw_records_dir}/{it:folder}/produced.yml: who saved the file and
+when, its rows, id variables and vintage, whether it changed since the last
+deposit, whether it is in the deposit and on Z:, the codes of the warnings of
+that save, and the files of {opt inputs()}. The producer's report,
+report_producer.md, is written beside it from these entries. If they cannot be
+written, the save stands and {bf:REPORT_NOT_WRITTEN} warns.{p_end}
+
+{pstd}
+A file that is {bf:same} or {bf:same rows} is also looked for on Z:, at the
+same path below {bf:$dwZDrive}. If it is not there, the deposit's file and
+its record are copied to Z:, and the record there gets the block
+{bf:z_copy}, which says who added the copy, when and why (code
+{bf:REVIEW_Z_FILLED}). Nothing on Z: is ever replaced: another file or
+another record warns ({bf:REVIEW_Z_DIFFERS}), and a copy that cannot be
+made warns too ({bf:REVIEW_Z_NOT_FILLED}). The verdict does not depend on
+it. The entry's line {bf:z} says what Z: has: {bf:same}, {bf:filled} (a
+review added it), {bf:differs}, {bf:missing}, {bf:no record},
+{bf:not checked} or {bf:no Z:}.{p_end}
 
 {pstd}
 The check never stops a save: the file is written first, and a check that
@@ -310,7 +355,13 @@ written is the deposit.{p_end}
 {cmd:r(n_cols)} — column count at write time{break}
 {cmd:r(datasignature)} — content hash from {bf:datasignature}{break}
 {cmd:r(review)} — the reviewer's check: same, same rows, differs, not deposited or not checked; empty when there was no check{break}
-{cmd:r(review_file)} — the review file the check was written into, when one was{p_end}
+{cmd:r(review_file)} — the review file the check was written into, when one was{break}
+{cmd:r(z)} — in reviewer mode, what Z: has at the file's place{break}
+{cmd:r(z_filled_by)} — who added the copy on Z:, when a review did{p_end}
+
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
 
 {marker author}{...}
 {title:Author}

@@ -49,6 +49,41 @@ save_as_reviewer <- function(p, x, rel, ...) suppressMessages(dw_save(x, file.pa
 review_of <- function(p, folder) yaml::read_yaml(file.path(p$review, folder, "review.yml"))
 sha <- function(f) digest::digest(file = f, algo = "sha256")
 
+test_that("the reviewer's report says what the review file says, and when", {
+	p <- local_review_project()
+	deposit(p, DF, "gn/a.csv")
+	deposit(p, DF, "gn/b.csv")
+	deposit(p, DF, "gn/later.csv")
+	deposit(p, DF, "gn/v1/old.csv")
+	save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS)
+	save_as_reviewer(p, transform(DF, OBS_VALUE = OBS_VALUE + 1), "gn/b.csv", isid = KEYS)
+	save_as_reviewer(p, DF, "gn/new.csv", isid = KEYS)
+	at <- max(vapply(review_of(p, "gn")$files[c("a.csv", "b.csv")], function(e) e$deposited$at, ""))
+	x <- readLines(file.path(p$review, "gn", "report_reviewer.md"))
+	expect_match(x[4], "^> - [*][*]Reviewed by:[*][*] bob, [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$")
+	expect_identical(x[-4], c(
+		"# Reviewer's report: gn", "",
+		paste0("> - **Produced by:** alice, ", at),
+		"> - **Mode:** reviewer", "",
+		"**Verdict:** differs", "",
+		"**Copies on Z:** the project names no Z:", "",
+		"| File | Result | Rows added | Rows removed | Rows changed | In the deposit | On Z: | Added to Z: by |",
+		"|---|---|---|---|---|---|---|---|",
+		"| a.csv | same |  |  |  | yes | no Z: |  |",
+		"| b.csv | differs | 0 | 0 | 3 | yes | not checked |  |",
+		"| new.csv | not deposited |  |  |  | no | not checked |  |", "",
+		"## Not rerun, or not covered", "",
+		"- later.csv: in the deposit, not rerun.",
+		"- v1: not covered by this review.", "",
+		"## Only read, and not complete on Z:", "", "Nothing.", "",
+		"## Added to Z:", "", "Nothing.", "",
+		"## Not confirmed", "", "Nothing.", "",
+		"## For the producer to settle", "",
+		"- b.csv: it differs from the deposit; 0 rows added, 0 removed, 3 changed.",
+		"- new.csv: it is not in the deposit.", "",
+		"## Files read", "", "Nothing."))
+})
+
 test_that("the same file as the deposit: same, with the producer and the reviewer", {
 	p <- local_review_project()
 	deposit(p, DF, "gn/a.csv")
@@ -66,7 +101,8 @@ test_that("the same file as the deposit: same, with the producer and the reviewe
 	expect_null(e$rows)
 	expect_identical(y$not_rerun, list())
 
-	# the file, line by line: no date, no path
+	# the file, line by line: the deposit's date only, no path
+	expect_match(e$deposited$at, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$")
 	sh <- e$deposited$sha256
 	expect_identical(readLines(file.path(p$review, "gn", "review.yml")), c(
 		"# Review of gn: does a reviewer's run give the deposited files?",
@@ -80,8 +116,9 @@ test_that("the same file as the deposit: same, with the producer and the reviewe
 		"    status: same",
 		"    producer: \"alice\"",
 		"    reviewer: \"bob\"",
-		sprintf("    deposited: {sha256: \"%s\", rows: 3}", sh),
+		sprintf("    deposited: {sha256: \"%s\", rows: 3, at: \"%s\"}", sh, e$deposited$at),
 		sprintf("    reviewed: {sha256: \"%s\", rows: 3}", sh),
+		"    z: {status: \"no Z:\", filled_by: null}",
 		"not_rerun: []"))
 	# LF line ends, whatever the system
 	bytes <- readBin(file.path(p$review, "gn", "review.yml"), "raw", n = 1e5)
@@ -277,7 +314,7 @@ test_that("when there is no check, and no review file", {
 	local_state(dw_mode = "producer", teamsWrkData = p$canon, teamsWrkDataCanonical = p$canon)
 	msgs <- testthat::capture_messages(dw_save(DF, file.path(p$canon, "gn", "p.csv"), isid = KEYS, force = TRUE))
 	expect_false(any(grepl("review:", msgs, fixed = TRUE)))
-	expect_false(dir.exists(p$review))
+	expect_setequal(list.files(p$review, recursive = TRUE), c("gn/produced.yml", "gn/report_producer.md"))
 })
 
 test_that("a setting that is wrong, or a check that fails, never undoes the save", {

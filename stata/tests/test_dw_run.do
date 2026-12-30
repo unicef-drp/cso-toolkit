@@ -537,6 +537,15 @@ assert "$TRAIL" == ""
 quietly count if INDICATOR == "B"
 assert r(N) == 2
 
+* DET-07c. Is a node with no output in the plan said with a code, not silently empty (#602)?
+_put "$P/p_empty.yml" "code_root: code" "sectors:" "  cpd:" "    steps: [cpd/setup.do]" "  gn:" "    steps: [gn/01.do]" ///
+    "    compare:" "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA]}"
+quietly dw_warnings, clear
+dw_run, plan(p_empty.yml) sector(cpd gn) action(load)
+assert _N == 4 & "`r(warning_codes)'" == "RUN_OUTPUT_EMPTY"
+assert "$DW_WARN1_message" == "The plan lists no output for cpd, so nothing of it was read."
+assert "$DW_WARN1_fix" == "add a compare block with the outputs of the node to the plan."
+
 * DET-07b. Does action(load) of a code read its rows only, from its own output or from the node's assembled output?
 dw_run, sector(gn) indicator(GN_B) action(load)
 assert _N == 2
@@ -1008,6 +1017,22 @@ capture erase "`r(run_dir)'/run.json"
 capture erase "`r(run_dir)'/log.txt"
 capture rmdir "`r(run_dir)'"
 
+* EDGE-06b. Is a record that cannot be written a warning, and does the run stand (#602)?
+_settings
+global dw_records_dir "work/records"
+* The step puts a folder where run.json goes, so that file cannot be written.
+capture program drop _block
+program define _block
+    local rs : dir "$P/work/records/gn/runs" dirs "*", respectcase
+    foreach r of local rs {
+        capture mkdir "$P/work/records/gn/runs/`r'/run.json"
+    }
+end
+_put "$P/code/gn/block.do" "_block"
+_put "$P/p_norecord.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/block.do]"
+dw_run, plan(p_norecord.yml) sector(gn)
+assert "`r(warning_codes)'" == "RUN_RECORD_INCOMPLETE" & r(n_steps) == 1
+
 * EDGE-07. Are outputs that are not .dta files compared, and a comparison of some codes kept to their rows?
 _settings
 _put "$P/code/gn/csv.do" `"_mk gn/csv gn/dw_csv "GN_A GN_B" 1 csv"'
@@ -1111,7 +1136,7 @@ dw_run, sector(cpd) domain(pt)
 local rd "`r(run_dir)'"
 assert regexm("`rd'", "/work/records/cpd/runs/[0-9]+T[0-9]+Z_reviewer_tester$")
 assert "`r(log_file)'" == "`rd'/log.txt"
-mata: st_local("ok", strofreal(_tst_order("`rd'/run.json", "format run started finished call nodes folders mode user branch commit toolkit verdict node_verdicts steps files")))
+mata: st_local("ok", strofreal(_tst_order("`rd'/run.json", "format run started finished call nodes folders mode user branch commit toolkit verdict node_verdicts steps fetches files")))
 assert `ok'
 _has "`rd'/run.json" `""format": "dw_run.record/1""'
 _has "`rd'/run.json" `""call": "dw_run, sector(cpd) domain(pt)""'
@@ -1190,6 +1215,75 @@ dw_run, sector(gn) plan(p_warn.yml)
 _has "`r(run_dir)'/warnings.jsonl" `"{"code":"FETCH_NO_RECORD","level":"warning","function":"x""'
 _has "`r(run_dir)'/run.json" `""file": "warnings.jsonl""'
 assert "$CSO_RUN_DIR" == ""
+quietly dw_warnings, clear
+
+* META-04c. Does a run list the frozen fetches it read: in fetches.jsonl, in run.json and in the summary?
+_settings
+global dw_mode "producer"
+global dw_apis_allowed "true"
+global dw_records_dir "work/records_fetches"
+global dw_records_mirror "off"
+global CSO_RUN_DIR ""
+global teamsRawData "$P/raw"
+global teamsRawDataCanonical "$P/raw"
+foreach s in raw raw/_apis raw/_apis/csv {
+    capture mkdir "$P/`s'"
+}
+quietly _dw_utc
+quietly _dw_iso_ms "`r(now)'"
+local at = string(r(ms) - 10 * 86400000 - 300000, "%tcCCYY-NN-DD!THH:MM:SS") + "Z"
+foreach k in b a {
+    _put "$P/raw/_apis/csv/`k'.csv" "id,v" "x,1"
+    quietly _dw_sha256 using "$P/raw/_apis/csv/`k'.csv"
+    local m = cond("`k'" == "b", `""fetched_at": "`at'""', "")
+    _put "$P/raw/_apis/csv/`k'.csv.provenance.json" `"{"sha256": "`r(sha256)'", "user": "ana", "metadata": {`m'}}"'
+}
+_put "$P/code/gn/fetch.do" "dw_api_fetch csv, fetchkey(b)" "dw_api_fetch csv, fetchkey(a)" "dw_api_fetch csv, fetchkey(b)"
+_put "$P/p_fetch.yml" "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/fetch.do]"
+_said "Files fetched, or read from a frozen copy: 2" dw_run, sector(gn) plan(p_fetch.yml)
+_in_log "csv/a: fetch time not known, by ana"
+_in_log "csv/b: fetched at `at', 10 days old, by ana"
+dw_run, sector(gn) plan(p_fetch.yml)
+_has "`r(run_dir)'/run.json" `""fetch_key":"b""'
+_has "`r(run_dir)'/run.json" `""file": "fetches.jsonl""'
+mata: st_local("n", strofreal(rows(cat("`r(run_dir)'/fetches.jsonl"))))
+assert `n' == 2
+foreach g in teamsRawData teamsRawDataCanonical dw_apis_allowed {
+    global `g' ""
+}
+quietly dw_warnings, clear
+
+* META-04d. Does a run list the files its steps read, by node: in inputs.jsonl, in run.json and in the summary?
+_settings
+global dw_mode "producer"
+global dw_records_dir "work/records_inputs"
+global dw_records_mirror "off"
+global CSO_RUN_DIR ""
+_put "$P/in.csv" "id,v" "x,1"
+quietly _dw_sha256 using "$P/in.csv"
+local sha = substr("`r(sha256)'", 1, 12)
+_put "$P/code/gn/read.do" "dw_use, filename(in.csv) path($P)" "dw_use, filename(in.csv) path($P)"
+_put "$P/p_read.yml" "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/read.do]"
+_said "Files read with dw_use: 1" dw_run, sector(gn) plan(p_read.yml)
+_in_log "in.csv: SHA-256 `sha', with no record of when it was saved"
+dw_run, sector(gn) plan(p_read.yml)
+_has "`r(run_dir)'/run.json" `""node":"gn""'
+_has "`r(run_dir)'/run.json" `""file": "inputs.jsonl""'
+_has "`r(run_dir)'/run.json" `""fetches": []"'
+mata: st_local("n", strofreal(rows(cat("`r(run_dir)'/inputs.jsonl"))))
+assert `n' == 1
+quietly dw_warnings, clear
+
+* META-04e. Is a read of the toolkit itself left out, and does a list that cannot be written warn and stop nothing?
+capture mkdir "$P/rl"
+capture mkdir "$P/rl/inputs.jsonl"
+global CSO_RUN_DIR "$P/rl"
+global CSO_UNLISTED 1
+quietly dw_use, filename(in.csv) path($P)
+assert "$CSO_UNLISTED" == "" & 0$DW_WARN_N == 0
+quietly dw_use, filename(in.csv) path($P)
+assert _N == 1 & 0$DW_WARN_N == 1 & "$DW_WARN1_code" == "RUN_RECORD_INCOMPLETE"
+global CSO_RUN_DIR ""
 quietly dw_warnings, clear
 
 * META-05a. Is a producer's run folder copied to the shared stores, and is a store brought up to date with the runs it lacks?

@@ -129,7 +129,9 @@ calls_to <- function(fn) {
 }
 
 test_that("S8: only .dw_sha256_file() calls digest(file = )", {
-  with_file <- Filter(function(x) "file" %in% names(x$call), calls_to("digest"))
+  # dw_unzip() takes the CRC-32 of files it has just extracted to the session's
+  # temporary folder: no SHA-256, and never a file on Z:.
+  with_file <- Filter(function(x) "file" %in% names(x$call) && !identical(x$call[["algo"]], "crc32"), calls_to("digest"))
   expect_identical(unique(vapply(with_file, function(x) x$owner, "")), ".dw_sha256_file")
 })
 

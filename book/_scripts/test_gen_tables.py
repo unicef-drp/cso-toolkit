@@ -231,8 +231,8 @@ def test_a_function_with_neither_a_case_nor_a_gap_is_found_and_a_gap_is_enough()
 
 def test_a_none_cell_fails_the_build(monkeypatch):
     real = gt.cases()
-    kept = [c for c in real if c["id"] != "reviewer_guard_refuses"]
-    assert len(kept) == len(real) - 1
+    kept = [c for c in real if c["id"] not in ("reviewer_guard_refuses", "stop_codes", "defaults_files")]
+    assert len(kept) == len(real) - 3
     monkeypatch.setattr(gt, "cases", lambda: kept)
     errors = gt.build()[1]
     assert any("`dw_require_no_api` has no parity case and no registered gap in" in e for e in errors)

@@ -40,3 +40,4 @@ _frozen/
 
 # testthat leaves the code of a failed test here
 r/tests/testthat/_problems/
+r/tests/testthat/testthat-problems.rds

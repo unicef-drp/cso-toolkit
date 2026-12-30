@@ -117,18 +117,19 @@ if (!nzchar(trimws(Sys.getenv("CSO_USER_ID"))) && !is.null(user_block[["dw_user_
 #----------------------------------------
 # reviewer: reproduce and review; no external API calls, no writes to
 #           canonical locations. producer: deliberately produce or refresh.
+# publisher: check what was deposited and publish it; no data written.
 # Precedence (as DW-Production's dw_mode_by_sector): dw_mode_by_project for
 # this repository, then dw_mode; each from the user block first.
 dw_mode_by_project <- user_setting("dw_mode_by_project")
 if (!is.null(dw_mode_by_project) && !is.list(dw_mode_by_project)) {
-  stop("[X] profile: dw_mode_by_project must map project names to \"producer\" or ",
-       "\"reviewer\", not a single value.\n", config_hint, call. = FALSE)
+  stop("[X] profile: dw_mode_by_project must map project names to \"producer\", ",
+       "\"reviewer\" or \"publisher\", not a single value.\n", config_hint, call. = FALSE)
 }
 dw_mode <- dw_mode_by_project[[repo_name]]
 if (is.null(dw_mode)) dw_mode <- user_setting("dw_mode")
 if (!(is.character(dw_mode) && length(dw_mode) == 1 &&
-      dw_mode %in% c("producer", "reviewer"))) {
-  stop("[X] profile: no valid dw_mode (\"producer\" or \"reviewer\") for ", repo_name, ".\n",
+      dw_mode %in% c("producer", "reviewer", "publisher"))) {
+  stop("[X] profile: no valid dw_mode (\"producer\", \"reviewer\" or \"publisher\") for ", repo_name, ".\n",
        config_hint, call. = FALSE)
 }
 dw_apis_allowed <- identical(dw_mode, "producer")
@@ -144,8 +145,8 @@ if (identical(dw_mode, "producer") && identical(Sys.getenv("CLAUDE_CODE_CHILD_SE
 }
 # Guard for code about to call an external API: a no-op for a producer.
 dw_require_no_api <- function(context = NULL) {
-  if (identical(dw_mode, "reviewer")) {
-    msg <- "[X] External API access is forbidden in reviewer mode."
+  if (dw_mode %in% c("reviewer", "publisher")) {
+    msg <- sprintf("[X] External API access is forbidden in %s mode.", dw_mode)
     if (!is.null(context)) msg <- paste0(msg, " Context: ", context)
     stop(msg, call. = FALSE)
   }

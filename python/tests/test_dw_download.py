@@ -108,7 +108,8 @@ def one(frame: pd.DataFrame) -> dict:
 def test_a_new_file_is_saved_with_its_provenance(session):
     s = session("producer", fetch=fake("a,1"))
     r = m.dw_download_raw(URL, REL, vintage="2024")
-    assert list(r.columns) == ["file", "status", "bytes", "sha256", "last_modified", "same_as_deposit"]
+    assert list(r.columns) == ["file", "status", "bytes", "sha256", "last_modified", "same_as_deposit",
+                               "z", "z_filled_by"]
     row = one(r)
     assert row["status"] == "new"
     assert row["sha256"] == sha(s.raw / REL)
@@ -178,6 +179,69 @@ def test_the_checksum_of_a_replaced_file_is_kept_also_for_a_file_placed_by_hand(
     assert downloads(s.raw)[0]["replaced_sha256"] == was
     m.dw_download_raw(URL, REL)
     assert downloads(s.raw)[1]["replaced_sha256"] is None
+
+
+def kept_in(folder) -> list:
+    return sorted(p.name for p in ((Path(folder) / REL).parent / "_superseded").iterdir() if p.suffix != ".json")
+
+
+def test_a_replaced_file_is_kept_and_the_note_names_it(session, capsys):
+    s = session("producer", fetch=fake("a,1"))
+    m.dw_download_raw(URL, REL)
+    was = (s.raw / REL).read_bytes()
+    s.fetch(fake("a,2"))
+    m.dw_warnings(clear=True)
+    m.dw_download_raw(URL, REL, overwrite=True)
+    (name,) = kept_in(s.raw)
+    assert re.fullmatch(r"a__\d{8}T\d{6}Z__" + hashlib.sha256(was).hexdigest()[:8] + r"\.csv\.gz", name)
+    assert ((s.raw / REL).parent / "_superseded" / name).read_bytes() == was
+    assert kept_in(s.z) == [name]
+    assert downloads(s.raw)[-1]["kept_as"] == f"_superseded/{name}"
+    note = m.dw_warnings(clear=True).iloc[0]
+    assert (note["code"], note["level"], note["function"]) == ("DOWNLOAD_REPLACED", "note", "dw_download_raw")
+    assert "in the raw data folder and Z:" in note["message"]
+    assert f"_superseded/{name} ({len(was)} bytes)." in note["fix"]
+    assert "DOWNLOAD_REPLACED" in capsys.readouterr().err
+
+
+def test_two_places_with_different_files_keep_each_its_own(session):
+    s = session("producer", fetch=fake("a,3"))
+    for folder, text in ((s.raw, "a,1"), (s.z, "a,2")):
+        (folder / REL).parent.mkdir(parents=True)
+        (folder / REL).write_bytes(gz_bytes(text))
+    m.dw_warnings(clear=True)
+    m.dw_download_raw(URL, REL, overwrite=True)
+    (one_name,), (other,) = kept_in(s.raw), kept_in(s.z)
+    assert one_name != other
+    fix = m.dw_warnings(clear=True)["fix"].iloc[0]
+    assert f"{one_name} (" in fix and "in the raw data folder" in fix and f"{other} (" in fix and "in Z:" in fix
+
+
+def test_a_file_that_cannot_be_kept_is_not_replaced(session):
+    s = session("producer", fetch=fake("a,1"))
+    m.dw_download_raw(URL, REL)
+    was = sha(s.raw / REL)
+    s.fetch(fake("a,2"))
+    # A file in the place of the folder: nothing can be kept there.
+    ((s.raw / REL).parent / "_superseded").write_text("x")
+    with pytest.raises(OSError, match="could not be kept") as e:
+        m.dw_download_raw(URL, REL, overwrite=True)
+    assert_envelope(e.value, "dw_download_raw")
+    assert "Nothing was replaced" in str(e.value)
+    assert sha(s.raw / REL) == sha(s.z / REL) == was and len(downloads(s.raw)) == 1
+    ((s.raw / REL).parent / "_superseded").unlink()
+    ((s.z / REL).parent / "_superseded").write_text("x")
+    m.dw_warnings(clear=True)
+    with pytest.warns(UserWarning, match="copy to Z: failed: the file there could not be kept"):
+        m.dw_download_raw(URL, REL, overwrite=True)
+    assert sha(s.raw / REL) == sha_of("a,2") and sha(s.z / REL) == was
+    assert "replaced in the raw data folder by" in m.dw_warnings(clear=True)["message"].iloc[-1]
+
+
+@pytest.mark.parametrize("name, end", [("a.csv.gz", "csv.gz"), ("a.b.zip", "zip"), ("a.population.gz", "gz"),
+                                       ("a.gz", "gz"), ("A.CSV.GZ", "CSV.GZ"), ("csv.gz", "gz")])
+def test_the_whole_end_of_a_name_stays_at_the_end(name, end):
+    assert dl._ext(name) == end
 
 
 def test_a_broken_download_leaves_nothing_behind(session):
@@ -314,11 +378,13 @@ def test_a_single_download_that_is_not_in_a_list_is_kept_and_so_are_notes(sessio
     m.dw_download_raw(URL, REL)
     p = json.loads(side_of(s.raw).read_text(encoding="utf-8"))
     p["note"] = "checked by hand"
+    p["z_copy"] = {"copied_by": "a reviewer"}
     p["metadata"]["downloads"] = p["metadata"]["downloads"][0]
     side_of(s.raw).write_text(json.dumps(p), encoding="utf-8")
     m.dw_download_raw(URL, REL)
     p = json.loads(side_of(s.raw).read_text(encoding="utf-8"))
     assert p["note"] == "checked by hand"
+    assert "z_copy" not in p      # the mark of a review's copy: this file is the producer's
     assert [x["status"] for x in p["metadata"]["downloads"]] == ["new", "same"]
     assert list(p)[-1] == "metadata"
 
@@ -336,11 +402,13 @@ def test_reviewer_mode_downloads_into_the_sandbox_and_says_whether_the_file_is_t
     assert one(m.dw_download_raw(URL, REL))["same_as_deposit"] is None   # the deposit does not have it
     (s.canonical / REL).parent.mkdir(parents=True)
     (s.canonical / REL).write_bytes(gz_bytes("a,1"))
-    assert one(m.dw_download_raw(URL, REL))["same_as_deposit"] is True
+    r = one(m.dw_download_raw(URL, REL, fill_z="none"))
+    assert (r["same_as_deposit"], r["z"]) == (True, "missing")
     (s.canonical / REL).write_bytes(gz_bytes("a,2"))
     was = sha(s.canonical / REL)
     assert one(m.dw_download_raw(URL, REL))["same_as_deposit"] is False
-    # nothing of the reviewer's reaches the deposit or Z:
+    # nothing of the reviewer's reaches the deposit or Z: (test_dw_review_z.py
+    # has the copy of the deposit's file that a review adds)
     assert sha(s.canonical / REL) == was
     assert not side_of(s.canonical).exists()
     assert files_under(s.z) == []
@@ -493,7 +561,7 @@ def test_a_download_leaves_a_manifest_with_every_file_of_the_list(session):
     assert [x["file"] for x in man["files"]] == FILES["rel_path"].tolist()
     assert [x["sha256"] for x in man["files"]] == r["sha256"].tolist()
     assert list(man["files"][0]) == ["key", "file", "url", "status", "bytes", "sha256", "last_modified",
-                                     "same_as_deposit"]
+                                     "same_as_deposit", "z", "z_filled_by"]
     # No path of this computer is in the manifest
     text = Path(record).read_text(encoding="utf-8")
     assert str(s.top) not in text and str(s.top).replace("\\", "/") not in text

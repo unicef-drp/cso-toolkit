@@ -39,11 +39,12 @@ from .dw_io import (
 # (dw_provenance.py); ports of the R helpers (#152)
 from .dw_deposit import dw_check_deposit, dw_fetch_inputs
 # Original source files, as published (dw_download.py)
-from .dw_download import dw_download_files, dw_download_raw
+from .dw_download import dw_download_files, dw_download_raw, dw_unzip
 from .dw_mkdir import dw_mkdir
 from .dw_map_drive import dw_map_drive
 from .dw_provenance import dw_provenance_diff, dw_provenance_read
-from .dw_warnings import DwError as DwError, DwWarning as DwWarning, dw_warnings  # the classes, to catch by
+from .dw_warnings import (  # the classes, to catch by
+    DwDeprecationWarning as DwDeprecationWarning, DwError as DwError, DwWarning as DwWarning, dw_warnings)
 
 # Collaboration model (dw_project.py)
 from .dw_project import (
@@ -144,7 +145,7 @@ __all__ = [
     "dw_map_drive",
     # Deposit inputs and run provenance
     "dw_fetch_inputs", "dw_check_deposit", "dw_provenance_read", "dw_provenance_diff",
-    "dw_download_raw", "dw_download_files",
+    "dw_download_raw", "dw_download_files", "dw_unzip",
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration", "dw_current_user",
     # API
@@ -168,4 +169,4 @@ __all__ = [
     # is listed here (a test checks).
 ]
 
-__version__ = "0.21.0"
+__version__ = "0.22.0"

@@ -56,12 +56,15 @@ program define   dw_isid, rclass sortpreserve
         quietly count if `g' > 1
         local n_dup = r(N)
         if `n_dup' > 0 {
-            noi di as error `"{phang}[cso_toolkit.dw_isid] (`where') `n_dup' duplicate observation(s) on key (`vars').{p_end}"'
+            local fix "drop the duplicates (-duplicates drop `vars', force-, after checking them) or add the variable that tells them apart to the keys."
+            _dw_warn KEYS_NOT_UNIQUE, fn(dw_isid) keeponly fix("`fix'") ///
+                message(`"(`where') `n_dup' duplicate observation(s) on key (`vars')."')
+            noi di as error `"{phang}[cso_toolkit.dw_isid] KEYS_NOT_UNIQUE: (`where') `n_dup' duplicate observation(s) on key (`vars').{p_end}"'
             noi di as error "{phang}  First duplicates:{p_end}"
             tempvar c
             quietly gen long `c' = sum(`g' > 1)
             noi list `vars' if `g' > 1 & `c' <= 5, noobs abbreviate(16) clean
-            noi di as error "{phang}  Fix: drop the duplicates (-duplicates drop `vars', force-, after checking them) or add the variable that tells them apart to the keys.{p_end}"
+            noi di as error "{phang}  Fix: `fix'{p_end}"
             error 459
         }
     }

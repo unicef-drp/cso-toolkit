@@ -49,7 +49,9 @@ is never used again. `sh tools/certify --lint`, which every run makes and
 the `Conformance` workflow runs on pull requests into `develop` and `main`,
 fails when a case uses one, or when a case a committed certificate records
 has gone without its id being retired. It also checks that every Stata suite
-ends with `global cert_suite_done 1`.
+ends with `global cert_suite_done 1`, and that each function the three
+languages share has a case that calls it by default (`defaults.json`, read by
+`defaults_check.py`).
 
 `tests/test_certify.py` checks the harness, and that every case is well formed. The handbook chapter "How the three languages stay in step" has the full protocol.
 

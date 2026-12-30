@@ -6,9 +6,10 @@
 # and a copy on Z:, and the list leaves a manifest beside the records of
 # the runs. Later the source corrects a file: the download stops, because
 # a file that is there is never replaced unless asked, and goes through
-# once the producer names the file. Last, a reviewer downloads the same
-# list into a sandbox, to check that the deposit still holds what the
-# source publishes.
+# once the producer names the file. One of the files is a zip: its files
+# are extracted beside it, each with a record. Last, a reviewer downloads
+# the same list into a sandbox, to check that the deposit still holds what
+# the source publishes.
 #
 # The "site" is a folder of made-up files read through file:// addresses,
 # and every root is in a temporary folder, so the script runs offline
@@ -64,7 +65,13 @@ again <- dw_download_files(edition, sector = "census", vintage = "2024", overwri
 record <- dw_provenance_read(file.path(teamsRawData, "census/2024/population.csv.gz"))
 last <- utils::tail(record$metadata$downloads, 1)
 
-# 5. A reviewer checks the deposit against the source: the files go to the
+# 5. The codes come in a zip. Its files go to a folder beside it, each with a
+#    record that names the zip, and are read as any other file.
+unzipped <- dw_unzip("census/2024/codes.zip", files = "codes.csv")
+codes <- dw_use(unzipped$path)
+from_zip <- dw_provenance_read(unzipped$path)$metadata$zip
+
+# 6. A reviewer checks the deposit against the source: the files go to the
 #    reviewer's sandbox, never to the deposit, and each says whether it
 #    equals the deposit's file.
 dw_mode <- "reviewer"
@@ -74,11 +81,13 @@ check <- dw_download_files(edition, sector = "census", vintage = "2024")
 result <- data.frame(
   step = c("first_status", "list_status", "manifest_files", "z_copy", "downloads_recorded",
            "corrected_stops", "file_kept", "replaced_status", "replaced_file_recorded",
+           "unzipped", "codes_read", "from_zip",
            "reviewer_status", "same_as_deposit", "manifests"),
   value = c(first$status, paste(got$status, collapse = ","), length(manifest$files),
             tolower(file.exists(file.path(dwZDrive, "raw/census/2024/codes.zip"))),
             downloads, tolower(stopped), tolower(kept), paste(again$status, collapse = ","),
             tolower(identical(last$replaced_sha256, first$sha256)),
+            paste(unzipped$file, unzipped$status), nrow(codes), from_zip,
             paste(check$status, collapse = ","),
             paste(tolower(check$same_as_deposit), collapse = ","),
             length(list.files(file.path(projectFolder, "records/census/runs")))))

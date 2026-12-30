@@ -1,4 +1,6 @@
-# Error taxonomy
+# Errors, warnings and their codes {#sec-errors-and-codes}
+
+This appendix has three parts: the [codes](#sec-codes) that a warning, a note or a stop can carry; [Stata's error numbers](#sec-stata-numbers); and, from [The five categories](#sec-error-categories) on, the errors by cause, with the text of each and how to fix it.
 
 Every error the toolkit raises shares one shape. Wherever a `dw_*` helper calls `stop()` (R), `raise` (Python), or aborts a Stata command, the message follows a three-part **error envelope**: a `WHAT` line, a `Why` line, and a numbered `Fix:` block.
 
@@ -12,7 +14,7 @@ Every error the toolkit raises shares one shape. Wherever a `dw_*` helper calls 
 
 The leading `[cso_toolkit.<func>]` prefix is the load-bearing convention. It separates library messages from your own code's errors, and — because it is a stable literal — it lets you grep a whole consumer project for every site that hits a given error class. The R `testthat` suite holds raises to this shape through a custom `expect_envelope()` matcher (it asserts the `^[cso_toolkit.<func>]` prefix on the raised condition), and a manual Python script, `python/tests/manual/error_envelope_test.py` (run by hand, not in CI), checks 33 raise-paths. The `WHAT` / `Why` / `Fix` structure is therefore a tested invariant, not a stylistic suggestion.
 
-This appendix is a debugging quick-reference. It groups the toolkit's errors into five categories, gives the actual envelope text for each, explains the contract the envelope defends, and tells you how to fix it. For the full per-function reference see the function reference appendix and the IO and external-API contract chapters; for the sidecar fields named below, see the provenance sidecar schema appendix.
+The categories are a debugging quick-reference. They group the toolkit's errors into five kinds, give the actual envelope text for each, explain the contract the envelope defends, and tell you how to fix it. For the full per-function reference see the function reference appendix and the IO and external-API contract chapters; for the sidecar fields named below, see the provenance sidecar schema appendix.
 
 Two terms anchor everything that follows. An **error envelope** is the three-part message above. A session's **role** is one of three: a *producer* may write canonical data and reach the network; a *reviewer* is read-only and offline; a *publisher* submits to the upstream warehouse. The roles and mode-contract chapter is the full treatment; this appendix leans only on the producer-versus-reviewer split.
 
@@ -20,7 +22,58 @@ Two terms anchor everything that follows. An **error envelope** is the three-par
 Most toolkit errors are *deliberate stops that protect reproducibility*, not bugs. A reviewer-mode write refusal, an `isid` failure, or a "no frozen copy" stop is the contract doing its job. The fix is almost never "make the toolkit stop complaining" — it is "satisfy the contract."
 :::
 
-## The five categories at a glance
+## The codes {#sec-codes}
+
+A code is a fixed name for one finding, the same in R, Python and Stata, so that a script, a check in CI or a language model can act on it without reading the sentence. The level is what the finding does: a **warning** is shown, and the call goes on; a **note** is shown, but nothing is wrong; a **stop** ends the call with an error. Where one level is given, it holds for every session.
+
+{{< include ../_generated/warning-codes.md >}}
+
+A message with a code has it after the function's name:
+
+```text
+[cso_toolkit.dw_api_fetch] FETCH_NO_RECORD: The frozen copy of wb/wb_population has no provenance record.
+```
+
+To read the codes from a program:
+
+| | Every finding of the session | One finding, as it happens |
+|---|---|---|
+| R | `dw_warnings()`, a data frame | `tryCatch(..., FETCH_NO_RECORD = function(w) w$dw)` |
+| Python | `dw_warnings()`, a data frame | `except DwError as e: e.code`; for a warning, `w.message.code` in `warnings.catch_warnings(record=True)` |
+| Stata | `dw_warnings`, then `r(warning_codes)`, `r(note_codes)` and `r(stop_codes)` | `r(warning_codes)` after the command that raised it, such as `dw_api_fetch` or `dw_use`; for a stop, `capture`, then `dw_warnings` |
+
+[Warnings a program can read](../chapters/32-external-api.qmd#sec-warning-codes) has an example in each language and the fields that come with a code.
+
+Every warning has a code, and so has every error that a script can act on: a file that is not there or may not be replaced, an address that does not answer, a rule about who may write or fetch. An error without a code is one that a person has to correct, such as a wrong value of an argument. It still has the `[cso_toolkit.<func>]` prefix, a sentence, and its type: a class in Python, a number in Stata.
+
+A code does not replace the type. In Python a stop with `FILE_NOT_FOUND` is a `DwError` and a `FileNotFoundError`, so `except FileNotFoundError` still catches it; in R the condition has the class `FILE_NOT_FOUND` besides the classes `dw_error` and `error`; in Stata the number in `_rc` is the one in the next table.
+
+What is kept of a finding has no password, token or key of a web address in it: `<redacted>` stands in its place.
+
+## Stata's error numbers {#sec-stata-numbers}
+
+A Stata command of the toolkit that stops leaves one of these numbers in `_rc`. They are Stata's own numbers, used here with these meanings:
+
+| Number | Meaning in the toolkit |
+|---|---|
+| 1 | You pressed Break. |
+| 109 | A column that must hold numbers holds text. |
+| 110 | A variable cannot take the name it needs, because the name is taken or too long (`dw_merge`). |
+| 111 | A column that the call names is not in the data. |
+| 198 | The call is wrong: a missing, unknown, renamed or contradictory option, a value that is not allowed, a setting the profile lacks, or a format or source that Stata does not handle. |
+| 199 | The command was removed; the message names the one to use. |
+| 459 | A rule of the toolkit stopped the call: a reviewer may not do this, keys are not unique, two copies differ, or a file is not what its record says. |
+| 498 | Not available yet: live submission (`dw_publish`). |
+| 601 | A file or a folder was not found. |
+| 602 | The file exists, and the call may not replace it. |
+| 603 | A file or a folder could not be opened, made or written. |
+| 610 | The file is not in the format it should have: a record that is not JSON, or a profile that is not UTF-8. |
+| 631 | The address could not be reached, or the source refused the request. |
+| 693 | A file could not be hashed, copied intact, compressed or decompressed, or the command needs Stata 17 or later. |
+
+A number that is not in the table comes from Stata itself, or from a do-file that `dw_run` ran: the toolkit passes it on.
+
+## The five categories at a glance {#sec-error-categories}
 
 | Category | Typical prefix | Root cause | Where it is raised |
 |---|---|---|---|
@@ -39,7 +92,7 @@ The toolkit enforces the producer / reviewer / publisher mode contract at every 
 This is the canonical example of the whole envelope convention. A `dw_save()` whose resolved destination lies under `teamsWrkDataCanonical`, `teamsRawDataCanonical`, or the configured Z: drive root (`dwZDrive`) stops in reviewer mode. All three languages also guard `teamsFolderCanonical` and the OneDrive-synced `060.DW-MASTER` library, and match whole folder names, so a sibling such as `.../wrk-canary` is not under `.../wrk` (Stata since `dw_save` v1.4). The R text:
 
 ```text
-[cso_toolkit.dw_save] Reviewer mode forbids writes to <root>: <path>
+[cso_toolkit.dw_save] WRITE_NOT_ALLOWED: Reviewer mode forbids writes to <root>: <path>
   Reviewer sessions must keep canonical / Z: deposits read-only to preserve
   vintage permanence; writes go to the local repo sandbox.
   Fix:
@@ -76,12 +129,16 @@ dw_save, filename("dw_ed_edu.dta") path("$teamsWrkDataCanonical/ed") ///
 ```
 :::
 
+### Producer writing straight on Z:
+
+Since v0.22.0 a producer's `dw_save()` to a path under `dwZDrive` stops with `WRITE_NOT_ALLOWED` too. Z: holds the copy of the deposit, which `dw_save()` makes by itself; a file saved only there is missing from the deposit, or differs from the one it has. The fix is to save the file at its place in the deposit. `allow_canonical_write` writes on Z: alone, on purpose.
+
 ### Reviewer fetching from the network (frozen remote)
 
 `dw_use()` accepts HTTPS URLs since v0.4.0: a producer downloads once and freezes the response under a frozen root with a sidecar, and the reviewer reads only the frozen copy. If the frozen copy is missing, the reviewer cannot fetch it live, so the call stops. Since v0.4.x the envelope also names the resolution tier it chose — so you can tell whether the *path* is wrong or the *file* is genuinely absent:
 
 ```text
-[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching from the network.
+[cso_toolkit.dw_use:remote] NETWORK_NOT_ALLOWED: Reviewer mode forbids fetching from the network.
   Missing frozen copy: <path>
   URL: <url>
   Frozen-root resolution: <chosen-root> (<tier-name>)
@@ -97,9 +154,9 @@ The tier line was added after a costly miss: a reviewer-mode audit spent three r
 The external-API wrapper carries the same lock. When the session is not a producer's, or `dw_apis_allowed` is not true, and there is no frozen copy, `dw_api_fetch()` stops. In Python it raises a `PermissionError` with the full envelope:
 
 ```text
-[cso_toolkit.dw_api] Reviewer mode forbids live API calls.
+[cso_toolkit.dw_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls.
   Call:   dw_api_fetch('sdmx_codelist', fetch_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
-  Reason: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
+  Why: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
   Fix:
     1. The expected workflow is that a Database Manager has already frozen the
        answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.
@@ -117,7 +174,7 @@ The `Fix:` block here is genuinely the *expected* remedy for a reviewer: **verif
 R and Stata raise the same `[cso_toolkit.dw_api]` envelope from `dw_api_fetch` (their fix step 2 says to set `dw_mode: producer` in `user_config.yml` and re-run the profile); Stata stops with error 459. For a script that reaches a live API by other means, the `dw_require_no_api` guard aborts with Stata error 459 and its own prefix:
 
 ```text
-[cso_toolkit.dw_require_no_api] Reviewer mode forbids live API calls.
+[cso_toolkit.dw_require_no_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls.
   Why: reviewer sessions must read frozen producer caches to preserve
   vintage permanence; any live API call breaks provenance.
 ```
@@ -133,7 +190,7 @@ Stata's `dw_api_fetch` fetches only `csv` and `github_raw` itself. For any other
 The R and Python IO helpers auto-dispatch on the file extension, covering CSV / TSV / TXT, XLSX (single and multi-sheet), DTA, Parquet, JSON, and YAML (plus RDS / RData in R, pickle in Python), with optional `.csv.gz` compression. An extension outside that set raises from `dw_save()` / `dw_use()` in the same envelope shape. The R text:
 
 ```text
-[cso_toolkit.dw_save] Unsupported file extension '<ext>' (path: <path>).
+[cso_toolkit.dw_save] FORMAT_NOT_SUPPORTED: Unsupported file extension '<ext>' (path: <path>).
   Supported extensions: csv, tsv, txt, xlsx, rds, RData, rda, dta, parquet, json, yml, yaml
   Fix: rename the output so it has one of the supported extensions.
 ```
@@ -160,7 +217,7 @@ Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them
 **Failed (transport):** a live call was attempted (you are in producer mode, with no frozen copy or with `overwrite = TRUE`) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (`uis`, `sdmx_codelist`, `unsd_sdg`, `github_raw`, `http`, `json_get`, `csv`) route through one internal HTTP layer (`_http_call`). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:
 
 ```text
-[cso_toolkit.dw_api] HTTP GET <url> returned status 403.
+[cso_toolkit.dw_api] SOURCE_REFUSED: HTTP GET <url> returned status 403.
   Body (truncated): '...'
   Fix: check the API's docs for that status code; common causes are bad
   query parameters (400), missing auth (401/403), missing cache_key (404),
@@ -170,7 +227,7 @@ Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them
 ::: {.callout-note}
 R's HTTP helper gives the same three messages, with the same prefix, method and URL, for the same fetchers, so the prefix `[cso_toolkit.dw_api] HTTP` can be matched in both languages. R raises plain errors where Python raises `TimeoutError`, `ConnectionError` and `RuntimeError`; it prints the body snippet without quotes; its timeout fix names `config = httr::timeout(600)` where Python's names `timeout=600`; and its 404 cause reads "a wrong path or cache_key".
 
-The `sdmx`, `ilo` and `wb` fetchers call client packages (`rsdmx` and `wbstats` in R, `sdmx1` and `wbgapi` in Python) that make their own requests. Their transport errors are those packages' messages, without the prefix.
+The `sdmx` and `ilo` fetchers, and `wb` in R, call client packages (`rsdmx` and `wbstats` in R, `sdmx1` in Python) that make their own requests. Their transport errors are those packages' messages, without the prefix.
 :::
 
 Which path you are on depends on your role and on whether there is a frozen copy:
@@ -217,7 +274,7 @@ This category protects the *content* of an artefact, not the *permission* to wri
 `isid` is Stata's *is-identifier* check: does this set of columns uniquely identify each row? `dw_save(..., isid = ...)` runs that assertion on the declared key columns *before* writing. If duplicate rows exist on those keys, the call stops, prints the duplicate count and the first offending rows, and writes nothing:
 
 ```text
-[cso_toolkit.dw_isid] (<path>) <N> duplicate row(s) on key (<keys>).
+[cso_toolkit.dw_isid] KEYS_NOT_UNIQUE: (<path>) <N> duplicate row(s) on key (<keys>).
   First duplicates:
   <sample rows>
   Fix: deduplicate before saving (`df <- dplyr::distinct(df, <keys>, .keep_all = TRUE)`)
@@ -252,7 +309,7 @@ dw_save, filename("dw_ed_edu.dta") path("$teamsWrkData/ed") ///
 In Stata, `dw_save` runs the same `dw_isid` check on its required `idvars()` and stops with error 459. Stata words the envelope `<N> duplicate observation(s) on key (<keys>)`, with its own `Fix:` line:
 
 ```text
-[cso_toolkit.dw_isid] (<path>) <N> duplicate observation(s) on key (<keys>).
+[cso_toolkit.dw_isid] KEYS_NOT_UNIQUE: (<path>) <N> duplicate observation(s) on key (<keys>).
   First duplicates:
   <sample rows>
   Fix: drop the duplicates (-duplicates drop <keys>, force-, after checking them)
@@ -275,7 +332,7 @@ In all three languages one row with a missing key is accepted, and two rows with
  Why: a key without them would match rows that are not the same (#455).
  Fix: pass in `by` the columns that identify a row in both files.
 
-[cso_toolkit.dw_compare] the `by` keys are not unique:
+[cso_toolkit.dw_compare] KEYS_NOT_UNIQUE: the `by` keys are not unique:
  in current, 1 row repeats a key; for example REF_AREA = "AAA", TIME_PERIOD = "2020" is on 2 rows
  Why: with a key on several rows, the join pairs each of them with each row of that key on the other side, so the counts are wrong, and on a large file the join can run out of memory (#455).
  Fix: add to `by` the columns that tell those rows apart (dw_isid() checks a key), or remove the repeated rows.
@@ -287,7 +344,7 @@ Python raises `ValueError` with the same text, indented by two spaces. An empty 
 [cso_toolkit.dw_compare] idvars() [<columns>] not found in reference. Its columns: <names>.
   Fix: pass id variables that are in both files.
 
-[cso_toolkit.dw_compare] idvars [<keys>] do not uniquely identify current.
+[cso_toolkit.dw_compare] KEYS_NOT_UNIQUE: idvars [<keys>] do not uniquely identify current.
   Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.
 ```
 
@@ -325,7 +382,7 @@ The staging lifecycle copies a canonical artefact into the reviewer's sandbox an
 - `[cso_toolkit.dw_stage] SANDBOX DRIFT` — the sandbox file's hash no longer matches the hash archived in its `.staged.json` sidecar. Something altered the sandbox copy out of band. Fix: re-stage with `overwrite = TRUE`.
 - `[cso_toolkit.dw_stage] CANONICAL INTEGRITY` — both the Z: and Teams mirrors hold the file but disagree by hash. Neither is used as a source; nothing is written. Fix: this is a genuine deposit inconsistency — escalate to the producer to reconcile the two mirrors before any reviewer run can proceed.
 
-An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a **warning, not a stop** (`UPSTREAM CHANGED`): the sandbox is never auto-refreshed, because re-staging is the reviewer's explicit decision.
+An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a **warning, not a stop** (`STAGE_SOURCE_CHANGED`): the sandbox is never auto-refreshed, because re-staging is the reviewer's explicit decision.
 
 ### Z: mirror integrity (`dw_verify_z`)
 
@@ -346,10 +403,11 @@ For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the
 
 ### Downloaded source files (`dw_download_raw`, `dw_download_files`)
 
-A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked. The stops:
+A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked; when it is, it is kept in the folder `_superseded` beside it. The stops:
 
 - `[cso_toolkit.dw_download_raw] <file>: the gzip file cannot be read to its end. Nothing was saved.` The download stopped part way. The same line reports `what the server sent is not a gzip file` (often a sign-in or error page saved under the file's name), `the zip file cannot be opened`, `what the server sent is not an Excel file`, `the download is incomplete` and `the download is damaged`. Fix: call again; if it happens again, open the address in a browser to see what the site sends.
 - `[cso_toolkit.dw_download_raw] <file> is different from the file already in the raw data folder.` Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then, in a producer session, call again with `overwrite = TRUE` (Stata: `overwrite`; in a list, `overwrite` with the file's key).
+- `[cso_toolkit.dw_download_raw] The file that would be replaced could not be kept: <path>.` Nothing was replaced. An overwrite never drops a file that a result may have been made from. Fix: check that you can write to the `_superseded` folder beside it, then call again. Python raises `OSError`, and Stata stops with error 603.
 - `[cso_toolkit.dw_download_raw] This address is not in dw_url_allowlist.` Fix: add the site to the list in the project profile.
 - `[cso_toolkit.dw_download_raw] A reviewer session does not download into the deposit.` A mode-contract stop (category 1): in reviewer mode the raw data folder must be the sandbox.
 - `[cso_toolkit.dw_download_raw] The provenance file cannot be read.` The record beside the file holds the earlier downloads, and a new record would replace it. Fix: repair it or move it away, then call again.
@@ -364,7 +422,7 @@ Run comparison is informational: a difference between two runs is a **status**, 
 
 - `[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON` — Fix: rewrite the output with `dw_save()` to regenerate its sidecar, or restore the sidecar from version control. A *missing* sidecar is not an error: `dw_provenance_read` returns `NULL` (`None` in Python; `r(found)` is 0 in Stata).
 - `[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.` — Fix: write the output with `dw_save()` (`provenance = TRUE`, the default) before comparing runs.
-- `[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output` (Stata: `Warning: same inputs as the previous run but a different output`) — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` (Stata: `nowarn`) to silence it.
+- `PROVENANCE_OUTPUT_CHANGED: Same inputs as the previous run but a different output` — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` (Stata: `nowarn`) to silence it.
 
 ## 5. Vendor drift
 
@@ -372,16 +430,16 @@ The toolkit is **vendored**, not installed over the network: consumers copy the 
 
 `cso_toolkit_check()` reads the local manifest and compares the pinned version with two references (v0.10.0):
 
-- **The latest upstream tag** (producer mode only; it calls the GitHub API). A newer tag is informational: with `quiet = FALSE` a boxed notice names the versions and the exact `cso_toolkit_diff()` / `cso_toolkit_sync()` commands, but nothing is raised.
+- **The latest upstream tag** (producer mode only; it calls the GitHub API). A newer tag is informational: with `quiet = FALSE` a note, `SYNC_NEWER_RELEASE`, names the versions and the exact `cso_toolkit_diff()` / `cso_toolkit_sync()` commands, but nothing is raised.
 - **A target version** (the `target_version` argument, or the manifest's `target_version:` key). The comparison is offline and runs in both modes. Being behind the target raises a **warning** in envelope shape, even with `quiet` on:
 
 ```text
-[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
- Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor.
- Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)
+[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
+  Why: a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor.
+  Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)
 ```
 
-In producer mode the second line reads `Pipelines run on the older helpers until the re-vendor.` instead. When the pin is at or above both references, the log reads `(up to date)`.
+In producer mode the second line reads `Why: pipelines run on the older helpers until the re-vendor.` instead. When the pin is at or above both references, the log reads `(up to date)`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -418,7 +476,7 @@ Two limits to note:
 - **The upstream poll needs the network.** `cso_toolkit_check()` calls the GitHub API only in producer mode; in reviewer mode it skips the poll with a notice. The target-version comparison needs no network, so set `target_version:` in the manifest to have reviewer sessions warn when they run below it. `cso_toolkit_pull()` and `cso_toolkit_sync()` go further and *stop* in reviewer mode (a diff against a local clone, `cso_toolkit_diff(toolkit_source = ...)`, still works offline):
 
 ```text
-[cso_toolkit.cso_toolkit_pull] Forbidden in reviewer mode.
+[cso_toolkit.cso_toolkit_pull] WRITE_NOT_ALLOWED: Forbidden in reviewer mode.
  Why: an update changes the vendored helpers and re-pins the manifest, a
  producer's decision (and reading a release from GitHub is a network call,
  which reviewer mode forbids).
@@ -438,7 +496,7 @@ When you hit a `[cso_toolkit.*]` stop and are not sure which category it is:
 1. **Read the `<func>` token** — it tells you the contract layer: `dw_save` / `dw_use` (IO), `dw_api` / `dw_require_no_api` (external API), `dw_isid` / `dw_stage` / `dw_verify_z` (integrity), `cso_toolkit_pull` / `cso_toolkit_sync` / `cso_toolkit_update` (drift).
 2. **Read the second word of the `WHAT` line.** `Reviewer mode forbids` → category 1. `COPY INTEGRITY` / `SANDBOX DRIFT` / `CANONICAL INTEGRITY` → category 4. `duplicate row(s)`, or in Stata `duplicate observation(s)` → category 4 (`isid`). `HTTP ... returned status` → category 3. `is behind its target version` (a warning), or the informational notice `A newer cso-toolkit release is available` → category 5.
 3. **Check your `dw_mode` first.** A large share of these stops dissolve once you confirm whether the session is a producer or a reviewer and whether that role is *correct* for the step you are running.
-4. **Grep the consumer project for the prefix** (for example `[cso_toolkit.dw_save]`) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: `rsdmx`, `wbstats`, `sdmx1`, `wbgapi`) do *not* carry the prefix.
+4. **Grep the consumer project for the prefix** (for example `[cso_toolkit.dw_save]`) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: `rsdmx`, `wbstats`, `sdmx1`) do *not* carry the prefix.
 5. **Do what the `Fix:` block says, in order.** The numbered options are ranked: option 1 is the expected remedy; option 2 is usually the deliberate escape hatch reserved for the Database Manager.
 
 For the precise arguments and return values behind each helper named above, see the function reference appendix; for the sidecar fields the integrity checks compare, see the provenance sidecar schema appendix.

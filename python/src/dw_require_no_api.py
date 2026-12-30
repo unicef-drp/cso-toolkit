@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Optional
 
 from . import _state
+from .dw_warnings import _stop
 
 
 def dw_require_no_api(context: Optional[str] = None) -> dict:
@@ -53,15 +54,15 @@ def dw_require_no_api(context: Optional[str] = None) -> dict:
     >>> dw_require_no_api(context="xx/01_pull")
     Traceback (most recent call last):
     ...
-    PermissionError: [cso_toolkit.dw_require_no_api] Reviewer mode forbids live API calls (context: xx/01_pull)...
+    cso_toolkit.dw_warnings.DwPermissionError: [cso_toolkit.dw_require_no_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls (context: xx/01_pull)...
     """
     from .dw_api import _live_refusal
 
     refusal = _live_refusal()
-    mode = _state._get("dw_mode") or ""
+    mode = _state._mode("dw_require_no_api") or ""
     if refusal is not None:
         ctx = f" (context: {context})" if context else ""
-        raise PermissionError(
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_require_no_api] {refusal} forbids live API calls{ctx}.\n"
             + ("  Why: reviewer sessions must read frozen producer caches to preserve vintage "
                "permanence; any live API call breaks provenance.\n"

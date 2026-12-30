@@ -87,7 +87,7 @@ file write `fh' `"{"sha256": "x",}"' _n
 file close `fh'
 _run "`lf'" dw_provenance_read "`d'/bad.csv"
 assert r(rc) == 610
-_log_has "`lf'" "[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON"
+_log_has "`lf'" "[cso_toolkit.dw_provenance_read] RECORD_NOT_READABLE: The provenance sidecar is not valid JSON"
 assert r(found) == "1"
 
 *------------------------------------------------------------------
@@ -112,10 +112,10 @@ quietly dw_save, filename(out.csv) path("`d'") idvars(k) overwrite inputs(a.csv 
 restore
 _run "`lf'" dw_provenance_diff, current("`d'/out.csv") previous("`d'/keep")
 assert r(rc) == 0
-_log_has "`lf'" "[cso_toolkit.dw_provenance_diff] Warning: same inputs as the previous run but a different output"
+_log_has "`lf'" "[cso_toolkit.dw_provenance_diff] PROVENANCE_OUTPUT_CHANGED: Same inputs as the previous run but a different output"
 assert r(found) == "1"
 _run "`lf'" dw_provenance_diff, current("`d'/out.csv") previous("`d'/keep") nowarn
-_log_has "`lf'" "Warning"
+_log_has "`lf'" "PROVENANCE_OUTPUT_CHANGED"
 assert r(found) == "0"
 dw_provenance_diff, current("`d'/out.csv") previous("`d'/keep") nowarn
 assert "`r(status)'" == "output_changed" & r(same_inputs) == 1 & r(same_output) == 0
@@ -162,7 +162,7 @@ assert "`r(status)'" == "no_input_record"
 * The current run without a sidecar: error 601 with the envelope.
 _run "`lf'" dw_provenance_diff, current("`d'/absent.csv") previous("`d'/keep")
 assert r(rc) == 601
-_log_has "`lf'" "[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar"
+_log_has "`lf'" "[cso_toolkit.dw_provenance_diff] RECORD_NOT_READABLE: The current output has no provenance sidecar"
 assert r(found) == "1"
 
 *------------------------------------------------------------------

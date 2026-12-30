@@ -3,7 +3,7 @@
 Python port of ``r/R/dw_project.R``: same file, same keys, same error
 envelopes, same sidecar fields.
 
-Session MODES stay per person: ``dw_mode`` (producer | reviewer) comes from
+Session MODES stay per person: ``dw_mode`` (producer | reviewer | publisher) comes from
 each user's ``~/.config/user_config.yml``.  How many people may PRODUCE is a
 property of the PROJECT, committed in the repository as ``cso_project.yml``::
 
@@ -135,14 +135,9 @@ def _report_header(path: Union[str, os.PathLike, None]) -> List[str]:
     that they stay apart from the list that may follow, and so that a check
     can take them out: the rest of the report is the same for the same data.
     """
-    rec: Any = None
-    if path is not None:
-        try:
-            with open(f"{path}.provenance.json", encoding="utf-8") as f:
-                rec = json.load(f)
-        except (OSError, ValueError):
-            rec = None
-    rec = rec if isinstance(rec, dict) else {}
+    from .dw_warnings import _record_of
+
+    rec: Any = {} if path is None else _record_of(path)
 
     def text(d: Any, k: str) -> Optional[str]:
         x = d.get(k) if isinstance(d, dict) else None
@@ -167,6 +162,7 @@ def _report_header(path: Union[str, os.PathLike, None]) -> List[str]:
     mode = _state._get("dw_mode") or None
     return ([f"> - **Produced by:** {produced}"]
             + ([f"> - **Reviewed by:** {_current_user()}, {_now_iso()}"] if mode == "reviewer" else [])
+            + ([f"> - **Checked by:** {_current_user()}, {_now_iso()}"] if mode == "publisher" else [])
             + [f"> - **Mode:** {mode or 'not set'}"])
 
 
@@ -334,7 +330,7 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
     Returns ``"single-producer"`` or ``"multi-producer"``.  The model is a
     **project** property, committed in ``cso_project.yml`` at the
     repository root, the same for every collaborator; the session **mode**
-    (``dw_mode``: producer or reviewer) stays per person.  An absent file
+    (``dw_mode``: producer, reviewer or publisher) stays per person.  An absent file
     means ``"single-producer"``, the toolkit's behaviour before the file
     existed.
 
@@ -508,14 +504,9 @@ def _collab_preflight(path: str, takeover: bool = False,
     prev: Optional[dict] = None
     if Path(path).exists():
         file_sha = _sha256_file(path)
-        if sidecar.exists():
-            try:
-                with open(sidecar, encoding="utf-8") as f:
-                    prev = json.load(f)
-            except (OSError, ValueError):
-                prev = None
-            if not isinstance(prev, dict):
-                prev = None
+        from .dw_warnings import _record_of
+
+        prev = _record_of(path) or None
     prev_sha = _str1(prev.get("sha256")) if prev else None
     prev_user = _str1(prev.get("user")) if prev else None
     prev_at = _str1(prev.get("written_at")) if prev else None
@@ -559,7 +550,8 @@ def _collab_preflight(path: str, takeover: bool = False,
                 "each other."
             )
         if fired and not takeover:
-            raise PermissionError(
+            from .dw_warnings import _stop
+            raise _stop("FILE_DIFFERS", PermissionError,
                 "[cso_toolkit.dw_save] Multi-producer project: refusing to "
                 f"replace {path}.\n" + "\n".join(why) + "\n"
                 "  Fix:\n"
@@ -567,7 +559,7 @@ def _collab_preflight(path: str, takeover: bool = False,
                 "the file's history (git log, the sidecar's user and "
                 "written_at), and re-run, OR\n"
                 "    2. If you have checked it and mean to replace it, pass "
-                "`takeover=True`; the takeover is recorded in the new sidecar."
+                "`takeover=True`; the takeover is recorded in the new sidecar.", path=path
             )
         if fired:
             _log.info("[dw_save] takeover: replacing %s despite %s (recorded "
@@ -608,7 +600,9 @@ def _baseline_text(txt: str, baseline: Dict[str, str]) -> Optional[str]:
         return None
     if not isinstance(parsed, dict):
         return None
-    if "baseline" in parsed or "collaboration" in parsed:
+    from .dw_warnings import _made_by_read
+
+    if "baseline" in parsed or "collaboration" in parsed or _made_by_read(parsed):
         return None
     pos = txt.rfind("}")
     if pos < 0:
@@ -644,7 +638,7 @@ def _project_yaml(model: str, since: str, members: Optional[Sequence[str]] = Non
     """Render ``cso_project.yml`` text (identical in R and Python)."""
     lines = [
         "# cso_project.yml -- project-level cso-toolkit settings. Commit this file.",
-        "# Session modes (dw_mode: producer | reviewer) stay per person in",
+        "# Session modes (dw_mode: producer | reviewer | publisher) stay per person in",
         "# ~/.config/user_config.yml; this file says how many people may produce.",
         "# Change it with dw_set_collaboration() in one reviewed pull request.",
         f"schema: {_PROJECT_SCHEMA}",
@@ -727,8 +721,11 @@ def dw_set_collaboration(
             f"{model!r}.\n"
             "  Fix: pass 'single-producer' or 'multi-producer'."
         )
-    if _state._get("dw_mode") == "reviewer":
-        raise PermissionError(
+    from ._deprecation import not_publisher
+    not_publisher("dw_set_collaboration", "does not change the project's collaboration model")
+    if _state._mode("dw_set_collaboration") == "reviewer":
+        from .dw_warnings import _stop
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change "
             "the project's collaboration model: the call writes "
             "cso_project.yml and the provenance sidecars.\n"
@@ -788,14 +785,14 @@ def dw_set_collaboration(
                 tmp.replace(sc)
             except OSError as exc:
                 tmp.unlink(missing_ok=True)
-                import warnings
-                warnings.warn(
-                    f"[cso_toolkit.dw_set_collaboration] Could not update {sc} "
-                    f"({exc}).\n"
-                    "  Fix: close any program holding the file and run "
-                    "dw_set_collaboration() again (it skips sidecars already "
-                    "baselined).",
-                    stacklevel=2,
+                from .dw_warnings import _warn
+                _warn(
+                    "PROJECT_RECORD_NOT_UPDATED", "dw_set_collaboration",
+                    f"Could not update {sc} ({exc}).",
+                    why="another program holds the file, or this session may not write there.",
+                    fix="close any program holding the file and run dw_set_collaboration() again (it skips "
+                        "sidecars already baselined).",
+                    path=str(sc),
                 )
                 continue
             updated.append(str(sc).replace("\\", "/"))

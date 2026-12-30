@@ -62,7 +62,7 @@ def test_an_absent_value_column_warns_with_the_envelope_and_skips_the_summaries(
     assert len(msgs) == 3
     assert all(m.startswith("[cso_toolkit.dw_generate_markdown_report] ") and "Fix:" in m for m in msgs)
     assert "Column 'nope' not found in data. Skipping summary statistics for 'REF_AREA'." in msgs[0]
-    assert "Data columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE" in msgs[0]
+    assert "the data have these columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE" in msgs[0]
     assert "- **Number of Observations**: 3" in md
     assert not any(ln.startswith("## Summary") for ln in md)
 
@@ -76,7 +76,7 @@ def test_default_working_folder_and_a_missing_output_folder_is_created(tmp_path,
 
 
 def test_a_missing_unparseable_or_non_utf8_csv_is_refused_with_the_envelope(tmp_path):
-    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] Input CSV not found"):
+    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] FILE_NOT_FOUND: Input CSV not found"):
         dw_generate_markdown_report(tmp_path / "absent.csv", *COLS, output_path=tmp_path)
     assert not (tmp_path / "absent.md").exists()
     bad = tmp_path / "bad.csv"

@@ -107,20 +107,39 @@ def args_renamed(fn: str, renamed: Dict[str, str], given: Dict[str, Any]) -> Non
     holds the values the call passed under the old names."""
     used = [(old, new) for old, new in renamed.items() if given.get(old, RENAMED_ARG) is not RENAMED_ARG]
     if used:
-        raise RenamedArgumentError(
+        from .dw_warnings import _stop
+        raise _stop("ARGUMENT_RENAMED", RenamedArgumentError,
             f"[cso_toolkit.{fn}] " + " and ".join(f"`{o}` was renamed `{n}`" for o, n in used)
             + " in v0.21.0.\n  Fix: write "
             + " and ".join(f"`{n}=` in place of `{o}=`" for o, n in used) + ".")
 
 
 def reviewer_no_overwrite(fn: str, what: str, overwrite: Any = True) -> None:
-    """Raise when a reviewer session asks to replace data: only a producer
-    replaces it (#307, #615). As R's ``.dw_reviewer_no_overwrite()``."""
-    if overwrite and _state._get("dw_mode") == "reviewer":
-        raise PermissionError(
-            f"[cso_toolkit.{fn}] A reviewer session does not replace {what}.\n"
-            "  Reason: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n"
+    """Raise when a reviewer or publisher session asks to replace data: only a
+    producer replaces it (#307, #604, #615). As R's
+    ``.dw_reviewer_no_overwrite()``."""
+    mode = _state._mode(fn)
+    if overwrite and mode in ("reviewer", "publisher"):
+        from .dw_warnings import _stop
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
+            f"[cso_toolkit.{fn}] A {mode} session does not replace {what}.\n"
+            f"  Why: `overwrite` is for the producer; a {mode} works from what the producer deposited.\n"
             "  Fix: call without `overwrite`, or ask the producer to replace it.")
+
+
+def not_publisher(fn: str, what: str) -> None:
+    """Raise in a publisher's session, which checks what was deposited and
+    writes the record of the publication, nothing else (#604). ``what`` says
+    what the function does, as in "saves no data". As R's
+    ``.dw_not_publisher()``."""
+    if _state._mode(fn) != "publisher":
+        return
+    from .dw_warnings import _stop
+    raise _stop("WRITE_NOT_ALLOWED", PermissionError,
+        f"[cso_toolkit.{fn}] A publisher session {what}.\n"
+        "  Why: publishing checks what the producer deposited and a reviewer confirmed; the one thing it "
+        "writes is the record of the publication (dw_publish()).\n"
+        "  Fix: run this in a producer or a reviewer session (set dw_mode).")
 
 
 class RemovedNameModule(types.ModuleType):

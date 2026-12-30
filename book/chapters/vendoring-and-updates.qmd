@@ -305,7 +305,7 @@ if res is not None and res["updates_available"]:
 ```
 :::
 
-The R function also takes `verbose` and `debug`; the Python one takes only `quiet` and `target_version`. In Python the boxed notices are WARNING-level log records and the other messages INFO-level ones. Both return the same keys:
+The R function also takes `verbose` and `debug`; the Python one takes only `quiet` and `target_version`. In Python the box is printed to stderr, as R's messages are, and the other messages are INFO-level log records. Both return the same keys:
 
 | Key | Meaning |
 |---|---|
@@ -328,27 +328,21 @@ The check returns `NULL`/`None` when there is nothing it can check:
 
 Versions compare **numerically**: a leading `v` and any pre-release or build suffix (`-rc1`, `+meta`) are dropped and the dotted numbers compared, so `0.10.0` is newer than `0.9.1`, and a copy that is *ahead* of the latest release is not reported as behind.
 
-### A newer release: the boxed notice
+### A newer release: a note
 
-When upstream has a newer release and `quiet` is off, a producer sees a notice with the next commands. It is information only; no warning is raised:
+When upstream has a newer release and `quiet` is off, a producer sees a note with the next commands. It is information only; no warning is raised:
 
 ```text
-+-----------------------------------------------+
-| A newer cso-toolkit release is available      |
-|   vendored : v0.9.0                           |
-|   latest   : v0.9.1  (unicef-drp/cso-toolkit) |
-|                                               |
-| To see the changes and update:                |
-|   cso_toolkit_diff(target_version = "v0.9.1") |
-|   cso_toolkit_sync(target_version = "v0.9.1") |
-+-----------------------------------------------+
+[cso_toolkit.cso_toolkit_check] SYNC_NEWER_RELEASE (note): A newer cso-toolkit release is available: unicef-drp/cso-toolkit has v0.9.1, and v0.9.0 is vendored here.
+  Why: the vendored copy has no target version, or has reached it, so nothing here asks for the newer release.
+  Fix: nothing, to stay. To see the changes and update: cso_toolkit_diff(target_version = "v0.9.1"), then cso_toolkit_sync(target_version = "v0.9.1").
 ```
 
 ### A target version: loud when behind
 
 A project that has decided to run on a given release, for example one that fixes a bug it depends on, records it as `target_version:` in the manifest (or passes `target_version` from the profile). When the copy is behind it, the check is deliberately loud:
 
-- it raises a **warning** in the error-envelope shape, carrying the exact `cso_toolkit_sync(target_version = ...)` command, even with `quiet` on, so a required re-vendor is never silent;
+- it raises a **warning**, `SYNC_BEHIND_TARGET`, carrying the exact `cso_toolkit_sync(target_version = ...)` command, even with `quiet` on, so a required re-vendor is never silent;
 - with `quiet = FALSE` it also prints a boxed alert with the vendored, target and (in producer mode) latest versions;
 - in reviewer mode it only warns: no network call is made and no file changes.
 
@@ -369,16 +363,16 @@ In a reviewer session with `target_version: "v0.9.1"` in the manifest and `v0.9.
 and raises
 
 ```text
-[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
- Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor.
- Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)
+[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
+  Why: a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor.
+  Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)
 ```
 
-In producer mode the middle line reads "Pipelines run on the older helpers until the re-vendor." A pin at or above the target passes silently, and an `inrepo` pin is never behind. The `vintage` check of `tools/check.R` runs this comparison and fails when the copy is behind its target; a newer upstream release is not a failure there ([Checks and CI](checks-and-ci.qmd)).
+In producer mode the middle line reads "Why: pipelines run on the older helpers until the re-vendor." A pin at or above the target passes silently, and an `inrepo` pin is never behind. The `vintage` check of `tools/check.R` runs this comparison and fails when the copy is behind its target; a newer upstream release is not a failure there ([Checks and CI](checks-and-ci.qmd)).
 
 ### Calls to names a release removes
 
-With `quiet = FALSE`, a producer whose copy is behind its target, or behind the latest release, also gets the repository's calls to the names that release removes, found as [`cso_toolkit_update()` finds them](#update-removed-calls): one line per call, with the file, the line, the old name and the new one. The list of removed names comes from the release itself, through a shallow clone without file contents, so the scan needs the network: reviewer mode skips it and says so, and `quiet = TRUE`, the default at session start, never runs it. The result's `removed_calls` holds the calls, or `NULL` when there was no scan.
+With `quiet = FALSE`, a producer whose copy is behind its target, or behind the latest release, also gets the repository's calls to the names that release removes, found as [`cso_toolkit_update()` finds them](#update-removed-calls): one line per call, with the file, the line, the old name and the new one. The list of removed names comes from the release itself, through a shallow clone without file contents, so the scan needs the network: reviewer mode skips it and says so, and `quiet = TRUE`, the default at session start, never runs it. When there are any, the warning `SYNC_NAMES_REMOVED` counts them. The result's `removed_calls` holds the calls, or `NULL` when there was no scan.
 
 ### How the latest release is found
 
@@ -541,7 +535,7 @@ It returns the diff table with an `action` column: `updated`, `added`, `skipped`
 [cso_toolkit.cso_toolkit_pull] next: read NEWS, run tools/check.R and the tests, commit 00_functions/ in one commit naming old and new tags ("Update cso-toolkit v0.11.1 -> v0.12.0").
 ```
 
-Every error follows the toolkit's envelope: a `[cso_toolkit.<function>]` prefix, why, and a `Fix:` ([Error taxonomy](../appendices/c-error-taxonomy.qmd)). Python raises `PermissionError` in reviewer mode, `FileNotFoundError` without a manifest, `ValueError` for a malformed tag, a pull without one, a missing `source:` or a refused downgrade, `RuntimeError` for uncommitted changes or a prompt in a non-interactive session, `LookupError` for a tag a local clone lacks, and `ConnectionError` when the latest release cannot be found or the tag cannot be read from GitHub.
+Every error follows the toolkit's envelope: a `[cso_toolkit.<function>]` prefix, why, and a `Fix:` ([Appendix C](../appendices/c-error-taxonomy.qmd)). Python raises `PermissionError` in reviewer mode, `FileNotFoundError` without a manifest, `ValueError` for a malformed tag, a pull without one, a missing `source:` or a refused downgrade, `RuntimeError` for uncommitted changes or a prompt in a non-interactive session, `LookupError` for a tag a local clone lacks, and `ConnectionError` when the latest release cannot be found or the tag cannot be read from GitHub.
 
 ### `cso_toolkit_update()`: the whole update, up to the commit
 

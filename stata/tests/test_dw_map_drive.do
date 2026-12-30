@@ -7,6 +7,7 @@ version 15
 clear all
 run "stata/src/dw_load_config.ado"
 run "stata/src/dw_map_drive.ado"
+adopath ++ "`c(pwd)'/stata/src/"
 
 * SMOKE-01. explicit letter + unc, dryrun -> no config needed. force keeps the test
 *    machine-independent (dryrun never executes, so nothing is mapped).
@@ -53,6 +54,9 @@ if "`c(os)'" == "Windows" {
     if "`free'" != "" {
         _dw_drive_available "`free'"
         assert r(available) == 0
+        * ERR-02. a share that is not there: the failure is a warning with a code (#602)
+        dw_map_drive, letter("`free'") unc(\\127.0.0.1\cso_no_such_share)
+        assert "`r(status)'" == "failed" & "`r(warning_codes)'" == "DRIVE_NOT_MAPPED"
     }
 }
 

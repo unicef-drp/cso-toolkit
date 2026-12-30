@@ -13,6 +13,7 @@
 # =====================================================================
 from __future__ import annotations
 
+import datetime
 import hashlib
 import importlib
 import json
@@ -76,7 +77,7 @@ def plain() -> None:
     """A plain local session: no dw_mode, so no mirror pre-flight, no reviewer lock."""
     state.configure(dw_mode=None, dw_apis_allowed=None, teamsWrkDataCanonical=None,
                     teamsRawDataCanonical=None, teamsFolderCanonical=None,
-                    dw_z_available=False, dw_collaboration_model="single-producer",
+                    dw_z_available=None, dw_collaboration_model="single-producer",
                     dw_session_start="2000-01-01T00:00:00+0000")
 
 
@@ -740,6 +741,24 @@ def stage_canonical_target(cid: str) -> None:
         plain()
 
 
+def _role_report(file: Path, short: bool = False) -> list:
+    """A role's report, with the session's user and the time of the review replaced."""
+    import re
+    from cso_toolkit.dw_project import _current_user
+    if not file.exists():
+        return []
+    raw = file.read_bytes()
+    assert b"\r" not in raw
+    out = []
+    for x in raw.decode("utf-8").splitlines():
+        x = x.replace(_current_user(), "<user>")
+        if x.startswith("> - **Reviewed by:**"):
+            x = re.sub(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", "<time>", x)
+        if not short or x.startswith(("**", "| a.csv", "- ")):
+            out.append(x)
+    return out
+
+
 def review_file(cid: str) -> None:
     import contextlib
     import io
@@ -768,7 +787,8 @@ def review_file(cid: str) -> None:
             """The deposit's record of a file, as a producer's dw_save() leaves it."""
             f = dep / "gn" / rel
             Path(f"{f}.provenance.json").write_text(json.dumps(
-                {"sha256": sha(f), "user": "alice", "isid": keys, "schema": {"rows": rows}}), encoding="utf-8")
+                {"sha256": sha(f), "user": "alice", "written_at": "2026-01-02T03:04:05Z", "isid": keys,
+                 "schema": {"rows": rows}}), encoding="utf-8")
 
         def save(rel: str, **kwargs) -> None:
             with contextlib.redirect_stdout(io.StringIO()):
@@ -808,7 +828,8 @@ def review_file(cid: str) -> None:
         me = f'reviewer: "{_current_user()}"'
         lines = [ln.replace(me, 'reviewer: "<user>"') for ln in lines]
         out_json({"lines": lines, "lf_only": b"\r" not in first,
-                  "unchanged_by_rerun": file.read_bytes() == first}, cid)
+                  "unchanged_by_rerun": file.read_bytes() == first,
+                  "report": _role_report(rec / "gn" / "report_reviewer.md")}, cid)
     finally:
         state.configure(teamsWrkData=None, teamsWrkDataCanonical=None, dw_records_dir=None)
         plain()
@@ -878,6 +899,149 @@ def use_na_spellings(cid: str) -> None:
     out_json({"s_missing": [bool(v) for v in x["s"].isna()], "s_kept": " ".join(x["s"].dropna()),
               "numeric": [bool(pd.api.types.is_numeric_dtype(x[c])) for c in ("none", "null", "slash")],
               "rows": len(x)}, cid)
+
+
+def _cells(x: pd.DataFrame) -> dict:
+    """A table as text, the same in the three drivers: for each column n for
+    numbers, t for text and e for one with no value; and the cells of each row."""
+    def text(v):
+        return "" if pd.isna(v) else v if isinstance(v, str) else f"{v:.15g}"
+    kinds = ["e" if x[c].isna().all() else "n" if pd.api.types.is_numeric_dtype(x[c]) else "t" for c in x]
+    return {"names": [str(c) for c in x], "types": " ".join(kinds),
+            "rows": ["|".join(text(v) for v in row) for row in x.astype(object).itertuples(index=False, name=None)]}
+
+
+def defaults_files(cid: str) -> None:
+    """Each function with the arguments that say on what and where, no other."""
+    d = _fresh(cid).resolve()
+    plain()
+    for f, text in (("teams/a.csv", "id\n1\n"), ("z/a.csv", "id\n2\n")):
+        (d / f).parent.mkdir()
+        (d / f).write_bytes(text.encode("utf-8"))
+    deposit, local = str(fix_dir / "deposit" / "teams"), d / "local"
+    site = (fix_dir / "download").as_uri()
+    lists = [pd.DataFrame({"key": ["population"], "url": [f"{site}/{f}"], "rel_path": ["census/population.csv.gz"]})
+             for f in ("population.csv.gz", "population_corrected.csv.gz")]
+    (d / "raw").mkdir()
+    try:
+        state.configure(teamsWrkData="/cert/wrk", teamsFolderCanonical=str(d / "teams"), dwZDrive=str(d / "z"),
+                        dw_z_available=True)
+        out = {"root": m.dw_root(), "resolved": [m.dw_resolve_path(name="x.csv", sector="ed"), m.dw_resolve_path(path="ed/x.csv")],
+               "verify_z": m.dw_verify_z(str(d / "teams" / "a.csv"))["status"]}
+        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=None)
+        got = m.dw_fetch_inputs(local, "inputs", teams_root=deposit)
+        files = [str(local / f) for f in got["file"]]
+        ok = m.dw_check_deposit(files, local, "inputs", teams_root=deposit)
+        (local / "extra.csv").write_bytes(b"a\n1\n")
+        out.update(fetched=list(got["file"]), origin=list(got["origin"]), copied=[os.path.isfile(f) for f in files],
+                   gitkeep=(local / ".gitkeep").is_file(), deposited=[bool(x) for x in ok["ok"]],
+                   not_deposited_stops=_refused(lambda: m.dw_check_deposit([str(local / "extra.csv")], local, "inputs",
+                                                                           teams_root=deposit))["refused"])
+        (d / "out").mkdir()
+        saved = str(d / "out" / "saved.csv")
+        m.dw_save(pd.DataFrame({"id": range(1, 9), "v": [1.5, 2.0, 100000.0, 1 / 3, 0.00002, 1e-7, 1e15, None],
+                                "whole": [2020.0, 1e5, 0, -3, 1e6, 7, 8, None]}), saved)
+        out.update(saved=Path(saved).read_bytes().decode("utf-8").replace("\n", "|"), record=os.path.isfile(saved + ".provenance.json"),
+                   used=_cells(m.dw_use(saved).head(4)))
+        state.configure(dw_mode="producer", dw_apis_allowed=True, dw_records_dir=None, teamsRawData=str(d / "raw"),
+                        dw_url_allowlist=["^file://"])
+        out["downloaded"] = [m.dw_download_files(lists[0], "census")["status"].iloc[0] for _ in range(2)]
+        out["changed_file_stops"] = _refused(lambda: m.dw_download_files(lists[1], "census"))["refused"]
+        out["producer_may_call"] = not _refused(lambda: m.dw_require_no_api())["refused"]
+        new = m.create_official_stats_project(d / "project", "single-producer")
+        out["project"] = sorted(f"{p} {s}" for p, s in zip(new["path"], new["status"]))
+        r = m.dw_publish(str(d / "teams" / "a.csv"), indicator="IND_X", vintage="2026-01", sector="ws")
+        out["published"] = [r["status"], r["response_body"]["endpoint"]]
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        out["reviewer_may_call"] = not _refused(lambda: m.dw_require_no_api())["refused"]
+        (d / "raw" / "_apis" / "wb").mkdir(parents=True)
+        shutil.copyfile(fx("wb_population_cache.csv"), d / "raw" / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+        state.configure(teamsRawDataCanonical=str(d / "raw"))
+        out["pop"] = _cells(m.dw_pop().sort_values("REF_AREA"))
+        out_json(out, cid)
+    finally:
+        state.configure(teamsWrkData=None, teamsRawData=None, teamsRawDataCanonical=None, dw_url_allowlist=None)
+        plain()
+
+
+def defaults_analysis(cid: str) -> None:
+    """Each function with the arguments that say on what, no other."""
+    plain()
+    left, right = m.dw_use(fx("merge_left.csv")), m.dw_use(fx("merge_right.csv"))
+    ref, cur = m.dw_use(fx("compare_reference.csv")), m.dw_use(fx("compare_current.csv"))
+    r = m.dw_compare(cur, ref, by=["REF_AREA", "TIME_PERIOD"])
+    s, p = r["summary"].iloc[0], m.dw_profile_diff(r, by=["REF_AREA", "TIME_PERIOD"])["columns"]
+    window = m.dw_apply_time_window(m.dw_use(fx("time_window_input.csv")), start_year=2016, end_year=2020)
+    x, v2, w = (m.dw_use(fx(f)) for f in ("aggregate_v1_input.csv", "aggregate_input.csv", "nestweight_input.csv"))
+    out_json({"merge": _cells(m.dw_merge(left, right, by=["REF_AREA"])),
+              "aggregate_data": _cells(m.dw_aggregate_data(x, value="value", weight="weight", by=["Region_Code"])),
+              "aggregate_data_v2": _cells(m.dw_aggregate_data_v2(v2, value="value", weight="weight", by=["Region_Code"])),
+              "nestweight": _cells(m.dw_nestweight(w, value="value", by="stratum")),
+              "compare": [int(s[k]) for k in ("added", "removed", "changed")],
+              "profile": [f"{c} {int(n)}" for c, n in zip(p["column"], p["n_changed"])],
+              "time_window": _cells(window.sort_values(["REF_AREA", "TIME_PERIOD"]))}, cid)
+
+
+def use_number_spellings(cid: str) -> None:
+    plain()
+    m.dw_warnings(clear=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        x = m.dw_use(fx("number_spellings.csv"))
+        codes = list(m.dw_warnings(clear=True)["code"])
+        m.dw_use(fx("na_spellings.csv"))
+    out_json({"cells": _cells(x), "codes": codes, "clean_file_codes": len(m.dw_warnings(clear=True))}, cid)
+
+
+def use_excel_codes(cid: str) -> None:
+    plain()
+    late = m.dw_use(fx("excel_late_text.xlsx"))["late"]
+    out_json({"cells": _cells(m.dw_use(fx("excel_codes.xlsx"))),
+              "late": {"text": all(isinstance(v, str) for v in late.dropna()), "missing": int(late.isna().sum()),
+                       "first": str(late.iloc[0]), "last": str(late.iloc[-1])}}, cid)
+
+
+def fetch_csv_cells(cid: str) -> None:
+    d = _fresh(cid)
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            got = [_cells(m.dw_api_fetch("csv", "k", url=str(fx("fetched.csv")))) for _ in range(2)]
+        frozen = (d / "_apis" / "csv" / "k.csv").read_text(encoding="utf-8").replace('"', "").splitlines()
+        out_json({"first": got[0], "again": got[1], "frozen": frozen}, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
+def fetch_wb_defaults(cid: str) -> None:
+    from types import SimpleNamespace
+    from unittest import mock
+    from cso_toolkit import dw_api
+    d = _fresh(cid)
+    answers = json.loads(Path(fx("wb_answer.json")).read_text(encoding="utf-8"))
+
+    def call(method, url, **kw):
+        return SimpleNamespace(json=lambda: answers[url.rsplit("/", 1)[1]])
+
+    def get(key, indicator, **kw):
+        return _cells(m.dw_api_fetch("wb", key, indicator=indicator, start_date=2020, end_date=2021, **kw))
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        with mock.patch.object(dw_api, "_http_call", call), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            out = {"default": get("one", "SP.POP.TOTL"), "all": get("all", "SP.POP.TOTL", country="all"),
+                   "two": get("two", ["SP.POP.TOTL", "SP.DYN.IMRT.IN"])}
+        rec = json.loads((d / "_apis" / "wb" / "all.csv.provenance.json").read_text(encoding="utf-8"))
+        out_json({**out, "same_request": rec["metadata"]["request"].get("country") == "all"}, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
 
 
 def use_excel_missing(cid: str) -> None:
@@ -1331,6 +1495,56 @@ def canonical_paths(cid: str) -> None:
         state.configure(**{k: None for k in keys})
 
 
+def shared_places(cid: str) -> None:
+    w = _fresh(cid).resolve()
+
+    def put(f: str, text: str) -> None:
+        (w / f).parent.mkdir(parents=True, exist_ok=True)
+        (w / f).write_bytes(text.encode("utf-8"))
+
+    dw = "DW (1)+2"
+    for f in (f"{dw}/01/deep/a b.csv", "z/01/deep/a b.csv", f"{dw}/top.csv", "z/top.csv"):
+        put(f, "id,v\nAFG,1\n")
+    put(f"{dw}-old/x.csv", "id,v\nAFG,1\n"); put("z/-old/x.csv", "id,v\nAFG,1\n")
+    put("z/01/only_z.csv", "id,v\nAFG,3\n")
+    put("box-old/x.csv", "id,v\nAFG,5\n"); put(f"{dw}/01-old/x.csv", "id,v\nAFG,9\n")
+    put(f"{dw}/in/a.csv", "id,v\nAFG,1\n"); put("z/in/a.csv", "id,v\nAFG,1\n")
+    put(f"{dw}/in/a.csv.provenance.json", '{"user": "p", "rows": 1, "metadata": {"n": [1, 2]}}\n')
+    put("z/in/a.csv.provenance.json",
+        '{"user": "p", "rows": 1, "metadata": {"n": [1, 2]}, "z_copy": {"copied_by": "r", "n": [1]}}\n')
+    keys = ("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode")
+    was = {k: getattr(state, k) for k in keys}
+    state.configure(teamsWrkData=str(w / "box"), teamsWrkDataCanonical=str(w / dw / "01"),
+                    teamsFolderCanonical=str(w / dw), dwZDrive=str(w / "z"), dw_z_available=True)
+    try:
+        def st(f: str, **kw) -> dict:
+            return m.dw_verify_z(str(w / f), **kw)
+
+        def read(f: str) -> int:
+            return int(m.dw_use(str(w / f))["v"].iloc[0])
+
+        rec = f"{dw}/in/a.csv.provenance.json"
+        deep = st(f"{dw}/01/deep/a b.csv")
+        res = {"deep": deep["status"], "top": st(f"{dw}/top.csv")["status"],
+               "beside_the_root": st(f"{dw}-old/x.csv")["status"],
+               "z_path": str(deep["z_path"]).replace("\\", "/").endswith("/z/01/deep/a b.csv"),
+               "marked_record": st(rec)["status"], "marked_record_sha": st(rec, compare="sha256")["status"]}
+        state.configure(dw_mode="producer")
+        res["producer_reads"] = read("box/deep/a b.csv")
+        state.configure(dw_mode="reviewer")
+        res["reviewer_reads"] = read("box/deep/a b.csv")
+        res["reviewer_reads_z"] = read("box/only_z.csv")
+        res["reviewer_reads_beside"] = read("box-old/x.csv")
+        state.configure(dw_mode=was["dw_mode"])
+        got = m.dw_fetch_inputs(str(w / "local"), "in")
+        res["inputs"] = [f"{r.file} {r.teams} {r.z}" for r in got.itertuples()]
+        put("z/in/a.csv.provenance.json", '{"user": "q", "rows": 1, "metadata": {"n": [1, 2]}, "z_copy": {}}\n')
+        res["other_record_refused"] = _refused(lambda: m.dw_fetch_inputs(str(w / "local"), "in"))["refused"]
+    finally:
+        state.configure(**was)
+    out_json(res, cid)
+
+
 def verify_z_mirror(cid: str) -> None:
     d = _fresh(cid)
     for s in ("teams", "z", "other"):
@@ -1362,7 +1576,7 @@ def verify_z_mirror(cid: str) -> None:
         res["z_unavailable"] = st("teams/a.csv", "size")["status"]
         out_json(res, cid)
     finally:
-        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=False)
+        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=None)
 
 
 def collab_project_file(cid: str) -> None:
@@ -1543,6 +1757,577 @@ def fetch_frozen(cid: str) -> None:
         plain()
 
 
+def _publish_project(w: Path) -> dict:
+    """Three files, their records, and a review, the same bytes in every language."""
+    import shutil
+    if w.exists():
+        shutil.rmtree(w)
+    teams, z = w / "teams" / "wrk" / "s1", w / "z" / "wrk" / "s1"
+    for p in (teams / "sub", z / "sub", w / "box" / "s1"):
+        p.mkdir(parents=True)
+
+    def put(f: Path, text: str) -> None:
+        f.write_bytes(text.encode("utf-8"))
+
+    def record(sha: str, user: str, at: str, lang: str, mark: str = "") -> str:
+        return ('{"user": "' + user + '", "written_at": "' + at + '", "sha256": "' + sha
+                + '", "written_with": {"language": "' + lang + '", "version": "1.2", "toolkit": "0.22.0"}' + mark + "}\n")
+
+    a, b, c = "id,v\na,1\n", "id,v\nb,2\n", "id,v\nc,3\n"
+    sha = {k: hashlib.sha256(x.encode()).hexdigest() for k, x in (("a", a), ("b", b))}
+    put(teams / "a.csv", a)
+    put(z / "a.csv", a)
+    put(teams / "a.csv.provenance.json", record(sha["a"], "ana", "2026-12-28T10:00:00Z", "R"))
+    put(z / "a.csv.provenance.json", record(sha["a"], "ana", "2026-12-28T10:00:00Z", "R", ', "z_copy": {"what": "copied"}'))
+    put(teams / "b.csv", b)
+    put(z / "b.csv", a)
+    put(teams / "b.csv.provenance.json", record(sha["b"], "ben", "2026-12-28T13:30:00+0100", "Python"))
+    put(teams / "sub" / "c.csv", c)
+    put(z / "sub" / "c.csv", c)
+    for p in (teams, z):
+        put(p / "sub" / "c.csv.provenance.json", record("0" * 64, "ana", "2026-12-27T10:00:00Z", "R"))
+        put(p / "sub" / "d.xlsx", "id,v\nd,4\n")
+        put(p / "sub" / "d.xlsx.provenance.json", record("0" * 64, "ana", "2026-12-27T10:00:00Z", "R"))
+    state.configure(teamsWrkData=str(w / "teams" / "wrk"), teamsWrkDataCanonical=str(w / "teams" / "wrk"),
+                    teamsFolderCanonical=str(w / "teams"), dwZDrive=str(w / "z"), dw_z_available=True,
+                    dw_records_dir=str(w / "records"))
+    return {"teams": teams, "z": z, "sha": sha, "put": put, "records": w / "records" / "s1"}
+
+
+_PUBLISH_KEYS = ("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available",
+                 "dw_records_dir", "dw_mode", "dw_apis_allowed")
+
+
+def _publish_step(path, mode, **kw) -> str:
+    """The codes of one call, sorted, each once; refused without a code."""
+    state.configure(dw_mode=mode)
+    m.dw_warnings(clear=True)
+    ok = True
+    try:
+        m.dw_publish(str(path), "IND_X", "2026-01", "s1", **kw)
+    except Exception:  # noqa: BLE001
+        ok = False
+    codes = " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+    return codes or ("ok" if ok else "refused")
+
+
+def publish_check(cid: str) -> None:
+    """A publisher's session stops where the two places do not agree (#604)."""
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    was = {k: getattr(state, k) for k in _PUBLISH_KEYS}
+    res: dict = {}
+
+    def both(name: str, change=None, path=None) -> None:
+        p = _publish_project(w)
+        f = p["teams"] / "a.csv" if path is None else path
+        if change is not None:
+            change(p)
+        res[name] = [_publish_step(f, "publisher"), _publish_step(f, "producer")]
+
+    def drop(place: str, name: str):
+        return lambda p: (p[place] / name).unlink()
+
+    try:
+        both("ready")
+        both("by_z_path", path=w / "z/wrk/s1/a.csv")
+        both("by_project_path", lambda p: state.configure(teamsWrkData=str(w / "box")), path=w / "box/s1/a.csv")
+        both("file_not_on_z", drop("z", "a.csv"))
+        both("file_not_in_deposit", drop("teams", "a.csv"))
+        both("record_not_on_z", drop("z", "a.csv.provenance.json"))
+        both("record_not_in_deposit", drop("teams", "a.csv.provenance.json"))
+        both("files_differ", lambda p: p["put"](p["z"] / "a.csv", "id,v\na,9\n"))
+        both("records_differ", lambda p: p["put"](p["z"] / "a.csv.provenance.json", '{"user": "x"}\n'))
+        both("two_problems", path=w / "teams/wrk/s1/b.csv")
+        both("record_of_another_file", path=w / "teams/wrk/s1/sub/c.csv")
+        both("office_file_changed", path=w / "teams/wrk/s1/sub/d.xlsx")
+        both("z_away", lambda p: state.configure(dw_z_available=False))
+        both("no_z", lambda p: state.configure(dwZDrive=None, dw_z_available=None))
+        both("no_place", lambda p: p["put"](w / "alone.csv", "a\n"), path=w / "alone.csv")
+        both("no_file", path=w / "none.csv")
+        p = _publish_project(w)
+        f = p["teams"] / "a.csv"
+        res["reviewer"] = _publish_step(f, "reviewer")
+        res["no_mode"] = _publish_step(f, None)
+        res["unknown_mode"] = _publish_step(f, "reviewr")
+        res["kept_by_others"] = p["records"].exists()
+        res["live_producer"] = _publish_step(f, "producer", dry_run=False)
+        res["live_publisher"] = _publish_step(f, "publisher", dry_run=False)
+        res["kept_by_publisher"] = sorted(x.relative_to(p["records"]).as_posix() for x in p["records"].rglob("*") if x.is_file())
+        state.configure(dw_mode="publisher")
+        m.dw_warnings(clear=True)
+        try:
+            m.dw_save(pd.DataFrame({"id": ["a"], "v": [1]}), str(p["teams"] / "n.csv"))
+        except Exception:  # noqa: BLE001
+            pass
+        res["save"] = " ".join(m.dw_warnings(clear=True)["code"])
+        res["saved"] = (p["teams"] / "n.csv").exists()
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
+def use_places(cid: str) -> None:
+    """Where dw_use finds a file: one read a step, and its codes."""
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    keys = ("teamsFolder", "teamsFolderCanonical", "teamsWrkData", "teamsWrkDataCanonical", "teamsRawData",
+            "teamsRawDataCanonical", "dwZDrive", "dw_z_available", "dw_mode")
+    was = {k: getattr(state, k) for k in keys}
+    for d in ("box/wrk", "box/other", "teams/wrk", "teams/other", "z/wrk", "z/other"):
+        (w / d).mkdir(parents=True)
+    for f in ("teams/wrk/t.csv", "z/wrk/z.csv", "teams/other/o.csv", "z/other/o.csv"):
+        (w / f).write_bytes(b"id,v\na,1\n")
+    res: dict = {}
+
+    def step(name: str, mode: str, z: bool, path: str, **kw) -> None:
+        state.configure(dw_mode=mode, dw_z_available=z)
+        m.dw_warnings(clear=True)
+        ok = True
+        try:
+            m.dw_use(str(w / path), **kw)
+        except Exception:  # noqa: BLE001
+            ok = False
+        res[name] = " ".join(m.dw_warnings(clear=True)["code"]) or ("ok" if ok else "refused")
+
+    try:
+        state.configure(teamsFolder=str(w / "box"), teamsFolderCanonical=str(w / "teams"),
+                        teamsWrkData=str(w / "box/wrk"), teamsWrkDataCanonical=str(w / "teams/wrk"),
+                        teamsRawData=None, teamsRawDataCanonical=None, dwZDrive=str(w / "z"))
+        step("z_away_in_deposit", "reviewer", False, "box/wrk/t.csv")
+        step("z_away_only_on_z", "reviewer", False, "box/wrk/z.csv")
+        step("z_here_not_on_z", "reviewer", True, "box/wrk/t.csv")
+        step("deposit_path_only_on_z", "reviewer", True, "teams/wrk/z.csv")
+        step("own_path_only_on_z", "reviewer", True, "box/wrk/z.csv")
+        step("producer_own_folder", "producer", True, "box/other/o.csv")
+        step("producer_no_fallback", "producer", True, "box/other/o.csv", fallback_canonical=False)
+        step("reviewer_own_folder", "reviewer", True, "box/other/o.csv")
+        step("publisher_only_on_z", "publisher", True, "teams/wrk/z.csv")
+        step("z_path", "reviewer", True, "z/wrk/z.csv")
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
+def publish_report(cid: str) -> None:
+    """The publisher's report, and the record it is made from (#604)."""
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    was = {k: getattr(state, k) for k in _PUBLISH_KEYS}
+    try:
+        p = _publish_project(w)
+        p["records"].mkdir(parents=True)
+        p["put"](p["records"] / "review.yml",
+                 'files:\n  "a.csv":\n    status: same rows\n    producer: "ana"\n    reviewer: "carla"\n'
+                 '    deposited: {sha256: "' + p["sha"]["a"] + '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n'
+                 '  "sub/c.csv":\n    status: same\n    producer: "ana"\n    reviewer: "dan"\n'
+                 '    deposited: {sha256: "' + "0" * 64 + '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n')
+        steps = [_publish_step(p["teams"] / f, "publisher") for f in ("a.csv", "b.csv", "sub/c.csv", "sub/d.xlsx")]
+        lines = (p["records"] / "report_publisher.md").read_text(encoding="utf-8").splitlines()
+        kept = json.loads((p["records"] / "publish" / "b.csv.json").read_text(encoding="utf-8"))
+    finally:
+        state.configure(**was)
+        plain()
+    fields = ("format", "file", "folder", "decision", "codes", "indicator", "vintage", "sector", "endpoint", "dry_run",
+              "submitted", "sha256", "record_describes_file", "produced_by", "produced_at", "produced_with", "review",
+              "reviewed_by", "teams", "z", "same", "inputs_named", "fetches", "acknowledged", "problems")
+    out_json({"steps": steps, "record": {k: kept[k] for k in fields},
+              "report": ["> - **Checked by:** (who and when)" if x.startswith("> - **Checked by:**") else x for x in lines]}, cid)
+
+
+_REVIEW_Z_STEPS = ("same", "file_missing", "record_missing", "no_record_anywhere", "file_differs", "record_differs",
+                   "record_without_file", "same_rows", "not_reproduced", "told_none", "session_none", "unknown_word",
+                   "z_away", "no_z", "deposit_changed")
+
+
+def review_z(cid: str) -> None:
+    """A reviewer's run looks at Z:, and adds a reproduced file that is not there (#663)."""
+    import re
+    from cso_toolkit.dw_project import _current_user
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    names = (*_PUBLISH_KEYS, "teamsRawData", "teamsRawDataCanonical", "dw_url_allowlist", "dw_fill_z")
+    was = {k: getattr(state, k) for k in names}
+    teams, z, sand = w / "teams", w / "z", w / "sandbox"
+    f = "wrk/s1/a.csv"
+    side = f + ".provenance.json"
+    review = w / "records" / "s1" / "review.yml"
+    text = "id,v\na,1\nb,2\n"
+
+    def put(p: Path, t: str) -> None:
+        p.write_bytes(t.encode("utf-8"))
+
+    def record(t: str) -> str:
+        return ('{\n  "user": "ana",\n  "sha256": "' + hashlib.sha256(t.encode()).hexdigest()
+                + '",\n  "isid": ["id"],\n  "schema": {"rows": 2},\n  "note": "a/b, \u00e9"\n}\n')
+
+    def project() -> None:
+        shutil.rmtree(w, ignore_errors=True)
+        for p in (teams / "wrk/s1", z / "wrk/s1", sand / "wrk/s1", teams / "raw/src", z / "raw", sand / "raw"):
+            p.mkdir(parents=True)
+        for p in (teams, z):
+            put(p / f, text)
+            put(p / side, record(text))
+        state.configure(dw_mode="reviewer", teamsWrkData=str(sand / "wrk"), teamsWrkDataCanonical=str(teams / "wrk"),
+                        teamsRawData=str(sand / "raw"), teamsRawDataCanonical=str(teams / "raw"),
+                        teamsFolderCanonical=str(teams), dwZDrive=str(z), dw_z_available=True,
+                        dw_records_dir=str(w / "records"), dw_fill_z=None)
+
+    def user(t: str) -> str:
+        return t.replace(f'"{_current_user()}"', '"<user>"')
+
+    def codes(ok: bool) -> str:
+        got = " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+        return got or ("ok" if ok else "refused")
+
+    def on_z() -> str:
+        return " ".join(sorted(p.relative_to(z).as_posix() for p in z.rglob("*") if p.is_file()))
+
+    def save(add: int = 0, **kw) -> list:
+        m.dw_warnings(clear=True)
+        ok = True
+        try:
+            m.dw_save(pd.DataFrame({"id": ["a", "b"], "v": [1 + add, 2]}), str(sand / f), isid=["id"], **kw)
+        except Exception:  # noqa: BLE001
+            ok = False
+        said = codes(ok)
+        lines = review.read_text(encoding="utf-8").splitlines() if review.exists() else []
+        return [said, user("".join(x.strip() for x in lines if x.startswith("    z: "))), on_z()]
+
+    def kept() -> list:
+        out = []
+        for x in (z / side).read_bytes().decode("utf-8").split("\n"):
+            x = re.sub(r'^(    "(copied_at|agent|code_commit|written_with)": ).*?(,?)$', r"\1<value>\3", x)
+            out.append(re.sub(r'"[0-9a-f]{64}"', '"<sha>"', user(x)))
+        return out
+
+    res: dict = {}
+    try:
+        for s in _REVIEW_Z_STEPS:
+            project()
+            kw: dict = {}
+            if s in ("file_missing", "no_record_anywhere", "same_rows", "not_reproduced", "told_none", "session_none",
+                     "unknown_word", "deposit_changed"):
+                (z / f).unlink()
+                (z / side).unlink()
+            if s == "record_missing":
+                (z / side).unlink()
+            if s == "no_record_anywhere":
+                (teams / side).unlink()
+            if s == "file_differs":
+                put(z / f, "id,v\na,9\nb,2\n")
+            if s == "record_differs":
+                put(z / side, record(text).replace("ana", "ben"))
+            if s == "record_without_file":
+                (z / f).unlink()
+            if s == "same_rows":
+                put(teams / f, "id,v\nb,2\na,1\n")
+                put(teams / side, record("id,v\nb,2\na,1\n"))
+            if s == "told_none":
+                kw = {"fill_z": "none"}
+            if s == "session_none":
+                state.configure(dw_fill_z="none")
+            if s == "unknown_word":
+                kw = {"fill_z": "yes"}
+            if s == "z_away":
+                state.configure(dw_z_available=False)
+            if s == "no_z":
+                state.configure(dwZDrive=None, dw_z_available=None)
+            if s == "deposit_changed":
+                put(teams / f, "id,v\na,7\nb,2\n")
+            res[s] = save(1 if s == "not_reproduced" else 0, **kw)
+            res[s + "_report"] = _role_report(review.with_name("report_reviewer.md"), short=True)
+            if s in ("file_missing", "no_record_anywhere", "same_rows"):
+                res[s + "_record"] = kept()
+            if s == "file_missing":
+                before = (z / side).read_bytes()
+                res["again"] = save()
+                res["again_left_alone"] = (z / side).read_bytes() == before
+        project()
+        name = "src/population.csv.gz"
+        shutil.copyfile(fix_dir / "download" / "population.csv.gz", teams / "raw" / name)
+        state.configure(dw_url_allowlist=["^file://"])
+        url = (fix_dir / "download" / "population.csv.gz").as_uri()
+        m.dw_warnings(clear=True)
+        r = m.dw_download_raw(url, name).iloc[0]
+        res["download"] = [codes(True), r["z"], user(f'"{r["z_filled_by"]}"'), on_z()]
+        r = m.dw_download_files([{"key": "p", "url": url, "rel_path": name}], sector="s1").iloc[0]
+        res["download_list"] = [codes(True), r["z"], user(f'"{r["z_filled_by"]}"'), on_z()]
+
+        # The files a run only reads: a.csv, and b.csv of the raw data beside it.
+        def read(rel: str = f, **kw) -> list:
+            m.dw_warnings(clear=True)
+            ok = True
+            try:
+                m.dw_use(str(sand / rel), **kw)
+            except Exception:  # noqa: BLE001
+                ok = False
+            said = codes(ok)
+            file = w / "records" / "s1" / "reads.yml"
+            lines = file.read_text(encoding="utf-8").splitlines() if file.exists() else ["no file"]
+            text_ = re.sub(rf'"{re.escape(_current_user())}, [0-9TZ:-]{{20}}"', '"<user>, <time>"', user("\n".join(lines)))
+            return [said, *re.sub(r'"[0-9a-f]{64}"', '"<sha>"', text_).split("\n"), on_z()]
+
+        for s in ("read_complete", "read_missing", "read_no_record", "read_all", "read_told_all", "read_own", "read_z_away"):
+            project()
+            if s not in ("read_complete", "read_no_record"):
+                (z / f).unlink()
+            if s != "read_complete":
+                (z / side).unlink()
+            if s == "read_all":
+                state.configure(dw_fill_z="all")
+            if s == "read_own":
+                put(sand / f, text)
+            if s == "read_z_away":
+                state.configure(dw_z_available=False)
+            res[s] = read(**{"read_told_all": {"fill_z": "all"}, "read_z_away": {"verify_z": False}}.get(s, {}))
+            if s == "read_all":
+                res["read_all_record"] = kept()
+                state.configure(dw_fill_z=None)
+                res["read_again"] = read()
+            if s == "read_missing":
+                (teams / "raw/s1").mkdir()
+                put(teams / "raw/s1/b.csv", text)
+                res["read_two"] = read("raw/s1/b.csv")
+                res["read_then_saved"] = save(fill_z="none")
+                res["read_then_saved_report"] = _role_report(review.with_name("report_reviewer.md"), short=True)
+                res["read_after"] = read("raw/s1/b.csv", fill_z="all")
+                res["read_after_saved"] = save()
+                res["read_after_saved_report"] = _role_report(review.with_name("report_reviewer.md"), short=True)
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
+def produced_report(cid: str) -> None:
+    """What a producer's saves leave in the folder for records."""
+    import re
+    from cso_toolkit.dw_project import _current_user
+    w = _fresh(cid).resolve()
+    roots = [w / "sandbox", w / "teams" / "wrk", w / "z" / "wrk"]
+    for p in (*roots, w / "z2"):
+        p.mkdir(parents=True)
+    (w / "z2" / "wrk").write_bytes(b"a file")
+    plain()
+    keys = ("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode",
+            "dw_records_dir")
+    was = {k: getattr(state, k) for k in keys}
+
+    def save(rel: str, add: int = 0, isid=("id",), **kw) -> None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            m.dw_save(pd.DataFrame({"id": ["a", "b"], "v": [1 + add, 2]}), str(roots[0] / rel), isid=list(isid),
+                      overwrite=True, force=True, **kw)
+
+    def lines(rel: str) -> list:
+        raw = (w / "records" / rel).read_bytes()
+        assert b"\r" not in raw
+        out = []
+        for x in raw.decode("utf-8").splitlines():
+            x = re.sub(r'"[0-9a-f]{64}"', '"<sha>"', x.replace(_current_user(), "<user>"))
+            x = re.sub(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "<time>", x)
+            out.append(re.sub(r"Python [0-9.]+, cso-toolkit [0-9.]+", "<with>", x))
+        return out
+
+    try:
+        z = {"dwZDrive": str(w / "z"), "dw_z_available": True}
+        state.configure(teamsWrkData=str(roots[0]), teamsWrkDataCanonical=str(roots[1]), teamsFolderCanonical=str(w / "teams"),
+                        dw_mode="producer", dw_records_dir=str(w / "records"), **z)
+        save("s1/gone.csv")
+        save("s1/a.csv")
+        save("s1/a.csv", 1, vintage="2026", metadata={"inputs": [{"file": "x.csv", "sha256": "a" * 64},
+                                                                 {"file": "y z.csv", "sha256": "b" * 64}]})
+        for r in roots:
+            for x in ("", ".provenance.json"):
+                Path(f"{r / 's1' / 'gone.csv'}{x}").unlink()
+        save("s1/c.csv")
+        save("s1/c.csv")
+        state.configure(dw_z_available=False)
+        save("s1/sub/b.csv", isid=("id", "v"))
+        state.configure(dwZDrive=str(w / "z2"), dw_z_available=True)
+        save("s1/d.csv")
+        state.configure(**z)
+        save("s1/e.csv", provenance=False)
+        state.configure(dwZDrive=None, dw_z_available=None)
+        save("s2/a.csv")
+        res = {"entries": lines("s1/produced.yml"), "report": lines("s1/report_producer.md"),
+               "no_z": lines("s2/report_producer.md")}
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
+def save_places(cid: str) -> None:
+    """A producer's save reaches the deposit and Z:, nobody else's does."""
+    w = _fresh(cid).resolve()
+    roots = [w / "sandbox", w / "teams" / "wrk", w / "z" / "wrk"]
+    for p in roots:
+        (p / "ed").mkdir(parents=True)
+    (w / "scratch").mkdir()
+
+    def at(i: int, name: str) -> Path:
+        return roots[i] / "ed" / f"{name}.csv"
+
+    def step(path: Path, value: int, **kw) -> str:
+        m.dw_warnings(clear=True)
+        try:
+            m.dw_save(pd.DataFrame({"id": ["a"], "v": [value]}), str(path), **kw)
+        except Exception:  # noqa: BLE001
+            return " ".join(sorted(set(m.dw_warnings(clear=True)["code"]))) or "refused"
+        return " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+
+    def values(name: str) -> str:
+        fs = [at(i, name) for i in range(3)]
+        return " ".join(f.read_text(encoding="utf-8").split("a,")[1].strip() for f in fs if f.exists())
+
+    def same(name: str) -> bool:
+        return all(len({Path(f"{at(i, name)}{x}").read_bytes() for i in range(3)}) == 1 for x in ("", ".provenance.json"))
+
+    def drop(name: str, places) -> None:
+        for i in places:
+            for x in ("", ".provenance.json"):
+                Path(f"{at(i, name)}{x}").unlink(missing_ok=True)
+
+    plain()
+    keys = ("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode")
+    was = {k: getattr(state, k) for k in keys}
+    state.configure(teamsWrkData=str(roots[0]), teamsWrkDataCanonical=str(roots[1]), teamsFolderCanonical=str(w / "teams"),
+                    dwZDrive=str(w / "z"), dw_z_available=True, dw_mode="producer")
+    try:
+        k = at(0, "k")
+        step(k, 1)
+        res = {"first_files": sum(p.is_file() for p in w.rglob("*")), "first_same": same("k"), "second": step(k, 2)}
+        drop("k", (0,))
+        z = [Path(f"{at(2, 'k')}{x}").read_bytes() for x in ("", ".provenance.json")]
+        drop("k", (2,))
+        res["deposit_only"] = step(k, 2)
+        drop("k", (1,))
+        for x, b in zip(("", ".provenance.json"), z):
+            Path(f"{at(2, 'k')}{x}").write_bytes(b)
+        res["z_only"] = step(k, 2)
+        res["overwrite_no_force"] = step(k, 2, overwrite=True)
+        res["left"] = values("k")
+        res["forced"] = step(k, 2, overwrite=True, force=True)
+        res["forced_values"] = values("k")
+        res["forced_same"] = same("k")
+        (w / "z2").mkdir()
+        (w / "z2" / "wrk").write_bytes(b"a file")
+        state.configure(dwZDrive=str(w / "z2"))
+        res["z_fails"] = step(at(0, "f"), 1)
+        res["z_fails_deposited"] = at(1, "f").exists() and Path(f"{at(1, 'f')}.provenance.json").exists()
+        state.configure(dwZDrive=str(w / "z"))
+        res["scratch"] = step(w / "scratch" / "s.csv", 1)
+        res["scratch_wrote"] = len(list((w / "scratch").iterdir()))
+        step(at(1, "dep"), 5)
+        res["allow"] = values("dep")
+        res["straight_on_z"] = step(at(2, "sz"), 6)
+        res["straight_on_z_wrote"] = values("sz")
+        res["straight_on_z_allowed"] = step(at(2, "sz"), 6, allow_canonical_write=True)
+        res["straight_on_z_values"] = values("sz")
+        state.configure(dw_z_available=False)
+        res["z_away"] = step(at(0, "away"), 1)
+        res["z_away_values"] = values("away")
+        res["z_away_in_deposit"] = step(at(1, "away2"), 1)
+        state.configure(dw_z_available=None)
+        res["z_not_set"] = step(at(0, "unset"), 1)
+        state.configure(dw_z_available=True, dwZDrive=str(w))
+        res["deposit_on_z"] = step(at(1, "dz"), 1)
+        state.configure(dwZDrive=str(w / "z"), dw_mode="reviewer")
+        step(k, 3)
+        res["reviewer"] = values("k")
+        res["reviewer_allow"] = step(at(1, "ra"), 7, allow_canonical_write=True)
+        shutil.copy(at(1, "ra"), at(0, "ra"))
+        shutil.copy(f"{at(1, 'ra')}.provenance.json", f"{at(0, 'ra')}.provenance.json")
+        res["reviewer_allow_values"] = values("ra")
+        res["reviewer_allow_same"] = same("ra")
+        drop("ra", (0, 1))
+        res["reviewer_allow_z_only"] = step(at(1, "ra"), 8, allow_canonical_write=True)
+        state.configure(dw_mode=None)
+        step(at(1, "na"), 9, allow_canonical_write=True)
+        res["no_mode_allow"] = values("na")
+        step(at(0, "n"), 4)
+        res["no_mode"] = values("n")
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
+def fetch_places(cid: str) -> None:
+    """A producer's fetch reaches the deposit and Z:, a reviewer's does not."""
+    w = _fresh(cid).resolve()
+    roots = [w / "sandbox", w / "teams" / "raw", w / "z" / "raw"]
+    for p in roots:
+        p.mkdir(parents=True)
+    src = w / "src.csv"
+    url = str(src).replace("\\", "/")
+
+    def at(i: int, key: str) -> Path:
+        return roots[i] / "_apis" / "csv" / f"{key}.csv"
+
+    def step(key: str, value: int, **kw) -> str:
+        src.write_bytes(f"id,v\na,{value}\n".encode())
+        m.dw_warnings(clear=True)
+        try:
+            x = m.dw_api_fetch("csv", key, url=url, **kw)
+        except Exception:  # noqa: BLE001
+            return "refused"
+        step.value = int(x["v"].iloc[0])
+        return " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+
+    def value(f: Path) -> int:
+        return int(f.read_text(encoding="utf-8").split("a,")[1])
+
+    def same(key: str) -> bool:
+        return all(len({Path(f"{at(i, key)}{x}").read_bytes() for i in range(3)}) == 1 for x in ("", ".provenance.json"))
+
+    def kept(key: str) -> str:
+        return " ".join(str(len(list((roots[i] / "_apis" / "csv" / "_superseded").glob(f"{key}__*")))) for i in range(3))
+
+    def files() -> list:
+        return sorted(str(p) for p in w.rglob("*") if p.is_file())
+
+    plain()
+    keys = ("teamsRawData", "teamsRawDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode",
+            "dw_apis_allowed")
+    was = {k: getattr(state, k) for k in keys}
+    state.configure(teamsRawData=str(roots[0]), teamsRawDataCanonical=str(roots[1]), teamsFolderCanonical=str(w / "teams"),
+                    dwZDrive=str(w / "z"), dw_z_available=True, dw_mode="producer", dw_apis_allowed=True)
+    try:
+        res = {"first": step("k", 1)}
+        res["first_files"] = len(files()) - 1
+        res["first_same"] = same("k")
+        res["again"] = step("k", 9, overwrite=True)
+        res["again_values"] = " ".join(str(value(at(i, "k"))) for i in range(3))
+        res["again_same"] = same("k")
+        res["kept"] = kept("k")
+        at(2, "only").write_bytes(b"id,v\na,5\n")
+        res["z_only"] = step("only", 6)
+        res["z_only_left"] = f"{value(at(2, 'only'))} {sum(at(i, 'only').exists() for i in range(2))}"
+        res["z_only_overwrite"] = step("only", 6, overwrite=True)
+        res["z_only_kept"] = kept("only")
+        (w / "z2" / "raw").mkdir(parents=True)
+        (w / "z2" / "raw" / "_apis").write_bytes(b"a file")
+        state.configure(dwZDrive=str(w / "z2"))
+        res["z_fails"] = step("f", 3)
+        res["z_fails_deposited"] = at(1, "f").exists() and Path(f"{at(1, 'f')}.provenance.json").exists()
+        state.configure(dwZDrive=str(w / "z"), dw_mode="reviewer", dw_apis_allowed=False)
+        before = files()
+        step("k", 9)
+        res["reviewer_reads"] = step.value
+        res["reviewer_fetches"] = step("new", 1)
+        res["reviewer_overwrites"] = step("k", 1, overwrite=True)
+        res["reviewer_wrote"] = len(files()) - len(before)
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
 def fetch_kept(cid: str) -> None:
     """An overwrite keeps the copy it replaces (#601): see the case's notes."""
     d = _fresh(cid)
@@ -1592,6 +2377,480 @@ def fetch_kept(cid: str) -> None:
     finally:
         state.configure(teamsRawData=None, teamsRawDataCanonical=None)
         plain()
+
+
+def fetch_own_source(cid: str) -> None:
+    """A source of the caller's own (#608): see the case's notes."""
+    d = _fresh(cid)
+    n = [0]
+
+    def f() -> pd.DataFrame:
+        n[0] += 1
+        return pd.DataFrame({"iso": ["AAA", "BBB"], "v": [1, 2.5]})
+
+    def step(key: str = "k", api: str = "my_source", fetch=f, **kw) -> str:
+        m.dw_warnings(clear=True)
+        try:
+            x = m.dw_api_fetch(api, key, fetch=fetch, **kw)
+            ok = x["iso"].tolist() == ["AAA", "BBB"] and x["v"].tolist() == [1, 2.5]
+        except Exception:  # noqa: BLE001
+            ok = False
+        got = list(m.dw_warnings(clear=True)["code"])
+        return got[-1] if got else "silent" if ok else "refused"
+
+    ask = {"year": 2025, "token": "abc", "geo": ["A", "B"]}
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        folder = d / "_apis" / "my_source"
+        meta = lambda k: json.loads((folder / f"{k}.csv.provenance.json").read_text(encoding="utf-8"))["metadata"]  # noqa: E731
+        res = {"defaults": step("plain"), "defaults_again": step("plain"), "defaults_request": meta("plain")["request"],
+               "first": step(request=ask), "again": step(request=ask), "calls_1": n[0]}
+        rec = meta("k")
+        res.update(request=rec["request"], token=rec["fetch_args"]["token"], request_sha256=rec["request_sha256"],
+                   bytes=(folder / "k.csv").read_text(encoding="utf-8"),
+                   other_year=step(request={"year": 2024, "geo": ["A", "B"]}), no_list=step(request={"year": 2025}),
+                   no_list_ignored=step(request={"year": 2025}, ignore_args="geo"), no_request=step(),
+                   request_only=step(fetch=None, request=ask), overwrite=step(request=ask, overwrite=True), calls_2=n[0],
+                   builtin=step(api="uis"), bad_name=step(api="a.b"), other_argument=step("n", url="x"),
+                   no_table=step("n", fetch=lambda: None), nothing_frozen=not (folder / "n.csv").exists())
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        res.update(reviewer=step(request=ask), reviewer_no_copy=step("n"), calls_3=n[0])
+        out_json(res, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
+def _days_ago(days: int) -> str:
+    return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days, minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _aged(raw: Path) -> dict:
+    """Four copies of the source csv: old (400 days), new (100), near (40), bare (no time)."""
+    f = raw / "_apis" / "csv"
+    f.mkdir(parents=True)
+    out = {}
+    for i, (k, days) in enumerate((("old", 400), ("new", 100), ("near", 40), ("bare", None)), start=1):
+        body = f"id,v\na,{i}\n".encode()
+        (f / f"{k}.csv").write_bytes(body)
+        out[k] = {"sha": hashlib.sha256(body).hexdigest(), "at": _days_ago(days) if days else None}
+        rec = {"sha256": out[k]["sha"], "user": "ana", "metadata": {"fetched_at": out[k]["at"]} if days else {}}
+        (f / f"{k}.csv.provenance.json").write_text(json.dumps(rec), encoding="utf-8")
+    return out
+
+
+def fetch_age(cid: str) -> None:
+    """How old a frozen fetch is (#603): see the case's notes."""
+    d = _fresh(cid)
+    made = _aged(d)
+    was = os.environ.pop("CSO_RUN_DIR", None)
+
+    def step(key: str, mode: str = "producer", age=None, spread=None, **kw) -> str:
+        state.configure(dw_mode=mode, dw_apis_allowed=mode == "producer", dw_fetch_max_age=age, dw_fetch_max_spread=spread)
+        m.dw_warnings(clear=True)
+        try:
+            m.dw_api_fetch("csv", key, **kw)
+        except Exception:  # noqa: BLE001
+            return "refused"
+        w = m.dw_warnings(clear=True)
+        return " ".join(f"{c} {v}" for c, v in zip(w["code"], w["level"])) or "silent"
+
+    def run(name: str) -> Path:
+        (d / name).mkdir()
+        os.environ["CSO_RUN_DIR"] = str(d / name)
+        return d / name / "fetches.jsonl"
+
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d))
+        inv = m.dw_api_inventory()
+        lim = {"csv": 365}
+        res = {"keys": inv["fetch_key"].tolist(), "ages": [None if pd.isna(x) else int(x) for x in inv["age_days"]],
+               "defaults": step("old"), "limit": step("old", age=lim), "limit_reviewer": step("old", "reviewer", age=lim),
+               "limit_new": step("new", age=lim), "one_number": step("old", age=365), "other_source": step("old", age={"uis": 1}),
+               "chosen": step("old", age=lim, fetched_at=made["old"]["at"]), "no_time": step("bare", age=1),
+               "bad_age": step("old", age={"csv": "x"}), "bad_spread": step("old", spread="x")}
+        f = run("run1")
+        res["run"] = [step(k) for k in ("new", "near", "old", "old")]
+        lines = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()]
+        res.update(run_listed=[f"{x['api']}/{x['fetch_key']} {x['age_days']} {x['fetched_by']}" for x in lines],
+                   run_fields=list(lines[0]))
+        run("run2")
+        res["run_spread"] = [step(k, spread=400) for k in ("new", "old")]
+        run("run3")
+        res["run_reviewer"] = [step(k, "reviewer") for k in ("new", "old")]
+        out_json(res, cid)
+    finally:
+        os.environ.pop("CSO_RUN_DIR", None)
+        if was is not None:
+            os.environ["CSO_RUN_DIR"] = was
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None, dw_fetch_max_age=None, dw_fetch_max_spread=None)
+        plain()
+
+
+def run_files_read(cid: str) -> None:
+    """The files a run reads and fetches: see the case's notes."""
+    d = _fresh(cid).resolve()
+    site = (fix_dir / "download").as_uri()
+    raw, wrk = d / "teams" / "raw", d / "teams" / "wrk"
+
+    def put(f: Path, body: str, rec=None) -> str:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(body.encode())
+        sha = hashlib.sha256(body.encode()).hexdigest()
+        if rec is not None:
+            Path(f"{f}.provenance.json").write_text(json.dumps({"sha256": sha, **rec}), encoding="utf-8")
+        return str(f).replace("\\", "/")
+
+    at = {"written_at": "2026-01-02T03:04:05Z", "user": "ana"}
+    a = put(raw / "src" / "a.csv", "id,v\nx,1\n", {**at, "metadata": {"url": "https://example.org/a.csv", "fetched_at": "2026-01-02T03:00:00Z"}})
+    b = put(wrk / "ed" / "b.csv", "id,v\nx,2\n")
+    changed = put(wrk / "ed" / "e.csv", "id,v\nx,3\n", {**at, "sha256": "0" * 64})
+    put(raw / "_apis" / "csv" / "k.csv", "id,v\nx,4\n", {"user": "ana", "metadata": {"api": "csv", "fetch_key": "k", "fetched_at": "2026-01-02T03:00:00Z"}})
+    using = put(wrk / "ed" / "m.csv", "id,w\nx,5\n")
+    put(raw / "_frozen" / "example.org" / "u.csv", "id,v\nx,6\n",
+        {"url": "https://example.org/u.csv", "fetched_at": "2026-01-02T03:00:00Z", "fetched_by": "ana"})
+    put(d / "z" / "raw" / "src" / "c.csv", "id,v\nx,7\n")
+    out = put(d / "elsewhere" / "o.csv", "id,v\nx,8\n")
+    was = {k: os.environ.pop(k, None) for k in ("CSO_RUN_DIR", "CSO_RUN_NODE")}
+
+    def session(mode: str) -> None:
+        here = d / ("teams" if mode == "producer" else "sandbox")
+        state.configure(dw_mode=mode, dw_apis_allowed=mode == "producer", teamsFolder=str(here), teamsFolderCanonical=str(d / "teams"),
+                        teamsRawData=str(here / "raw"), teamsRawDataCanonical=str(raw), teamsWrkData=str(here / "wrk"),
+                        teamsWrkDataCanonical=str(wrk), dwZDrive=str(d / "z"), dw_z_available=True,
+                        dw_frozen_root=str(raw / "_frozen"), dw_url_allowlist=["^file://", "^https://example"])
+
+    def run(name: str, node=None) -> Path:
+        (d / name).mkdir(exist_ok=True)
+        os.environ["CSO_RUN_DIR"] = str(d / name)
+        os.environ.pop("CSO_RUN_NODE", None)
+        if node:
+            os.environ["CSO_RUN_NODE"] = node
+        return d / name
+
+    def lines(folder: Path, name: str) -> list:
+        f = folder / name
+        return [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
+
+    def row(*x) -> str:
+        return "|".join("-" if v is None else str(v) for v in x)
+
+    def inputs(folder: Path) -> list:
+        return [row(x["file"].replace(str(d).replace("\\", "/"), "<d>"), x["bytes"], x["sha256"][:8], x["node"],
+                    None if x["recorded_sha256"] is None else "same" if x["recorded_sha256"] == x["sha256"] else "other",
+                    x["saved_at"], x["saved_by"], x["fetched_at"], x["source"]) for x in lines(folder, "inputs.jsonl")]
+
+    def fetches(folder: Path) -> list:
+        return [row(x["api"], x["fetch_key"], x["file"], x["bytes"], x["sha256"][:8], x["status"], x["function"], x["node"],
+                    None if x["url"] is None else x["url"].rsplit("/", 1)[1],
+                    x["fetched_at"] if x["status"] == "frozen" else x["age_days"],
+                    x["fetched_by"] if x["status"] == "frozen" else bool(x["fetched_by"])) for x in lines(folder, "fetches.jsonl")]
+
+    plain()
+    try:
+        session("producer")
+        m.dw_use(a)
+        (d / "quiet").mkdir()
+        os.environ["CSO_RUN_DIR"] = str(d / "nowhere")
+        m.dw_use(a)
+        res = {"outside": [(d / "nowhere").exists(), (d / "quiet" / "inputs.jsonl").exists()]}
+        f = run("run1", "ed")
+        for p in (a, a, b, changed, out):
+            m.dw_use(p)
+        run("run1", "gn")
+        m.dw_use(a)
+        put(wrk / "ed" / "b.csv", "id,v\nx,9\n")
+        m.dw_use(b)
+        m.dw_merge(pd.DataFrame({"id": ["x"]}), using=using, by=["id"], how="1:1")
+        m.dw_api_fetch("csv", "k")
+        m.dw_api_fetch("csv", "k")
+        m.dw_use("https://example.org/u.csv")
+        m.dw_download_raw(f"{site}/population.csv.gz", "census/p.csv.gz")
+        m.dw_download_raw(f"{site}/population.csv.gz", "census/p.csv.gz")
+        m.dw_download_raw(f"{site}/population_corrected.csv.gz", "census/p.csv.gz", overwrite=True)
+        res.update(inputs=inputs(f), fetches=fetches(f), input_fields=list(lines(f, "inputs.jsonl")[0]),
+                   fetch_fields=list(lines(f, "fetches.jsonl")[0]))
+        session("reviewer")
+        f = run("run2")
+        m.dw_use(str(d / "sandbox" / "raw" / "src" / "a.csv"))
+        m.dw_use(str(d / "sandbox" / "raw" / "src" / "c.csv"))
+        res["reviewer"] = inputs(f)
+        out_json(res, cid)
+    finally:
+        for k, v in was.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+        m.dw_warnings(clear=True)
+        state.configure(teamsFolder=None, teamsRawData=None, teamsWrkData=None, dwZDrive=None, dw_frozen_root=None, dw_url_allowlist=None)
+        plain()
+
+
+def _rr_session(d: Path):
+    """A project's session in a role, for read_records and unzip."""
+    def session(mode: str) -> None:
+        here = d / ("sandbox" if mode == "reviewer" else "teams")
+        state.configure(dw_mode=mode, dw_apis_allowed=mode == "producer", teamsFolder=str(here), teamsFolderCanonical=str(d / "teams"),
+                        teamsRawData=str(here / "raw"), teamsRawDataCanonical=str(d / "teams/raw"), teamsWrkData=str(here / "wrk"),
+                        teamsWrkDataCanonical=str(d / "teams/wrk"), dwZDrive=str(d / "z"), dw_z_available=True,
+                        dw_records_dir=str(d / "records"))
+        for p in ("teams/raw/src", "teams/wrk", "z/raw/src", "z/wrk", "sandbox/raw", "sandbox/wrk"):
+            (d / p).mkdir(parents=True, exist_ok=True)
+    return session
+
+
+def _rr_codes(call, got=None) -> str:
+    """The codes a call gives: ok is none, refused a stop without one."""
+    m.dw_warnings(clear=True)
+    ok = True
+    try:
+        r = call()
+        if got is not None:
+            got.append(r)
+    except Exception:  # noqa: BLE001
+        ok = False
+    said = " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+    return said or ("ok" if ok else "refused")
+
+
+def _rr_text(f: Path) -> list:
+    """A file's lines, with the user and the times replaced and each SHA-256 cut."""
+    import re
+    from cso_toolkit.dw_project import _current_user
+    if not f.exists():
+        return ["no file"]
+    raw = f.read_bytes()
+    assert b"\r" not in raw
+    x = raw.decode("utf-8").replace(_current_user(), "<user>")
+    x = re.sub(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "<time>", x)
+    return re.sub(r'"([0-9a-f]{8})[0-9a-f]{56}"', r'"\1"', x).splitlines()
+
+
+def _rr_fields(f: Path) -> list:
+    import re
+    return re.findall(r'^  "([a-z0-9_]+)":', f.read_text(encoding="utf-8"), re.M)
+
+
+def _rr_files(d: Path, p: str) -> list:
+    import re
+    return [re.sub(r"__[0-9TZ]+__", "__<time>__", x) for x in sorted(f.relative_to(d / p).as_posix() for f in (d / p).rglob("*") if f.is_file())]
+
+
+def _rr_row(*x) -> str:
+    return "|".join("-" if v is None else ",".join(v) if isinstance(v, list) else str(v) for v in x)
+
+
+def read_records(cid: str) -> None:
+    """What a read leaves behind (records, reads.yml, the reports): see the case's notes."""
+    from cso_toolkit.dw_project import _current_user
+    d = _fresh(cid).resolve()
+    plain()
+    session = _rr_session(d)
+
+    def put(f: str, body: str) -> None:
+        (d / f).parent.mkdir(parents=True, exist_ok=True)
+        (d / f).write_bytes(body.encode())
+
+    def files(p: str) -> list:
+        return _rr_files(d, p)
+
+    def use(p: str, **kw) -> str:
+        return _rr_codes(lambda: m.dw_use(str(d / p), **kw))
+
+    def record(p: str) -> str:
+        x = json.loads((d / p).read_text(encoding="utf-8"))
+        return _rr_row(x["path"], x["format"], x["record_origin"], x["written_at"], x["user"], x["dw_mode"], x["sha256"][:8], x["bytes"],
+                       x["schema"]["rows"], x["schema"]["cols"], x["schema"]["columns"], "<user>" if x["read_by"] == _current_user() else None,
+                       "with" if x["read_with"]["toolkit"] else None)
+
+    def section(role: str) -> list:
+        x = _rr_text(d / f"records/ed/report_{role}.md")
+        return x[x.index("## Files read"):]
+
+    for f in ("teams/raw/ed/a.csv", "z/raw/ed/a.csv"):
+        put(f, "id,v\nx,1\n")
+    put("teams/raw/ed/b.csv", "id,v\nx,2\n")
+    put("teams/raw/ed/e.csv", "id,v\nx,3\n")
+    other = '{"sha256": "' + "0" * 64 + '", "user": "ana"}'
+    put("teams/raw/ed/e.csv.provenance.json", other)
+    put("teams/raw/ed/c.csv", "id,v\nx,4\n")
+    put("elsewhere/o.csv", "id,v\nx,5\n")
+    put("teams/raw/ed/g.csv", "id,v\nx,6\n")
+    put("teams/raw/ed/h.csv", "id,v\nx,7\n")
+    side = d / "teams/raw/ed/a.csv.provenance.json"
+    try:
+        session("producer")
+        res: dict = {"on_both": use("teams/raw/ed/a.csv"), "record": record("teams/raw/ed/a.csv.provenance.json"), "fields": _rr_fields(side),
+                     "same_on_z": side.read_bytes() == (d / "z/raw/ed/a.csv.provenance.json").read_bytes()}
+        res["some_columns"] = use("teams/raw/ed/b.csv", cols=["v"])
+        res["some_columns_record"] = record("teams/raw/ed/b.csv.provenance.json")
+        was = side.read_bytes()
+        res["again"] = use("teams/raw/ed/a.csv")
+        res["again_left_alone"] = side.read_bytes() == was
+        res["other_content"] = use("teams/raw/ed/e.csv")
+        res["other_content_left_alone"] = (d / "teams/raw/ed/e.csv.provenance.json").read_text(encoding="utf-8") == other
+        res["elsewhere"] = use("elsewhere/o.csv")
+        state.configure(dw_record_reads=False)
+        res["turned_off"] = use("teams/raw/ed/g.csv")
+        state.configure(dw_record_reads=None, dw_records_dir=None)
+        res["no_records_folder"] = use("teams/raw/ed/h.csv")
+        res["files"] = files("teams") + files("z") + files("elsewhere") + files("records")
+        session("producer")
+        res["reads"] = _rr_text(d / "records/ed/reads.yml")
+        res["report"] = _rr_text(d / "records/ed/report_producer.md")
+        session("reviewer")
+        res["reviewer"] = use("sandbox/raw/ed/c.csv")
+        res["reviewer_record"] = record("records/ed/read/c.csv.json")
+        res["reviewer_reads_a"] = use("sandbox/raw/ed/a.csv")
+        res["reviewer_report"] = section("reviewer")
+        session("publisher")
+        res["publisher"] = use("teams/raw/ed/a.csv")
+        res["publish"] = _rr_codes(lambda: m.dw_publish(str(d / "teams/raw/ed/a.csv"), "X", "2026", "ed"))
+        res["publisher_report"] = section("publisher")
+        res["last_reads"] = _rr_text(d / "records/ed/reads.yml")
+        res["last_files"] = files("teams") + files("z") + files("records")
+        session("producer")
+        for f in ("teams/wrk/ed/s.csv", "z/wrk/ed/s.csv"):
+            put(f, "id,v\nx,8\n")
+        res["then_saved"] = [use("teams/wrk/ed/s.csv"), _rr_codes(lambda: m.dw_save(
+            pd.DataFrame({"id": ["x"], "v": [9]}), str(d / "teams/wrk/ed/s.csv"), isid=["id"], overwrite=True, force=True))]
+        x = json.loads((d / "teams/wrk/ed/s.csv.provenance.json").read_text(encoding="utf-8"))
+        res["then_saved_record"] = ["record_origin" not in x, x["user"] == _current_user()]
+        out_json(res, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(**{k: None for k in (*_PUBLISH_KEYS, "teamsFolder", "teamsRawData", "teamsRawDataCanonical", "dw_record_reads")})
+        plain()
+
+
+def unzip(cid: str) -> None:
+    """A zip of the raw data folder, extracted with its records: see the case's notes."""
+    from cso_toolkit.dw_project import _current_user
+    d = _fresh(cid).resolve()
+    plain()
+    site = (fix_dir / "download").as_uri()
+    session = _rr_session(d)
+
+    def files(p: str) -> list:
+        return _rr_files(d, p)
+
+    def extract(zip: str = "src/tables.zip", **kw) -> list:
+        got: list = []
+        said = _rr_codes(lambda: m.dw_unzip(zip, **kw), got)
+        return [said] + ([_rr_row(x["file"], x["status"], x["bytes"], x["sha256"][:8], None if pd.isna(x["same_as_deposit"]) else bool(x["same_as_deposit"]))
+                          for _, x in got[0].iterrows()] if got else [])
+
+    def record(p: str) -> str:
+        x = json.loads((d / p).read_text(encoding="utf-8"))
+        y = x["metadata"]
+        return _rr_row(x["path"], x["format"], "<user>" if x["user"] == _current_user() else None, x["dw_mode"], x["vintage"], x["sha256"][:8], y["zip"],
+                       y["zip_sha256"][:8], y["zip_member"], y["bytes"], y["url"].rsplit("/", 1)[1], "fetched" if y["fetched_at"] else None)
+
+    def manifest(p: str = "teams/raw/src/tables/unzip_manifest.json") -> list:
+        x = json.loads((d / p).read_text(encoding="utf-8"))
+        return [_rr_row(x["format"], x["zip"], x["zip_sha256"][:8], x["zip_bytes"], x["url"].rsplit("/", 1)[1], "fetched" if x["fetched_at"] else None,
+                        "<user>" if x["unzipped_by"] == _current_user() else None),
+                *(_rr_row(f["file"], f["bytes"], f["sha256"][:8], f["zip_sha256"][:8]) for f in x["files"])]
+
+    def get(name: str, to: str = "src/tables.zip", **kw) -> str:
+        return _rr_codes(lambda: m.dw_download_raw(f"{site}/{name}", to, **kw))
+
+    here = d / "teams/raw/src/tables"
+    try:
+        session("producer")
+        state.configure(dw_url_allowlist=["^file://"])
+        get("tables.zip")
+        res: dict = {"first": extract(), "first_files": files("teams") + files("z")}
+        res["record"] = record("teams/raw/src/tables/data/population.csv.provenance.json")
+        res["record_fields"] = _rr_fields(here / "data/population.csv.provenance.json")
+        res["manifest"] = manifest()
+        res["manifest_fields"] = _rr_fields(here / "unzip_manifest.json")
+
+        def both() -> list:
+            return [(here / x).read_bytes() for x in ("notes.txt.provenance.json", "unzip_manifest.json")]
+
+        was = both()
+        res["again"] = extract()
+        res["again_left_alone"] = both() == was
+        res["new_zip"] = [get("tables_new.zip"), get("tables_new.zip", overwrite=True)]
+        res["new_zip_files"] = extract()
+        res["one_file"] = extract(files="extra.csv")
+        res["replaced"] = extract(overwrite=True)
+        res["replaced_manifest"] = manifest()
+        res["replaced_files"] = files("teams/raw/src/tables") + files("z/raw/src/tables")
+        get("tables_damaged.zip", "src/damaged.zip")
+        (d / "teams/raw/src/a.csv").write_bytes(b"id,v\nx,1\n")
+        res["refused"] = (extract("src/damaged.zip") + extract(files="none.csv") + extract("src/a.csv") + extract("src/none.zip")
+                          + extract("../a.zip"))
+        res["nothing_saved"] = not (d / "teams/raw/src/damaged").exists()
+        v: list = []
+        res["read"] = _rr_codes(lambda: m.dw_use(str(here / "data/population.csv")), v)
+        res["read_value"] = int(v[0]["v"].iloc[0])
+        session("reviewer")
+        res["reviewer"] = extract()
+        res["reviewer_overwrites"] = extract(overwrite=True)
+        res["reviewer_files"] = files("sandbox")
+        res["reviewer_manifest"] = manifest("sandbox/raw/src/tables/unzip_manifest.json")
+        session("publisher")
+        res["publisher"] = extract()
+        out_json(res, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(**{k: None for k in (*_PUBLISH_KEYS, "teamsFolder", "teamsRawData", "teamsRawDataCanonical", "dw_url_allowlist")})
+        plain()
+
+
+def publish_fetch_age(cid: str) -> None:
+    """The age of the frozen fetches behind a file to publish (#603): see the case's notes."""
+    w = _fresh(cid).resolve()
+    plain()
+    names = (*_PUBLISH_KEYS, "teamsRawData", "teamsRawDataCanonical", "dw_fetch_max_age")
+    was = {k: getattr(state, k) for k in names}
+    made = _aged(w / "teams" / "raw")
+    a = w / "teams" / "wrk" / "s1"
+    a.mkdir(parents=True)
+    hand = {"file": "hand.xlsx", "sha256": "0" * 64}
+    two = [{"file": f"{k}.csv", "sha256": made[k]["sha"]} for k in ("old", "new")]
+    apis = w / "teams" / "raw" / "_apis" / "csv"
+    gone = "gone__20251101T000000Z__aaaaaaaa.csv"
+    for to in (f"_superseded/{gone}", "sub/deep.csv"):  # the bytes of old.csv, in the other places a copy can be
+        (apis / to).parent.mkdir(exist_ok=True)
+        for tail in ("", ".provenance.json"):
+            shutil.copy(apis / f"old.csv{tail}", apis / f"{to}{tail}")
+    other = [{"file": f, "sha256": made["old"]["sha"]} for f in (gone, "deep.csv")]
+    for f, meta in (("a", {"inputs": [*two, hand]}), ("b", {"inputs": [hand]}), ("c", {}), ("d", {"inputs": other}), ("e", {"inputs": [hand]})):
+        body = f"id,v\n{f},1\n".encode()
+        (a / f"{f}.csv").write_bytes(body)
+        (a / f"{f}.csv.provenance.json").write_text(json.dumps(
+            {"user": "ana", "sha256": hashlib.sha256(body).hexdigest(), "metadata": meta}), encoding="utf-8")
+    try:
+        state.configure(teamsWrkData=str(w / "teams" / "wrk"), teamsWrkDataCanonical=str(w / "teams" / "wrk"),
+                        teamsRawData=str(w / "teams" / "raw"), teamsRawDataCanonical=str(w / "teams" / "raw"),
+                        teamsFolderCanonical=str(w / "teams"), dwZDrive=None, dw_z_available=None, dw_records_dir=str(w / "records"))
+
+        def both(f: str = "a", **kw) -> list:
+            return [_publish_step(a / f"{f}.csv", mode, **kw) for mode in ("publisher", "producer")]
+
+        res = {"defaults": both()}
+        state.configure(dw_fetch_max_age={"csv": 365})
+        res.update(limit=both(), accept_one=both(acknowledge="FETCH_OLD"), accept_other=both(acknowledge="PUBLISH_FILE_MISSING"),
+                   accept_both=both(acknowledge=["FETCH_OLD", "FETCH_DATES_MIXED"]), none_among=both("b"), no_inputs=both("c"), elsewhere=both("d"))
+        state.configure(teamsRawDataCanonical=str(w / "teams" / "not_there"))
+        res["no_folder"] = both("e")
+        kept = json.loads((w / "records" / "s1" / "publish" / "a.csv.json").read_text(encoding="utf-8"))
+        lines = (w / "records" / "s1" / "report_publisher.md").read_text(encoding="utf-8").splitlines()
+        lines = lines[lines.index("## Frozen fetches behind the files"):lines.index("## Submitted")]
+        lines = [re.sub("Accepted by .*, DATE", "Accepted by (who), DATE", re.sub(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:]+Z)?", "DATE", x))
+                 for x in lines]
+        res.update(record={"decision": kept["decision"], "inputs_named": kept["inputs_named"],
+                           "fetches": [f"{x['api']}/{x['fetch_key']} {x['age_days']}" for x in kept["fetches"]],
+                           "acknowledged": [x["code"] for x in kept["acknowledged"]]}, report=lines)
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
 
 
 def fetch_text_copy(cid: str) -> None:
@@ -1675,6 +2934,156 @@ def warning_codes(cid: str) -> None:
             else:
                 os.environ[k] = v
         state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
+def analysis_warning_codes(cid: str) -> None:
+    """The codes of the analysis functions and the vendored copy (#602): see the case's notes."""
+    d = _fresh(cid).resolve()
+    _cert_region_release(d, _cert_ref("c"), pd.DataFrame({
+        "is_latest": "True", "unicef_root_code": "G", "unicef_aggregate_code": "R1", "country_iso3": ["AAA", "BBB"],
+        "native_aggregate_name": "", "native_country_name": "", "unicef_country_name": ""}))
+    for folder, pin in (("R", "v0.9.1"), ("python", "v0.9.1"), ("stata", "v0.9.0")):
+        (d / "f" / folder).mkdir(parents=True)
+        _put(d / "f" / folder, ".toolkit_manifest.yml",
+             f'source: "unicef-drp/cso-toolkit"\npulled_version: "{pin}"\nvendored:\n  - a.R\n')
+    x = pd.DataFrame({"REF_AREA": ["AAA", "AAA", "CCC"], "TIME_PERIOD": 2020, "INDICATOR": "X",
+                      "value": [1.0, 2.0, 3.0], "w": 1.0, "s": ["a", None, "b"]})
+    x.to_csv(d / "x.csv", index=False)
+
+    def run(x: pd.DataFrame, country_id: str, value: str, target: str) -> None:
+        m.dw_aggregate_data_v2(x, value="value", weight="w", by=["INDICATOR"], country_id=country_id)
+        m.dw_apply_time_window(x, start_year=2015, end_year=2023)
+        m.dw_nestweight(x, value="value", by="s", weight="w", verbose=False)
+        m.dw_generate_markdown_report(str(d / "x.csv"), "REF_AREA", "TIME_PERIOD", "INDICATOR", value,
+                                      output_path=str(d))
+        m.dw_aggregate_groupings(x, value="value", weight="w", by=["INDICATOR", "TIME_PERIOD"], verbose=False)
+        m.cso_toolkit_check(target_version=target)
+
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_frozen_root=str(d / "_frozen"),
+                        dw_grouping_ref=_cert_ref("c"), dw_mode="reviewer", dw_apis_allowed=False, dwFunct=str(d / "f"))
+        m.dw_warnings(clear=True)
+        run(x, "ISO", "nope", "v0.10.0")
+        w = m.dw_warnings(clear=True)
+        shutil.rmtree(d / "f" / "stata")
+        run(x.iloc[[0]], "REF_AREA", "value", "v0.9.1")
+        out_json({"codes": list(w["code"]), "functions": list(w["function"]), "levels": list(w["level"]),
+                  "about_a_file": [p is not None for p in w["path"]],
+                  "clean_calls_silent": len(m.dw_warnings(clear=True)) == 0}, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None, dw_frozen_root=None, dw_grouping_ref=None, dwFunct=None)
+        plain()
+
+
+def io_warning_codes(cid: str) -> None:
+    """The codes of the input and output functions (#602): see the case's notes."""
+    d = _fresh(cid)
+    teams, z, sb = d / "teams", d / "z", d / "sandbox"
+    for r in (teams, z, sb):
+        r.mkdir(parents=True)
+
+    def put(root: Path, f: str, v: int) -> str:
+        (root / f).write_text(f"k,v\nx,{v}\n", encoding="utf-8", newline="\n")
+        return str(root / f)
+
+    plain()
+    m.dw_warnings(clear=True)
+    one = pd.DataFrame({"k": ["x"], "v": [1]})
+    try:
+        m.dw_compare(one.iloc[0:0], one, by=["k"])
+        m.dw_compare(one, one.iloc[0:0], by=["k"])
+        right = pd.DataFrame({"k": ["x"], "w": [2]})
+        m.dw_merge(pd.concat([one, one]), right, by=["k"], how="1:1")
+        out = str(d / "out.csv")
+        inputs = {"inputs": [{"file": "a.csv", "sha256": "aaa"}]}
+        m.dw_save(one, path=out, isid=["k"], metadata=inputs)
+        before = m.dw_provenance_read(out)
+        m.dw_save(one.assign(v=2), path=out, isid=["k"], metadata=inputs, overwrite=True)
+        m.dw_provenance_diff(before, out)
+        source = put(teams, "staged.csv", 1)
+        put(z, "staged.csv", 1)
+        state.configure(dw_mode="reviewer", teamsWrkData=str(sb), teamsFolder=str(sb), teamsWrkDataCanonical=str(teams),
+                        teamsFolderCanonical=str(teams), dwZDrive=str(z), dw_z_available=True)
+        staged = m.dw_stage(source)
+        put(teams, "staged.csv", 100)
+        put(z, "staged.csv", 100)
+        m.dw_stage(staged)
+        m.dw_use(put(sb, "only.csv", 1))
+        put(z, "copies.csv", 100)
+        m.dw_use(put(teams, "copies.csv", 1))
+        saved = put(teams, "saved.csv", 1)
+        put(z, "saved.csv", 1)
+        state.configure(dw_records_dir="records", rootFolder=None)
+        m.dw_save(one, path=str(sb / "saved.csv"), isid=["k"])
+        w = m.dw_warnings(clear=True)
+        m.dw_compare(one, one, by=["k"])
+        m.dw_merge(one, right, by=["k"], how="1:1")
+        m.dw_use(saved)
+        out_json({"codes": list(w["code"]), "functions": list(w["function"]), "levels": list(w["level"]),
+                  "about_a_file": [p is not None for p in w["path"]],
+                  "clean_calls_silent": len(m.dw_warnings(clear=True)) == 0}, cid)
+    finally:
+        state.configure(teamsWrkData=None, teamsFolder=None, teamsWrkDataCanonical=None, teamsFolderCanonical=None,
+                        dwZDrive=None, dw_z_available=None, dw_records_dir=None)
+        plain()
+
+
+def stop_codes(cid: str) -> None:
+    """The codes of the errors a script can act on (#602): see the case's notes."""
+    d = _fresh(cid).resolve()
+    teams, sb = d / "teams", d / "sandbox"
+    for r in (teams, sb):
+        r.mkdir(parents=True)
+    plain()
+    one = pd.DataFrame({"k": ["x"], "v": [1]})
+    (d / "a.xyz").write_text("a", encoding="utf-8")
+    m.dw_save(one, path=str(d / "there.csv"), isid=["k"])
+    one.to_csv(teams / "in.csv", index=False)
+    ref = _cert_ref("e")
+    _cert_region_release(d, ref, one)
+    m.dw_warnings(clear=True)
+    same, coded = [], []
+
+    def stops(was, call) -> None:
+        try:
+            call()
+        except Exception as e:  # noqa: BLE001
+            same.append(isinstance(e, was) and isinstance(e, m.DwError))
+            coded.append(re.match(r"\[cso_toolkit\.[^\]]+\] " + str(e.code) + ": ", str(e)) is not None)
+        else:
+            same.append(False)
+
+    try:
+        stops(TypeError, lambda: m.dw_api_fetch("http", cache_key="x"))
+        stops(FileNotFoundError, lambda: m.dw_use(str(d / "none.csv")))
+        stops(ValueError, lambda: m.dw_use(str(d / "a.xyz")))
+        stops(ValueError, lambda: m.dw_isid(pd.concat([one, one]), ["k"]))
+        stops(FileExistsError, lambda: m.dw_save(one, path=str(d / "there.csv"), isid=["k"]))
+        state.configure(dw_mode="producer", dw_apis_allowed=True, teamsRawData=str(d / "raw"),
+                        teamsRawDataCanonical=str(d / "raw"))
+        stops(RuntimeError, lambda: m.dw_api_fetch("http", "x", url="http://127.0.0.1:9/a.txt"))
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False, teamsWrkData=str(sb), teamsFolder=str(sb),
+                        teamsWrkDataCanonical=str(teams), teamsFolderCanonical=str(teams), dw_frozen_root=str(d / "_frozen"))
+        stops(PermissionError, lambda: m.dw_save(one, path=str(teams / "out.csv"), isid=["k"]))
+        stops(RuntimeError, m.dw_require_no_api)
+        staged = m.dw_stage(str(teams / "in.csv"))
+        Path(staged).write_text("k,v\nx,2\n", encoding="utf-8")
+        stops(RuntimeError, lambda: m.dw_stage(staged))
+        Path(f"{staged}.staged.json").unlink()
+        stops(RuntimeError, lambda: m.dw_stage(staged))
+        next((d / "_frozen").rglob("country_region.csv")).write_text("k\n", encoding="utf-8")
+        stops(ValueError, lambda: m.dw_groupings(ref=ref, verbose=False))
+        w = m.dw_warnings(clear=True)
+        plain()
+        m.dw_compare(one, str(d / "none.csv"), by=["k"])
+        out_json({"codes": list(w["code"]), "functions": list(w["function"]),
+                  "about_a_file": [p is not None for p in w["path"]], "all_stops": set(w["level"]) == {"stop"},
+                  "code_in_the_message": all(coded), "same_errors_as_before": all(same),
+                  "first_deposit": list(m.dw_warnings(clear=True)["code"])}, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsWrkData=None, teamsFolder=None, dw_frozen_root=None)
         plain()
 
 
@@ -2806,6 +4215,74 @@ def download_raw(cid: str) -> None:
     out_csv(out, cid)
 
 
+def download_kept(cid: str) -> None:
+    """A download that replaces a file keeps it (#601): see the case's notes."""
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    raw, z = d / "teams" / "raw", d / "z" / "raw"
+    old = (fix_dir / "download" / "population.csv.gz").read_bytes()
+    new = (fix_dir / "download" / "population_corrected.csv.gz").read_bytes()
+    url = (fix_dir / "download" / "population_corrected.csv.gz").as_uri()
+    sha = hashlib.sha256(old).hexdigest()
+
+    def place(rel: str, record: bool = True, blocked: Optional[Path] = None) -> str:
+        for root in (raw, z):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_bytes(old)
+            if record:
+                Path(f"{root / rel}.provenance.json").write_text(json.dumps(
+                    {"sha256": sha, "user": "ana", "metadata": {"fetched_at": "2026-12-01T05:31:00Z", "downloads": []}}),
+                    encoding="utf-8")
+        if blocked is not None:
+            ((blocked / rel).parent / "_superseded").write_text("x", encoding="utf-8")
+        return rel
+
+    def step(rel: str, **kw):
+        m.dw_warnings(clear=True)
+        try:
+            status = m.dw_download_raw(url, rel, **kw)["status"].iloc[0]
+        except OSError:
+            return "refused", "refused"
+        got = list(m.dw_warnings(clear=True)["code"])
+        return status, got[-1] if got else "silent"
+
+    plain()
+    try:
+        state.configure(dw_mode="producer", dw_records_dir=None, teamsFolder=str(d / "teams"), teamsFolderCanonical=str(d / "teams"),
+                        teamsRawData=str(raw), teamsRawDataCanonical=str(raw), dwZDrive=str(d / "z"),
+                        dw_z_available=True, dw_url_allowlist=["^file://"])
+        rel = place("census/2024/population.csv.gz")
+        code = step(rel, overwrite=True)[1]
+        kept = (raw / rel).parent / "_superseded"
+        names = sorted(p.name for p in kept.iterdir())
+        last = json.loads(Path(f"{raw / rel}.provenance.json").read_text(encoding="utf-8"))["metadata"]["downloads"][-1]
+        res = {"code": code, "kept": names,
+               "kept_on_z": sorted(p.name for p in ((z / rel).parent / "_superseded").iterdir()) == names,
+               "same_bytes": (kept / names[0]).read_bytes() == old,
+               "kept_record_user": json.loads((kept / names[1]).read_text(encoding="utf-8"))["user"],
+               "record_names_it": last["replaced_sha256"] == sha and last["kept_as"] == f"_superseded/{names[0]}",
+               "replaced": (raw / rel).read_bytes() == new and (z / rel).read_bytes() == new,
+               "same_again": step(rel)[1], "kept_after_same": len(list(kept.iterdir()))}
+        step(place("hand/a.csv.gz", record=False), overwrite=True)
+        names = [p.name for p in (raw / "hand" / "_superseded").iterdir()]
+        res["by_hand_kept"] = len(names)
+        res["by_hand_name"] = bool(re.fullmatch(r"a__\d{8}T\d{6}Z__c50c3926\.csv\.gz", names[0]))
+        rel = place("z/a.csv.gz", blocked=z)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            res["z_blocked"] = step(rel, overwrite=True)[0]
+        res["z_blocked_raw_new"] = (raw / rel).read_bytes() == new
+        res["z_blocked_z_untouched"] = (z / rel).read_bytes() == old
+        rel = place("raw/a.csv.gz", blocked=raw)
+        res["raw_blocked"] = step(rel, overwrite=True)[0]
+        res["raw_blocked_untouched"] = (raw / rel).read_bytes() == old and (z / rel).read_bytes() == old
+        out_json(res, cid)
+    finally:
+        state.configure(teamsFolder=None, teamsFolderCanonical=None, teamsRawData=None, teamsRawDataCanonical=None,
+                        dwZDrive=None, dw_z_available=None, dw_url_allowlist=None)
+        plain()
+
+
 CASES = {
     "api_inventory": api_inventory,
     "pop_from_cache": pop_from_cache,
@@ -2822,6 +4299,7 @@ CASES = {
     "vendor_language_folders": vendor_language_folders,
     "root_resolve_paths": root_resolve_paths,
     "canonical_paths": canonical_paths,
+    "shared_places": shared_places,
     "verify_z_mirror": verify_z_mirror,
     "collab_project_file": collab_project_file,
     "review_profile_checks": review_profile_checks,
@@ -2877,8 +4355,23 @@ CASES = {
     "collab_out_of_band": collab_out_of_band,
     "recorded_identity": recorded_identity,
     "warning_codes": warning_codes,
+    "analysis_warning_codes": analysis_warning_codes,
+    "io_warning_codes": io_warning_codes,
+    "stop_codes": stop_codes,
     "fetch_frozen": fetch_frozen,
+    "publish_check": publish_check,
+    "publish_report": publish_report,
+    "use_places": use_places,
+    "produced_report": produced_report,
+    "save_places": save_places,
+    "fetch_places": fetch_places,
     "fetch_kept": fetch_kept,
+    "fetch_own_source": fetch_own_source,
+    "fetch_age": fetch_age,
+    "run_files_read": run_files_read,
+    "read_records": read_records,
+    "unzip": unzip,
+    "publish_fetch_age": publish_fetch_age,
     "fetch_text_copy": fetch_text_copy,
     "stage_lifecycle": stage_lifecycle,
     "stage_canonical_target": stage_canonical_target,
@@ -2888,9 +4381,17 @@ CASES = {
     "use_whitespace_cell": use_whitespace_cell,
     "use_na_spellings": use_na_spellings,
     "use_excel_missing": use_excel_missing,
+    "use_number_spellings": use_number_spellings,
+    "use_excel_codes": use_excel_codes,
+    "defaults_files": defaults_files,
+    "defaults_analysis": defaults_analysis,
+    "fetch_csv_cells": fetch_csv_cells,
+    "fetch_wb_defaults": fetch_wb_defaults,
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,
+    "review_z": review_z,
+    "download_kept": download_kept,
     "download_raw": download_raw,
 }
 

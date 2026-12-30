@@ -39,6 +39,7 @@
 cap program drop dw_set_collaboration
 program define   dw_set_collaboration, rclass
     version 16
+    local n_before = 0$DW_WARN_N
     syntax anything(name=model id="model") [, ROOT(string) MEMbers(string) NOBASEline ]
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local debug = ("$dw_debug" == "1")
@@ -49,10 +50,11 @@ program define   dw_set_collaboration, rclass
         noi di as error "{phang}  Fix: pass single-producer or multi-producer.{p_end}"
         error 198
     }
+    _dw_mode, fn(dw_set_collaboration) notpublisher("does not change the project's collaboration model")
     if "$dw_mode" == "reviewer" {
-        noi di as error "{phang}[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.{p_end}"
-        noi di as error "{phang}  Fix: run it in a producer session, then open one pull request with the result for review.{p_end}"
-        error 459
+        _dw_warn WRITE_NOT_ALLOWED, fn(dw_set_collaboration) rc(459) ///
+            message("Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.") ///
+            fix("run it in a producer session, then open one pull request with the result for review.")
     }
     if `"`root'"' == "" local root `"$rootFolder"'
     if `"`root'"' == "" local root `"`c(pwd)'"'
@@ -136,8 +138,10 @@ program define   dw_set_collaboration, rclass
             }
             capture erase `"`tmp'"'
             if !`ok' {
-                noi di as error `"{phang}[cso_toolkit.dw_set_collaboration] Could not update `sc'.{p_end}"'
-                noi di as error "{phang}  Fix: close any program holding the file and run dw_set_collaboration again (it skips sidecars already baselined).{p_end}"
+                _dw_warn PROJECT_RECORD_NOT_UPDATED, fn(dw_set_collaboration) path(`"`sc'"') ///
+                    message(`"Could not update `sc'."') ///
+                    why("another program holds the file, or this session may not write there.") ///
+                    fix("close any program holding the file and run dw_set_collaboration again (it skips sidecars already baselined).")
                 continue
             }
             if strpos(`"`f'"', " ") local updated `"`updated' "`f'""'
@@ -154,6 +158,8 @@ program define   dw_set_collaboration, rclass
     global dw_project_file `"`file'"'
     global dw_session_start "`now'"
 
+    quietly dw_warnings, from(`n_before')
+    return add
     return local project_file `"`file'"'
     return local collaboration "`model'"
     return scalar project_file_changed = `changed'
@@ -264,7 +270,7 @@ void _dwsc_write_project(string scalar f, string scalar model, string scalar sin
     real scalar i
     nl = char(10)
     t = "# cso_project.yml -- project-level cso-toolkit settings. Commit this file." + nl +
-        "# Session modes (dw_mode: producer | reviewer) stay per person in" + nl +
+        "# Session modes (dw_mode: producer | reviewer | publisher) stay per person in" + nl +
         "# ~/.config/user_config.yml; this file says how many people may produce." + nl +
         "# Change it with dw_set_collaboration() in one reviewed pull request." + nl +
         "schema: cso_project/1" + nl +

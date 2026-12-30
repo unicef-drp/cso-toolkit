@@ -101,12 +101,18 @@ the same behaviour, checked by the parity certificate:
   [`dw_warnings.sthlp`](dw_warnings.sthlp). Internal, **vendor it too**:
   [`_dw_warn.ado`](_dw_warn.ado), which raises one.
 - Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
-  for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
+  for comparing), [`_dw_swap_root.ado`](_dw_swap_root.ado) (the same place
+  below another root), [`_dw_mode.ado`](_dw_mode.ado) (the session's mode;
+  an unknown one stops), [`_dw_places.ado`](_dw_places.ado) (where a file's
+  copies are on Teams and on Z:), [`_dw_mirror.ado`](_dw_mirror.ado) (copies
+  a producer's file and its record there), [`_dw_same_record.ado`](_dw_same_record.ado)
+  (two records compared without the mark of a copy to Z:) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
   [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
   file against the deposit, with the review file
   `<dw_records_dir>/<folder>/review.yml` (R's `dw_review.R`, Python's
-  `dw_review.py`).
+  `dw_review.py`), and [`_dw_z_check.ado`](_dw_z_check.ado) looks for a
+  reproduced file on Z: and adds it there when it is missing.
 
 ### Inputs in the deposit, and reviewer staging (Unreleased)
 
@@ -140,6 +146,10 @@ the same behaviour, checked by the parity certificate:
   runs. Both need Stata 17 or later (Java). Companion help:
   [`dw_download_raw.sthlp`](dw_download_raw.sthlp),
   [`dw_download_files.sthlp`](dw_download_files.sthlp).
+- [`dw_unzip.ado`](dw_unzip.ado) — extract a zip of the raw data folder into
+  a folder beside it, with a record of each file and a list of all
+  (`unzip_manifest.json`). Stata 17 or later (Java). Companion help:
+  [`dw_unzip.sthlp`](dw_unzip.sthlp).
 - Internal: [`_dw_download.ado`](_dw_download.ado) (one download, returned
   without stopping, so that a list goes on with its other files).
 
@@ -148,7 +158,16 @@ the same behaviour, checked by the parity certificate:
 - [`dw_api_fetch.ado`](dw_api_fetch.ado) — the frozen copy first (sandbox, then
   canonical; any source's frozen table), the reviewer refusal, and a live
   fetch of the `csv` and `github_raw` sources with Stata's `copy`, written
-  with `dw_save`. The other sources are fetched with R or Python.
+  with `dw_save`. The other sources are fetched with R or Python, or by a
+  command of your own (`fetch()`). Internal, **vendor it too**:
+  [`_dw_fetch_age.ado`](_dw_fetch_age.ado), how old a frozen fetch is, which
+  `dw_api_inventory` and `dw_publish` call as well, and
+  [`_dw_run_list.ado`](_dw_run_list.ado), the lists of the files a run reads and
+  fetches, which `dw_use`, `dw_merge`, `dw_download_raw`, `dw_groupings` and
+  `dw_run` call as well. `dw_use` also needs
+  [`_dw_read_keep.ado`](_dw_read_keep.ado), what a read leaves behind (a record,
+  `reads.yml`, the report), and [`_dw_resolve_read.ado`](_dw_resolve_read.ado),
+  where a file is read from in each mode.
   Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
 - [`dw_default_unicef_allowlist.ado`](dw_default_unicef_allowlist.ado) —
   the two unicef-drp GitHub patterns; `set` puts them in
@@ -158,9 +177,13 @@ the same behaviour, checked by the parity certificate:
   [`dw_default_unicef_allowlist.sthlp`](dw_default_unicef_allowlist.sthlp).
 - [`dw_publish.ado`](dw_publish.ado) — the Helix dry run: the checks R and
   Python make and the payload in `r()`; `live` stops until live submission
-  lands (#15). Companion help: [`dw_publish.sthlp`](dw_publish.sthlp).
+  lands (#15). Internal, **vendor it too**:
+  [`_dw_publish_check.ado`](_dw_publish_check.ado), the check of the deposit
+  and Z:, the publication record and the publisher's report. Companion help:
+  [`dw_publish.sthlp`](dw_publish.sthlp).
 - [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per frozen copy
-  (api, fetch key, extension, size, time, `fetched_at` from the sidecar).
+  (api, fetch key, extension, size, time, `fetched_at` from the sidecar, age
+  in days).
   Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
   [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
   and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).
@@ -405,7 +428,7 @@ session globals:
 adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 dw_load_config
 * sets $dw_mode + the team* globals; hard-stops if `dw_mode` is missing
-* or set to anything other than producer | reviewer.
+* or set to anything other than producer | reviewer | publisher.
 
 * any script that would otherwise call a live API runs this first:
 dw_require_no_api , context("ed/06_pull_uis")

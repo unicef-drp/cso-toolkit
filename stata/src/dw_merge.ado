@@ -24,6 +24,7 @@
 
 cap program drop dw_merge
 program define   dw_merge, rclass
+    local n_before = 0$DW_WARN_N
     syntax anything(name=spec) using/
     gettoken how keys : spec
     if !inlist(`"`how'"', "m:1", "1:1", "1:m", "m:m") {
@@ -59,7 +60,10 @@ program define   dw_merge, rclass
     tempfile right
     preserve
     local ulc = lower(`"`using'"')
-    if substr(`"`ulc'"', -4, 4) == ".dta" quietly use `"`using'"', clear
+    if substr(`"`ulc'"', -4, 4) == ".dta" {
+        quietly use `"`using'"', clear
+        _dw_run_list input `"`using'"'
+    }
     else quietly dw_use, filename(`"`using'"')
     capture unab rby : `by'
     if _rc | `"`rby'"' != `"`by'"' {
@@ -103,11 +107,17 @@ program define   dw_merge, rclass
     local y_exp = inlist("`how'", "1:m", "m:m")
     if `left_dup' != `x_exp' {
         local warnings "left"
-        noi di as txt "{phang}dw_merge: warning: left-side duplicates on (`by') do not match how='`how''{p_end}"
+        _dw_warn MERGE_HOW_DIFFERS, fn(dw_merge) ///
+            message("left-side duplicates on (`by') do not match how='`how'': the left side has `=cond(`left_dup', "repeated", "no repeated")' keys.") ///
+            why("`=cond(`left_dup', "a key that is repeated where one row is expected multiplies the rows of the result.", "the merge is not of the kind that how() names; the result is right, the description is not.")'") ///
+            fix("check that by() names every key variable; or pass the how() that describes the data.")
     }
     if `right_dup' != `y_exp' {
         local warnings = strtrim("`warnings' right")
-        noi di as txt "{phang}dw_merge: warning: right-side duplicates on (`by') do not match how='`how''{p_end}"
+        _dw_warn MERGE_HOW_DIFFERS, fn(dw_merge) ///
+            message("right-side duplicates on (`by') do not match how='`how'': the right side has `=cond(`right_dup', "repeated", "no repeated")' keys.") ///
+            why("`=cond(`right_dup', "a key that is repeated where one row is expected multiplies the rows of the result.", "the merge is not of the kind that how() names; the result is right, the description is not.")'") ///
+            fix("check that by() names every key variable; or pass the how() that describes the data.")
     }
     if `verbose' noi di as txt "{pstd}dw_merge: merge `how' on [`by']{p_end}"
     capture noisily joinby `by' using `"`right'"', unmatched(master) _merge(`mrg')
@@ -125,4 +135,6 @@ program define   dw_merge, rclass
     return local warnings "`warnings'"
     return local how "`how'"
     return scalar N = _N
+    quietly dw_warnings, from(`n_before')
+    return add
 end

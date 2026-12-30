@@ -46,7 +46,6 @@ import shutil
 import subprocess
 import tempfile
 import urllib.request
-import warnings
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
@@ -55,9 +54,10 @@ import pandas as pd
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .aggregate_data import dw_aggregate_data_v2
-from .dw_io import _url_to_frozen_path, _write_remote_provenance
+from .dw_io import _run_fetch, _url_to_frozen_path, _write_remote_provenance
 from .dw_pop import dw_pop
 from .dw_project import _sha256_file
+from .dw_warnings import _record_of, _stop, _warn
 
 __all__ = ["dw_groupings", "dw_aggregate_groupings"]
 
@@ -159,7 +159,7 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
     known = _RELEASES.get(ref)
     if known is not None:
         if got != known["sha256"] and fetched:
-            raise ValueError(
+            raise _stop("COPY_DAMAGED", ValueError,
                 f"[cso_toolkit.dw_groupings] The fetched file is not the release of {known['date']}, "
                 "so it was not frozen.\n"
                 f"  SHA-256 expected: {known['sha256']}\n"
@@ -169,43 +169,35 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
                 "its .provenance.json from the deposit."
             )
         if got != known["sha256"]:
-            raise ValueError(
+            raise _stop("COPY_DAMAGED", ValueError,
                 f"[cso_toolkit.dw_groupings] The region file is not the release of {known['date']}.\n"
                 f"  File: {path}\n"
                 f"  SHA-256 expected: {known['sha256']}\n"
                 f"  SHA-256 found:    {got}\n"
                 "  Fix: delete the file and its .provenance.json, then fetch it again in producer "
-                "mode, or copy the frozen file from the deposit."
+                "mode, or copy the frozen file from the deposit.", path=path
             )
         return got
     if fetched:
         return got
-    sidecar = Path(f"{path}.provenance.json")
-    recorded = None
-    if sidecar.is_file():
-        try:
-            import json
-            with open(sidecar, encoding="utf-8") as f:
-                recorded = json.load(f).get("sha256")
-        except (OSError, ValueError, AttributeError):
-            recorded = None
+    recorded = _record_of(path).get("sha256")
     if not isinstance(recorded, str) or not recorded:
-        raise ValueError(
+        raise _stop("RECORD_NOT_READABLE", ValueError,
             "[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n"
             f"  File: {path}\n"
             "  The toolkit records the SHA-256 of its default release only. A file of another commit "
             "is checked against the `sha256` in its .provenance.json, which is missing or cannot be "
             "read.\n"
             "  Fix: copy the file together with its .provenance.json from the deposit, or fetch it "
-            "again in producer mode with overwrite=True."
+            "again in producer mode with overwrite=True.", path=path
         )
     if recorded.lower() != got:
-        raise ValueError(
+        raise _stop("COPY_DAMAGED", ValueError,
             "[cso_toolkit.dw_groupings] The region file does not match its provenance record.\n"
             f"  File: {path}\n"
             f"  SHA-256 recorded: {recorded.lower()}\n"
             f"  SHA-256 found:    {got}\n"
-            "  Fix: delete the file and its .provenance.json, then fetch it again in producer mode."
+            "  Fix: delete the file and its .provenance.json, then fetch it again in producer mode.", path=path
         )
     return got
 
@@ -365,7 +357,7 @@ def _check_commit(path: Union[str, Path], ref: str, remote: Optional[str], froze
         )
     got = _git_blob_id(path)
     if got != remote:
-        raise ValueError(
+        raise _stop("COPY_DAMAGED", ValueError,
             f"[cso_toolkit.dw_groupings] The fetched file is not the file of commit {ref}, "
             "so it was not frozen.\n"
             f"  Git blob id at the commit: {remote}\n"
@@ -381,14 +373,15 @@ def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) ->
     """Path of the frozen release file, fetching it once in producer mode."""
     url = _url(ref)
     frozen = _url_to_frozen_path(url)
-    is_reviewer = _state._get("dw_mode") == "reviewer"
+    mode = _state._mode("dw_groupings")
     _dbg("dw_groupings", d, f"frozen file: {frozen}")
     if Path(frozen).is_file() and not overwrite:
         _verify(frozen, ref)
+        _run_fetch("dw_groupings", frozen, "frozen", url=url)
         return frozen
-    if is_reviewer:
-        raise PermissionError(
-            "[cso_toolkit.dw_groupings] Reviewer mode forbids fetching from the network.\n"
+    if mode in ("reviewer", "publisher"):
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
+            f"[cso_toolkit.dw_groupings] {mode.capitalize()} mode forbids fetching from the network.\n"
             f"  Missing frozen copy: {frozen}\n"
             "  Fix:\n"
             "   1. If the path above is wrong, set `dw_frozen_root` in your profile "
@@ -401,7 +394,7 @@ def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) ->
     try:
         _say("dw_groupings", v, f"fetching the region release at {ref}")
         if not _download(ref, tmp) or not _layout_ok(tmp):
-            raise RuntimeError(
+            raise _stop("SOURCE_NO_ANSWER", RuntimeError,
                 f"[cso_toolkit.dw_groupings] Could not fetch the region release ({_REPO} at {ref}): "
                 f"no route returned a file with the header of {_FILE}.\n"
                 "  The repository is private, so the fetch needs your GitHub access.\n"
@@ -434,6 +427,7 @@ def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) ->
                                        extra={"git_blob": blob} if blob is not None else None)
     _say("dw_groupings", v, f"frozen to {frozen}; deposit it with {Path(sidecar).name} "
                            "so that later runs read the same bytes")
+    _run_fetch("dw_groupings", frozen, "fetched", url=url)
     return frozen
 
 
@@ -512,13 +506,13 @@ def _country_names(code: pd.Series, name: pd.Series) -> Dict[str, str]:
         by_code.setdefault(c, set()).add(n)
     several = sorted(c for c, ns in by_code.items() if len(ns) > 1)
     if several:
-        warnings.warn(
-            f"[cso_toolkit.dw_groupings] {len(several)} country code(s) have more than one UNICEF "
-            f"name in this release: {', '.join(several[:10])}\n"
-            "  Used: the first name in byte order.\n"
-            "  Fix: read a commit of the release that gives each country one unicef_country_name, "
-            "or report the rows to the release's maintainers.",
-            UserWarning, stacklevel=3,
+        _warn(
+            "GROUP_SEVERAL_NAMES", "dw_groupings",
+            f"{len(several)} country code(s) have more than one UNICEF name in this release: "
+            f"{', '.join(several[:10])}",
+            why="one name is needed for each country, so the first in byte order is used.",
+            fix="read a commit of the release that gives each country one unicef_country_name, "
+                "or report the rows to the release's maintainers.",
         )
     return {c: sorted(ns)[0] for c, ns in by_code.items()}
 
@@ -924,12 +918,13 @@ def dw_aggregate_groupings(
     joined = working.merge(region_map, on="REF_AREA", how="left")
     missing_region = sorted(set(joined.loc[joined["GROUP"].isna(), "REF_AREA"].astype(str)))
     if missing_region:
-        warnings.warn(
-            f"[cso_toolkit.{fn}] {len(missing_region)} country code(s) in no group of {scope_any} "
-            f"-- excluded from the group aggregates: {', '.join(missing_region[:10])}\n"
-            "  Fix: if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); "
-            "otherwise nothing to do -- they stay in the output as country rows.",
-            UserWarning, stacklevel=2,
+        _warn(
+            "GROUP_COUNTRY_OUTSIDE", fn,
+            f"{len(missing_region)} country code(s) in no group of {scope_any} "
+            f"-- excluded from the group aggregates: {', '.join(missing_region[:10])}",
+            why="the map of groups has no row for them, so no group can count them.",
+            fix="if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); "
+                "otherwise nothing to do -- they stay in the output as country rows.",
         )
         joined = joined[joined["GROUP"].notna()]
 

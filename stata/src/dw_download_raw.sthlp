@@ -18,7 +18,7 @@
 
 {p 8 17 2}
 {cmd:dw_download_raw} {it:"address"} {cmd:,} {cmd:to(}{it:path}{cmd:)}
-[{cmdab:vin:tage(}{it:string}{cmd:)} {cmd:overwrite}]
+[{cmdab:vin:tage(}{it:string}{cmd:)} {cmd:overwrite} {cmd:fillz(}{it:word}{cmd:)}]
 
 {marker description}{...}
 {title:Description}
@@ -42,6 +42,16 @@ never reaches the folder.{p_end}
 A file that is already there with the same content is kept, and the
 download is added to its record. One with a different content stops the
 command, unless {cmd:overwrite} is given.{p_end}
+
+{pstd}
+The file that {cmd:overwrite} replaces is never lost. It is kept first, with
+its record, in the folder {bf:_superseded} beside it, in each place that is
+overwritten, as
+{it:name}{bf:__}{it:fetch time}{bf:__}{it:start of its SHA-256}{bf:.}{it:ext}.
+The command shows the note {cmd:DOWNLOAD_REPLACED}, which says where and how
+large it is (see {helpb dw_warnings}). A file that cannot be kept is not
+replaced: in the raw data folder the command stops (error 603), and in the
+deposit or on Z: it warns. The toolkit never deletes a kept file.{p_end}
 
 {pstd}
 Only an address that matches a pattern in {cmd:$dw_url_allowlist} is
@@ -71,9 +81,13 @@ ends in {cmd:.gz}, {cmd:.zip} or {cmd:.xlsx}, the types that can be
 checked.{p_end}
 {phang}{cmd:vintage()} is the edition, such as {cmd:vintage(2024)}; it is
 written to the record.{p_end}
-{phang}{cmd:overwrite} replaces a file whose content is different. Find out
-what changed first. Only a producer may use it. It was {cmd:replace} before
+{phang}{cmd:overwrite} replaces a file whose content is different, and keeps
+the one it replaces. Find out what changed first. Only a producer may use it. It was {cmd:replace} before
 v0.21.0; that name stops with error 198.{p_end}
+{phang}{cmd:fillz(}{it:word}{cmd:)}, in reviewer mode, says whether a file
+that equals the deposit's and is not on Z: is added there, as in
+{help dw_save##review:dw_save}: {bf:reproduced} (the default), {bf:all} or
+{bf:none}. Without the option, {cmd:$dw_fill_z} decides.{p_end}
 
 {pstd}
 The command stops with the {bf:[cso_toolkit.dw_download_raw]} envelope for
@@ -97,7 +111,8 @@ time of the last download ({cmd:fetched_at}) and {cmd:downloads}: one entry
 for every completed download, oldest first, with its time, user, size,
 checksum, status, the date of the file on the server
 ({cmd:last_modified}) and, when the download replaced a file, the checksum
-of that file ({cmd:replaced_sha256}). {cmd:written_at}, {cmd:user} and
+of that file ({cmd:replaced_sha256}) and the name it is kept under
+({cmd:kept_as}). {cmd:written_at}, {cmd:user} and
 {cmd:dw_mode} say who saved the file that is there now; they are empty for
 a file that was placed by hand. Fields added by hand are kept.{p_end}
 
@@ -123,8 +138,11 @@ a file that was placed by hand. Fields added by hand are kept.{p_end}
 {synopt:{cmd:r(sha256)}}its SHA-256{p_end}
 {synopt:{cmd:r(last_modified)}}the date of the file on the server; empty when it gives none{p_end}
 {synopt:{cmd:r(same_as_deposit)}}1 or 0: does the file equal the one at the same place under {cmd:$teamsRawDataCanonical}; empty when the deposit does not have it{p_end}
+{synopt:{cmd:r(z)}}in reviewer mode, for a file equal to the deposit's: what Z: has at its place (see {help dw_save##review:dw_save}){p_end}
+{synopt:{cmd:r(z_filled_by)}}who added the copy on Z:, when a review did{p_end}
 {synopt:{cmd:r(path)}}the full path of the saved file{p_end}
 {synopt:{cmd:r(warning)}}a copy to the deposit or to Z: that failed; empty otherwise{p_end}
+{synopt:{cmd:r(note_codes)}}{cmd:DOWNLOAD_REPLACED} when a file was replaced; with the other results of {helpb dw_warnings}{p_end}
 
 {marker author}{...}
 {title:Author}

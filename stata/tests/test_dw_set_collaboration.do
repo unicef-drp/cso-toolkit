@@ -126,6 +126,21 @@ assert !strpos(`"`f'"', "baseline")
 global rootFolder ""
 
 *------------------------------------------------------------------
+* ERR-03. A record that cannot be replaced is left as it was, with a warning (#602)
+*------------------------------------------------------------------
+if "`c(os)'" == "Windows" {
+    local ro = subinstr("`d'/out/f.csv.provenance.json", "/", "\", .)
+    quietly shell attrib +R "`ro'"
+    dw_set_collaboration multi-producer, root("`d'")
+    local wc "`r(warning_codes)'"
+    local nu = r(sidecars_updated)
+    quietly shell attrib -R "`ro'"
+    assert "`wc'" == "PROJECT_RECORD_NOT_UPDATED" & `nu' == 0
+    mata: st_local("f2", _t_bytes("`d'/out/f.csv.provenance.json"))
+    assert `"`f2'"' == `"`f'"'
+}
+
+*------------------------------------------------------------------
 * ERR-01. Refusals
 *------------------------------------------------------------------
 _run "`lf'" dw_set_collaboration solo, root("`d'")
@@ -137,7 +152,7 @@ assert r(rc) == 601
 global dw_mode "reviewer"
 _run "`lf'" dw_set_collaboration single-producer, root("`d'")
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change"
+_log_has "`lf'" "[cso_toolkit.dw_set_collaboration] WRITE_NOT_ALLOWED: Reviewer mode cannot change"
 assert r(found) == "1"
 
 foreach g in dw_mode dw_verbose dw_collaboration_model dw_project_file dw_session_start {

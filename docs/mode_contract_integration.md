@@ -13,7 +13,7 @@ Each user keeps a personal block in `~/.config/user_config.yml`:
 jdoe:
   githubFolder: "C:/GitHub/mytasks"
   teamsRoot: "C:/Users/jdoe/UNICEF/Chief Statistician Office - Documents"
-  dw_mode: "reviewer"                                  # producer | reviewer
+  dw_mode: "reviewer"                                  # producer | reviewer | publisher
   sandboxRoot: "C:/Users/jdoe/dw-repro"                # only used when dw_mode = reviewer
 ```
 

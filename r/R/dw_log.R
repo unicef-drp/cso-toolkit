@@ -71,6 +71,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 	st <- .dw_run_state
 	assign("active", FALSE, envir = st)
 	assign("node", NULL, envir = st)
+	Sys.unsetenv("CSO_RUN_NODE")
 	for (k in c("outputs", "comparisons", "problems")) assign(k, list(), envir = st)
 	invisible(NULL)
 }
@@ -105,6 +106,8 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 	}
 	old <- .dw_run_state$node
 	assign("node", node, envir = .dw_run_state)
+	# For the lists of the files a run reads, also in a program a step starts.
+	if (is.null(node)) Sys.unsetenv("CSO_RUN_NODE") else Sys.setenv(CSO_RUN_NODE = node)
 	invisible(old)
 }
 
@@ -548,11 +551,13 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #'   it is named in full; one with no name, or with a name the function does
 #'   not have, stops.
 #' @param numeric_value_cols Character or `NULL`. The value columns to compare
-#'   as numbers, within `tol`. List every numeric value column: the others are
-#'   compared as text, so a difference in the 13th digit counts as a change.
+#'   as numbers, within `tol`. `NULL`, the default, takes every column that
+#'   holds numbers in both files. When you name some, the others are compared
+#'   as text, so a difference in the 13th digit counts as a change.
 #' @param value_cols Character or `NULL`. The columns to compare; `NULL`, the
 #'   default, compares every column that is in both files and not in `by`.
-#' @param tol Numeric. The tolerance for `numeric_value_cols`. Default `1e-5`.
+#' @param tol Numeric. The tolerance for the columns compared as numbers.
+#'   Default `1e-5`.
 #' @param label Character or `NULL`. The name of the comparison in the lines
 #'   and the record. Default: the file name of `current`, or `"current"` for a
 #'   data frame.
@@ -712,7 +717,8 @@ dw_log_compare <- function(current, reference, by, ..., numeric_value_cols = NUL
 	# are not one file, #111).
 	ref_in <- reference
 	if (is.data.frame(cur_in) && is.character(reference) && length(reference) == 1) {
-		ref_in <- tryCatch(dw_use(reference, verbose = v, debug = d), error = function(e) reference)
+		ref_in <- tryCatch(.dw_expecting(c("FILE_NOT_FOUND", "FORMAT_NOT_SUPPORTED"), .dw_unlisted(dw_use(reference, verbose = v, debug = d))),
+		                   error = function(e) reference)
 	}
 	.dw_dbg("dw_log_compare", "current ", if (is.data.frame(cur_in)) "in memory" else "left to dw_compare()",
 	        " | reference ", if (is.data.frame(ref_in)) "in memory" else "left to dw_compare()",
@@ -825,12 +831,12 @@ dw_log_compare <- function(current, reference, by, ..., numeric_value_cols = NUL
 		                "Why: the code or the input vintage may have moved since the deposit.",
 		                if (!is.null(report_file) && !kept) "Fix: read the report, which lists the units that differ; take the differences to the sector lead."
 		                else "Fix: investigate before relying on this output; take the differences to the sector lead."))
-		warning(sprintf(paste0(
-			"[cso_toolkit.dw_log_compare] %s DIFFERS from %s: %d added / %d removed / %d changed (tol=%s).\n",
-			"  Why: the code or the input vintage may have moved since the deposit.\n",
-			"  Fix: investigate before relying on this output; take the differences to the sector lead."),
-			label, if (is.character(reference)) basename(reference) else "the reference",
-			s$added, s$removed, s$changed, format(tol)), call. = FALSE)
+		.dw_warn("COMPARE_LOG_DIFFERS", "dw_log_compare",
+			message = sprintf("%s DIFFERS from %s: %d added / %d removed / %d changed (tol=%s).",
+				label, if (is.character(reference)) basename(reference) else "the reference",
+				s$added, s$removed, s$changed, format(tol)),
+			why = "the code or the input vintage may have moved since the deposit.",
+			fix = "investigate before relying on this output; take the differences to the sector lead.")
 		# Where the differences are, by key and column; never fatal.
 		prof <- tryCatch(dw_profile_diff(res, by, numeric_value_cols)$text, error = function(e) character(0))
 		if (v && length(prof)) .dw_log_say(c("  --- diff profile (where the differences are) ---", prof))

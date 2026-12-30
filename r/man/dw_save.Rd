@@ -22,6 +22,7 @@ dw_save(
   allow_canonical_write = FALSE,
   takeover = FALSE,
   review = TRUE,
+  fill_z = NULL,
   verbose = NULL,
   debug = NULL
 )
@@ -99,7 +100,9 @@ sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).}
 recorded in the sidecar and used by [dw_resolve_path()].}
 
 \item{allow_canonical_write}{Logical. Bypass the reviewer-mode guard
-that forbids writes to canonical / Z: roots. Default `FALSE`.}
+that forbids writes to canonical / Z: roots, and the producer-mode one
+that forbids a save straight on Z:. The file and its record are also
+copied to Z: when the path is in the deposit. Default `FALSE`.}
 
 \item{takeover}{Logical. Multi-producer projects only (see
 [dw_collaboration()]). Replace an existing output although it was
@@ -114,6 +117,13 @@ says the result in one line and, when the project profile sets
 `dw_records_dir`, writes it into that folder's review file (see the
 section "The reviewer's check"). `FALSE` skips the check. Ignored in
 producer mode, where the file written is the deposit.}
+
+\item{fill_z}{Character or `NULL`. Reviewer mode only: which files the
+check may add to Z: when they are not there (see the section "The
+reviewer's check"). `"reproduced"` adds the deposit's copy of a file that
+this run gives again and `"none"` adds nothing; `"all"` does the
+same here as `"reproduced"`, and in [dw_use()] adds the files that a run only reads.
+`NULL` (the default) takes the session's `dw_fill_z`, and `"reproduced"` when that is not set.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -160,10 +170,28 @@ written are listed under `not_rerun`, and the deposit's other parts under
 file is gone (an output renamed or removed) is dropped, and said. The
 file's `verdict` is `differs` when a file differs; else `incomplete` when
 a file is not deposited, not checked or not rerun; else `reproduces`: a
-verdict on the parts covered, with the rest named. It holds no date
-and no path, so a rerun with the same result leaves it as it was (but
+verdict on the parts covered, with the rest named. The only date
+in it is the deposit's, and it holds no path, so a rerun with the same result leaves it as it was (but
 for a \code{.dta}, whose checksum changes with the time it holds). The
+reviewer's report, `report_reviewer.md`, is written beside it from the
+same entries, with the time of the review. The
 check never stops a save: if it fails, a warning says so.
+
+A file that is `same` or `same rows` is also looked for on Z:, at the same
+path below `dwZDrive`. If it is not there, the deposit's file and its record
+are copied to Z:, and the record there gets the block `z_copy`: who added the
+copy, when and why (code `REVIEW_Z_FILLED`). Nothing on Z: is replaced:
+another file or another record there warns (`REVIEW_Z_DIFFERS`), and so does a
+copy that cannot be made (`REVIEW_Z_NOT_FILLED`). The entry's line `z` says
+what Z: has, and the verdict does not depend on it.
+
+In producer mode, with `dw_records_dir` set, each save of the working data
+puts an entry into `<dw_records_dir>/<folder>/produced.yml`: who saved the
+file and when, its rows, keys and vintage, whether it changed since the last
+deposit, whether it is in the deposit and on Z:, the codes of the warnings of
+that save, and the inputs in its `metadata`. The producer's report,
+`report_producer.md`, is written beside it from these entries. If they
+cannot be written, the save stands and `REPORT_NOT_WRITTEN` warns.
 }
 
 \value{
@@ -202,10 +230,13 @@ mode-aware in the profile).
 deposit OR under the configured Z: drive root stop unless
 `allow_canonical_write = TRUE` (Database Manager bootstrap).
 The Z: branch is new in v0.4.0; v0.3.0 only refused canonical writes.
-\item **Producer mode** -- at least one of Teams (preferred) or Z:
-drive must be available, otherwise `dw_save()` stops. Every
-successful producer write fans out redundantly to BOTH mirrors when
-both are configured.
+\item **Producer mode** -- the file must have a place in the deposit
+(Teams) or on Z:, otherwise `dw_save()` stops. Every successful
+producer write fans out redundantly to BOTH mirrors when both are
+configured. When the profile says that Z: is not connected
+(`dw_z_available` is `FALSE`), the save stands and warns
+(`SAVE_NO_Z_COPY`). A path on Z: itself stops (`WRITE_NOT_ALLOWED`)
+unless `allow_canonical_write = TRUE`: Z: is the copy of the deposit.
 }
 
 **Overwrite gate (v0.4.0 strict, v0.4.1 mode-aware)** -- `overwrite =
@@ -225,8 +256,8 @@ Teams canonical equivalent AND its Z: drive equivalent (whichever are
 available), along with the `.provenance.json` sidecar. Each mirror is
 non-blocking: failures emit envelope-shaped `warning()` lines tagged
 "Teams mirror" or "Z: mirror" but do NOT roll back the primary
-write. (The DBM bootstrap path, where the primary IS canonical, keeps
-the v0.3.0 Z:-only mirror semantics.)
+write. A write into the deposit itself, in producer mode or with
+`allow_canonical_write = TRUE`, is copied to Z: only.
 
 **Quality contract** -- `isid = c("col1","col2",...)` runs [dw_isid()]
 before writing.
@@ -296,6 +327,7 @@ Other io:
 \code{\link{dw_root}()},
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
 \code{\link{dw_verify_z}()},

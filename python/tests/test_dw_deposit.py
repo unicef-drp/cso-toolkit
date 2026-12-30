@@ -128,7 +128,7 @@ def test_d7_teams_and_z_disagree(fx):
 
 def test_d8_no_input_anywhere(fx):
     f = fx()
-    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_fetch_inputs\] No input files"):
+    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_fetch_inputs\] FILE_NOT_FOUND: No input files"):
         m.dw_fetch_inputs(f["local"], REL, pattern=PATTERN, verbose=False)
 
 

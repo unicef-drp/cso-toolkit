@@ -1,4 +1,4 @@
-*! version 1.11 26DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.13 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -44,6 +44,10 @@
 *! v1.12: -force-: replacing a producer's deposit needs a yes at the prompt,
 *!       or -force- in a script, as in R and Python (#614). -overwrite- alone
 *!       replaced it before
+*! v1.13: in producer mode the file and its record are copied to the deposit
+*!       and to Z:, as in R and Python; before, they stayed in path(). A copy
+*!       in one of those places counts for -overwrite- and -force- too, and a
+*!       producer's save with neither place set stops
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -59,14 +63,21 @@
 *   6. Write a sibling .provenance.json sidecar with the same shape the
 *      R helpers emit, so reviewer-mode integrity checks work across
 *      both languages.
-*   7. In reviewer mode, check the file against the deposit and keep the
+*   7. In producer mode, copy both files to the deposit and to Z:
+*      (_dw_mirror), whichever the profile sets. A copy that fails warns
+*      (SAVE_MIRROR_FAILED). With neither place set the save stops before it
+*      writes, and with Z: not connected it warns (SAVE_NO_Z_COPY). In any
+*      other mode only a file written into the deposit with
+*      -allow_canonical_write- is copied, to Z:.
+*   8. In reviewer mode, check the file against the deposit and keep the
 *      review file (_dw_review), as R and Python do; -noreview- skips it.
 *
 * Overwrite (R and Python's rule, step 4 decision 1): -overwrite- replaces
 * an existing file and -nooverwrite- refuses to. With neither, a reviewer's
 * write to the sandbox replaces the file, and every other write (producer
 * mode, no dw_mode, a canonical target even with -allow_canonical_write-)
-* refuses to replace one.
+* refuses to replace one. For a producer an existing file is also a copy in
+* the deposit or on Z:.
 *
 * Mode contract: if `$dw_mode == "reviewer"` and the target path lies under
 * a canonical root ($teamsWrkDataCanonical / $teamsRawDataCanonical /
@@ -112,6 +123,7 @@ program define   dw_save, rclass
     * Stata takes it as turning -overwrite- off and sets no macro, so an
     * explicit "no" could not be told from no option at all.
     local zero `"`0'"'
+    local n_before = 0$DW_WARN_N
     syntax , [noOVERwrite *]
     local ow_no = ("`overwrite'" == "nooverwrite")
     local 0 `"`zero'"'
@@ -130,7 +142,11 @@ program define   dw_save, rclass
           TAKEover                           ///
           OVERwrite                          ///
           FORCE                              ///
-          noREView ]
+          noREView                           ///
+          FILLZ(string) ]
+    _dw_mode, fn(dw_save) notpublisher("saves no data")
+    _dw_z_check setting, fn(dw_save) value(`"`fillz'"')
+    local fillz "`r(fill)'"
     local ow_yes = ("`overwrite'" == "overwrite")
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
@@ -171,11 +187,23 @@ program define   dw_save, rclass
     local is_canon = ("`r(canonical)'" == "1")
     if "$dw_mode" == "reviewer" & "`allow_canonical_write'" == "" {
         if `is_canon' {
-            noi di as error `"{phang}[cso_toolkit.dw_save] Reviewer mode forbids writes to the `r(where)' [`r(root)'].{p_end}"'
-            noi di as error "{phang}  Why: reviewer sessions keep the canonical deposit and its Z: copy read-only; writes go to the sandbox.{p_end}"
-            noi di as error "{phang}  Fix: write under the sandbox (your profile's teamsWrkData), or pass -allow_canonical_write- for a deliberate Database Manager bootstrap.{p_end}"
-            error 459
+            _dw_warn WRITE_NOT_ALLOWED, fn(dw_save) rc(459) path(`"`path'/`filename'"') ///
+                message(`"Reviewer mode forbids writes to the `r(where)' [`r(root)']."') ///
+                why("reviewer sessions keep the canonical deposit and its Z: copy read-only; writes go to the sandbox.") ///
+                fix("write under the sandbox (your profile's teamsWrkData), or pass -allow_canonical_write- for a deliberate Database Manager bootstrap.")
         }
+    }
+
+    * A producer saves in the deposit; Z: is its copy. A file saved straight on
+    * Z: would not be in the deposit, or would differ from the one there, and
+    * nothing would say so.
+    local only_z = 0
+    if `is_canon' local only_z = (`"`r(where)'"' == "Z: drive")
+    if "$dw_mode" == "producer" & `only_z' & "`allow_canonical_write'" == "" {
+        _dw_warn WRITE_NOT_ALLOWED, fn(dw_save) rc(459) path(`"`path'/`filename'"') ///
+            message(`"A producer's file is not saved straight on the Z: drive [`r(root)']."') ///
+            why("Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there is missing from the deposit, or differs from the one it has.") ///
+            fix("save it at its place in the deposit (under teamsWrkData or teamsRawData), or pass -allow_canonical_write- to write on Z: alone on purpose.")
     }
 
     *----------------------------------------------------------
@@ -234,12 +262,39 @@ program define   dw_save, rclass
     if `ow_yes' local ow 1
     else if `ow_no' local ow 0
     else local ow = ("$dw_mode" == "reviewer" & !`is_canon')
-    capture confirm file `"`fullpath'"'
-    if !_rc & !`ow' {
-        noi di as error `"{phang}[cso_toolkit.dw_save] File exists and overwrite does not apply: `fullpath'.{p_end}"'
-        noi di as error "{phang}  Why: dw_save replaces a file only when asked (-overwrite-), or by default for a reviewer's write to the sandbox; a producer deposit, a canonical target and a session without dw_mode need the explicit option.{p_end}"
-        noi di as error "{phang}  Fix: pass -overwrite- to replace it on purpose, or write to a different filename() or path().{p_end}"
-        error 602
+    * A producer's save also writes to the deposit and to Z:. A file that is
+    * in neither, and can go to neither, would stay on this computer only.
+    local is_prod = "$dw_mode" == "producer"
+    * Outside producer mode, a file written into the deposit itself with
+    * -allow_canonical_write- goes to Z: too.
+    local fan = `is_prod' | (`is_canon' & "`allow_canonical_write'" != "")
+    local m_teams ""
+    local m_z ""
+    if `fan' {
+        _dw_places `"`fullpath'"'
+        local m_teams `"`r(teams)'"'
+        local m_z `"`r(z)'"'
+        if `"`m_teams'`m_z'"' == "" & !`is_canon' & `is_prod' & "`allow_canonical_write'" == "" {
+            noi di as error `"{phang}[cso_toolkit.dw_save] A producer's file must also go to the deposit (Teams) or to Z:, and neither has a place for `fullpath'.{p_end}"'
+            noi di as error "{phang}  Why: a producer's output that is only on one computer cannot be reviewed or recovered.{p_end}"
+            noi di as error "{phang}  Fix: write under teamsWrkData or teamsRawData, with teamsWrkDataCanonical or teamsRawDataCanonical set, and dwZDrive with dw_z_available for Z:. For a scratch file, use Stata's save.{p_end}"
+            error 459
+        }
+    }
+    local there ""
+    local n_there 0
+    foreach k in fullpath m_teams m_z {
+        if `"``k''"' == "" continue
+        capture confirm file `"``k''"'
+        if _rc continue
+        local there `"`there'`=cond(`n_there', ", ", "")'``k''"'
+        local ++n_there
+    }
+    if `n_there' & !`ow' {
+        _dw_warn FILE_EXISTS, fn(dw_save) rc(602) path(`"`fullpath'"') ///
+            message(`"File exists and overwrite does not apply: `there'."') ///
+            why("dw_save replaces a file only when asked (-overwrite-), or by default for a reviewer's write to the sandbox; a producer deposit, a canonical target and a session without dw_mode need the explicit option.") ///
+            fix("pass -overwrite- to replace it on purpose, or write to a different filename() or path().")
     }
 
     *----------------------------------------------------------
@@ -365,13 +420,10 @@ program define   dw_save, rclass
     else if `multi' {
         local fired `"`dwc_fired'"'
         if "`fired'" != "" & "`takeover'" == "" {
-            noi di as error "{phang}[cso_toolkit.dw_save] Multi-producer project: refusing to replace `fullpath'.{p_end}"
-            forvalues i = 1/`dwc_nwhy' {
-                noi di as error `"{phang}  `dwc_why`i''{p_end}"'
-            }
-            noi di as error "{phang}  Fix: 1. Reconcile first: sync or pull the other change, check the file's history (git log, the sidecar's user and written_at), and re-run, OR{p_end}"
-            noi di as error "{phang}  2. if you have checked it and mean to replace it, pass -takeover-; the takeover is recorded in the new sidecar.{p_end}"
-            error 459
+            _dw_warn FILE_DIFFERS, fn(dw_save) rc(459) path(`"`fullpath'"') ///
+                message("Multi-producer project: refusing to replace `fullpath'.") ///
+                d1(`"`dwc_why1'"') d2(`"`dwc_why2'"') d3(`"`dwc_why3'"') ///
+                fix("1. Reconcile first: sync or pull the other change, check the file's history (git log, the sidecar's user and written_at), and re-run, OR 2. if you have checked it and mean to replace it, pass -takeover-; the takeover is recorded in the new sidecar.")
         }
         if "`fired'" != "" {
             noi di as txt "{pstd}dw_save: takeover: replacing `filename' despite `fired' (recorded in the sidecar).{p_end}"
@@ -384,25 +436,24 @@ program define   dw_save, rclass
     * 4c. Replacing a producer's deposit needs a yes at the prompt, or -force-
     * (R's rule, in the three languages since v0.21.0; #614). Batch Stata, and
     * Stata run by another program, cannot be asked, so they stop.
-    capture confirm file `"`fullpath'"'
-    if !_rc & "$dw_mode" == "producer" & "`force'" == "" {
+    if `n_there' & `is_prod' & "`force'" == "" {
         if c(mode) != "batch" & "`c(console)'" == "" {
-            noi di as text `"{phang}[cso_toolkit.dw_save] About to OVERWRITE an existing deposit: `fullpath'{p_end}"'
+            noi di as text `"{phang}[cso_toolkit.dw_save] About to OVERWRITE an existing deposit: `there'{p_end}"'
             global DW_SAVE_ANSWER ""
             noi di as text "    Overwrite? [y/N]: " _request(DW_SAVE_ANSWER)
             local answer = lower(strtrim(`"$DW_SAVE_ANSWER"'))
             global DW_SAVE_ANSWER ""
             if !inlist(`"`answer'"', "y", "yes") {
-                noi di as error "{phang}[cso_toolkit.dw_save] Overwrite declined at the prompt; nothing written.{p_end}"
-                noi di as error "{phang}  Fix: run it again and answer y to overwrite, or write to a different filename() or path().{p_end}"
-                error 602
+                _dw_warn FILE_EXISTS, fn(dw_save) rc(602) path(`"`fullpath'"') ///
+                    message("Overwrite declined at the prompt; nothing written.") ///
+                    fix("run it again and answer y to overwrite, or write to a different filename() or path().")
             }
         }
         else {
-            noi di as error `"{phang}[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit non-interactively: `fullpath'.{p_end}"'
-            noi di as error "{phang}  Why: -overwrite- alone replaces a deposit only after a yes at the prompt.{p_end}"
-            noi di as error "{phang}  Fix: pass -force- to replace it on purpose in a script, or run it in an interactive session.{p_end}"
-            error 602
+            _dw_warn FILE_EXISTS, fn(dw_save) rc(602) path(`"`fullpath'"') ///
+                message(`"Refusing to overwrite an existing producer deposit non-interactively: `there'."') ///
+                why("-overwrite- alone replaces a deposit only after a yes at the prompt.") ///
+                fix("pass -force- to replace it on purpose in a script, or run it in an interactive session.")
         }
     }
 
@@ -430,6 +481,17 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 7. Save
     *----------------------------------------------------------
+    * What the producer's report compares with (_dw_review produced).
+    local produced 0
+    if `is_prod' {
+        capture quietly _dw_review produced before `"`fullpath'"'
+        if !_rc {
+            local produced = r(on)
+            local dep_was "`r(was)'"
+            local dep_there = cond(`produced', r(there), 0)
+        }
+        else local not_produced = _rc
+    }
     * The record goes first, then the file takes its final name (#607): the
     * file is written to a temporary one, hashed there, and copied over the
     * final one once the record is in place. Cut short, the save leaves a
@@ -646,7 +708,40 @@ program define   dw_save, rclass
                 noi di as error "{phang}  Fix: the data and the rest of the sidecar are written. Once the file is free, run this dw_save again: it rewrites the file and its sidecar with the hash.{p_end}"
                 error 459
             }
-            noi di as txt `"{pstd}dw_save: warning: could not hash `filename'; the sidecar has no sha256.{p_end}"'
+            _dw_warn SAVE_RECORD_INCOMPLETE, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"Could not hash `filename': its record has no sha256. The file itself was written."') ///
+                why("no hasher ran on this computer, or another program (antivirus, a sync client) holds the file.") ///
+                fix("once the file is free, save it again with overwrite.")
+        }
+    }
+
+    *----------------------------------------------------------
+    * 8a. A producer's copies in the deposit and on Z: (_dw_mirror)
+    *----------------------------------------------------------
+    if `fan' {
+        _dw_mirror `"`fullpath'"' allowed
+        * Said only when the profile looked for Z: and did not find it: a
+        * project that sets no $dw_z_available has no Z: to miss.
+        local za = lower(strtrim("$dw_z_available"))
+        if "`za'" != "" & !inlist("`za'", "1", "true", "yes", "on", "t") & !`only_z' & (`is_canon' | `"`m_teams'"' != "") {
+            _dw_warn SAVE_NO_Z_COPY, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"Z: is not connected, so `filename' was saved without its copy there."') ///
+                why("Z: now has an earlier version of the file, or none, and dw_publish does not accept a file that Z: lacks.") ///
+                fix("connect Z: and load the profile again, then save the file again with overwrite (and force in a do-file).")
+        }
+    }
+    if `produced' | "`not_produced'" != "" {
+        local shaopt ""
+        if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
+        if "`not_produced'" != "" capture error `not_produced'
+        else capture noisily _dw_review produced after `"`fullpath'"', rows(`n_rows') from(`n_before') there(`dep_there') ///
+            was(`dep_was') keys(`isid_vars') user(`"`me'"') `shaopt'
+        if _rc {
+            local rc = _rc
+            _dw_warn REPORT_NOT_WRITTEN, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"The producer's report could not be brought up to date with `filename' (error `rc'). The file itself was saved."') ///
+                why("the folder for records could not be read or written to.") ///
+                fix("check the folder dw_records_dir names, then save the file again.")
         }
     }
 
@@ -659,16 +754,24 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     local review_status ""
     local review_file ""
+    local review_z ""
+    local review_z_by ""
     if "$dw_mode" == "reviewer" & !`is_canon' & "`review'" != "noreview" {
         local shaopt ""
         if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
-        capture noisily _dw_review, path(`"`ospath'"') rows(`n_rows') isid(`isid_vars') user(`"`me'"') fmt(`fmt') `shaopt'
+        capture noisily _dw_review, path(`"`ospath'"') rows(`n_rows') isid(`isid_vars') user(`"`me'"') fmt(`fmt') fill(`fillz') `shaopt'
         if _rc {
-            noi di as txt "{pstd}dw_save: warning: the review check of `filename' failed (error `=_rc'). The file itself was written.{p_end}"
+            local rc = _rc
+            _dw_warn REVIEW_CHECK_FAILED, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"The review check of `filename' failed (error `rc'). The file itself was written."') ///
+                why("the deposited file, its record or the review file could not be read or written.") ///
+                fix("compare the file with the deposit yourself (dw_compare), or save it again.")
         }
         else {
             local review_status "`r(status)'"
             local review_file `"`r(file)'"'
+            local review_z "`r(z)'"
+            local review_z_by `"`r(z_filled_by)'"'
         }
     }
 
@@ -684,5 +787,8 @@ program define   dw_save, rclass
     return local datasignature `"`datasig'"'
     return local review        "`review_status'"
     return local review_file   `"`review_file'"'
-
+    return local z             "`review_z'"
+    return local z_filled_by   `"`review_z_by'"'
+    quietly dw_warnings, from(`n_before')
+    return add
 end

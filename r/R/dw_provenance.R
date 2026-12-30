@@ -74,9 +74,9 @@ dw_provenance_read <- function(path, verbose = NULL, debug = NULL) {
 	.require("jsonlite")
 	tryCatch(
 		jsonlite::read_json(sidecar, simplifyVector = TRUE),
-		error = function(e) stop(sprintf(
+		error = function(e) .dw_stop("RECORD_NOT_READABLE", sprintf(
 			"[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON: %s\n Parser said: %s\n Fix: rewrite the output with dw_save() to regenerate its sidecar, or restore the sidecar from version control.",
-			sidecar, conditionMessage(e)), call. = FALSE)
+			sidecar, conditionMessage(e)), path = path)
 	)
 }
 
@@ -171,8 +171,7 @@ dw_provenance_diff <- function(previous, current, inputs_key = "inputs",
 	prev <- .dw_as_provenance(previous, v, d)
 	curr <- .dw_as_provenance(current, v, d)
 	if (is.null(curr)) {
-		stop("[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.\n Fix: write the output with dw_save() (provenance = TRUE, the default) before comparing runs.",
-		 call. = FALSE)
+		.dw_stop("RECORD_NOT_READABLE", "[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.\n Fix: write the output with dw_save() (provenance = TRUE, the default) before comparing runs.")
 	}
 
 	out <- list(status = NA_character_, same_inputs = NA, same_output = NA,
@@ -216,9 +215,11 @@ dw_provenance_diff <- function(previous, current, inputs_key = "inputs",
 	} else if (out$same_inputs) {
 		out$status <- "output_changed"
 		if (isTRUE(warn)) {
-			warning(sprintf(
-				"[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output (SHA-256 %s -> %s).\n The code or the environment changed between the two runs.\n Fix: if the change is intended, record it (commit, NEWS); otherwise run dw_compare() on the two outputs to find the records that moved.",
-				substr(out$previous_sha256, 1, 12), substr(out$current_sha256, 1, 12)), call. = FALSE)
+			.dw_warn("PROVENANCE_OUTPUT_CHANGED", "dw_provenance_diff",
+				message = sprintf("Same inputs as the previous run but a different output (SHA-256 %s -> %s).",
+					substr(out$previous_sha256, 1, 12), substr(out$current_sha256, 1, 12)),
+				why = "the code or the environment changed between the two runs.",
+				fix = "if the change is intended, record it (commit, NEWS); otherwise run dw_compare() on the two outputs to find the records that moved.")
 		}
 	} else {
 		out$status <- "inputs_changed"

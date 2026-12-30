@@ -131,7 +131,13 @@ In R and Python `metadata` is a named list or dict and may hold a data frame, su
 
 **Reviewer mode refuses to write to a canonical deposit.** A write whose resolved path lands under a canonical Teams root or under the Z: drive stops with an envelope (R `stop()`, Python `PermissionError`, Stata error 459), so a published vintage stays permanent. A Database Manager who must seed the deposit from a reviewer session passes `allow_canonical_write = TRUE` (Python `True`, Stata the `allow_canonical_write` option). [Roles and the mode contract](21-roles-and-modes.qmd) shows this guard and its message as the first of the two places where the mode is enforced.
 
-**Producer mode copies every deposit.** A producer's output must never live only on the producer's laptop. In R and Python, each successful producer write is copied, with its sidecar, to the Teams canonical equivalent and the Z: equivalent of the path, whichever the profile makes available. When the primary is already in the canonical deposit (the usual case, since a producer's working roots are the canonical roots), only the Z: copy is needed. Before writing to a non-canonical path, `dw_save` checks that at least one mirror is configured and stops if neither is, because the deposit would not be recoverable. A mirror copy that fails after the primary write is a warning tagged "Teams mirror" or "Z: mirror"; it does not roll back the primary. Stata's `dw_save` writes only the primary file and its sidecar.
+**Producer mode copies every deposit.** A producer's output must never live only on the producer's laptop. Each successful producer write (in Stata since v0.22.0) is copied, with its sidecar, to the Teams canonical equivalent and the Z: equivalent of the path, whichever the profile makes available. When the primary is already in the canonical deposit (the usual case, since a producer's working roots are the canonical roots), only the Z: copy is needed. Before writing to a non-canonical path, `dw_save` checks that the file has a place in the deposit or on Z: and stops if it has neither, because the output would not be recoverable. A mirror copy that fails after the primary write is a warning tagged "Teams mirror" or "Z: mirror"; it does not roll back the primary.
+
+Three rules are new in v0.22.0, the same in the three languages (parity case `save_places`):
+
+- **Z: is not connected.** When the profile looked for Z: and did not find it (`dw_z_available` is false), the save stands and gives the warning `SAVE_NO_Z_COPY`. Connect Z: and save the file again: until then a reviewer's read says that the copies differ, and `dw_publish` stops. A project that does not set `dw_z_available` has no Z:, and nothing is said.
+- **A path on Z:.** A producer's save straight to Z: stops with `WRITE_NOT_ALLOWED`. Save the file in the deposit, and the copy on Z: is made from there. `allow_canonical_write` writes on Z: alone, on purpose. A deposit that is itself on a network drive is not affected.
+- **`allow_canonical_write` outside producer mode.** A file written into the deposit is copied to Z: with its record. Before, R copied the file without its record, and Stata copied nothing.
 
 A legacy `mirror_to_z` argument is still accepted by R and Python but ignored with a deprecation warning: mirroring is automatic.
 
@@ -144,7 +150,7 @@ A reviewer's `dw_save` writes to the sandbox. It then checks the file it wrote a
 | Status | Meaning |
 |---|---|
 | `same` | The two files have the same bytes. |
-| `same rows` | The bytes differ, the rows and the columns do not: another order of rows, or another way of writing a number. |
+| `same rows` | The bytes differ, the rows and the columns do not: another order of rows, another way of writing a number, or numbers less than 0.00001 apart (the default tolerance of `dw_compare`). |
 | `differs` | The bytes differ, and the rows or the columns differ, or the rows were not compared. A file with a column more or a column less than the deposited one differs, whatever its rows: the entry then has a line `columns: {added: , removed: }` after `rows:`. |
 | `not deposited` | The deposit has no such file. |
 | `not checked` | The file could not be checked on this machine, and the line says why: the deposit's folder is not there (a library that is not synced); the deposited file has no provenance record and is too large to hash, or could not be read to hash it; its record holds no SHA-256 and the file is not there; or, in Stata, the file just written could not be hashed. |
@@ -171,25 +177,93 @@ files:
     status: same
     producer: "alice"
     reviewer: "bob"
-    deposited: {sha256: "<64 hex digits>", rows: 3}
+    deposited: {sha256: "<64 hex digits>", rows: 3, at: "2026-12-22T09:30:00Z"}
     reviewed: {sha256: "<64 hex digits>", rows: 3}
+    z: {status: "same", filled_by: null}
 not_rerun: []
 ```
 
-`producer` is the user in the deposit's sidecar, and `reviewer` the user of the session. The file covers the parts of the folder its entries are in (`covers`): a file's first subfolder, a vintage as `dw_resolve_path()` writes one (`<sector>/<vintage>/<name>`), or `.` for a file directly in the folder. `not_rerun` lists the deposited files of those parts that have a sidecar and no entry, so a run of some of a vintage's files cannot read as a review of all of them. `not_covered` lists the deposit's other parts, so a review of the latest vintage can read `reproduces` and still says which vintages it did not review, as in the example above. The `verdict` is `differs` when a file differs; else `incomplete` when a file is not deposited, not checked or not rerun; else `reproduces`: a verdict on the parts covered, with the rest named beside it. The file holds no date and no path, and R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged (but for a `.dta`, whose checksum changes with the time it holds), and it can be committed.
+`producer` is the user in the deposit's sidecar, and `reviewer` the user of the session. The file covers the parts of the folder its entries are in (`covers`): a file's first subfolder, a vintage as `dw_resolve_path()` writes one (`<sector>/<vintage>/<name>`), or `.` for a file directly in the folder. `not_rerun` lists the deposited files of those parts that have a sidecar and no entry, so a run of some of a vintage's files cannot read as a review of all of them. `not_covered` lists the deposit's other parts, so a review of the latest vintage can read `reproduces` and still says which vintages it did not review, as in the example above. The `verdict` is `differs` when a file differs; else `incomplete` when a file is not deposited, not checked or not rerun; else `reproduces`: a verdict on the parts covered, with the rest named beside it. The only date in the file is the deposit's (`at`), and it holds no path. R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged (but for a `.dta`, whose checksum changes with the time it holds), and it can be committed.
 
 An entry stays while its file is in the sandbox. One whose file is gone, an output renamed or removed, is dropped the next time `dw_save` writes the review file, and `dw_save` says so (with the session's verbosity); its deposited file, if there is one, is then listed again, under `not_rerun` or `not_covered`. An old output left in the sandbox keeps its entry: remove the file to drop it.
 
 The check never stops a save: the file is written first, and a check that fails is a warning. `review = FALSE` leaves it out (Stata: the option `noreview`). It does not run in producer mode, where the file written is the deposit.
 
-Stata makes the same check and writes the same file (`_dw_review.ado`, called by `dw_save`). Its settings are the globals `$dw_records_dir`, `$dw_review_hash_max` and `$dw_review_compare_max`, and `r(review)` returns the status.
+Stata makes the same check and writes the same file (`_dw_review.ado`, called by `dw_save`). Its settings are the globals `$dw_records_dir`, `$dw_review_hash_max`, `$dw_review_compare_max` and `$dw_fill_z`, and `r(review)` returns the status.
+
+### The copy on Z: {#sec-review-z}
+
+A file is published only when the deposit and Z: both have it, with its record. So when a reviewer's run reproduces a file (`same` or `same rows`), the check also looks at the file's place on Z:, the same path below the other root. The result is the line `z` of the file's entry:
+
+| `status` | What Z: has |
+|---|---|
+| `same` | the same file and the same record |
+| `filled` | the same, and a review put the copy there; `filled_by` says who |
+| `differs` | another file, or another record; nothing is replaced |
+| `missing` | no file, and it was not added |
+| `no record` | the file without its record, which was not added |
+| `not checked` | Z: is not connected, a file could not be read or is too large to hash, or the run did not reproduce the file |
+| `no Z:` | the project's profile names no Z:, or the file has no place there |
+
+**A file that is not on Z: is added.** What is copied is the deposit's file and its record, never the reviewer's own. The copy is written under a temporary name, its checksum is compared, and only then does it get its name. The record on Z: gets one more block, `z_copy`, which says who added the copy, when and why ([Appendix B](../appendices/b-provenance-schema.qmd#sec-z-copy)); the producer's fields stay as they were. When only the record is missing, only the record is added. The call shows `REVIEW_Z_FILLED`.
+
+**Nothing on Z: is replaced.** When Z: has another file or another record, the call warns with `REVIEW_Z_DIFFERS`, and the producer settles which one is right. `dw_publish` stops on such a file until that is done. A copy that cannot be made, because Z: cannot be written to or because the deposited file is no longer the one its record describes, warns with `REVIEW_Z_NOT_FILLED`. In every case the save stands, the verdict of the review stays the same, and nothing is written to the deposit.
+
+`fill_z` (Stata: `fillz()`) decides what a run may add, and the profile's `dw_fill_z` sets it for the session. The default, `"reproduced"`, adds the files the run reproduces. `"none"` adds nothing and still reports what Z: has: use it in tests, and in a run that must leave no trace. `"all"` also adds [the files a run only reads](#sec-only-read). Another word stops the call.
+
+`dw_download_raw` and `dw_download_files` do the same for a reviewer's download that equals the deposit's file, and return it in `z` and `z_filled_by`.
+
+### Files a run only reads {#sec-only-read}
+
+A reviewer's run also reads files of the deposit that it does not write, such as a source file somebody placed there by hand. Reading a file does not confirm it, so by default nothing is copied. When Z: lacks such a file, or lacks its record, its entry in [`reads.yml`](#sec-read-records) says so in `z`, and the reviewer's report names it from the next save on. With `fill_z = "all"`, in the call of `dw_use` or as `dw_fill_z` in the profile, the deposit's file and record are added to Z: under the same rules as above, and `z_copy` says `"review": "not reproduced"`. The entry then says `filled`, and by whom.
+
+A file that the run has written itself is not only read, so `z` is null in its entry: the reviewer's check covers it, and one that differs from the deposit is never added. A frozen fetch that a reviewer reads with `dw_api_fetch` counts too.
+
+### What a read leaves behind {#sec-read-records}
+
+Many files in a deposit were placed there by hand and have no record. So in a session with a `dw_mode`, `dw_use` keeps what a read can know about a file of the deposit (from v0.22.0; R, Python and Stata):
+
+| What | Where | When |
+|---|---|---|
+| a record | a producer: `<file>.provenance.json` beside the file, and on Z: when the copy there is the same file; a reviewer or a publisher: `<dw_records_dir>/<folder>/read/<file>.json` | the file has no record |
+| an entry in `reads.yml` | `<dw_records_dir>/<folder>/` | every file read |
+| the section "Files read" | the folder's [report](#sec-role-reports) for the session's mode, which is written when it is not there | every file read |
+
+**The record says what was read, not who saved it.** It has the file's SHA-256, size and date, its rows and columns, and who read it, when and with what. Its `record_origin` is `"read"`, and `user` and `written_at` are null. It therefore does not count as the producer's record: `dw_publish` still stops with `PUBLISH_RECORD_MISSING` until the producer saves the file, and `dw_api_fetch` still warns that a frozen copy has no record. [Appendix B](../appendices/b-provenance-schema.qmd#sec-read-record) lists the fields. A record that is there is never changed by a read; `dw_save`, a download or a fetch writes its own in its place.
+
+```yaml
+files:
+  "raw/ed/schools.csv": {z: "missing", filled_by: null, record: "read", sha256: "9f2c…", producer: "ana, 2026-12-30T09:12:44Z", reviewer: null, publisher: null}
+```
+
+The path is the one below the deposit's root. `record` is `found`, `read` (a read made it), `differs` (it describes another content) or `none`. `producer`, `reviewer` and `publisher` say who first read this content in each role; when the content changes, they start again. Neither the entry nor the report says that a file was reproduced or compared.
+
+When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. Office files are left out, because SharePoint changes them on upload. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
+
+Nothing is kept for a file outside the deposit, for what the toolkit reads for itself, or in a session with no `dw_mode`. The SHA-256 is calculated once in a session for each file, so the first read of a large file takes longer. `record = FALSE` (Stata: `norecord`) turns this off for a call, and `dw_record_reads` in the profile for the session. Parity case `read_records` checks all of this.
+
+### The producer's and the reviewer's report {#sec-role-reports}
+
+With `dw_records_dir` set, `dw_save` also keeps a short report for people to read, one per folder of the working data. Nobody types into it: it is written again after each save, from the entries beside it.
+
+| Report | Written by | From | What it says |
+|---|---|---|---|
+| `report_producer.md` | `dw_save` in producer mode | `produced.yml` | who saved the files and when; for each file its rows, keys and vintage, whether it changed since the last deposit, and whether it is in the deposit and on Z:; the inputs the records name; the codes of the warnings; what is left for somebody to do |
+| `report_reviewer.md` | `dw_save` in reviewer mode | `review.yml` and `reads.yml` | who produced and who reviewed the files, and when; the verdict; for each file the result, the rows that differ, and what Z: has; what was not rerun or not covered; the files only read that Z: lacks; what a review added to Z:; what the producer has to settle |
+| `report_publisher.md` | `dw_publish` in publisher mode | `publish/<file>.json` | [the publisher's check](21-roles-and-modes.qmd#what-is-kept) |
+
+Each report ends with the section "Files read", from `reads.yml`: the files of the folder that were [read in that role](#sec-read-records).
+
+`produced.yml` has one entry per file a producer saved. A file is `in place` when the copy and its record have the size of the ones just saved; otherwise the entry says `missing`, `different`, `no record` or `not connected`, or `no Z:` when the project names none. An entry stays while its file is in the working folder or in the deposit. It describes the last save of that file, so a copy that is removed later shows in the publisher's check, not here.
+
+`dw_run()` copies both reports and their entries into the run's folder. If the producer's entry or report cannot be written, the save stands and `REPORT_NOT_WRITTEN` warns. Downloads and fetches of raw data have [their own records](#dw_download_raw-and-dw_download_files-source-files-as-published) and no entry in these reports.
 
 ### The overwrite gate
 
 `dw_save` will not silently replace an existing deposit:
 
 - **R and Python.** `overwrite = NULL` (`None` in Python), the default, resolves to `TRUE` in reviewer mode for a sandbox target, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode, when no mode is set, and for a canonical or Z: target, even with `allow_canonical_write = TRUE`.
-- **Stata.** The same default, with the options `overwrite` and `nooverwrite` (since v0.16.0; before, Stata always replaced the file). A refusal is error 602. Stata writes no mirrors, so it checks only the primary.
+- **Stata.** The same default, with the options `overwrite` and `nooverwrite` (since v0.16.0; before, Stata always replaced the file). A refusal is error 602.
 
 When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises `FileExistsError`). Pass `overwrite = TRUE` to replace.
 
@@ -200,6 +274,7 @@ In producer mode there is one more step, the same in the three languages. Replac
 - **Atomic writes.** R and Python write to a `.tmp` sibling and rename it into place, so a crash never leaves a half-written file under the final name. R retries the rename a few times, because OneDrive sync or a virus scan can hold the destination briefly; a file open in Excel still makes it fail. R and Python create missing folders. Stata writes into a folder that must exist and, for a `.dta`, runs `compress` first unless you pass `nocompress`.
 - **Compression.** For CSV, TSV and TXT, `compress = TRUE` appends `.gz` and gzips the file. A path that already ends in `.gz` turns compression on by itself, so you cannot ask for `.gz` and get an uncompressed file.
 - **Line endings.** CSV and TSV lines, and TXT lines in R and Python (Stata writes no TXT), end with LF on every system, gzipped or not. The same data therefore has the same bytes, and the same `sha256` in its sidecar, on Windows, macOS and Linux. The libraries' own defaults end lines with CR LF on Windows. To get CR LF anyway, pass `eol = "\r\n"` (R) or `lineterminator = "\r\n"` (Python); `dw_save` hands it to the writer. Parity case `save_line_endings` checks the bytes.
+- **Numbers in a CSV.** The three languages write a number in the same way, in CSV, TSV and TXT files: up to 15 significant digits, no decimal point after a whole number (`2`, not `2.0`), and an exponent only from 1e15 up and below 0.00001 (`100000`, not `1e+05`). The same data saved from another language therefore has the same bytes. Before v0.22.0 Python wrote `2.0` and up to 17 digits, and R wrote `1e+05`. In Python, a column of whole numbers therefore reads back as `int64`, not `float64`. In R, `quote`, `dec` or `scipen`, and in Python `float_format`, `quoting` or `decimal`, hand the numbers to the library's own writer; so does R's `dialect = "base"`. Parity case `defaults_files` checks the bytes.
 - **Gzip header.** A gzipped file's header holds no time and no file name, so two saves of the same table give the same `.gz` bytes and the same `sha256`. (pandas' own `compression = "gzip"` records the save time and the temporary file's name; Python's `dw_save` writes through `gzip.GzipFile(mtime = 0)` instead.) An R `.gz` and a Python `.gz` of the same table still differ from each other, because the two compress with different settings. Parity case `save_line_endings` checks the header and two saves.
 - **CSV dialect (R).** `dialect = "base"` writes through `utils::write.table` and reproduces the bytes of legacy `utils::write.csv()` output, for sector scripts that depend on them; the default `"fwrite"` uses `data.table`. Those bytes include `write.csv()`'s line endings, CR LF on Windows, so `"base"` is the one exception to LF. `"base"` cannot be combined with `compress = TRUE` and says so.
 
@@ -235,7 +310,7 @@ In Stata a file name without an extension is read as `.dta`, and `path()` may be
 - a cell of whitespace only;
 - a cell that is exactly `NA`.
 
-They read as `NA` in R, `NaN` in Python and, in a text column, `""` in Stata. Any other spelling, such as `None`, `NULL`, `nan` or `N/A`, is text, so a column of numbers with such a cell is a column of text ([#605](https://github.com/unicef-drp/cso-toolkit/issues/605)). Before v0.21.0 Python read about a dozen such spellings as missing, and R and Stata read `NA` in an Excel file as text. A column of numbers or dates with a missing cell stays one of numbers or dates.
+They read as `NA` in R, `NaN` in Python and, in a text column, `""` in Stata. Any other spelling, such as `None`, `NULL` or `N/A`, is text, so a column of numbers with such a cell is a column of text ([#605](https://github.com/unicef-drp/cso-toolkit/issues/605)). Before v0.21.0 Python read about a dozen such spellings as missing, and R and Stata read `NA` in an Excel file as text. A column of numbers or dates with a missing cell stays one of numbers or dates.
 
 A real value `NA`, such as Namibia's two-letter country code, is therefore missing too. To choose the missing cells yourself, pass the reader's own argument:
 
@@ -245,7 +320,11 @@ A real value `NA`, such as Namibia's two-letter country code, is therefore missi
 | Python | `na_values`, `keep_default_na` or `na_filter`; `keep_default_na=True` is pandas' own list | the same |
 | Stata | no option | no option |
 
-In R two spellings differ, because `fread` settles them itself. In a column of numbers, `NaN` and Excel's error values such as `#N/A` read as a missing number, where Python and Stata read the column as text. And a quoted `"NA"` in a text file stays text in R. Parity cases `use_blank_text_cell`, `use_na_spellings` and `use_excel_missing` check the rule.
+In a text file, a column whose other cells are all numbers has one more rule. There `NaN`, `nan` and `NAN` (with or without a sign), `1.#IND` and its like, and Excel's error values in capitals (`#N/A`, `#VALUE!`, `#REF!`, `#NUM!`, `#NAME?`, `#NULL!`, `#DIV/0!`) are a missing number, as `fread` reads them. The read warns with the code `USE_CELLS_AS_MISSING`, which gives the columns, the spellings and how many cells there are. In a column of text the same cells are text. Before v0.22.0 Python and Stata read the whole column as text, and R said nothing.
+
+One difference is left: a quoted `"NA"` in a text file stays text in R. Parity cases `use_blank_text_cell`, `use_na_spellings`, `use_number_spellings` and `use_excel_missing` check the rules.
+
+In an Excel file, a column with a text cell is a column of text, wherever in the column the text is. The codes `01` and `02` stay as they are, where Python read the numbers 1 and 2 before v0.22.0, and R lost text that came after 1,000 rows of numbers. The other cells of such a column are written in the same way in the three languages: a number with up to 16 digits (`0.5`), a logical value as `TRUE` or `FALSE`, and a date as the number Excel holds for it (43832 for 2 January 2020). Parity case `use_excel_codes` checks this.
 
 A cell of whitespace only means, quoted or not and in every column: spaces, a tab, a no-break space or any other Unicode space ([#320](https://github.com/unicef-drp/cso-toolkit/issues/320)). Whitespace means the characters of Unicode's White_Space property, written out in each language's code so that the three agree: tab to carriage return, space, next line, no-break space, ogham space mark, en quad to hair space, the line and paragraph separators, narrow no-break space, medium mathematical space and ideographic space. A zero-width space is not one. A number column with such a cell stays a number column: R and Python read the column again without those cells, by the reader's own typing rules, and Stata clears them before it converts the column. Before v0.20.0, R kept every whitespace cell but unquoted spaces, Python kept them all and read a number column holding one as text, and Stata kept them in text columns. In Python, passing `dtype` or `converters` also keeps the whitespace cells as pandas reads them. Stata reads a CSV or TSV as UTF-8, as R and Python do; before v0.20.0 `import delimited` guessed the encoding, and in some sessions read a no-break space as two Latin-1 characters. Parity case `use_whitespace_cell` checks the rule.
 
@@ -254,7 +333,7 @@ A cell of whitespace only means, quoted or not and in every column: spaces, a ta
 Reads branch on the mode too, in the opposite direction: the goal is provenance, not protection.
 
 - **Producer mode, or no mode (local first).** Read the literal path. If it is missing and `fallback_canonical` is on (the default), swap the working root for its canonical one (`teamsRawData` for `teamsRawDataCanonical`, and so on) and read the canonical copy.
-- **Reviewer mode (network first).** Read the Teams canonical equivalent, then the Z: mirror, then the local copy. The local step warns, because a reviewer reading a local copy is reading bytes of unverified provenance. If the file is in none of the three places, `dw_use` stops and points the reviewer at the sector producer. `fallback_canonical = FALSE` (Stata `nofallback_canonical`) disables the local step so the read fails fast.
+- **Reviewer and publisher mode (network first).** Read the Teams canonical equivalent, then the Z: mirror, then the local copy. A read from Z: warns (`USE_Z_COPY`, since v0.22.0), because the deposit should have the file too; a path on Z: that the call itself names is read without a warning. The local step warns (`USE_LOCAL_COPY`), because a local copy is bytes of unverified provenance (a publisher's working folders are the deposit's own, so there is normally no local copy to read). If the file is in none of the three places, `dw_use` stops and points to the sector producer. `fallback_canonical = FALSE` (Stata `nofallback_canonical`) disables the local step so the read fails fast.
 
 ### Remote URLs: fetched once, then frozen
 
@@ -363,6 +442,10 @@ On failure it stops with the duplicate count and up to five offending rows (in S
 {{< include ../_generated/badges/dw_verify_z.md >}}
 
 `dw_verify_z(path, compare = "size")` returns a status rather than stopping, so the caller decides what a mismatch means: `match_size`, `size_mismatch`, `match_sha256`, `sha256_mismatch`, `z_missing` or `no_z_mirror`, or `verify_unavailable` when a hash cannot be made: in Stata when the hasher returns nothing, in R when the `digest` package is not installed (Python raises an error instead). It is the building block behind `dw_use`'s automatic check.
+
+The file's place on Z: is the same path below `dwZDrive` as the file has below `teamsFolderCanonical`. Every function that moves a path from one root to another (the sandbox, the deposit, Z:) uses this rule. Whole folder names must match: a file in `060.DW-MASTER-old` is not in `060.DW-MASTER`, and has no place on Z:. On Windows letter case does not matter.
+
+Two provenance records (`.provenance.json`) match when they differ only by the block `z_copy`, which marks a copy that [a review added to Z:](#sec-review-z). `dw_check_deposit`, `dw_fetch_inputs` and `dw_stage` compare records in the same way.
 
 ### `dw_root` and `dw_resolve_path`: building paths
 
@@ -497,15 +580,25 @@ What happens next depends on what is already there:
 |---|---|---|
 | no file | the file is saved | `new` |
 | the same file | the file is kept, and the download is added to its record | `same` |
-| a different file | the call stops and nothing changes; with `overwrite = TRUE`, in a producer session, the file is replaced | `replaced` |
+| a different file | the call stops and nothing changes; with `overwrite = TRUE`, in a producer session, the file is replaced and the earlier one is kept | `replaced` |
 
 A different file is not an error of the download: the source may have corrected the file, or the address may now point to another edition. Find out which before replacing.
 
+**What is replaced is kept.** Before `overwrite = TRUE` writes, the file that is there and its record are copied to the folder `_superseded` beside it, as `dw_api_fetch` does with a [frozen copy](32-external-api.qmd#sec-kept-copies):
+
+```text
+census/2024/population.csv.gz
+census/2024/_superseded/population__20261201T053100Z__c50c3926.csv.gz
+census/2024/_superseded/population__20261201T053100Z__c50c3926.csv.gz.provenance.json
+```
+
+The name has the time of its last download in UTC (for a file placed by hand, the time of the file) and the start of its SHA-256. This happens in each place that is overwritten: the raw data folder, the deposit and Z:. A file that cannot be kept is not replaced: in the raw data folder the call stops, and in the deposit or on Z: it warns. The call shows the note `DOWNLOAD_REPLACED`, with the name and the size of the kept file, and the record has the name in `kept_as`. To read an earlier file, read it from that path; to go back to it, copy it into place. The toolkit never deletes a kept file, so each one takes its space in up to three places until somebody removes it. `dw_fetch_inputs()` does not bring the folder.
+
 Only an address that matches a pattern in `dw_url_allowlist` is downloaded, the rule `dw_use` has for a web address. A `file://` address is accepted as a web address is, which is how the tests and the worked example run without a network.
 
-**By mode.** In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit.
+**By mode.** In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit. When it does, `z` says what Z: has at that place, and a file that is not there is added from the deposit ([The copy on Z:](#sec-review-z)).
 
-**The record.** `<file>.provenance.json` has the fields `dw_save` writes (`path`, `format`, `written_at`, `user`, `dw_mode`, `written_with`, `vintage`, `sha256`), so `dw_provenance_read` reads it. Under `metadata` it has the address, the size, the time of the last download, and `downloads`: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file. [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
+**The record.** `<file>.provenance.json` has the fields `dw_save` writes (`path`, `format`, `written_at`, `user`, `dw_mode`, `written_with`, `vintage`, `sha256`), so `dw_provenance_read` reads it. Under `metadata` it has the address, the size, the time of the last download, and `downloads`: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file and the name it is kept under. [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
 
 {{< include ../_generated/badges/dw_download_files.md >}}
 
@@ -549,7 +642,54 @@ display "`r(record)'"                        // the manifest
 ```
 :::
 
-In Stata the two commands need version 17 or later: they download and check the file with Java, and in Stata 16 they stop without downloading. The list is a CSV file named with `using`, or the data in memory. The worked example [Bring in the files a source publishes](34-worked-examples.qmd#sec-uc-h) runs all of this from start to finish.
+In Stata `dw_download_raw` and `dw_download_files` need version 17 or later: they download and check the file with Java, and in Stata 16 they stop without downloading. The list is a CSV file named with `using`, or the data in memory. The worked example [Bring in the files a source publishes](34-worked-examples.qmd#sec-uc-h) runs all of this from start to finish.
+
+### `dw_unzip`: the files in a source's zip {#sec-unzip}
+
+{{< include ../_generated/badges/dw_unzip.md >}}
+
+Some sources publish several tables in one zip. `dw_unzip(path)` extracts the zip into a folder beside it, with its name, and leaves the zip as the source sent it:
+
+```text
+census/2024/tables.zip
+census/2024/tables.zip.provenance.json
+census/2024/tables/unzip_manifest.json
+census/2024/tables/population.csv
+census/2024/tables/population.csv.provenance.json
+```
+
+Call it in the step that brings the data in, after `dw_download_raw`, or for a zip that is in the deposit already. The scripts then read the files with `dw_use`, as any other file. `files` names the ones to extract; without it, all of them are. A `.csv.gz` needs none of this: `dw_use` reads it as it is.
+
+:::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+got <- dw_unzip("census/2024/tables.zip")
+got[, c("file", "status", "same_as_deposit")]
+pop <- dw_use(got$path[1])
+```
+#### Python {.unnumbered .unlisted}
+```python
+from cso_toolkit import dw_unzip, dw_use
+
+got = dw_unzip("census/2024/tables.zip")
+got[["file", "status", "same_as_deposit"]]
+pop = dw_use(got["path"].iloc[0])
+```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_unzip "census/2024/tables.zip"            // Stata 17 or later
+local first "`r(path1)'"
+dw_use, filename("`first'")
+```
+::::
+
+**Each file has a record** that names the zip, the zip's SHA-256 and the file's name in it, with the address and the time of the zip's download. `unzip_manifest.json` lists every file of the folder with its SHA-256 and that of the zip it came from.
+
+**When the zip is replaced**, its SHA-256 is no longer the manifest's. A call then stops if a file in the folder is different (`FILE_DIFFERS`); with `overwrite = TRUE`, in a producer session, the file is replaced, and the earlier one is kept in `_superseded` with its record. Files that the new zip no longer has stay where they are, and `UNZIP_FILES_OLD` names them.
+
+**Nothing is saved from a zip that cannot be trusted.** Every file is extracted to a temporary folder first, and its checksum is compared with the zip's. A damaged zip, one with a password, or a name that would save a file outside the folder stops the call.
+
+**By mode.** A producer's files go to the deposit, and to Z: when it is available. A reviewer's go to the sandbox, and `same_as_deposit` says whether the deposit has the same file. A publisher extracts nothing. Parity case `unzip` checks these rules.
 
 ## Comparing and joining
 
@@ -594,12 +734,13 @@ dw_compare , current("dw_ed_edu.dta") reference("ref_dw_ed_edu.dta") ///
 ```
 :::
 
-The languages differ in four ways:
+The languages differ in three ways:
 
-- **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and decides numeric or string comparison from each variable's storage type.
-- **Tolerance.** The default is `1e-5` in the three languages (Stata's was `1e-8` before v0.21.0; parity case `compare_default_tolerance`). R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
+- **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and compares every numeric variable as a number.
 - **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row. The uniqueness check follows the same rule: in R and Python, `" AGO"` and `"AGO"` in one file are a repeated key. Stata checks the stored values with `dw_isid`. All three accept one row with a missing key on each side and match the two; two rows with the same missing key are duplicates.
 - **Output.** R and Python return the added, removed and changed rows as data frames. Stata returns no rows: it prints a console summary and returns the counts in `r()`. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells. The detailed report (below) is the same file in the three languages.
+
+**Which columns are compared as numbers.** By default, in the three languages, every value column that holds numbers in both datasets, within `tol` (`1e-5`); the others are compared as text. In R and Python, `numeric_value_cols` names the columns instead: then only those are compared as numbers, and `character(0)` (Python: `[]`) compares all of them as text. Before v0.22.0 R and Python compared every column as text unless `numeric_value_cols` named it, so 3 and 3.0000000001 counted as a change. The tolerance is absolute: with values smaller than about 0.001, pass a smaller `tol`. Parity cases `defaults_analysis` and `compare_default_tolerance` check the rule.
 
 Before v0.20.0, R trimmed only spaces, tabs and line ends, so a no-break space made two values differ, and Python also read `"nan"` and `"None"` as missing, though `"None"` can be a category. Parity cases `compare_fold_strings` and `compare_fold_spaces` check the rule.
 

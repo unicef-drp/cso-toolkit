@@ -108,7 +108,8 @@ def test_a_real_run_maps_or_warns_with_what_net_use_said(monkeypatch):
     with pytest.warns(UserWarning) as w:
         res = dw_map_drive(letter="y", unc=r"\\h\s", verbose=False)
     assert res["status"] == "failed"
-    assert "System error 53" in assert_envelope(w[0].message, "dw_map_drive")
+    text = assert_envelope(w[0].message, "dw_map_drive")
+    assert "DRIVE_NOT_MAPPED: " in text and "System error 53" in text
 
 
 def test_off_windows_it_refuses_with_the_envelope(monkeypatch):

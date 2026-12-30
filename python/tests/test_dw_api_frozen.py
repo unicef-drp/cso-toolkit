@@ -37,7 +37,7 @@ def roots(tmp_path, monkeypatch):
     r.sandbox.mkdir()
     r.canon.mkdir()
     _set(monkeypatch, teamsRawData=str(r.sandbox), teamsRawDataCanonical=str(r.canon), teamsWrkDataCanonical=None,
-         teamsFolderCanonical=None, dw_mode="producer", dw_apis_allowed=True, dw_z_available=False, dwZDrive=None)
+         teamsFolderCanonical=None, dw_mode="producer", dw_apis_allowed=True, dw_z_available=None, dwZDrive=None)
 
     def call(method, url, **kw):
         r.calls += 1
@@ -453,7 +453,7 @@ def test_a_session_that_reads_a_copy_the_deposit_does_not_have_says_so_on_each_r
     _state.configure(dw_mode="reviewer", dw_apis_allowed=False)   # with no copy in the deposit, a reviewer reads the local one
     dw_warnings(clear=True)
     call()
-    assert codes() == ["FETCH_NOT_DEPOSITED"]
+    assert codes() == ["FETCH_NOT_DEPOSITED", "USE_LOCAL_COPY"]
     _state.configure(teamsRawDataCanonical=str(roots.sandbox))    # one folder: nothing to compare
     dw_warnings(clear=True)
     call()

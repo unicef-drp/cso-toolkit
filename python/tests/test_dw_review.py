@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
 import warnings
 from pathlib import Path
@@ -81,6 +82,41 @@ def sha(f) -> str:
     return hashlib.sha256(Path(f).read_bytes()).hexdigest()
 
 
+def test_the_reviewers_report_says_what_the_review_file_says_and_when(p):
+    for f in ("a.csv", "b.csv", "later.csv", "v1/old.csv"):
+        p.deposit(DF, f"gn/{f}")
+    p.save(DF, "gn/a.csv", isid=KEYS)
+    p.save(DF.assign(OBS_VALUE=DF["OBS_VALUE"] + 1), "gn/b.csv", isid=KEYS)
+    p.save(DF, "gn/new.csv", isid=KEYS)
+    files = p.of("gn")["files"]
+    at = max(files[k]["deposited"]["at"] for k in ("a.csv", "b.csv"))
+    raw = (p.review / "gn" / "report_reviewer.md").read_bytes()
+    assert b"\r" not in raw
+    x = raw.decode("utf-8").split("\n")
+    assert re.fullmatch(r"> - \*\*Reviewed by:\*\* bob, \d{4}-\d\d-\d\dT[0-9:]{8}Z", x.pop(3))
+    assert x == [
+        "# Reviewer's report: gn", "",
+        f"> - **Produced by:** alice, {at}",
+        "> - **Mode:** reviewer", "",
+        "**Verdict:** differs", "",
+        "**Copies on Z:** the project names no Z:", "",
+        "| File | Result | Rows added | Rows removed | Rows changed | In the deposit | On Z: | Added to Z: by |",
+        "|---|---|---|---|---|---|---|---|",
+        "| a.csv | same |  |  |  | yes | no Z: |  |",
+        "| b.csv | differs | 0 | 0 | 3 | yes | not checked |  |",
+        "| new.csv | not deposited |  |  |  | no | not checked |  |", "",
+        "## Not rerun, or not covered", "",
+        "- later.csv: in the deposit, not rerun.",
+        "- v1: not covered by this review.", "",
+        "## Only read, and not complete on Z:", "", "Nothing.", "",
+        "## Added to Z:", "", "Nothing.", "",
+        "## Not confirmed", "", "Nothing.", "",
+        "## For the producer to settle", "",
+        "- b.csv: it differs from the deposit; 0 rows added, 0 removed, 3 changed.",
+        "- new.csv: it is not in the deposit.", "",
+        "## Files read", "", "Nothing.", ""]
+
+
 def test_same_file_names_the_producer_and_the_reviewer(p):
     p.deposit(DF, "gn/a.csv")
     p.save(DF, "gn/a.csv", isid=KEYS)
@@ -97,7 +133,8 @@ def test_same_file_names_the_producer_and_the_reviewer(p):
     assert "rows" not in e
     assert y["not_rerun"] == []
 
-    # the file, byte for byte: no date, no path, LF line ends
+    # the file, byte for byte: the deposit's date only, no path, LF line ends
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT[0-9:]{8}Z", e["deposited"]["at"])
     sh = e["deposited"]["sha256"]
     file = p.review / "gn" / "review.yml"
     before = file.read_bytes()
@@ -113,8 +150,9 @@ def test_same_file_names_the_producer_and_the_reviewer(p):
         "    status: same",
         '    producer: "alice"',
         '    reviewer: "bob"',
-        f'    deposited: {{sha256: "{sh}", rows: 3}}',
+        f'    deposited: {{sha256: "{sh}", rows: 3, at: "{e["deposited"]["at"]}"}}',
         f'    reviewed: {{sha256: "{sh}", rows: 3}}',
+        '    z: {status: "no Z:", filled_by: null}',
         "not_rerun: []", ""]).encode("utf-8")
 
     # a rerun with the same result leaves the file as it was
@@ -305,7 +343,7 @@ def test_when_there_is_no_check_and_no_review_file(p, capsys):
     _state.configure(dw_mode="producer", teamsWrkData=str(p.canon), teamsWrkDataCanonical=str(p.canon))
     m.dw_save(DF, str(p.canon / "gn" / "p.csv"), isid=KEYS, allow_canonical_write=True)
     assert "review:" not in capsys.readouterr().out
-    assert not p.review.exists()
+    assert sorted(f.name for f in p.review.rglob("*") if f.is_file()) == ["produced.yml", "report_producer.md"]
 
 
 def test_a_wrong_setting_or_a_failing_check_never_undoes_the_save(p, monkeypatch):

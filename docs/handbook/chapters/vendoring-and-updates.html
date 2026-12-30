@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -453,7 +453,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#am-i-behind-cso_toolkit_check" id="toc-am-i-behind-cso_toolkit_check" class="nav-link" data-scroll-target="#am-i-behind-cso_toolkit_check"><span class="header-section-number">13.8</span> Am I behind? <code>cso_toolkit_check()</code></a>
   <ul class="collapse">
   <li><a href="#when-it-returns-nothing" id="toc-when-it-returns-nothing" class="nav-link" data-scroll-target="#when-it-returns-nothing"><span class="header-section-number">13.8.1</span> When it returns nothing</a></li>
-  <li><a href="#a-newer-release-the-boxed-notice" id="toc-a-newer-release-the-boxed-notice" class="nav-link" data-scroll-target="#a-newer-release-the-boxed-notice"><span class="header-section-number">13.8.2</span> A newer release: the boxed notice</a></li>
+  <li><a href="#a-newer-release-a-note" id="toc-a-newer-release-a-note" class="nav-link" data-scroll-target="#a-newer-release-a-note"><span class="header-section-number">13.8.2</span> A newer release: a note</a></li>
   <li><a href="#a-target-version-loud-when-behind" id="toc-a-target-version-loud-when-behind" class="nav-link" data-scroll-target="#a-target-version-loud-when-behind"><span class="header-section-number">13.8.3</span> A target version: loud when behind</a></li>
   <li><a href="#calls-to-names-a-release-removes" id="toc-calls-to-names-a-release-removes" class="nav-link" data-scroll-target="#calls-to-names-a-release-removes"><span class="header-section-number">13.8.4</span> Calls to names a release removes</a></li>
   <li><a href="#how-the-latest-release-is-found" id="toc-how-the-latest-release-is-found" class="nav-link" data-scroll-target="#how-the-latest-release-is-found"><span class="header-section-number">13.8.5</span> How the latest release is found</a></li>
@@ -847,7 +847,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<p>The R function also takes <code>verbose</code> and <code>debug</code>; the Python one takes only <code>quiet</code> and <code>target_version</code>. In Python the boxed notices are WARNING-level log records and the other messages INFO-level ones. Both return the same keys:</p>
+<p>The R function also takes <code>verbose</code> and <code>debug</code>; the Python one takes only <code>quiet</code> and <code>target_version</code>. In Python the box is printed to stderr, as R’s messages are, and the other messages are INFO-level log records. Both return the same keys:</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -904,24 +904,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ol>
 <p>Versions compare <strong>numerically</strong>: a leading <code>v</code> and any pre-release or build suffix (<code>-rc1</code>, <code>+meta</code>) are dropped and the dotted numbers compared, so <code>0.10.0</code> is newer than <code>0.9.1</code>, and a copy that is <em>ahead</em> of the latest release is not reported as behind.</p>
 </section>
-<section id="a-newer-release-the-boxed-notice" class="level3" data-number="13.8.2">
-<h3 data-number="13.8.2" class="anchored" data-anchor-id="a-newer-release-the-boxed-notice"><span class="header-section-number">13.8.2</span> A newer release: the boxed notice</h3>
-<p>When upstream has a newer release and <code>quiet</code> is off, a producer sees a notice with the next commands. It is information only; no warning is raised:</p>
-<pre class="text"><code>+-----------------------------------------------+
-| A newer cso-toolkit release is available      |
-|   vendored : v0.9.0                           |
-|   latest   : v0.9.1  (unicef-drp/cso-toolkit) |
-|                                               |
-| To see the changes and update:                |
-|   cso_toolkit_diff(target_version = "v0.9.1") |
-|   cso_toolkit_sync(target_version = "v0.9.1") |
-+-----------------------------------------------+</code></pre>
+<section id="a-newer-release-a-note" class="level3" data-number="13.8.2">
+<h3 data-number="13.8.2" class="anchored" data-anchor-id="a-newer-release-a-note"><span class="header-section-number">13.8.2</span> A newer release: a note</h3>
+<p>When upstream has a newer release and <code>quiet</code> is off, a producer sees a note with the next commands. It is information only; no warning is raised:</p>
+<pre class="text"><code>[cso_toolkit.cso_toolkit_check] SYNC_NEWER_RELEASE (note): A newer cso-toolkit release is available: unicef-drp/cso-toolkit has v0.9.1, and v0.9.0 is vendored here.
+  Why: the vendored copy has no target version, or has reached it, so nothing here asks for the newer release.
+  Fix: nothing, to stay. To see the changes and update: cso_toolkit_diff(target_version = "v0.9.1"), then cso_toolkit_sync(target_version = "v0.9.1").</code></pre>
 </section>
 <section id="a-target-version-loud-when-behind" class="level3" data-number="13.8.3">
 <h3 data-number="13.8.3" class="anchored" data-anchor-id="a-target-version-loud-when-behind"><span class="header-section-number">13.8.3</span> A target version: loud when behind</h3>
 <p>A project that has decided to run on a given release, for example one that fixes a bug it depends on, records it as <code>target_version:</code> in the manifest (or passes <code>target_version</code> from the profile). When the copy is behind it, the check is deliberately loud:</p>
 <ul>
-<li>it raises a <strong>warning</strong> in the error-envelope shape, carrying the exact <code>cso_toolkit_sync(target_version = ...)</code> command, even with <code>quiet</code> on, so a required re-vendor is never silent;</li>
+<li>it raises a <strong>warning</strong>, <code>SYNC_BEHIND_TARGET</code>, carrying the exact <code>cso_toolkit_sync(target_version = ...)</code> command, even with <code>quiet</code> on, so a required re-vendor is never silent;</li>
 <li>with <code>quiet = FALSE</code> it also prints a boxed alert with the vendored, target and (in producer mode) latest versions;</li>
 <li>in reviewer mode it only warns: no network call is made and no file changes.</li>
 </ul>
@@ -936,14 +930,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 |   cso_toolkit_sync(target_version = "v0.9.1")                 |
 +---------------------------------------------------------------+</code></pre>
 <p>and raises</p>
-<pre class="text"><code>[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
- Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor.
- Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)</code></pre>
-<p>In producer mode the middle line reads “Pipelines run on the older helpers until the re-vendor.” A pin at or above the target passes silently, and an <code>inrepo</code> pin is never behind. The <code>vintage</code> check of <code>tools/check.R</code> runs this comparison and fails when the copy is behind its target; a newer upstream release is not a failure there (<a href="../chapters/checks-and-ci.html">Checks and CI</a>).</p>
+<pre class="text"><code>[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
+  Why: a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor.
+  Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)</code></pre>
+<p>In producer mode the middle line reads “Why: pipelines run on the older helpers until the re-vendor.” A pin at or above the target passes silently, and an <code>inrepo</code> pin is never behind. The <code>vintage</code> check of <code>tools/check.R</code> runs this comparison and fails when the copy is behind its target; a newer upstream release is not a failure there (<a href="../chapters/checks-and-ci.html">Checks and CI</a>).</p>
 </section>
 <section id="calls-to-names-a-release-removes" class="level3" data-number="13.8.4">
 <h3 data-number="13.8.4" class="anchored" data-anchor-id="calls-to-names-a-release-removes"><span class="header-section-number">13.8.4</span> Calls to names a release removes</h3>
-<p>With <code>quiet = FALSE</code>, a producer whose copy is behind its target, or behind the latest release, also gets the repository’s calls to the names that release removes, found as <a href="#update-removed-calls"><code>cso_toolkit_update()</code> finds them</a>: one line per call, with the file, the line, the old name and the new one. The list of removed names comes from the release itself, through a shallow clone without file contents, so the scan needs the network: reviewer mode skips it and says so, and <code>quiet = TRUE</code>, the default at session start, never runs it. The result’s <code>removed_calls</code> holds the calls, or <code>NULL</code> when there was no scan.</p>
+<p>With <code>quiet = FALSE</code>, a producer whose copy is behind its target, or behind the latest release, also gets the repository’s calls to the names that release removes, found as <a href="#update-removed-calls"><code>cso_toolkit_update()</code> finds them</a>: one line per call, with the file, the line, the old name and the new one. The list of removed names comes from the release itself, through a shallow clone without file contents, so the scan needs the network: reviewer mode skips it and says so, and <code>quiet = TRUE</code>, the default at session start, never runs it. When there are any, the warning <code>SYNC_NAMES_REMOVED</code> counts them. The result’s <code>removed_calls</code> holds the calls, or <code>NULL</code> when there was no scan.</p>
 </section>
 <section id="how-the-latest-release-is-found" class="level3" data-number="13.8.5">
 <h3 data-number="13.8.5" class="anchored" data-anchor-id="how-the-latest-release-is-found"><span class="header-section-number">13.8.5</span> How the latest release is found</h3>
@@ -1163,7 +1157,7 @@ flagged:
 <p>It returns the diff table with an <code>action</code> column: <code>updated</code>, <code>added</code>, <code>skipped</code> (declined at the prompt), <code>skipped_local_edit</code>, <code>kept</code> (missing upstream), <code>none</code>, or with <code>dry_run</code> <code>would_update</code> and <code>would_add</code>. It ends with the next steps:</p>
 <pre class="text"><code>[cso_toolkit.cso_toolkit_pull] v0.11.1 -&gt; v0.12.0 (5f0ee3c): updated 2 (dw_io.R, cso_toolkit_sync.R), added 0; skipped 0 local edit(s); kept 0 missing upstream; manifest re-pinned.
 [cso_toolkit.cso_toolkit_pull] next: read NEWS, run tools/check.R and the tests, commit 00_functions/ in one commit naming old and new tags ("Update cso-toolkit v0.11.1 -&gt; v0.12.0").</code></pre>
-<p>Every error follows the toolkit’s envelope: a <code>[cso_toolkit.&lt;function&gt;]</code> prefix, why, and a <code>Fix:</code> (<a href="../appendices/c-error-taxonomy.html">Error taxonomy</a>). Python raises <code>PermissionError</code> in reviewer mode, <code>FileNotFoundError</code> without a manifest, <code>ValueError</code> for a malformed tag, a pull without one, a missing <code>source:</code> or a refused downgrade, <code>RuntimeError</code> for uncommitted changes or a prompt in a non-interactive session, <code>LookupError</code> for a tag a local clone lacks, and <code>ConnectionError</code> when the latest release cannot be found or the tag cannot be read from GitHub.</p>
+<p>Every error follows the toolkit’s envelope: a <code>[cso_toolkit.&lt;function&gt;]</code> prefix, why, and a <code>Fix:</code> (<a href="../appendices/c-error-taxonomy.html">Appendix C</a>). Python raises <code>PermissionError</code> in reviewer mode, <code>FileNotFoundError</code> without a manifest, <code>ValueError</code> for a malformed tag, a pull without one, a missing <code>source:</code> or a refused downgrade, <code>RuntimeError</code> for uncommitted changes or a prompt in a non-interactive session, <code>LookupError</code> for a tag a local clone lacks, and <code>ConnectionError</code> when the latest release cannot be found or the tag cannot be read from GitHub.</p>
 </section>
 <section id="cso_toolkit_update-the-whole-update-up-to-the-commit" class="level3" data-number="13.11.3">
 <h3 data-number="13.11.3" class="anchored" data-anchor-id="cso_toolkit_update-the-whole-update-up-to-the-commit"><span class="header-section-number">13.11.3</span> <code>cso_toolkit_update()</code>: the whole update, up to the commit</h3>

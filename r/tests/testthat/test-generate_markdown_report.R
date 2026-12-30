@@ -26,7 +26,7 @@ test_that("a missing CSV stops with the envelope", {
   expect_error(
     dw_generate_markdown_report(file.path(d, "absent.csv"), "REF_AREA", "TIME_PERIOD",
                              "INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE),
-    "^\\[cso_toolkit\\.dw_generate_markdown_report\\] Input CSV not found")
+    "^\\[cso_toolkit\\.dw_generate_markdown_report\\] FILE_NOT_FOUND: Input CSV not found")
   expect_false(file.exists(file.path(d, "absent.md")))
 })
 
@@ -86,7 +86,7 @@ test_that("an absent value column warns with the envelope and skips the summarie
   for (m in msgs) expect_envelope(m, "dw_generate_markdown_report")
   expect_match(msgs[1], "Column 'nope' not found in data. Skipping summary statistics for 'REF_AREA'.",
                fixed = TRUE)
-  expect_match(msgs[1], "Data columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE", fixed = TRUE)
+  expect_match(msgs[1], "the data have these columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE", fixed = TRUE)
   expect_true("- **Number of Observations**: 3" %in% md)
   expect_false(any(grepl("^## Summary", md)))
 })

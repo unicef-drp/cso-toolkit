@@ -371,7 +371,7 @@ ul.task-list li input[type="checkbox"] {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -626,6 +626,14 @@ ul.task-list li input[type="checkbox"] {
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
 <tr class="even">
+<td><code>dw_unzip</code></td>
+<td>Extract a zip file of the raw data folder, with a record of each file</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td><a href="../chapters/31-io.html">The IO contract</a></td>
+</tr>
+<tr class="odd">
 <td><code>dw_provenance_read</code></td>
 <td>Read the provenance sidecar of an output</td>
 <td>✓</td>
@@ -633,7 +641,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_provenance_diff</code></td>
 <td>Compare the provenance of two runs of the same output</td>
 <td>✓</td>
@@ -641,7 +649,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_collaboration</code></td>
 <td>Resolve the collaboration model of the current project</td>
 <td>✓</td>
@@ -649,7 +657,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_set_collaboration</code></td>
 <td>Set the project’s collaboration model (cso_project.yml)</td>
 <td>✓</td>
@@ -657,7 +665,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_current_user</code></td>
 <td>The name the toolkit records for you</td>
 <td>✓</td>
@@ -665,7 +673,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_root</code></td>
 <td>Resolve the mode-aware repo / canonical root for a vendored kind</td>
 <td>✓</td>
@@ -673,7 +681,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_resolve_path</code></td>
 <td>Resolve a logical DW path to a filesystem path</td>
 <td>✓</td>
@@ -681,7 +689,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_is_canonical</code></td>
 <td>Test whether a path lives under a canonical deposit root</td>
 <td>✓</td>
@@ -689,7 +697,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_mkdir</code></td>
 <td>Create nested folders under an existing parent</td>
 <td>✓</td>
@@ -697,7 +705,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_warnings</code></td>
 <td>The warnings and notes of this session, as a table</td>
 <td>✓</td>
@@ -705,7 +713,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/32-external-api.html">The external-API contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_verbosity</code></td>
 <td>Set toolkit verbosity for the session</td>
 <td>✓</td>
@@ -713,7 +721,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_toolkit_version</code></td>
 <td>Toolkit version that this <code>dw_io.R</code> was vendored from</td>
 <td>✓</td>
@@ -721,7 +729,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_default_unicef_allowlist</code></td>
 <td>Standard URL-allowlist patterns for UNICEF-owned reference data</td>
 <td>✓</td>
@@ -729,7 +737,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_map_drive</code></td>
 <td>Map the network drive from the user config (Windows)</td>
 <td>✓</td>
@@ -1647,8 +1655,8 @@ ul.task-list li input[type="checkbox"] {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../appendices/c-error-taxonomy.html" class="pagination-link" aria-label="Error taxonomy">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span>
+      <a href="../appendices/c-error-taxonomy.html" class="pagination-link" aria-label="Errors, warnings and their codes">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

@@ -274,13 +274,17 @@ With {cmd:$dw_records_dir} each run keeps a folder,
   - {bf:compare/}, the detailed reports of the comparisons that ask for
 one ({bf:report: true});{p_end}
 {phang}
-  - {bf:records/<folder>/}, the {bf:manifest.yml} and {bf:review.yml} of
-each data folder the run writes to, as they were when the run ended;{p_end}
+  - {bf:records/<folder>/}, the {bf:manifest.yml}, {bf:review.yml}, {bf:reads.yml} and
+{bf:produced.yml} of each data folder the run writes to, and the producer's
+and the reviewer's report, as they were when the run ended;{p_end}
 {phang}
   - {bf:run.json}, the record of the run, with the keys, the order and
 the formats of R's: the call, the nodes, the folders, the mode, the user,
 the branch, the commit, the toolkit version, the verdict, each node's
-verdict, each step, and each file of the folder with its SHA-256.{p_end}
+verdict, each step, each file {helpb dw_use} read ({bf:inputs}, also in
+{bf:inputs.jsonl}), each file fetched or read from a frozen copy
+({bf:fetches}, also in {bf:fetches.jsonl}), both also at the end of the log,
+and each file of the folder with its SHA-256.{p_end}
 
 {pstd}
 The folder of a producer's run is then copied to the same place under
@@ -453,6 +457,10 @@ Every action returns:{p_end}
 A run that stops at a step ({cmd:on_error(stop)}) returns nothing: it ends
 with the step's return code, the log says where it stopped, and its
 {bf:run.json} has the verdict {bf:STOPPED}.{p_end}
+
+{pstd}
+{cmd:r(warning_codes)} has the codes of the warnings raised during the call;
+{helpb dw_warnings} has the rest of each.{p_end}
 
 {marker seealso}{...}
 {title:See also}

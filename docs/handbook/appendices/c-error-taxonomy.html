@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>Appendix C — Error taxonomy – The CSO Handbook</title>
+<title>Appendix C — Errors, warnings and their codes – The CSO Handbook</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -124,7 +124,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../appendices/a-coverage-matrix.html">Appendices</a></li><li class="breadcrumb-item"><a href="../appendices/c-error-taxonomy.html"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../appendices/a-coverage-matrix.html">Appendices</a></li><li class="breadcrumb-item"><a href="../appendices/c-error-taxonomy.html"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></a></li></ol></nav>
         <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
       <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -439,38 +439,41 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#the-five-categories-at-a-glance" id="toc-the-five-categories-at-a-glance" class="nav-link active" data-scroll-target="#the-five-categories-at-a-glance"><span class="header-section-number">C.1</span> The five categories at a glance</a></li>
-  <li><a href="#mode-contract-violation" id="toc-mode-contract-violation" class="nav-link" data-scroll-target="#mode-contract-violation"><span class="header-section-number">C.2</span> 1. Mode-contract violation</a>
+  <li><a href="#sec-codes" id="toc-sec-codes" class="nav-link active" data-scroll-target="#sec-codes"><span class="header-section-number">C.1</span> The codes</a></li>
+  <li><a href="#sec-stata-numbers" id="toc-sec-stata-numbers" class="nav-link" data-scroll-target="#sec-stata-numbers"><span class="header-section-number">C.2</span> Stata’s error numbers</a></li>
+  <li><a href="#sec-error-categories" id="toc-sec-error-categories" class="nav-link" data-scroll-target="#sec-error-categories"><span class="header-section-number">C.3</span> The five categories at a glance</a></li>
+  <li><a href="#mode-contract-violation" id="toc-mode-contract-violation" class="nav-link" data-scroll-target="#mode-contract-violation"><span class="header-section-number">C.4</span> 1. Mode-contract violation</a>
   <ul class="collapse">
-  <li><a href="#reviewer-writing-under-canonical" id="toc-reviewer-writing-under-canonical" class="nav-link" data-scroll-target="#reviewer-writing-under-canonical"><span class="header-section-number">C.2.1</span> Reviewer writing under canonical</a></li>
-  <li><a href="#reviewer-fetching-from-the-network-frozen-remote" id="toc-reviewer-fetching-from-the-network-frozen-remote" class="nav-link" data-scroll-target="#reviewer-fetching-from-the-network-frozen-remote"><span class="header-section-number">C.2.2</span> Reviewer fetching from the network (frozen remote)</a></li>
-  <li><a href="#reviewer-reaching-a-live-api" id="toc-reviewer-reaching-a-live-api" class="nav-link" data-scroll-target="#reviewer-reaching-a-live-api"><span class="header-section-number">C.2.3</span> Reviewer reaching a live API</a></li>
+  <li><a href="#reviewer-writing-under-canonical" id="toc-reviewer-writing-under-canonical" class="nav-link" data-scroll-target="#reviewer-writing-under-canonical"><span class="header-section-number">C.4.1</span> Reviewer writing under canonical</a></li>
+  <li><a href="#producer-writing-straight-on-z" id="toc-producer-writing-straight-on-z" class="nav-link" data-scroll-target="#producer-writing-straight-on-z"><span class="header-section-number">C.4.2</span> Producer writing straight on Z:</a></li>
+  <li><a href="#reviewer-fetching-from-the-network-frozen-remote" id="toc-reviewer-fetching-from-the-network-frozen-remote" class="nav-link" data-scroll-target="#reviewer-fetching-from-the-network-frozen-remote"><span class="header-section-number">C.4.3</span> Reviewer fetching from the network (frozen remote)</a></li>
+  <li><a href="#reviewer-reaching-a-live-api" id="toc-reviewer-reaching-a-live-api" class="nav-link" data-scroll-target="#reviewer-reaching-a-live-api"><span class="header-section-number">C.4.4</span> Reviewer reaching a live API</a></li>
   </ul></li>
-  <li><a href="#unsupported-mismatched-format" id="toc-unsupported-mismatched-format" class="nav-link" data-scroll-target="#unsupported-mismatched-format"><span class="header-section-number">C.3</span> 2. Unsupported / mismatched format</a></li>
-  <li><a href="#api-failure-blocked" id="toc-api-failure-blocked" class="nav-link" data-scroll-target="#api-failure-blocked"><span class="header-section-number">C.4</span> 3. API failure / blocked</a></li>
-  <li><a href="#integrity-isid-failure" id="toc-integrity-isid-failure" class="nav-link" data-scroll-target="#integrity-isid-failure"><span class="header-section-number">C.5</span> 4. Integrity / <code>isid</code> failure</a>
+  <li><a href="#unsupported-mismatched-format" id="toc-unsupported-mismatched-format" class="nav-link" data-scroll-target="#unsupported-mismatched-format"><span class="header-section-number">C.5</span> 2. Unsupported / mismatched format</a></li>
+  <li><a href="#api-failure-blocked" id="toc-api-failure-blocked" class="nav-link" data-scroll-target="#api-failure-blocked"><span class="header-section-number">C.6</span> 3. API failure / blocked</a></li>
+  <li><a href="#integrity-isid-failure" id="toc-integrity-isid-failure" class="nav-link" data-scroll-target="#integrity-isid-failure"><span class="header-section-number">C.7</span> 4. Integrity / <code>isid</code> failure</a>
   <ul class="collapse">
-  <li><a href="#isid-uniqueness-failure" id="toc-isid-uniqueness-failure" class="nav-link" data-scroll-target="#isid-uniqueness-failure"><span class="header-section-number">C.5.1</span> <code>isid</code> uniqueness failure</a></li>
-  <li><a href="#comparison-keys-dw_compare" id="toc-comparison-keys-dw_compare" class="nav-link" data-scroll-target="#comparison-keys-dw_compare"><span class="header-section-number">C.5.2</span> Comparison keys (<code>dw_compare</code>)</a></li>
-  <li><a href="#a-reference-that-cannot-be-read-dw_compare" id="toc-a-reference-that-cannot-be-read-dw_compare" class="nav-link" data-scroll-target="#a-reference-that-cannot-be-read-dw_compare"><span class="header-section-number">C.5.3</span> A reference that cannot be read (<code>dw_compare</code>)</a></li>
-  <li><a href="#frozen-copy-staging-integrity-dw_stage" id="toc-frozen-copy-staging-integrity-dw_stage" class="nav-link" data-scroll-target="#frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.5.4</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</a></li>
-  <li><a href="#z-mirror-integrity-dw_verify_z" id="toc-z-mirror-integrity-dw_verify_z" class="nav-link" data-scroll-target="#z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.5.5</span> Z: mirror integrity (<code>dw_verify_z</code>)</a></li>
-  <li><a href="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" id="toc-input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="nav-link" data-scroll-target="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.5.6</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</a></li>
-  <li><a href="#downloaded-source-files-dw_download_raw-dw_download_files" id="toc-downloaded-source-files-dw_download_raw-dw_download_files" class="nav-link" data-scroll-target="#downloaded-source-files-dw_download_raw-dw_download_files"><span class="header-section-number">C.5.7</span> Downloaded source files (<code>dw_download_raw</code>, <code>dw_download_files</code>)</a></li>
-  <li><a href="#run-comparison-dw_provenance_read-dw_provenance_diff" id="toc-run-comparison-dw_provenance_read-dw_provenance_diff" class="nav-link" data-scroll-target="#run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.5.8</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</a></li>
+  <li><a href="#isid-uniqueness-failure" id="toc-isid-uniqueness-failure" class="nav-link" data-scroll-target="#isid-uniqueness-failure"><span class="header-section-number">C.7.1</span> <code>isid</code> uniqueness failure</a></li>
+  <li><a href="#comparison-keys-dw_compare" id="toc-comparison-keys-dw_compare" class="nav-link" data-scroll-target="#comparison-keys-dw_compare"><span class="header-section-number">C.7.2</span> Comparison keys (<code>dw_compare</code>)</a></li>
+  <li><a href="#a-reference-that-cannot-be-read-dw_compare" id="toc-a-reference-that-cannot-be-read-dw_compare" class="nav-link" data-scroll-target="#a-reference-that-cannot-be-read-dw_compare"><span class="header-section-number">C.7.3</span> A reference that cannot be read (<code>dw_compare</code>)</a></li>
+  <li><a href="#frozen-copy-staging-integrity-dw_stage" id="toc-frozen-copy-staging-integrity-dw_stage" class="nav-link" data-scroll-target="#frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.7.4</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</a></li>
+  <li><a href="#z-mirror-integrity-dw_verify_z" id="toc-z-mirror-integrity-dw_verify_z" class="nav-link" data-scroll-target="#z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.7.5</span> Z: mirror integrity (<code>dw_verify_z</code>)</a></li>
+  <li><a href="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" id="toc-input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="nav-link" data-scroll-target="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.7.6</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</a></li>
+  <li><a href="#downloaded-source-files-dw_download_raw-dw_download_files" id="toc-downloaded-source-files-dw_download_raw-dw_download_files" class="nav-link" data-scroll-target="#downloaded-source-files-dw_download_raw-dw_download_files"><span class="header-section-number">C.7.7</span> Downloaded source files (<code>dw_download_raw</code>, <code>dw_download_files</code>)</a></li>
+  <li><a href="#run-comparison-dw_provenance_read-dw_provenance_diff" id="toc-run-comparison-dw_provenance_read-dw_provenance_diff" class="nav-link" data-scroll-target="#run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.7.8</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</a></li>
   </ul></li>
-  <li><a href="#vendor-drift" id="toc-vendor-drift" class="nav-link" data-scroll-target="#vendor-drift"><span class="header-section-number">C.6</span> 5. Vendor drift</a></li>
-  <li><a href="#reading-any-envelope-a-debugging-recipe" id="toc-reading-any-envelope-a-debugging-recipe" class="nav-link" data-scroll-target="#reading-any-envelope-a-debugging-recipe"><span class="header-section-number">C.7</span> Reading any envelope: a debugging recipe</a></li>
-  <li><a href="#the-datalib-error-taxonomy" id="toc-the-datalib-error-taxonomy" class="nav-link" data-scroll-target="#the-datalib-error-taxonomy"><span class="header-section-number">C.8</span> The datalib error taxonomy</a></li>
+  <li><a href="#vendor-drift" id="toc-vendor-drift" class="nav-link" data-scroll-target="#vendor-drift"><span class="header-section-number">C.8</span> 5. Vendor drift</a></li>
+  <li><a href="#reading-any-envelope-a-debugging-recipe" id="toc-reading-any-envelope-a-debugging-recipe" class="nav-link" data-scroll-target="#reading-any-envelope-a-debugging-recipe"><span class="header-section-number">C.9</span> Reading any envelope: a debugging recipe</a></li>
+  <li><a href="#the-datalib-error-taxonomy" id="toc-the-datalib-error-taxonomy" class="nav-link" data-scroll-target="#the-datalib-error-taxonomy"><span class="header-section-number">C.10</span> The datalib error taxonomy</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/appendices/c-error-taxonomy.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content" tabindex="-1">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../appendices/a-coverage-matrix.html">Appendices</a></li><li class="breadcrumb-item"><a href="../appendices/c-error-taxonomy.html"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../appendices/a-coverage-matrix.html">Appendices</a></li><li class="breadcrumb-item"><a href="../appendices/c-error-taxonomy.html"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title">Appendix C — Error taxonomy</h1>
+<h1 class="title"><span id="sec-errors-and-codes" class="quarto-section-identifier">Appendix C — Errors, warnings and their codes</span></h1>
 </div>
 
 
@@ -487,6 +490,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
+<p>This appendix has three parts: the <a href="#sec-codes">codes</a> that a warning, a note or a stop can carry; <a href="#sec-stata-numbers">Stata’s error numbers</a>; and, from <a href="#sec-error-categories">The five categories</a> on, the errors by cause, with the text of each and how to fix it.</p>
 <p>Every error the toolkit raises shares one shape. Wherever a <code>dw_*</code> helper calls <code>stop()</code> (R), <code>raise</code> (Python), or aborts a Stata command, the message follows a three-part <strong>error envelope</strong>: a <code>WHAT</code> line, a <code>Why</code> line, and a numbered <code>Fix:</code> block.</p>
 <pre class="text"><code>[cso_toolkit.&lt;func&gt;] WHAT went wrong
   Why this is a problem (the contract being protected)
@@ -494,7 +498,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     1. Do this, OR
     2. Do that.</code></pre>
 <p>The leading <code>[cso_toolkit.&lt;func&gt;]</code> prefix is the load-bearing convention. It separates library messages from your own code’s errors, and — because it is a stable literal — it lets you grep a whole consumer project for every site that hits a given error class. The R <code>testthat</code> suite holds raises to this shape through a custom <code>expect_envelope()</code> matcher (it asserts the <code>^[cso_toolkit.&lt;func&gt;]</code> prefix on the raised condition), and a manual Python script, <code>python/tests/manual/error_envelope_test.py</code> (run by hand, not in CI), checks 33 raise-paths. The <code>WHAT</code> / <code>Why</code> / <code>Fix</code> structure is therefore a tested invariant, not a stylistic suggestion.</p>
-<p>This appendix is a debugging quick-reference. It groups the toolkit’s errors into five categories, gives the actual envelope text for each, explains the contract the envelope defends, and tells you how to fix it. For the full per-function reference see the function reference appendix and the IO and external-API contract chapters; for the sidecar fields named below, see the provenance sidecar schema appendix.</p>
+<p>The categories are a debugging quick-reference. They group the toolkit’s errors into five kinds, give the actual envelope text for each, explain the contract the envelope defends, and tell you how to fix it. For the full per-function reference see the function reference appendix and the IO and external-API contract chapters; for the sidecar fields named below, see the provenance sidecar schema appendix.</p>
 <p>Two terms anchor everything that follows. An <strong>error envelope</strong> is the three-part message above. A session’s <strong>role</strong> is one of three: a <em>producer</em> may write canonical data and reach the network; a <em>reviewer</em> is read-only and offline; a <em>publisher</em> submits to the upstream warehouse. The roles and mode-contract chapter is the full treatment; this appendix leans only on the producer-versus-reviewer split.</p>
 <div class="callout callout-style-simple callout-note">
 <div class="callout-body d-flex">
@@ -506,8 +510,618 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<section id="the-five-categories-at-a-glance" class="level2" data-number="C.1">
-<h2 data-number="C.1" class="anchored" data-anchor-id="the-five-categories-at-a-glance"><span class="header-section-number">C.1</span> The five categories at a glance</h2>
+<section id="sec-codes" class="level2" data-number="C.1">
+<h2 data-number="C.1" class="anchored" data-anchor-id="sec-codes"><span class="header-section-number">C.1</span> The codes</h2>
+<p>A code is a fixed name for one finding, the same in R, Python and Stata, so that a script, a check in CI or a language model can act on it without reading the sentence. The level is what the finding does: a <strong>warning</strong> is shown, and the call goes on; a <strong>note</strong> is shown, but nothing is wrong; a <strong>stop</strong> ends the call with an error. Where one level is given, it holds for every session.</p>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Code</th>
+<th>Level</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>AGGREGATE_NO_COUNTRY_COLUMN</code></td>
+<td>warning</td>
+<td><code>dw_aggregate_data_v2</code> found no column of country codes, so its coverage counts rows, not countries.</td>
+<td>Name the column in <code>country_id</code>.</td>
+</tr>
+<tr class="even">
+<td><code>AGGREGATE_ROWS_DROPPED</code></td>
+<td>warning</td>
+<td><code>dw_apply_time_window</code> keeps one row per group, and a group held more than one series, or more than one row for its latest year.</td>
+<td>Name in <code>by</code> every column that tells the series apart, such as the indicator and the sex.</td>
+</tr>
+<tr class="odd">
+<td><code>ARGUMENT_RENAMED</code></td>
+<td>stop</td>
+<td>The call uses the old name of an argument or an option.</td>
+<td>Write the new name, which the message gives.</td>
+</tr>
+<tr class="even">
+<td><code>COMPARE_CURRENT_EMPTY</code></td>
+<td>warning</td>
+<td><code>dw_compare</code> got no new rows, so every row of the reference reports as removed.</td>
+<td>Pass the rows you recomputed, and check that the step before it produced data.</td>
+</tr>
+<tr class="odd">
+<td><code>COMPARE_LOG_DIFFERS</code></td>
+<td>warning</td>
+<td><code>dw_log_compare</code> found rows added, removed or changed against the deposited file. Not raised in Python or Stata.</td>
+<td>Read the differences it lists before you use the output, and take them to the sector lead.</td>
+</tr>
+<tr class="even">
+<td><code>COMPARE_REFERENCE_EMPTY</code></td>
+<td>warning</td>
+<td><code>dw_compare</code> has no reference to compare with, so every row reports as added.</td>
+<td>Nothing, for a first deposit. Otherwise check that the reference file is there and can be read.</td>
+</tr>
+<tr class="odd">
+<td><code>COPY_DAMAGED</code></td>
+<td>stop</td>
+<td>A file is not the one it should be: a copy or a download is incomplete, or the file does not match the checksum on record.</td>
+<td>Copy or fetch it again. If it happens again, check the network and the disk.</td>
+</tr>
+<tr class="even">
+<td><code>DOWNLOAD_COPY_FAILED</code></td>
+<td>warning</td>
+<td>A download, or a file <code>dw_unzip()</code> extracted, is saved in the raw data folder, but its copy to the deposit or to Z: failed.</td>
+<td>Call again when the place can be reached: the call completes the copy.</td>
+</tr>
+<tr class="odd">
+<td><code>DOWNLOAD_NO_MANIFEST</code></td>
+<td>warning</td>
+<td>The files were downloaded, but the manifest that lists them could not be written.</td>
+<td>Check that you can write to the records folder, then call again: files that are already there are kept.</td>
+</tr>
+<tr class="even">
+<td><code>DOWNLOAD_RECORD_NOT_COPIED</code></td>
+<td>warning</td>
+<td>The record of a download was not copied to a shared store. The files themselves are not affected.</td>
+<td>Copy the folder the message names by hand.</td>
+</tr>
+<tr class="odd">
+<td><code>DOWNLOAD_REPLACED</code></td>
+<td>note</td>
+<td>A download, or <code>dw_unzip()</code>, with <code>overwrite</code> replaced a file that was different; the file it replaced is kept.</td>
+<td>Nothing, if you meant to bring the new file. The message names the earlier one, in the folder <code>_superseded</code> beside it.</td>
+</tr>
+<tr class="even">
+<td><code>DRIVE_NOT_MAPPED</code></td>
+<td>warning</td>
+<td><code>dw_map_drive</code> could not connect the drive letter to the network share.</td>
+<td>Check the share’s name and that you are on the network (VPN), then run it again.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_COPY_CHANGED</code></td>
+<td>stop</td>
+<td>The frozen copy is not the file its record describes: it was edited, damaged, or written only in part.</td>
+<td>Put the original file back, or ask the producer to fetch it again with <code>overwrite</code>.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_COPY_NOT_CHECKED</code></td>
+<td>warning</td>
+<td>The SHA-256 of the frozen copy could not be worked out on this computer, so the copy is read without checking that it is the file its record describes. R and Python work it out themselves. Not raised in R or Python.</td>
+<td>Call again when no other program holds the file, or check it with <code>dw_api_fetch</code> in R or Python.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_DATES_MIXED</code></td>
+<td>warning; note for a reviewer</td>
+<td>The copies of one source that a run read, or that a file to publish was made from, were fetched far apart: more than <code>dw_fetch_max_spread</code> days, 90 when the project does not set it. A rule of thumb, not proof that they disagree. A publisher’s <code>dw_publish()</code> stops on it, unless the call accepts it in <code>acknowledge</code>.</td>
+<td>Check whether the source had a release in between. If it did, the producer fetches the older copies again with <code>overwrite</code>.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_METADATA_RESERVED</code></td>
+<td>warning</td>
+<td><code>metadata</code> uses a name that the toolkit sets itself; the record keeps the toolkit’s value.</td>
+<td>Rename your entry.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_METADATA_UNNAMED</code></td>
+<td>warning</td>
+<td>An entry of <code>metadata</code> has no name, so the record leaves it out. Not raised in Stata.</td>
+<td>Name every entry.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_NEW</code></td>
+<td>note; warning for a reviewer</td>
+<td>No frozen copy existed: the call reached the API and froze the answer.</td>
+<td>Nothing, for a series you are adding. For one that was fetched before, correct the key and delete the new copy.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_NOT_DEPOSITED</code></td>
+<td>warning</td>
+<td>The session read a copy from its own raw data folder that the deposit does not have, or has in another version, so a reviewer gets other data or none.</td>
+<td>Copy the file and its record to the deposit, with the folder <code>_superseded</code>. If the deposit’s copy is the right one, delete yours.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_NOT_UTF8</code></td>
+<td>warning</td>
+<td>The source sent text that is not valid UTF-8; it is read as Latin-1. Not raised in Stata.</td>
+<td>Check accented names. If the source uses another encoding, fetch the text with the source <code>http</code> and convert it.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_NO_RECORD</code></td>
+<td>warning</td>
+<td>The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since.</td>
+<td>Ask the producer to fetch it again with <code>overwrite</code>, which writes the record.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_OLD</code></td>
+<td>warning; note for a reviewer</td>
+<td>The frozen copy is older than the project’s limit for its source (<code>dw_fetch_max_age</code>). Without that setting nothing is said. A publisher’s <code>dw_publish()</code> stops on it, unless the call accepts it in <code>acknowledge</code>.</td>
+<td>Nothing, if this is the data the result should be made from. Otherwise the producer fetches it again with <code>overwrite</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_OLD_FORMAT</code></td>
+<td>note; warning for a reviewer</td>
+<td>The frozen copy is in a format of before v0.21.0 that only one language reads (.rds or .pkl). A producer’s read converts it; Stata reads neither, and stops with FORMAT_NOT_SUPPORTED. Not raised in Stata.</td>
+<td>A reviewer asks the producer to read it once, in the language that wrote it: that converts it.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_REPLACED</code></td>
+<td>note</td>
+<td>A producer’s overwrite called the API again and replaced the frozen copy; the copy it replaced is kept.</td>
+<td>Nothing, if you meant to bring today’s data. The message names the earlier copy, and <code>fetched_at</code> reads it.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_REQUEST_DIFFERS</code></td>
+<td>stop</td>
+<td>The call asks the source for something other than what is frozen under this key.</td>
+<td>Correct the call; or use another key for the new request; or, as a producer, pass <code>overwrite</code> to replace what is frozen.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_REQUEST_NOT_COMPARED</code></td>
+<td>note; warning for a reviewer</td>
+<td>Some or all of the request in the record could not be compared with the call, so the copy is read without that check.</td>
+<td>Compare the arguments the message names with the record yourself. A new fetch with <code>overwrite</code> records the request in full.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_VERSION_IGNORED</code></td>
+<td>warning</td>
+<td>The version of an SDMX flow was given apart from the flow, and was not sent. Not raised in Stata.</td>
+<td>Put it in the flow: agency, flow and version, separated by commas.</td>
+</tr>
+<tr class="even">
+<td><code>FILE_DIFFERS</code></td>
+<td>stop</td>
+<td>A file is not the same as the one it should equal or would replace: two copies of the deposit, a staged copy that was edited, a download, or an output that somebody else has written.</td>
+<td>Find out which one is right. To replace a file on purpose, pass the option that the message names.</td>
+</tr>
+<tr class="odd">
+<td><code>FILE_EXISTS</code></td>
+<td>stop</td>
+<td>The file is there already, and the call does not say that it may be replaced.</td>
+<td>Pass <code>overwrite</code>, and <code>force</code> where the message asks for it; or write to another name.</td>
+</tr>
+<tr class="even">
+<td><code>FILE_NOT_FOUND</code></td>
+<td>stop</td>
+<td>The file to read is in none of the places the call looked in.</td>
+<td>Check the path. If the producer has not deposited the file, ask for it; if the folder is not connected, connect to Teams or Z:.</td>
+</tr>
+<tr class="odd">
+<td><code>FORMAT_NOT_SUPPORTED</code></td>
+<td>stop</td>
+<td>This language does not read or write the type of the file.</td>
+<td>Use a supported type, which the message lists, or read the file in the language it names.</td>
+</tr>
+<tr class="even">
+<td><code>GROUP_COUNTRY_OUTSIDE</code></td>
+<td>warning</td>
+<td><code>dw_aggregate_groupings</code> got countries that are in no group, so no group counts them.</td>
+<td>Nothing, if they belong to none. Otherwise check their codes (ISO3) or the map that <code>dw_groupings</code> returns.</td>
+</tr>
+<tr class="odd">
+<td><code>GROUP_SEVERAL_NAMES</code></td>
+<td>warning</td>
+<td>The release of country groups gives a country more than one UNICEF name; the first in byte order is used.</td>
+<td>Read a commit of the release that gives each country one name, or report the rows to the release’s maintainers.</td>
+</tr>
+<tr class="even">
+<td><code>KEYS_NOT_UNIQUE</code></td>
+<td>stop</td>
+<td>The columns that should identify each row do not: several rows have the same values.</td>
+<td>Remove the duplicates, or add the column that tells the rows apart.</td>
+</tr>
+<tr class="odd">
+<td><code>MERGE_HOW_DIFFERS</code></td>
+<td>warning</td>
+<td>In <code>dw_merge</code>, one side has repeated keys where <code>how</code> says that they are unique, or the reverse.</td>
+<td>Check that <code>by</code> names every key column, or pass the <code>how</code> that describes the data.</td>
+</tr>
+<tr class="even">
+<td><code>NESTWEIGHT_MISSING_STRATUM</code></td>
+<td>warning</td>
+<td><code>dw_nestweight</code> got rows without a stratum; their weight is 0.</td>
+<td>Fill the stratum or drop the rows, unless they should not count.</td>
+</tr>
+<tr class="odd">
+<td><code>NETWORK_NOT_ALLOWED</code></td>
+<td>stop</td>
+<td>This session may not reach the network or this address: it is not a producer’s, <code>dw_apis_allowed</code> is not on, or the address is not in <code>dw_url_allowlist</code>.</td>
+<td>As a reviewer, read what the producer deposited. As a producer, load the project’s profile, or add the address to the list.</td>
+</tr>
+<tr class="even">
+<td><code>PROJECT_RECORD_NOT_UPDATED</code></td>
+<td>warning</td>
+<td><code>dw_set_collaboration</code> changed the project’s setting, but could not update the provenance record of a file.</td>
+<td>Close any program that holds the record and run it again: records already updated are skipped.</td>
+</tr>
+<tr class="odd">
+<td><code>PROVENANCE_OUTPUT_CHANGED</code></td>
+<td>warning</td>
+<td><code>dw_provenance_diff</code> found the same inputs as in the previous run, but another output.</td>
+<td>If the change is intended, record it. Otherwise compare the two outputs with <code>dw_compare</code>.</td>
+</tr>
+<tr class="even">
+<td><code>PUBLISH_COPIES_DIFFER</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The deposit and Z: hold different versions of the file to publish, or of its record.</td>
+<td>Find out which one is right. The producer saves the file again with <code>overwrite</code>, which writes both places.</td>
+</tr>
+<tr class="odd">
+<td><code>PUBLISH_FILE_MISSING</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The file to publish is not in the deposit, or not on Z:.</td>
+<td>If it is not in the deposit, ask the producer to save it. If it is not on Z:, a reviewer’s run that reproduces the file can add it, or the producer saves it again.</td>
+</tr>
+<tr class="even">
+<td><code>PUBLISH_NOT_CHECKED</code></td>
+<td>warning; stop for a reviewer</td>
+<td>One of the two places could not be checked: the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, or the file has no place there.</td>
+<td>Connect the folder or the drive and call again.</td>
+</tr>
+<tr class="odd">
+<td><code>PUBLISH_RECORD_DIFFERS</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The file to publish is not the one its record describes: the record has another SHA-256, so the file was changed after it was saved. Not raised for an Office file, which SharePoint changes on upload.</td>
+<td>Find out who changed the file. The producer saves it again with <code>overwrite</code>, which writes the file and its record in both places.</td>
+</tr>
+<tr class="even">
+<td><code>PUBLISH_RECORD_MISSING</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The record beside the file to publish (<code>&lt;file&gt;.provenance.json</code>) is not in the deposit, or not on Z:.</td>
+<td>Ask the producer to save the file again: a file with no record is not published.</td>
+</tr>
+<tr class="odd">
+<td><code>RECORD_NOT_READABLE</code></td>
+<td>stop</td>
+<td>The record that should be beside a file is missing, cannot be read, or is of another kind, so the file cannot be checked.</td>
+<td>Put the record back from the deposit or from version control, or write the file again.</td>
+</tr>
+<tr class="even">
+<td><code>REGISTER_FINDINGS</code></td>
+<td>warning</td>
+<td>The indicator register has findings of a kind that warns. The message names the kind and lists the first five. Not raised in Python or Stata.</td>
+<td>Correct the register. To make a kind stop the run instead, set it to <code>error</code> in the register’s schema.</td>
+</tr>
+<tr class="odd">
+<td><code>REPORT_COLUMN_NOT_FOUND</code></td>
+<td>warning</td>
+<td><code>dw_generate_markdown_report</code> did not find the column of values, so the report has no summary statistics.</td>
+<td>Give the name of a column that the data have.</td>
+</tr>
+<tr class="even">
+<td><code>REPORT_NOT_WRITTEN</code></td>
+<td>warning</td>
+<td>The file was saved, but the producer’s report in the folder for records could not be brought up to date.</td>
+<td>Check the folder <code>dw_records_dir</code> names, then save the file again.</td>
+</tr>
+<tr class="odd">
+<td><code>REVIEW_CHECK_FAILED</code></td>
+<td>warning</td>
+<td>The file was saved or read, but it could not be checked against the deposit or Z:, or the review’s records could not be written.</td>
+<td>Compare the file with the deposit yourself, with <code>dw_compare</code>, or save it again.</td>
+</tr>
+<tr class="even">
+<td><code>REVIEW_NO_FOLDER</code></td>
+<td>warning</td>
+<td>The folder for records in the project profile cannot be used, so no review file was written.</td>
+<td>Set <code>dw_records_dir</code> to one folder, and load the profile that says where the project is.</td>
+</tr>
+<tr class="odd">
+<td><code>REVIEW_Z_DIFFERS</code></td>
+<td>warning</td>
+<td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, but Z: has a different file or record at its place. Nothing on Z: is replaced, and the review’s verdict does not change.</td>
+<td>Ask the producer which one is right; saving the file again with <code>overwrite</code> writes both places.</td>
+</tr>
+<tr class="even">
+<td><code>REVIEW_Z_FILLED</code></td>
+<td>warning</td>
+<td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, that was not on Z: or had no record there, so the deposit’s copy was added. Its record on Z: says so in the block <code>z_copy</code>.</td>
+<td>Nothing. Set <code>dw_fill_z</code> to <code>none</code> for a run that must add nothing to Z:.</td>
+</tr>
+<tr class="odd">
+<td><code>REVIEW_Z_NOT_FILLED</code></td>
+<td>warning</td>
+<td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, that is not complete on Z:, and the copy could not be added.</td>
+<td>Check that Z: can be written to and call again, or ask the producer to save the file again.</td>
+</tr>
+<tr class="even">
+<td><code>RUN_OUTPUT_EMPTY</code></td>
+<td>warning</td>
+<td><code>dw_run</code>, asked to load outputs, found none in the plan for a part of the selection, or found no row of a code in a deposited file. Not raised in Python.</td>
+<td>Add the outputs to the plan, or check the codes.</td>
+</tr>
+<tr class="odd">
+<td><code>RUN_RECORD_INCOMPLETE</code></td>
+<td>warning</td>
+<td>The record of a run could not be completed or copied, or its lists lack a file that was read or fetched. The outputs are not affected.</td>
+<td>Check that you can write to the run’s folder. The next run writes its own record.</td>
+</tr>
+<tr class="even">
+<td><code>SAVE_ARGUMENT_IGNORED</code></td>
+<td>warning</td>
+<td>A save was given <code>mirror_to_z</code>, which has had no effect since v0.4.0: a producer’s copies are made by themselves. Not raised in Stata.</td>
+<td>Drop it from the call.</td>
+</tr>
+<tr class="odd">
+<td><code>SAVE_MIRROR_FAILED</code></td>
+<td>warning</td>
+<td>The file was saved, but its copy to the deposit or to Z:, or the copy of its record, failed.</td>
+<td>Save again with <code>overwrite</code> when the place can be reached.</td>
+</tr>
+<tr class="even">
+<td><code>SAVE_NO_Z_COPY</code></td>
+<td>warning</td>
+<td>The file was saved in the deposit, but Z: is not connected, so it has no copy there, or an earlier one.</td>
+<td>Connect Z:, then save the file again with <code>overwrite</code> (and <code>force</code> in a script). <code>dw_publish</code> does not accept a file that Z: lacks.</td>
+</tr>
+<tr class="odd">
+<td><code>SAVE_RECORD_INCOMPLETE</code></td>
+<td>warning</td>
+<td>The file was written, but its provenance record was not, or lacks the file’s SHA-256.</td>
+<td>Correct what the message names, then save again with <code>overwrite</code>.</td>
+</tr>
+<tr class="even">
+<td><code>SOURCE_NO_ANSWER</code></td>
+<td>stop</td>
+<td>The source could not be reached or did not answer in time.</td>
+<td>Check the address and the network, then try again. The frozen copy, if there is one, can be read meanwhile.</td>
+</tr>
+<tr class="odd">
+<td><code>SOURCE_REFUSED</code></td>
+<td>stop</td>
+<td>The source answered with an error, such as 404 (not found), 401 or 403 (not allowed) or 429 (too many requests).</td>
+<td>Check the address and what the call asks for. After a 429, or a number from 500 up, wait and try again.</td>
+</tr>
+<tr class="even">
+<td><code>STAGE_SOURCE_CHANGED</code></td>
+<td>warning</td>
+<td>The deposited file changed after it was staged; the staged copy is the one read.</td>
+<td>Stage it again with <code>overwrite</code> to read the new version.</td>
+</tr>
+<tr class="odd">
+<td><code>SYNC_BEHIND_TARGET</code></td>
+<td>warning</td>
+<td>The vendored toolkit is older than the release the repository says it should have.</td>
+<td>In a producer’s session, run <code>cso_toolkit_sync</code> with that release.</td>
+</tr>
+<tr class="even">
+<td><code>SYNC_FILES_REMOVED</code></td>
+<td>warning</td>
+<td>The new release no longer has some of the vendored files; they are kept.</td>
+<td>Read <code>NEWS.md</code> for the release, then delete the files and their entries in the manifest if nothing uses them.</td>
+</tr>
+<tr class="odd">
+<td><code>SYNC_NAMES_REMOVED</code></td>
+<td>warning</td>
+<td>Scripts of the repository call functions, or use arguments, that the newer release removes. Not raised in Stata.</td>
+<td>Rename each call before updating; <code>cso_toolkit_update</code> lists them too.</td>
+</tr>
+<tr class="even">
+<td><code>SYNC_NEWER_RELEASE</code></td>
+<td>note</td>
+<td>A newer release of the toolkit than the vendored one is available. Shown only when <code>cso_toolkit_check</code> is asked to say what it finds.</td>
+<td>Nothing, to stay. To update, run <code>cso_toolkit_diff</code>, then <code>cso_toolkit_sync</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>SYNC_NO_YAML</code></td>
+<td>warning</td>
+<td>The package that reads YAML files is not installed, so the vendored copy was not checked. Not raised in Stata.</td>
+<td>Install <code>yaml</code> in R, or PyYAML in Python.</td>
+</tr>
+<tr class="even">
+<td><code>SYNC_PINS_DIFFER</code></td>
+<td>warning</td>
+<td>The R, Python and Stata copies in the repository come from different releases of the toolkit.</td>
+<td>In a producer’s session, update the older ones to the same release.</td>
+</tr>
+<tr class="odd">
+<td><code>SYNC_TAG_MOVED</code></td>
+<td>warning</td>
+<td>The release the repository vendored now points to another commit.</td>
+<td>Compare with <code>cso_toolkit_diff</code> and ask the toolkit’s maintainers which commit is the release.</td>
+</tr>
+<tr class="even">
+<td><code>UNZIP_FILES_OLD</code></td>
+<td>warning</td>
+<td>The zip was replaced since <code>dw_unzip()</code> extracted some of the files in its folder, so those files are of the earlier zip.</td>
+<td>Extract them again with <code>overwrite</code>, or stop reading them if the zip no longer has them.</td>
+</tr>
+<tr class="odd">
+<td><code>USE_CELLS_AS_MISSING</code></td>
+<td>warning</td>
+<td>In a text file, a column of numbers held cells such as <code>NaN</code> or <code>#N/A</code>, which are read as missing.</td>
+<td>Nothing, if no value is what they mean. Otherwise correct them in the file, or where it comes from.</td>
+</tr>
+<tr class="even">
+<td><code>USE_COLS_NOT_MATCHED</code></td>
+<td>warning</td>
+<td>With <code>cols_lenient</code>, none of the columns asked for is in the file, or the file’s columns could not be listed first. Not raised in Python or Stata.</td>
+<td>Compare the names in <code>cols</code> with those of the file.</td>
+</tr>
+<tr class="odd">
+<td><code>USE_COPIES_DIFFER</code></td>
+<td>warning</td>
+<td>The deposited file and its copy on Z: are not the same, or the copy is missing. The deposited file is the one read.</td>
+<td>Find out which one is right, then ask the producer to save the file again.</td>
+</tr>
+<tr class="even">
+<td><code>USE_FILE_CHANGED</code></td>
+<td>warning</td>
+<td>The file is not the one its record describes: its SHA-256 differs, or Stata’s data signature. The data were read.</td>
+<td>Find out who changed the file; the producer can save it again.</td>
+</tr>
+<tr class="odd">
+<td><code>USE_FROZEN_ROOT_NOT_SET</code></td>
+<td>warning</td>
+<td>The profile does not say where files frozen from the web are kept, so the working folder is used, where nobody else finds them. Not raised in Python.</td>
+<td>Set <code>dw_frozen_root</code> in the profile.</td>
+</tr>
+<tr class="even">
+<td><code>USE_LOCAL_COPY</code></td>
+<td>warning</td>
+<td>A reviewer’s session could not reach the deposit or Z:, and read a local copy that nothing confirms.</td>
+<td>Reconnect to Teams or Z: and run it again.</td>
+</tr>
+<tr class="odd">
+<td><code>USE_RECORD_NOT_WRITTEN</code></td>
+<td>warning</td>
+<td><code>dw_use()</code> read the file, but could not write what a read leaves behind: the record of a file that has none, the list of the files read, or the report.</td>
+<td>Check the folder, then read the file again; or turn it off with <code>record</code>.</td>
+</tr>
+<tr class="even">
+<td><code>USE_Z_COPY</code></td>
+<td>warning</td>
+<td>A reviewer’s or a publisher’s session read the copy on Z:, because the deposit does not have the file or cannot be reached.</td>
+<td>Check that Teams is in sync. If the file is not in the deposit, ask the producer to save it again.</td>
+</tr>
+<tr class="odd">
+<td><code>WRITE_NOT_ALLOWED</code></td>
+<td>stop</td>
+<td>The call would write where this session may not: in the deposit or on Z: from a reviewer’s session, straight on Z: from a producer’s, or in something only a producer changes.</td>
+<td>A reviewer writes to the sandbox, or asks the producer to do it. A producer saves in the deposit, and the copy on Z: is made from there.</td>
+</tr>
+</tbody>
+</table>
+<p>A message with a code has it after the function’s name:</p>
+<pre class="text"><code>[cso_toolkit.dw_api_fetch] FETCH_NO_RECORD: The frozen copy of wb/wb_population has no provenance record.</code></pre>
+<p>To read the codes from a program:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Every finding of the session</th>
+<th>One finding, as it happens</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>R</td>
+<td><code>dw_warnings()</code>, a data frame</td>
+<td><code>tryCatch(..., FETCH_NO_RECORD = function(w) w$dw)</code></td>
+</tr>
+<tr class="even">
+<td>Python</td>
+<td><code>dw_warnings()</code>, a data frame</td>
+<td><code>except DwError as e: e.code</code>; for a warning, <code>w.message.code</code> in <code>warnings.catch_warnings(record=True)</code></td>
+</tr>
+<tr class="odd">
+<td>Stata</td>
+<td><code>dw_warnings</code>, then <code>r(warning_codes)</code>, <code>r(note_codes)</code> and <code>r(stop_codes)</code></td>
+<td><code>r(warning_codes)</code> after the command that raised it, such as <code>dw_api_fetch</code> or <code>dw_use</code>; for a stop, <code>capture</code>, then <code>dw_warnings</code></td>
+</tr>
+</tbody>
+</table>
+<p><a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a> has an example in each language and the fields that come with a code.</p>
+<p>Every warning has a code, and so has every error that a script can act on: a file that is not there or may not be replaced, an address that does not answer, a rule about who may write or fetch. An error without a code is one that a person has to correct, such as a wrong value of an argument. It still has the <code>[cso_toolkit.&lt;func&gt;]</code> prefix, a sentence, and its type: a class in Python, a number in Stata.</p>
+<p>A code does not replace the type. In Python a stop with <code>FILE_NOT_FOUND</code> is a <code>DwError</code> and a <code>FileNotFoundError</code>, so <code>except FileNotFoundError</code> still catches it; in R the condition has the class <code>FILE_NOT_FOUND</code> besides the classes <code>dw_error</code> and <code>error</code>; in Stata the number in <code>_rc</code> is the one in the next table.</p>
+<p>What is kept of a finding has no password, token or key of a web address in it: <code>&lt;redacted&gt;</code> stands in its place.</p>
+</section>
+<section id="sec-stata-numbers" class="level2" data-number="C.2">
+<h2 data-number="C.2" class="anchored" data-anchor-id="sec-stata-numbers"><span class="header-section-number">C.2</span> Stata’s error numbers</h2>
+<p>A Stata command of the toolkit that stops leaves one of these numbers in <code>_rc</code>. They are Stata’s own numbers, used here with these meanings:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Number</th>
+<th>Meaning in the toolkit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>You pressed Break.</td>
+</tr>
+<tr class="even">
+<td>109</td>
+<td>A column that must hold numbers holds text.</td>
+</tr>
+<tr class="odd">
+<td>110</td>
+<td>A variable cannot take the name it needs, because the name is taken or too long (<code>dw_merge</code>).</td>
+</tr>
+<tr class="even">
+<td>111</td>
+<td>A column that the call names is not in the data.</td>
+</tr>
+<tr class="odd">
+<td>198</td>
+<td>The call is wrong: a missing, unknown, renamed or contradictory option, a value that is not allowed, a setting the profile lacks, or a format or source that Stata does not handle.</td>
+</tr>
+<tr class="even">
+<td>199</td>
+<td>The command was removed; the message names the one to use.</td>
+</tr>
+<tr class="odd">
+<td>459</td>
+<td>A rule of the toolkit stopped the call: a reviewer may not do this, keys are not unique, two copies differ, or a file is not what its record says.</td>
+</tr>
+<tr class="even">
+<td>498</td>
+<td>Not available yet: live submission (<code>dw_publish</code>).</td>
+</tr>
+<tr class="odd">
+<td>601</td>
+<td>A file or a folder was not found.</td>
+</tr>
+<tr class="even">
+<td>602</td>
+<td>The file exists, and the call may not replace it.</td>
+</tr>
+<tr class="odd">
+<td>603</td>
+<td>A file or a folder could not be opened, made or written.</td>
+</tr>
+<tr class="even">
+<td>610</td>
+<td>The file is not in the format it should have: a record that is not JSON, or a profile that is not UTF-8.</td>
+</tr>
+<tr class="odd">
+<td>631</td>
+<td>The address could not be reached, or the source refused the request.</td>
+</tr>
+<tr class="even">
+<td>693</td>
+<td>A file could not be hashed, copied intact, compressed or decompressed, or the command needs Stata 17 or later.</td>
+</tr>
+</tbody>
+</table>
+<p>A number that is not in the table comes from Stata itself, or from a do-file that <code>dw_run</code> ran: the toolkit passes it on.</p>
+</section>
+<section id="sec-error-categories" class="level2" data-number="C.3">
+<h2 data-number="C.3" class="anchored" data-anchor-id="sec-error-categories"><span class="header-section-number">C.3</span> The five categories at a glance</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -557,13 +1171,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="mode-contract-violation" class="level2" data-number="C.2">
-<h2 data-number="C.2" class="anchored" data-anchor-id="mode-contract-violation"><span class="header-section-number">C.2</span> 1. Mode-contract violation</h2>
+<section id="mode-contract-violation" class="level2" data-number="C.4">
+<h2 data-number="C.4" class="anchored" data-anchor-id="mode-contract-violation"><span class="header-section-number">C.4</span> 1. Mode-contract violation</h2>
 <p>The toolkit enforces the producer / reviewer / publisher mode contract at every wrapped call site, not by convention (see the roles and mode-contract chapter). A reviewer session is <em>physically</em> prevented from two things: writing under canonical paths, and reaching the network. When a reviewer-mode session attempts either, the toolkit stops before any side effect occurs.</p>
-<section id="reviewer-writing-under-canonical" class="level3" data-number="C.2.1">
-<h3 data-number="C.2.1" class="anchored" data-anchor-id="reviewer-writing-under-canonical"><span class="header-section-number">C.2.1</span> Reviewer writing under canonical</h3>
+<section id="reviewer-writing-under-canonical" class="level3" data-number="C.4.1">
+<h3 data-number="C.4.1" class="anchored" data-anchor-id="reviewer-writing-under-canonical"><span class="header-section-number">C.4.1</span> Reviewer writing under canonical</h3>
 <p>This is the canonical example of the whole envelope convention. A <code>dw_save()</code> whose resolved destination lies under <code>teamsWrkDataCanonical</code>, <code>teamsRawDataCanonical</code>, or the configured Z: drive root (<code>dwZDrive</code>) stops in reviewer mode. All three languages also guard <code>teamsFolderCanonical</code> and the OneDrive-synced <code>060.DW-MASTER</code> library, and match whole folder names, so a sibling such as <code>.../wrk-canary</code> is not under <code>.../wrk</code> (Stata since <code>dw_save</code> v1.4). The R text:</p>
-<pre class="text"><code>[cso_toolkit.dw_save] Reviewer mode forbids writes to &lt;root&gt;: &lt;path&gt;
+<pre class="text"><code>[cso_toolkit.dw_save] WRITE_NOT_ALLOWED: Reviewer mode forbids writes to &lt;root&gt;: &lt;path&gt;
   Reviewer sessions must keep canonical / Z: deposits read-only to preserve
   vintage permanence; writes go to the local repo sandbox.
   Fix:
@@ -576,26 +1190,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-1-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-1" role="tab" aria-controls="tabset-1-1" aria-selected="true" href="" aria-current="page">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-2" role="tab" aria-controls="tabset-1-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-3" role="tab" aria-controls="tabset-1-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-1-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-1-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_save</span>(df, <span class="at">name =</span> <span class="st">"dw_ed_edu.csv"</span>, <span class="at">sector =</span> <span class="st">"ed"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>,</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>        <span class="at">allow_canonical_write =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_save</span>(df, <span class="at">name =</span> <span class="st">"dw_ed_edu.csv"</span>, <span class="at">sector =</span> <span class="st">"ed"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>,</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>        <span class="at">allow_canonical_write =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-1-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>dw_save(df, name<span class="op">=</span><span class="st">"dw_ed_edu.csv"</span>, sector<span class="op">=</span><span class="st">"ed"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>,</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>        allow_canonical_write<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>dw_save(df, name<span class="op">=</span><span class="st">"dw_ed_edu.csv"</span>, sector<span class="op">=</span><span class="st">"ed"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>,</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>        allow_canonical_write<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-1-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>* Stata's dw_save guards canonical + Z: writes via <span class="ot">$dw_mode</span> and accepts</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>* the same escape hatch <span class="kw">as</span> a flag (DBM bootstraps only):</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>dw_save, filename(<span class="st">"dw_ed_edu.dta"</span>) path(<span class="st">"$teamsWrkDataCanonical/ed"</span>) <span class="co">///</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    idvars(REF_AREA INDICATOR) allow_canonical_write</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>* Stata's dw_save guards canonical + Z: writes via <span class="ot">$dw_mode</span> and accepts</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>* the same escape hatch <span class="kw">as</span> a flag (DBM bootstraps only):</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>dw_save, filename(<span class="st">"dw_ed_edu.dta"</span>) path(<span class="st">"$teamsWrkDataCanonical/ed"</span>) <span class="co">///</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    idvars(REF_AREA INDICATOR) allow_canonical_write</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
 </section>
-<section id="reviewer-fetching-from-the-network-frozen-remote" class="level3" data-number="C.2.2">
-<h3 data-number="C.2.2" class="anchored" data-anchor-id="reviewer-fetching-from-the-network-frozen-remote"><span class="header-section-number">C.2.2</span> Reviewer fetching from the network (frozen remote)</h3>
+<section id="producer-writing-straight-on-z" class="level3" data-number="C.4.2">
+<h3 data-number="C.4.2" class="anchored" data-anchor-id="producer-writing-straight-on-z"><span class="header-section-number">C.4.2</span> Producer writing straight on Z:</h3>
+<p>Since v0.22.0 a producer’s <code>dw_save()</code> to a path under <code>dwZDrive</code> stops with <code>WRITE_NOT_ALLOWED</code> too. Z: holds the copy of the deposit, which <code>dw_save()</code> makes by itself; a file saved only there is missing from the deposit, or differs from the one it has. The fix is to save the file at its place in the deposit. <code>allow_canonical_write</code> writes on Z: alone, on purpose.</p>
+</section>
+<section id="reviewer-fetching-from-the-network-frozen-remote" class="level3" data-number="C.4.3">
+<h3 data-number="C.4.3" class="anchored" data-anchor-id="reviewer-fetching-from-the-network-frozen-remote"><span class="header-section-number">C.4.3</span> Reviewer fetching from the network (frozen remote)</h3>
 <p><code>dw_use()</code> accepts HTTPS URLs since v0.4.0: a producer downloads once and freezes the response under a frozen root with a sidecar, and the reviewer reads only the frozen copy. If the frozen copy is missing, the reviewer cannot fetch it live, so the call stops. Since v0.4.x the envelope also names the resolution tier it chose — so you can tell whether the <em>path</em> is wrong or the <em>file</em> is genuinely absent:</p>
-<pre class="text"><code>[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching from the network.
+<pre class="text"><code>[cso_toolkit.dw_use:remote] NETWORK_NOT_ALLOWED: Reviewer mode forbids fetching from the network.
   Missing frozen copy: &lt;path&gt;
   URL: &lt;url&gt;
   Frozen-root resolution: &lt;chosen-root&gt; (&lt;tier-name&gt;)
@@ -604,12 +1222,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     2. Otherwise, a producer must call dw_use('&lt;url&gt;') once and commit the frozen file + sidecar before the reviewer pipeline can read it.</code></pre>
 <p>The tier line was added after a costly miss: a reviewer-mode audit spent three runs (75+ minutes on a slow network) tracing a fallback that resolved to <code>&lt;githubFolder&gt;/_frozen</code> instead of the project’s expected <code>_frozen</code> path. The envelope now surfaces that mismatch at the point of failure. The frozen root resolves in tiers — an explicit <code>dw_frozen_root</code> global first, a <code>githubFolder</code> fallback next, then <code>&lt;working dir&gt;/_frozen</code> — and R notes the fallback once per session whenever it falls back past the first tier (a warning for the last tier). The envelope above is R’s; the Python envelope omits the <code>Frozen-root resolution</code> line and the once-per-session notice.</p>
 </section>
-<section id="reviewer-reaching-a-live-api" class="level3" data-number="C.2.3">
-<h3 data-number="C.2.3" class="anchored" data-anchor-id="reviewer-reaching-a-live-api"><span class="header-section-number">C.2.3</span> Reviewer reaching a live API</h3>
+<section id="reviewer-reaching-a-live-api" class="level3" data-number="C.4.4">
+<h3 data-number="C.4.4" class="anchored" data-anchor-id="reviewer-reaching-a-live-api"><span class="header-section-number">C.4.4</span> Reviewer reaching a live API</h3>
 <p>The external-API wrapper carries the same lock. When the session is not a producer’s, or <code>dw_apis_allowed</code> is not true, and there is no frozen copy, <code>dw_api_fetch()</code> stops. In Python it raises a <code>PermissionError</code> with the full envelope:</p>
-<pre class="text"><code>[cso_toolkit.dw_api] Reviewer mode forbids live API calls.
+<pre class="text"><code>[cso_toolkit.dw_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls.
   Call:   dw_api_fetch('sdmx_codelist', fetch_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
-  Reason: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
+  Why: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
   Fix:
     1. The expected workflow is that a Database Manager has already frozen the
        answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.
@@ -628,7 +1246,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>R and Stata raise the same <code>[cso_toolkit.dw_api]</code> envelope from <code>dw_api_fetch</code> (their fix step 2 says to set <code>dw_mode: producer</code> in <code>user_config.yml</code> and re-run the profile); Stata stops with error 459. For a script that reaches a live API by other means, the <code>dw_require_no_api</code> guard aborts with Stata error 459 and its own prefix:</p>
-<pre class="text"><code>[cso_toolkit.dw_require_no_api] Reviewer mode forbids live API calls.
+<pre class="text"><code>[cso_toolkit.dw_require_no_api] NETWORK_NOT_ALLOWED: Reviewer mode forbids live API calls.
   Why: reviewer sessions must read frozen producer caches to preserve
   vintage permanence; any live API call breaks provenance.</code></pre>
 <p>A repo profile may also define its own <code>dw_require_no_api()</code> for scripts that call the network directly; its exact text depends on that profile, so match on the <code>dw_require_no_api</code> token rather than on a fixed string.</p>
@@ -644,10 +1262,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </section>
 </section>
-<section id="unsupported-mismatched-format" class="level2" data-number="C.3">
-<h2 data-number="C.3" class="anchored" data-anchor-id="unsupported-mismatched-format"><span class="header-section-number">C.3</span> 2. Unsupported / mismatched format</h2>
+<section id="unsupported-mismatched-format" class="level2" data-number="C.5">
+<h2 data-number="C.5" class="anchored" data-anchor-id="unsupported-mismatched-format"><span class="header-section-number">C.5</span> 2. Unsupported / mismatched format</h2>
 <p>The R and Python IO helpers auto-dispatch on the file extension, covering CSV / TSV / TXT, XLSX (single and multi-sheet), DTA, Parquet, JSON, and YAML (plus RDS / RData in R, pickle in Python), with optional <code>.csv.gz</code> compression. An extension outside that set raises from <code>dw_save()</code> / <code>dw_use()</code> in the same envelope shape. The R text:</p>
-<pre class="text"><code>[cso_toolkit.dw_save] Unsupported file extension '&lt;ext&gt;' (path: &lt;path&gt;).
+<pre class="text"><code>[cso_toolkit.dw_save] FORMAT_NOT_SUPPORTED: Unsupported file extension '&lt;ext&gt;' (path: &lt;path&gt;).
   Supported extensions: csv, tsv, txt, xlsx, rds, RData, rda, dta, parquet, json, yml, yaml
   Fix: rename the output so it has one of the supported extensions.</code></pre>
 <p>In Python the list reads <code>csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml</code>, and <code>dw_save</code>’s fix adds “or extend dw_save’s dispatch table.” The lists of <code>dw_use()</code> also hold <code>xlsm</code>, which is read and not written: <code>dw_save()</code> stops with “A workbook with macros (.xlsm) is not written”.</p>
@@ -662,12 +1280,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p>The fix is to choose an extension the target sibling supports, or move the step to the language whose sibling implements the format. The contract is identical <em>where the format is implemented</em>; the gaps are in coverage, not in semantics. When in doubt, the coverage matrix appendix is the authoritative source for what each sibling can read and write.</p>
 </section>
-<section id="api-failure-blocked" class="level2" data-number="C.4">
-<h2 data-number="C.4" class="anchored" data-anchor-id="api-failure-blocked"><span class="header-section-number">C.4</span> 3. API failure / blocked</h2>
+<section id="api-failure-blocked" class="level2" data-number="C.6">
+<h2 data-number="C.6" class="anchored" data-anchor-id="api-failure-blocked"><span class="header-section-number">C.6</span> 3. API failure / blocked</h2>
 <p>Two distinct failure modes wear the <code>[cso_toolkit.dw_api]</code> prefix; separate them when debugging.</p>
 <p><strong>Blocked (policy):</strong> the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The <code>Reason</code> line will say <code>no frozen copy</code>. <code>overwrite = TRUE</code> in a reviewer session stops with its own message: <code>A reviewer session does not replace a frozen fetch.</code></p>
 <p><strong>Failed (transport):</strong> a live call was attempted (you are in producer mode, with no frozen copy or with <code>overwrite = TRUE</code>) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (<code>uis</code>, <code>sdmx_codelist</code>, <code>unsd_sdg</code>, <code>github_raw</code>, <code>http</code>, <code>json_get</code>, <code>csv</code>) route through one internal HTTP layer (<code>_http_call</code>). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:</p>
-<pre class="text"><code>[cso_toolkit.dw_api] HTTP GET &lt;url&gt; returned status 403.
+<pre class="text"><code>[cso_toolkit.dw_api] SOURCE_REFUSED: HTTP GET &lt;url&gt; returned status 403.
   Body (truncated): '...'
   Fix: check the API's docs for that status code; common causes are bad
   query parameters (400), missing auth (401/403), missing cache_key (404),
@@ -679,7 +1297,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="callout-body-container">
 <p>R’s HTTP helper gives the same three messages, with the same prefix, method and URL, for the same fetchers, so the prefix <code>[cso_toolkit.dw_api] HTTP</code> can be matched in both languages. R raises plain errors where Python raises <code>TimeoutError</code>, <code>ConnectionError</code> and <code>RuntimeError</code>; it prints the body snippet without quotes; its timeout fix names <code>config = httr::timeout(600)</code> where Python’s names <code>timeout=600</code>; and its 404 cause reads “a wrong path or cache_key”.</p>
-<p>The <code>sdmx</code>, <code>ilo</code> and <code>wb</code> fetchers call client packages (<code>rsdmx</code> and <code>wbstats</code> in R, <code>sdmx1</code> and <code>wbgapi</code> in Python) that make their own requests. Their transport errors are those packages’ messages, without the prefix.</p>
+<p>The <code>sdmx</code> and <code>ilo</code> fetchers, and <code>wb</code> in R, call client packages (<code>rsdmx</code> and <code>wbstats</code> in R, <code>sdmx1</code> in Python) that make their own requests. Their transport errors are those packages’ messages, without the prefix.</p>
 </div>
 </div>
 </div>
@@ -725,13 +1343,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-2-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-2-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>(<span class="st">"wb"</span>)    <span class="co"># what's frozen for the World Bank source?</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>(<span class="st">"wb"</span>)    <span class="co"># what's frozen for the World Bank source?</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)    <span class="co"># DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)    <span class="co"># DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory wb    <span class="co">// replaces the data in memory: one row per frozen copy</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory wb    <span class="co">// replaces the data in memory: one row per frozen copy</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -746,13 +1364,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="integrity-isid-failure" class="level2" data-number="C.5">
-<h2 data-number="C.5" class="anchored" data-anchor-id="integrity-isid-failure"><span class="header-section-number">C.5</span> 4. Integrity / <code>isid</code> failure</h2>
+<section id="integrity-isid-failure" class="level2" data-number="C.7">
+<h2 data-number="C.7" class="anchored" data-anchor-id="integrity-isid-failure"><span class="header-section-number">C.7</span> 4. Integrity / <code>isid</code> failure</h2>
 <p>This category protects the <em>content</em> of an artefact, not the <em>permission</em> to write it. Six sub-cases.</p>
-<section id="isid-uniqueness-failure" class="level3" data-number="C.5.1">
-<h3 data-number="C.5.1" class="anchored" data-anchor-id="isid-uniqueness-failure"><span class="header-section-number">C.5.1</span> <code>isid</code> uniqueness failure</h3>
+<section id="isid-uniqueness-failure" class="level3" data-number="C.7.1">
+<h3 data-number="C.7.1" class="anchored" data-anchor-id="isid-uniqueness-failure"><span class="header-section-number">C.7.1</span> <code>isid</code> uniqueness failure</h3>
 <p><code>isid</code> is Stata’s <em>is-identifier</em> check: does this set of columns uniquely identify each row? <code>dw_save(..., isid = ...)</code> runs that assertion on the declared key columns <em>before</em> writing. If duplicate rows exist on those keys, the call stops, prints the duplicate count and the first offending rows, and writes nothing:</p>
-<pre class="text"><code>[cso_toolkit.dw_isid] (&lt;path&gt;) &lt;N&gt; duplicate row(s) on key (&lt;keys&gt;).
+<pre class="text"><code>[cso_toolkit.dw_isid] KEYS_NOT_UNIQUE: (&lt;path&gt;) &lt;N&gt; duplicate row(s) on key (&lt;keys&gt;).
   First duplicates:
   &lt;sample rows&gt;
   Fix: deduplicate before saving (`df &lt;- dplyr::distinct(df, &lt;keys&gt;, .keep_all = TRUE)`)
@@ -761,23 +1379,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-3" role="tab" aria-controls="tabset-3-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-3-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-3-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_save</span>(df, <span class="at">name =</span> <span class="st">"dw_ed_edu.csv"</span>, <span class="at">sector =</span> <span class="st">"ed"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>,</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>        <span class="at">isid =</span> <span class="fu">c</span>(<span class="st">"DATAFLOW"</span>,<span class="st">"REF_AREA"</span>,<span class="st">"INDICATOR"</span>,<span class="st">"SEX"</span>,</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"WEALTH_QUINTILE"</span>,<span class="st">"RESIDENCE"</span>,<span class="st">"TIME_PERIOD"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_save</span>(df, <span class="at">name =</span> <span class="st">"dw_ed_edu.csv"</span>, <span class="at">sector =</span> <span class="st">"ed"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>,</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>        <span class="at">isid =</span> <span class="fu">c</span>(<span class="st">"DATAFLOW"</span>,<span class="st">"REF_AREA"</span>,<span class="st">"INDICATOR"</span>,<span class="st">"SEX"</span>,</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"WEALTH_QUINTILE"</span>,<span class="st">"RESIDENCE"</span>,<span class="st">"TIME_PERIOD"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>dw_save(df, name<span class="op">=</span><span class="st">"dw_ed_edu.csv"</span>, sector<span class="op">=</span><span class="st">"ed"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>,</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>        isid<span class="op">=</span>[<span class="st">"DATAFLOW"</span>,<span class="st">"REF_AREA"</span>,<span class="st">"INDICATOR"</span>,<span class="st">"SEX"</span>,</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>              <span class="st">"WEALTH_QUINTILE"</span>,<span class="st">"RESIDENCE"</span>,<span class="st">"TIME_PERIOD"</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>dw_save(df, name<span class="op">=</span><span class="st">"dw_ed_edu.csv"</span>, sector<span class="op">=</span><span class="st">"ed"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>,</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>        isid<span class="op">=</span>[<span class="st">"DATAFLOW"</span>,<span class="st">"REF_AREA"</span>,<span class="st">"INDICATOR"</span>,<span class="st">"SEX"</span>,</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>              <span class="st">"WEALTH_QUINTILE"</span>,<span class="st">"RESIDENCE"</span>,<span class="st">"TIME_PERIOD"</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>dw_save, filename(<span class="st">"dw_ed_edu.dta"</span>) path(<span class="st">"$teamsWrkData/ed"</span>) <span class="co">///</span></span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    idvars(DATAFLOW REF_AREA INDICATOR SEX WEALTH_QUINTILE RESIDENCE TIME_PERIOD)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>dw_save, filename(<span class="st">"dw_ed_edu.dta"</span>) path(<span class="st">"$teamsWrkData/ed"</span>) <span class="co">///</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    idvars(DATAFLOW REF_AREA INDICATOR SEX WEALTH_QUINTILE RESIDENCE TIME_PERIOD)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
 <p>In Stata, <code>dw_save</code> runs the same <code>dw_isid</code> check on its required <code>idvars()</code> and stops with error 459. Stata words the envelope <code>&lt;N&gt; duplicate observation(s) on key (&lt;keys&gt;)</code>, with its own <code>Fix:</code> line:</p>
-<pre class="text"><code>[cso_toolkit.dw_isid] (&lt;path&gt;) &lt;N&gt; duplicate observation(s) on key (&lt;keys&gt;).
+<pre class="text"><code>[cso_toolkit.dw_isid] KEYS_NOT_UNIQUE: (&lt;path&gt;) &lt;N&gt; duplicate observation(s) on key (&lt;keys&gt;).
   First duplicates:
   &lt;sample rows&gt;
   Fix: drop the duplicates (-duplicates drop &lt;keys&gt;, force-, after checking them)
@@ -785,8 +1403,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>In all three languages one row with a missing key is accepted, and two rows with the same missing key are duplicates. Before v0.19.0, Stata’s <code>dw_save</code> used Stata’s own <code>isid</code> and stopped on any missing key, with a <code>[cso_toolkit.dw_save]</code> envelope (#512). <code>idvars()</code> still takes <code>missok</code> (which changes nothing) and <code>sort</code> after a comma; any other option stops with error 198 and writes nothing.</p>
 <p><code>dw_isid</code> is also callable on its own as a pre-flight check (<code>dw_isid(df, keys)</code>; in Stata, <code>dw_isid &lt;keys&gt;</code>, error 459), with the same envelope. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you <em>which</em> keys collide.</p>
 </section>
-<section id="comparison-keys-dw_compare" class="level3" data-number="C.5.2">
-<h3 data-number="C.5.2" class="anchored" data-anchor-id="comparison-keys-dw_compare"><span class="header-section-number">C.5.2</span> Comparison keys (<code>dw_compare</code>)</h3>
+<section id="comparison-keys-dw_compare" class="level3" data-number="C.7.2">
+<h3 data-number="C.7.2" class="anchored" data-anchor-id="comparison-keys-dw_compare"><span class="header-section-number">C.7.2</span> Comparison keys (<code>dw_compare</code>)</h3>
 <p><code>dw_compare</code> joins the two sides on <code>by</code> (<code>idvars()</code> in Stata). When a key column is missing from either side, or a key is on more than one row, that join would pair rows that are not the same, so the call stops before comparing anything (<a href="https://github.com/unicef-drp/cso-toolkit/issues/455">#455</a>). R and Python fold the keys first, as they do for the comparison, so <code>"NA"</code> and <code>""</code> are one key value. R’s message:</p>
 <pre class="text"><code>[cso_toolkit.dw_compare] the `by` columns are not all in both files:
  missing from the reference: &lt;columns&gt;
@@ -795,7 +1413,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  Why: a key without them would match rows that are not the same (#455).
  Fix: pass in `by` the columns that identify a row in both files.
 
-[cso_toolkit.dw_compare] the `by` keys are not unique:
+[cso_toolkit.dw_compare] KEYS_NOT_UNIQUE: the `by` keys are not unique:
  in current, 1 row repeats a key; for example REF_AREA = "AAA", TIME_PERIOD = "2020" is on 2 rows
  Why: with a key on several rows, the join pairs each of them with each row of that key on the other side, so the counts are wrong, and on a large file the join can run out of memory (#455).
  Fix: add to `by` the columns that tell those rows apart (dw_isid() checks a key), or remove the repeated rows.</code></pre>
@@ -803,12 +1421,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <pre class="text"><code>[cso_toolkit.dw_compare] idvars() [&lt;columns&gt;] not found in reference. Its columns: &lt;names&gt;.
   Fix: pass id variables that are in both files.
 
-[cso_toolkit.dw_compare] idvars [&lt;keys&gt;] do not uniquely identify current.
+[cso_toolkit.dw_compare] KEYS_NOT_UNIQUE: idvars [&lt;keys&gt;] do not uniquely identify current.
   Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.</code></pre>
 <p>Stata checks the values as stored, with <code>dw_isid</code>’s rule since v0.19.0: one row with a missing key is accepted, as in R and Python, and two with the same missing key are duplicates (#512). In an R project conductor, <code>dw_log_compare()</code> runs the same check before it compares, so the run goes on and the comparison is recorded as one that could not be checked.</p>
 </section>
-<section id="a-reference-that-cannot-be-read-dw_compare" class="level3" data-number="C.5.3">
-<h3 data-number="C.5.3" class="anchored" data-anchor-id="a-reference-that-cannot-be-read-dw_compare"><span class="header-section-number">C.5.3</span> A reference that cannot be read (<code>dw_compare</code>)</h3>
+<section id="a-reference-that-cannot-be-read-dw_compare" class="level3" data-number="C.7.3">
+<h3 data-number="C.7.3" class="anchored" data-anchor-id="a-reference-that-cannot-be-read-dw_compare"><span class="header-section-number">C.7.3</span> A reference that cannot be read (<code>dw_compare</code>)</h3>
 <p>Only a missing reference file is a first deposit, compared with a warning. A reference file that exists but cannot be read stops the comparison, because treating it as a first deposit would report every current row as added (<a href="https://github.com/unicef-drp/cso-toolkit/issues/320">#320</a>). Before v0.20.0, R and Python treated any reference they could not read as a first deposit. R’s message, where <code>Why</code> is the reader’s own error or what was wrong:</p>
 <pre class="text"><code>[cso_toolkit.dw_compare] the reference file exists but cannot be read, so there is nothing to compare against:
  reference: &lt;path&gt;
@@ -824,22 +1442,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   Only a missing reference is a first deposit.
   Fix: point reference() at the .dta file.</code></pre>
 </section>
-<section id="frozen-copy-staging-integrity-dw_stage" class="level3" data-number="C.5.4">
-<h3 data-number="C.5.4" class="anchored" data-anchor-id="frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.5.4</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</h3>
+<section id="frozen-copy-staging-integrity-dw_stage" class="level3" data-number="C.7.4">
+<h3 data-number="C.7.4" class="anchored" data-anchor-id="frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.7.4</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</h3>
 <p>The staging lifecycle copies a canonical artefact into the reviewer’s sandbox and hashes it, so a reviewer reruns against a byte-verified local copy. Several integrity stops live here, each with its own <code>WHAT</code> token:</p>
 <ul>
 <li><code>[cso_toolkit.dw_stage] COPY INTEGRITY</code> — the freshly staged copy’s hash does not match the source hash after a retry. The copy is corrupt; the staged file and sidecar are not trusted.</li>
 <li><code>[cso_toolkit.dw_stage] SANDBOX DRIFT</code> — the sandbox file’s hash no longer matches the hash archived in its <code>.staged.json</code> sidecar. Something altered the sandbox copy out of band. Fix: re-stage with <code>overwrite = TRUE</code>.</li>
 <li><code>[cso_toolkit.dw_stage] CANONICAL INTEGRITY</code> — both the Z: and Teams mirrors hold the file but disagree by hash. Neither is used as a source; nothing is written. Fix: this is a genuine deposit inconsistency — escalate to the producer to reconcile the two mirrors before any reviewer run can proceed.</li>
 </ul>
-<p>An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a <strong>warning, not a stop</strong> (<code>UPSTREAM CHANGED</code>): the sandbox is never auto-refreshed, because re-staging is the reviewer’s explicit decision.</p>
+<p>An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a <strong>warning, not a stop</strong> (<code>STAGE_SOURCE_CHANGED</code>): the sandbox is never auto-refreshed, because re-staging is the reviewer’s explicit decision.</p>
 </section>
-<section id="z-mirror-integrity-dw_verify_z" class="level3" data-number="C.5.5">
-<h3 data-number="C.5.5" class="anchored" data-anchor-id="z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.5.5</span> Z: mirror integrity (<code>dw_verify_z</code>)</h3>
+<section id="z-mirror-integrity-dw_verify_z" class="level3" data-number="C.7.5">
+<h3 data-number="C.7.5" class="anchored" data-anchor-id="z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.7.5</span> Z: mirror integrity (<code>dw_verify_z</code>)</h3>
 <p>On any read that resolves to a canonical file while Z: is available (producer or reviewer mode), <code>dw_use()</code> compares the Teams and Z: copies (by file size by default; <code>verify_z = "sha256"</code> for a deep check). A mismatch emits a <strong>warning</strong> and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass <code>verify_z = FALSE</code> to skip the check, or <code>verify_z = "sha256"</code> when you need certainty. (Stata’s <code>dw_use</code> runs the same non-blocking check inline; there, <code>verify_z(sha256)</code> compares <code>datasignature</code>, and only for <code>.dta</code> files.)</p>
 </section>
-<section id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="level3" data-number="C.5.6">
-<h3 data-number="C.5.6" class="anchored" data-anchor-id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.5.6</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</h3>
+<section id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="level3" data-number="C.7.6">
+<h3 data-number="C.7.6" class="anchored" data-anchor-id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.7.6</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</h3>
 <p>For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the source of truth, and every local input must have an identical copy there. The stops (Python raises the exception types, and Stata the error codes, listed in category 2):</p>
 <ul>
 <li><code>[cso_toolkit.dw_fetch_inputs] No input files … were found locally or in the deposit.</code> — nothing matches the pattern in the local folder, on Teams, or on Z:. Fix: deposit the inputs in the Teams folder named in the message (same relative layout) and rerun; if the deposit is unreachable too, source the consumer profile, sync Teams, or connect to Z:.</li>
@@ -851,12 +1469,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p><code>dw_check_deposit(..., stop_on_fail = FALSE)</code> (Stata: <code>nostop</code>) returns the per-file report instead of stopping on missing or differing files.</p>
 </section>
-<section id="downloaded-source-files-dw_download_raw-dw_download_files" class="level3" data-number="C.5.7">
-<h3 data-number="C.5.7" class="anchored" data-anchor-id="downloaded-source-files-dw_download_raw-dw_download_files"><span class="header-section-number">C.5.7</span> Downloaded source files (<code>dw_download_raw</code>, <code>dw_download_files</code>)</h3>
-<p>A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked. The stops:</p>
+<section id="downloaded-source-files-dw_download_raw-dw_download_files" class="level3" data-number="C.7.7">
+<h3 data-number="C.7.7" class="anchored" data-anchor-id="downloaded-source-files-dw_download_raw-dw_download_files"><span class="header-section-number">C.7.7</span> Downloaded source files (<code>dw_download_raw</code>, <code>dw_download_files</code>)</h3>
+<p>A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked; when it is, it is kept in the folder <code>_superseded</code> beside it. The stops:</p>
 <ul>
 <li><code>[cso_toolkit.dw_download_raw] &lt;file&gt;: the gzip file cannot be read to its end. Nothing was saved.</code> The download stopped part way. The same line reports <code>what the server sent is not a gzip file</code> (often a sign-in or error page saved under the file’s name), <code>the zip file cannot be opened</code>, <code>what the server sent is not an Excel file</code>, <code>the download is incomplete</code> and <code>the download is damaged</code>. Fix: call again; if it happens again, open the address in a browser to see what the site sends.</li>
 <li><code>[cso_toolkit.dw_download_raw] &lt;file&gt; is different from the file already in the raw data folder.</code> Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then, in a producer session, call again with <code>overwrite = TRUE</code> (Stata: <code>overwrite</code>; in a list, <code>overwrite</code> with the file’s key).</li>
+<li><code>[cso_toolkit.dw_download_raw] The file that would be replaced could not be kept: &lt;path&gt;.</code> Nothing was replaced. An overwrite never drops a file that a result may have been made from. Fix: check that you can write to the <code>_superseded</code> folder beside it, then call again. Python raises <code>OSError</code>, and Stata stops with error 603.</li>
 <li><code>[cso_toolkit.dw_download_raw] This address is not in dw_url_allowlist.</code> Fix: add the site to the list in the project profile.</li>
 <li><code>[cso_toolkit.dw_download_raw] A reviewer session does not download into the deposit.</code> A mode-contract stop (category 1): in reviewer mode the raw data folder must be the sandbox.</li>
 <li><code>[cso_toolkit.dw_download_raw] The provenance file cannot be read.</code> The record beside the file holds the earlier downloads, and a new record would replace it. Fix: repair it or move it away, then call again.</li>
@@ -865,48 +1484,48 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p>A place outside the raw data folder, a file of a type that cannot be checked and a list without its columns stop as wrong arguments, before anything is fetched. Python raises <code>ValueError</code> for those and for a record that cannot be read, <code>PermissionError</code> for an address that is not allowed and for a reviewer’s download into the deposit, <code>FileExistsError</code> for a different file, <code>OSError</code> for a download that fails or does not pass a check, and <code>RuntimeError</code> when files of a list failed. Stata stops with error 198, 459 (not allowed, a reviewer’s download into the deposit, a different file, a failed check, an unreadable record, files of a list that failed), 631 (the download failed), 603 (a file could not be written) and, in Stata 16, 693.</p>
 </section>
-<section id="run-comparison-dw_provenance_read-dw_provenance_diff" class="level3" data-number="C.5.8">
-<h3 data-number="C.5.8" class="anchored" data-anchor-id="run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.5.8</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</h3>
+<section id="run-comparison-dw_provenance_read-dw_provenance_diff" class="level3" data-number="C.7.8">
+<h3 data-number="C.7.8" class="anchored" data-anchor-id="run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.7.8</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</h3>
 <p>Run comparison is informational: a difference between two runs is a <strong>status</strong>, not an error. Only these conditions raise:</p>
 <ul>
 <li><code>[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON</code> — Fix: rewrite the output with <code>dw_save()</code> to regenerate its sidecar, or restore the sidecar from version control. A <em>missing</em> sidecar is not an error: <code>dw_provenance_read</code> returns <code>NULL</code> (<code>None</code> in Python; <code>r(found)</code> is 0 in Stata).</li>
 <li><code>[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.</code> — Fix: write the output with <code>dw_save()</code> (<code>provenance = TRUE</code>, the default) before comparing runs.</li>
-<li><code>[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output</code> (Stata: <code>Warning: same inputs as the previous run but a different output</code>) — a <strong>warning</strong> (status <code>output_changed</code>): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run <code>dw_compare()</code> on the two outputs. Pass <code>warn = FALSE</code> (Stata: <code>nowarn</code>) to silence it.</li>
+<li><code>PROVENANCE_OUTPUT_CHANGED: Same inputs as the previous run but a different output</code> — a <strong>warning</strong> (status <code>output_changed</code>): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run <code>dw_compare()</code> on the two outputs. Pass <code>warn = FALSE</code> (Stata: <code>nowarn</code>) to silence it.</li>
 </ul>
 </section>
 </section>
-<section id="vendor-drift" class="level2" data-number="C.6">
-<h2 data-number="C.6" class="anchored" data-anchor-id="vendor-drift"><span class="header-section-number">C.6</span> 5. Vendor drift</h2>
+<section id="vendor-drift" class="level2" data-number="C.8">
+<h2 data-number="C.8" class="anchored" data-anchor-id="vendor-drift"><span class="header-section-number">C.8</span> 5. Vendor drift</h2>
 <p>The toolkit is <strong>vendored</strong>, not installed over the network: consumers copy the helpers into their own <code>00_functions/</code> and pin a version in <code>.toolkit_manifest.yml</code> (see <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>). Drift is the gap between that pinned version and the upstream latest tag.</p>
 <p><code>cso_toolkit_check()</code> reads the local manifest and compares the pinned version with two references (v0.10.0):</p>
 <ul>
-<li><strong>The latest upstream tag</strong> (producer mode only; it calls the GitHub API). A newer tag is informational: with <code>quiet = FALSE</code> a boxed notice names the versions and the exact <code>cso_toolkit_diff()</code> / <code>cso_toolkit_sync()</code> commands, but nothing is raised.</li>
+<li><strong>The latest upstream tag</strong> (producer mode only; it calls the GitHub API). A newer tag is informational: with <code>quiet = FALSE</code> a note, <code>SYNC_NEWER_RELEASE</code>, names the versions and the exact <code>cso_toolkit_diff()</code> / <code>cso_toolkit_sync()</code> commands, but nothing is raised.</li>
 <li><strong>A target version</strong> (the <code>target_version</code> argument, or the manifest’s <code>target_version:</code> key). The comparison is offline and runs in both modes. Being behind the target raises a <strong>warning</strong> in envelope shape, even with <code>quiet</code> on:</li>
 </ul>
-<pre class="text"><code>[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
- Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor.
- Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)</code></pre>
-<p>In producer mode the second line reads <code>Pipelines run on the older helpers until the re-vendor.</code> instead. When the pin is at or above both references, the log reads <code>(up to date)</code>.</p>
+<pre class="text"><code>[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
+  Why: a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor.
+  Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)</code></pre>
+<p>In producer mode the second line reads <code>Why: pipelines run on the older helpers until the re-vendor.</code> instead. When the pin is at or above both references, the log reads <code>(up to date)</code>.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_check</span>()       <span class="co"># warns if behind the target; logs if behind upstream</span></span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>()        <span class="co"># release notes, per-file diff, then pull (producer only)</span></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_diff</span>()        <span class="co"># or step by step: what changed between pinned and latest</span></span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.10.0"</span>) <span class="co"># refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_check</span>()       <span class="co"># warns if behind the target; logs if behind upstream</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>()        <span class="co"># release notes, per-file diff, then pull (producer only)</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_diff</span>()        <span class="co"># or step by step: what changed between pinned and latest</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.10.0"</span>) <span class="co"># refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check()</span>
-<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync()</span>
-<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff()</span>
-<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.10.0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check()</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync()</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff()</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.10.0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check                     <span class="co">// warns if behind the target; logs if behind upstream</span></span>
-<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync, toolkitsource(<span class="st">"$TK"</span>) dryrun   <span class="co">// release notes, then what the pull would do</span></span>
-<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff, toolkitsource(<span class="st">"$TK"</span>)          <span class="co">// or step by step: what changed</span></span>
-<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull v0.10.0, noconfirm toolkitsource(<span class="st">"$TK"</span>)  <span class="co">// refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check                     <span class="co">// warns if behind the target; logs if behind upstream</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync, toolkitsource(<span class="st">"$TK"</span>) dryrun   <span class="co">// release notes, then what the pull would do</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff, toolkitsource(<span class="st">"$TK"</span>)          <span class="co">// or step by step: what changed</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull v0.10.0, noconfirm toolkitsource(<span class="st">"$TK"</span>)  <span class="co">// refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -915,7 +1534,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong><code>cso_toolkit_check()</code> is tag-level, not file-level.</strong> It compares the pinned manifest version against the upstream latest tag, so a consumer that locally edited <code>dw_io.R</code> but kept the manifest pin is <strong>not</strong> flagged by the check. <code>cso_toolkit_diff()</code> is the file-level view: it reports such a file as <code>local_edit</code> (see <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>).</li>
 <li><strong>The upstream poll needs the network.</strong> <code>cso_toolkit_check()</code> calls the GitHub API only in producer mode; in reviewer mode it skips the poll with a notice. The target-version comparison needs no network, so set <code>target_version:</code> in the manifest to have reviewer sessions warn when they run below it. <code>cso_toolkit_pull()</code> and <code>cso_toolkit_sync()</code> go further and <em>stop</em> in reviewer mode (a diff against a local clone, <code>cso_toolkit_diff(toolkit_source = ...)</code>, still works offline):</li>
 </ul>
-<pre class="text"><code>[cso_toolkit.cso_toolkit_pull] Forbidden in reviewer mode.
+<pre class="text"><code>[cso_toolkit.cso_toolkit_pull] WRITE_NOT_ALLOWED: Forbidden in reviewer mode.
  Why: an update changes the vendored helpers and re-pins the manifest, a
  producer's decision (and reading a release from GitHub is a network call,
  which reviewer mode forbids).
@@ -925,20 +1544,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The pull also stops, with the same envelope, when the vendored folder has uncommitted changes (commit or stash first), for a downgrade without <code>allow_downgrade = TRUE</code>, for a tag that does not exist (for a local clone the fix is <code>git -C &lt;clone&gt; fetch --tags</code>), and with <code>confirm = TRUE</code> in a non-interactive session (the fix is <code>confirm = FALSE</code>).</p>
 <p>When behind, run <code>cso_toolkit_sync()</code>: it prints the release notes since the pin, the per-file diff, and then refreshes the vendored copy and re-pins the manifest (or run <code>cso_toolkit_diff()</code> and <code>cso_toolkit_pull()</code> yourself). Because vendoring exists precisely to guarantee vintage permanence, treat a pull as a deliberate version bump in the consumer repo — review the diff, do not auto-pull on every session.</p>
 </section>
-<section id="reading-any-envelope-a-debugging-recipe" class="level2" data-number="C.7">
-<h2 data-number="C.7" class="anchored" data-anchor-id="reading-any-envelope-a-debugging-recipe"><span class="header-section-number">C.7</span> Reading any envelope: a debugging recipe</h2>
+<section id="reading-any-envelope-a-debugging-recipe" class="level2" data-number="C.9">
+<h2 data-number="C.9" class="anchored" data-anchor-id="reading-any-envelope-a-debugging-recipe"><span class="header-section-number">C.9</span> Reading any envelope: a debugging recipe</h2>
 <p>When you hit a <code>[cso_toolkit.*]</code> stop and are not sure which category it is:</p>
 <ol type="1">
 <li><strong>Read the <code>&lt;func&gt;</code> token</strong> — it tells you the contract layer: <code>dw_save</code> / <code>dw_use</code> (IO), <code>dw_api</code> / <code>dw_require_no_api</code> (external API), <code>dw_isid</code> / <code>dw_stage</code> / <code>dw_verify_z</code> (integrity), <code>cso_toolkit_pull</code> / <code>cso_toolkit_sync</code> / <code>cso_toolkit_update</code> (drift).</li>
 <li><strong>Read the second word of the <code>WHAT</code> line.</strong> <code>Reviewer mode forbids</code> → category 1. <code>COPY INTEGRITY</code> / <code>SANDBOX DRIFT</code> / <code>CANONICAL INTEGRITY</code> → category 4. <code>duplicate row(s)</code>, or in Stata <code>duplicate observation(s)</code> → category 4 (<code>isid</code>). <code>HTTP ... returned status</code> → category 3. <code>is behind its target version</code> (a warning), or the informational notice <code>A newer cso-toolkit release is available</code> → category 5.</li>
 <li><strong>Check your <code>dw_mode</code> first.</strong> A large share of these stops dissolve once you confirm whether the session is a producer or a reviewer and whether that role is <em>correct</em> for the step you are running.</li>
-<li><strong>Grep the consumer project for the prefix</strong> (for example <code>[cso_toolkit.dw_save]</code>) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: <code>rsdmx</code>, <code>wbstats</code>, <code>sdmx1</code>, <code>wbgapi</code>) do <em>not</em> carry the prefix.</li>
+<li><strong>Grep the consumer project for the prefix</strong> (for example <code>[cso_toolkit.dw_save]</code>) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: <code>rsdmx</code>, <code>wbstats</code>, <code>sdmx1</code>) do <em>not</em> carry the prefix.</li>
 <li><strong>Do what the <code>Fix:</code> block says, in order.</strong> The numbered options are ranked: option 1 is the expected remedy; option 2 is usually the deliberate escape hatch reserved for the Database Manager.</li>
 </ol>
 <p>For the precise arguments and return values behind each helper named above, see the function reference appendix; for the sidecar fields the integrity checks compare, see the provenance sidecar schema appendix.</p>
 </section>
-<section id="the-datalib-error-taxonomy" class="level2" data-number="C.8">
-<h2 data-number="C.8" class="anchored" data-anchor-id="the-datalib-error-taxonomy"><span class="header-section-number">C.8</span> The datalib error taxonomy</h2>
+<section id="the-datalib-error-taxonomy" class="level2" data-number="C.10">
+<h2 data-number="C.10" class="anchored" data-anchor-id="the-datalib-error-taxonomy"><span class="header-section-number">C.10</span> The datalib error taxonomy</h2>
 <p>The survey-microdata tool <code>datalib</code> uses a <strong>typed</strong> error taxonomy too, but with a <strong>different envelope shape</strong> from the toolkit’s: it raises a stable class/code per failure — a Stata exit code, an R condition class, a Python exception — rather than the toolkit’s <code>[cso_toolkit.&lt;func&gt;]</code> <code>WHAT</code> / <code>Why</code> / <code>Fix:</code> message prefix. The two are complementary, not interchangeable; do not merge them into one table.</p>
 <!-- vendored from datalib-unicef config/grammar.md @ v0.9.33 (§ Shared semantics, item 6, the table) — do not hand-edit; refresh via _manifest.yml -->
 <table class="caption-top table">
