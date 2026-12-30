@@ -47,7 +47,7 @@ if (dw_mode %in% c("producer", "publisher")) {
 }
 
 # This repository's stages (01_dw_prep/README.md): 011_rawdata and
-# 013_wrkdata here hold local copies only and never reach git.
+# 013_wrkdata here hold local copies only; their data never reach git.
 dwMetaData <- file.path(rootFolder, "01_dw_prep", "010_metadata")
 dwCodes    <- file.path(rootFolder, "01_dw_prep", "012_codes")
 dwWrkData  <- file.path(rootFolder, "01_dw_prep", "013_wrkdata")

@@ -8,7 +8,7 @@ Whenever you write a data file through `dw_save` ([The IO contract](31-io.qmd)),
 
 ### Why a sidecar at all
 
-The toolkit exists so that someone other than the author can reproduce an analysis ([Why a toolkit, and how it fits together](why-and-architecture.qmd)). Reproducibility is not only being able to *re-run* a pipeline; it is also being able to *trust* a frozen artefact two years after it was deposited. A reviewer who opens `dw_ed_edu.csv` from the deposit needs answers the file itself cannot give. Who produced it? In which session mode, producer or reviewer ([Roles and the mode contract](21-roles-and-modes.qmd))? Has it been altered since it was written? What shape was it, and which inputs fed it? The sidecar answers these without touching the data file's own schema.
+The toolkit exists so that someone other than the author can reproduce an analysis ([Why a toolkit, and how it fits together](why-and-architecture.qmd)). Reproducibility is not only being able to *re-run* a pipeline; it is also being able to *trust* a frozen artefact two years after it was deposited. A reviewer who opens `dw_ed_edu.csv` from the deposit needs answers the file itself cannot give. Who produced it? In which session mode ([Roles and the mode contract](21-roles-and-modes.qmd))? Has it been altered since it was written? What shape was it, and which inputs fed it? The sidecar answers these without touching the data file's own schema.
 
 The toolkit keeps this record beside the file rather than inside it (as Stata's `char _dta[]` or a Parquet key-value footer would). A sidecar wins on three counts:
 

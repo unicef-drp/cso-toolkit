@@ -197,7 +197,7 @@ DW-Nutrition/
 
 The canonical raw data, frozen API fetches and promoted work data live in the deposit (Teams `060.DW-MASTER/01_dw_prep/011_rawdata` and `013_wrkdata`). The profile's `teamsRawData` and `teamsWrkData` point there in producer mode and to the sandbox in reviewer mode ([Profiles and the mode switch](profiles-and-modes.qmd)).
 
-The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by `dw_create_sector_script()` reads `01_dw_prep/011_rawdata/<sector>/` and writes `01_dw_prep/013_wrkdata/<sector>/` relative to the repository. `01_dw_prep/012_codes/README.md` shows the call that scaffolds a sector's driver against the project's own profile. The contents of these folders never reach git: `.gitignore` ignores `013_wrkdata/` outright, like every output folder, and keeps only the READMEs, sidecars and manifests of `011_rawdata/`. `013_wrkdata/` has no tracked file at all, so it appears with the first run.
+The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by `dw_create_sector_script()` reads `01_dw_prep/011_rawdata/<sector>/` and writes `01_dw_prep/013_wrkdata/<sector>/` relative to the repository. `01_dw_prep/012_codes/README.md` shows the call that scaffolds a sector's driver against the project's own profile. The contents of these folders never reach git: `.gitignore` ignores `013_wrkdata/` outright, like every output folder, and keeps only the READMEs, sidecars and manifests of `011_rawdata/`. `013_wrkdata/` has no tracked file at all, so it appears with the first run. In a private repository you can choose to commit its sidecars, and only those, as soon as they are saved ([Checks and CI](checks-and-ci.qmd)).
 
 After publication, the release pull request commits `releases/<vintage>/`: an `output_manifest.csv` (`file`, `sha256`, `bytes`, `deposited_at`, `deposit_path`) and copies of the deposited files' sidecars. Never before the publication date: those hashes describe embargoed figures.
 
@@ -207,7 +207,7 @@ The `.gitignore`, the hook, the test helper and the workflows are the toolkit's 
 
 - **`tools/check.R`.** An official-statistics repository gets `OUTPUT_DIRS = "output outputs results wrk 013_wrkdata"` (the embargo: nothing tracked there), `011_rawdata` added to `DATA_DIRS`, and `AUDIT_PATHS = "01_dw_prep/012_codes"`. The contract audit is `AUDIT_MODE = "advisory"` in a research project, where it reports raw reads such as `haven::read_dta()` without failing the checks, and `"blocking"` in official statistics, where any of them fails. What each setting does is in [Checks and CI](checks-and-ci.qmd).
 - **`tests/testthat.R`.** Which folder of function files the tests source: `R/functions/` in a research project, none in official statistics.
-- **`cso_project.yml`.** The model, today's date as `collaboration_since`, and the members.
+- **`cso_project.yml`.** The model, today's date as `collaboration_since`, and the members. It also has a commented `places` block, which will say where the original of each data file is kept; the toolkit reads it from v0.23.0.
 
 ### The profile
 
@@ -277,7 +277,7 @@ The routes for R, Python and Stata, every manifest field and the update function
 
 This is the load-bearing step. Which folder a `dw_save()` lands in, and whether an API fetch is allowed, both follow from `dw_mode` and the globals the profile derives from it.
 
-The profile must hard-fail when `dw_mode` is missing or is anything other than `producer` or `reviewer`. Defaulting to either side is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session's mode unmistakable.
+The profile must hard-fail when `dw_mode` is missing or is anything other than `producer`, `reviewer` or `publisher`. Any default is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session's mode unmistakable.
 
 You can take the generated `profile_<project>.R` from the scratch scaffold, generate one with `dw_profile_create()`, or keep your own and audit it with `dw_profile_review()`. In a pipeline with a conductor script, shadow the path globals once at the top of the conductor rather than editing every sector script. All of this is in [Profiles and the mode switch](profiles-and-modes.qmd).
 

@@ -77,6 +77,9 @@ _frozen/**
 *.duckdb
 *.sqlite
 *.db
+# What this clone last read or saved, for a project that sets `places` in
+# cso_project.yml (cso-toolkit v0.23.0). Each clone has its own.
+.dw_base/
 # Check records are always tracked (sh tools/check --record). A ! line
 # only overrides the rules above it: keep it after any rule ignoring *.json.
 !.checks/*.json

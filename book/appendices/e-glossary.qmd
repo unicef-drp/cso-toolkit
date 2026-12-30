@@ -62,11 +62,11 @@ A thematic grouping of microdata holdings, each shelved under its own library ro
 
 ## `dw_apis_allowed`
 
-The session flag that gates external network calls: `TRUE` in producer mode, `FALSE` in reviewer mode, derived from `dw_mode` when the profile loads. When `dw_api_fetch()` finds no frozen response and the flag is not `TRUE`, it stops before any request. See [Profiles and the mode switch](../chapters/profiles-and-modes.qmd).
+The session flag that gates external network calls: `TRUE` in producer mode, `FALSE` in reviewer and publisher mode, derived from `dw_mode` when the profile loads. When `dw_api_fetch()` finds no frozen response and the flag is not `TRUE`, it stops before any request. See [Profiles and the mode switch](../chapters/profiles-and-modes.qmd).
 
 ## `dw_mode`
 
-The session property, `"producer"` or `"reviewer"`, that decides which side of the mode contract a session is on. The profile reads it once from the user's block in `~/.config/user_config.yml`, where a `dw_mode_by_project` entry takes precedence; there is no default, and it is never a per-call argument. See [Profiles and the mode switch](../chapters/profiles-and-modes.qmd).
+The session property, `"producer"`, `"reviewer"` or `"publisher"`, that decides what a session may do. The profile reads it once from the user's block in `~/.config/user_config.yml`, where a `dw_mode_by_project` entry takes precedence; there is no default, and it is never a per-call argument. See [Profiles and the mode switch](../chapters/profiles-and-modes.qmd).
 
 ## Error envelope
 
@@ -118,7 +118,7 @@ The planned metadata and discovery layer over the microdata archive, an IHSN/NAD
 
 ## Mode contract
 
-The rules for what each mode may do at every wrapped call: a producer may call APIs and write canonical paths; a reviewer may do neither, so its writes go to the sandbox and its API calls stop. The code enforces it, at each `dw_save()`, `dw_use()` and `dw_api_fetch()`. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
+The rules for what each mode may do at every wrapped call: a producer may call APIs and write canonical paths; a reviewer may do neither, so its writes go to the sandbox and its API calls stop; a publisher saves no data and calls no source, and checks the deposit with `dw_publish()`. The code enforces it at each wrapped call. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
 
 ## Module
 
@@ -174,7 +174,7 @@ A dated snapshot of data or code: the **data vintage** in a deposit's provenance
 
 ## Vintage sync
 
-The capability family that keeps a vendored copy from falling silently behind: `cso_toolkit_check()` warns when the pin is behind, and other helpers show the differences and refresh the copies. Updating is a producer's step; reviewer mode makes no network call and refuses updates. See [Vendoring and updates](../chapters/vendoring-and-updates.qmd).
+The capability family that keeps a vendored copy from falling silently behind: `cso_toolkit_check()` warns when the pin is behind, and other helpers show the differences and refresh the copies. Updating is a producer's step; the other modes make no network call and refuse updates. See [Vendoring and updates](../chapters/vendoring-and-updates.qmd).
 
 ## Z: mirror
 

@@ -533,11 +533,11 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="dw_apis_allowed" class="level2" data-number="E.15">
 <h2 data-number="E.15" class="anchored" data-anchor-id="dw_apis_allowed"><span class="header-section-number">E.15</span> <code>dw_apis_allowed</code></h2>
-<p>The session flag that gates external network calls: <code>TRUE</code> in producer mode, <code>FALSE</code> in reviewer mode, derived from <code>dw_mode</code> when the profile loads. When <code>dw_api_fetch()</code> finds no frozen response and the flag is not <code>TRUE</code>, it stops before any request. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
+<p>The session flag that gates external network calls: <code>TRUE</code> in producer mode, <code>FALSE</code> in reviewer and publisher mode, derived from <code>dw_mode</code> when the profile loads. When <code>dw_api_fetch()</code> finds no frozen response and the flag is not <code>TRUE</code>, it stops before any request. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
 <section id="dw_mode" class="level2" data-number="E.16">
 <h2 data-number="E.16" class="anchored" data-anchor-id="dw_mode"><span class="header-section-number">E.16</span> <code>dw_mode</code></h2>
-<p>The session property, <code>"producer"</code> or <code>"reviewer"</code>, that decides which side of the mode contract a session is on. The profile reads it once from the user’s block in <code>~/.config/user_config.yml</code>, where a <code>dw_mode_by_project</code> entry takes precedence; there is no default, and it is never a per-call argument. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
+<p>The session property, <code>"producer"</code>, <code>"reviewer"</code> or <code>"publisher"</code>, that decides what a session may do. The profile reads it once from the user’s block in <code>~/.config/user_config.yml</code>, where a <code>dw_mode_by_project</code> entry takes precedence; there is no default, and it is never a per-call argument. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
 <section id="error-envelope" class="level2" data-number="E.17">
 <h2 data-number="E.17" class="anchored" data-anchor-id="error-envelope"><span class="header-section-number">E.17</span> Error envelope</h2>
@@ -589,7 +589,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="mode-contract" class="level2" data-number="E.29">
 <h2 data-number="E.29" class="anchored" data-anchor-id="mode-contract"><span class="header-section-number">E.29</span> Mode contract</h2>
-<p>The rules for what each mode may do at every wrapped call: a producer may call APIs and write canonical paths; a reviewer may do neither, so its writes go to the sandbox and its API calls stop. The code enforces it, at each <code>dw_save()</code>, <code>dw_use()</code> and <code>dw_api_fetch()</code>. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
+<p>The rules for what each mode may do at every wrapped call: a producer may call APIs and write canonical paths; a reviewer may do neither, so its writes go to the sandbox and its API calls stop; a publisher saves no data and calls no source, and checks the deposit with <code>dw_publish()</code>. The code enforces it at each wrapped call. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
 </section>
 <section id="module" class="level2" data-number="E.30">
 <h2 data-number="E.30" class="anchored" data-anchor-id="module"><span class="header-section-number">E.30</span> Module</h2>
@@ -645,7 +645,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="vintage-sync" class="level2" data-number="E.43">
 <h2 data-number="E.43" class="anchored" data-anchor-id="vintage-sync"><span class="header-section-number">E.43</span> Vintage sync</h2>
-<p>The capability family that keeps a vendored copy from falling silently behind: <code>cso_toolkit_check()</code> warns when the pin is behind, and other helpers show the differences and refresh the copies. Updating is a producer’s step; reviewer mode makes no network call and refuses updates. See <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>.</p>
+<p>The capability family that keeps a vendored copy from falling silently behind: <code>cso_toolkit_check()</code> warns when the pin is behind, and other helpers show the differences and refresh the copies. Updating is a producer’s step; the other modes make no network call and refuse updates. See <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>.</p>
 </section>
 <section id="z-mirror" class="level2" data-number="E.44">
 <h2 data-number="E.44" class="anchored" data-anchor-id="z-mirror"><span class="header-section-number">E.44</span> Z: mirror</h2>
