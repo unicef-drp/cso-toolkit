@@ -9,7 +9,7 @@ local_raw <- function(mode = "producer", .frame = parent.frame()) {
   dir.create(file.path(root, "_apis", "csv"), recursive = TRUE)
   writeLines(c("a", "1"), file.path(root, "_apis", "csv", "bare.csv"))
   local_state(teamsRawData = root, teamsRawDataCanonical = root, dw_mode = mode,
-              dw_apis_allowed = identical(mode, "producer"), dw_z_available = FALSE, .frame = .frame)
+              dw_apis_allowed = identical(mode, "producer"), dw_z_available = NA, .frame = .frame)
   withr::local_envvar(CSO_RUN_DIR = NA, .local_envir = .frame)
   dw_warnings(clear = TRUE)
   withr::defer(dw_warnings(clear = TRUE), envir = .frame)

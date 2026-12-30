@@ -304,6 +304,10 @@ themselves. A warning. R and Python only.{p_end}
 deposit or to Z:, or the copy of its record, failed. A warning.{p_end}
 
 {phang}
+{cmd:SAVE_NO_Z_COPY} {hline 2} The file was saved in the deposit, but Z: is not
+connected, so it has no copy there, or an earlier one. A warning.{p_end}
+
+{phang}
 {cmd:SAVE_RECORD_INCOMPLETE} {hline 2} The file was written, but its
 provenance record was not, or lacks the file's SHA-256. A warning.{p_end}
 
@@ -379,9 +383,14 @@ finds them. A warning.{p_end}
 deposit or Z:, and read a local copy that nothing confirms. A warning.{p_end}
 
 {phang}
+{cmd:USE_Z_COPY} {hline 2} A reviewer's or a publisher's session read the copy
+on Z:, because the deposit does not have the file or cannot be reached. A
+warning.{p_end}
+
+{phang}
 {cmd:WRITE_NOT_ALLOWED} {hline 2} The call would write where this session may
-not: in the deposit or on Z: from a reviewer's session, or in something only a
-producer changes. A stop.{p_end}
+not: in the deposit or on Z: from a reviewer's session, straight on Z: from a
+producer's, or in something only a producer changes. A stop.{p_end}
 
 {marker examples}{...}
 {title:Examples}

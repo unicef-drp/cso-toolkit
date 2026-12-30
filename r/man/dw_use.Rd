@@ -125,9 +125,9 @@ the Teams data). Skip via `verify_z = FALSE`. Use
 \item **Producer / unknown mode** (v0.3.0 preserved). Local-first:
 try the literal path; if missing and `fallback_canonical = TRUE`,
 walk the `teams*Data -> teams*DataCanonical` prefix map.
-\item **Reviewer mode** (network-first; new in v0.4.0). Tries the
-Teams canonical equivalent first, then the Z: drive mirror, then
-falls back to the repo-local copy with an envelope-shaped
+\item **Reviewer and publisher mode** (network-first; new in v0.4.0).
+Tries the Teams canonical equivalent first, then the Z: drive mirror
+(with the warning `USE_Z_COPY`), then falls back to the repo-local copy with an envelope-shaped
 `warning()` flagging the provenance gap. If the file is missing in
 all three locations, the helper raises an envelope-shaped `stop()`
 pointing the reviewer to the sector producer. Disable the local

@@ -91,6 +91,7 @@ program define   _dw_warn
     local RUN_RECORD_INCOMPLETE       "warning warning 0"
     local SAVE_ARGUMENT_IGNORED       "warning warning 0"
     local SAVE_MIRROR_FAILED          "warning warning 1"
+    local SAVE_NO_Z_COPY              "warning warning 1"
     local SAVE_RECORD_INCOMPLETE      "warning warning 1"
     local SOURCE_NO_ANSWER            "stop    stop    0"
     local SOURCE_REFUSED              "stop    stop    0"
@@ -108,6 +109,7 @@ program define   _dw_warn
     local USE_FILE_CHANGED            "warning warning 1"
     local USE_FROZEN_ROOT_NOT_SET     "warning warning 0"
     local USE_LOCAL_COPY              "warning warning 1"
+    local USE_Z_COPY                  "warning warning 1"
     local WRITE_NOT_ALLOWED           "stop    stop    0"
     if `"``code''"' == "" {
         noi di as error "{phang}[cso_toolkit.`fn'] Unknown warning code `code'.{p_end}"

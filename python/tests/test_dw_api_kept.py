@@ -27,7 +27,7 @@ def roots(tmp_path, monkeypatch):
         d.mkdir()
     for k, v in {"teamsRawData": str(r.sandbox), "teamsRawDataCanonical": str(r.canon), "teamsWrkData": None,
                  "teamsWrkDataCanonical": None, "teamsFolderCanonical": None, "dw_mode": "producer",
-                 "dw_apis_allowed": True, "dw_z_available": False, "dwZDrive": None}.items():
+                 "dw_apis_allowed": True, "dw_z_available": None, "dwZDrive": None}.items():
         monkeypatch.setattr(_state, k, v, raising=False)
 
     def call(method, url, **kw):

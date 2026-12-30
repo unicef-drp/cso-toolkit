@@ -37,7 +37,7 @@ def roots(tmp_path, monkeypatch):
     r.sandbox.mkdir()
     r.canon.mkdir()
     _set(monkeypatch, teamsRawData=str(r.sandbox), teamsRawDataCanonical=str(r.canon), teamsWrkDataCanonical=None,
-         teamsFolderCanonical=None, dw_mode="producer", dw_apis_allowed=True, dw_z_available=False, dwZDrive=None)
+         teamsFolderCanonical=None, dw_mode="producer", dw_apis_allowed=True, dw_z_available=None, dwZDrive=None)
 
     def call(method, url, **kw):
         r.calls += 1

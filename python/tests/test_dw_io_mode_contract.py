@@ -90,7 +90,7 @@ def test_producer_stops_when_neither_teams_nor_z_is_configured(tmp_path):
     with pytest.raises(PermissionError) as err:
         m.dw_save(pd.DataFrame({"a": [1, 2, 3]}), str(tmp_path / "isolated.csv"))
     msg = _envelope(err.value)
-    assert "requires at least one of Teams (preferred) or Z: drive" in msg
+    assert "neither has a place for" in msg
     assert _files(tmp_path) == []
 
 
@@ -338,3 +338,28 @@ def test_a_failed_sidecar_write_warns_and_keeps_the_primary(tmp_path):
     msgs = [str(w.message) for w in rec if "Provenance sidecar write failed" in str(w.message)]
     assert msgs, [str(w.message) for w in rec]
     _envelope(msgs[0])
+
+
+def test_a_publisher_read_is_not_called_a_reviewers_and_a_read_from_z_says_so(tmp_path):
+    for p in ("t/sec", "z/sec"):
+        (tmp_path / p).mkdir(parents=True)
+    (tmp_path / "z/sec/x.csv").write_text("a\n1\n", encoding="utf-8")
+    _state.configure(dw_mode="publisher", teamsWrkData=str(tmp_path / "t"), teamsWrkDataCanonical=str(tmp_path / "t"),
+                     teamsFolderCanonical=str(tmp_path / "t"), dwZDrive=str(tmp_path / "z"), dw_z_available=True)
+    with pytest.raises(FileNotFoundError, match="Publisher mode could not resolve"):
+        m.dw_use(str(tmp_path / "t/sec/no.csv"))
+    with pytest.warns(UserWarning) as rec:
+        m.dw_use(str(tmp_path / "t/sec/x.csv"))
+    assert [w.message.code for w in rec] == ["USE_Z_COPY"]
+    assert "The deposit does not have x.csv" in str(rec[0].message)
+
+
+def test_a_producer_does_not_save_straight_on_z(tmp_path):
+    for p in ("t", "z"):
+        (tmp_path / p).mkdir()
+    _state.configure(dw_mode="producer", teamsWrkData=str(tmp_path / "t"), teamsWrkDataCanonical=str(tmp_path / "t"),
+                     teamsFolderCanonical=str(tmp_path / "t"), dwZDrive=str(tmp_path / "z"), dw_z_available=True)
+    with pytest.raises(PermissionError) as err:
+        m.dw_save(pd.DataFrame({"a": [1]}), str(tmp_path / "z/x.csv"))
+    assert "not saved straight on the Z: drive" in _envelope(err.value)
+    assert _files(tmp_path) == []

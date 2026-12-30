@@ -76,7 +76,7 @@
       "    changed: \"first deposit\"",
       "    deposit: \"in place\"",
       "    z: \"not connected\"",
-      "    codes: null",
+      "    codes: \"SAVE_NO_Z_COPY\"",
       "    inputs: []"
     ],
     "report": [
@@ -103,6 +103,7 @@
       "## Warnings",
       "",
       "- d.csv: SAVE_MIRROR_FAILED.",
+      "- sub/b.csv: SAVE_NO_Z_COPY.",
       "",
       "## Left for somebody",
       "",

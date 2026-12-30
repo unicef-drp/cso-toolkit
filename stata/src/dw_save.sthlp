@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.13 29DEC2026}{...}
+{* *! version 1.13 30DEC2026}{...}
 {viewerjumpto "Syntax" "dw_save##syntax"}{...}
 {viewerjumpto "Description" "dw_save##description"}{...}
 {viewerjumpto "Options" "dw_save##options"}{...}
@@ -87,10 +87,14 @@ In producer mode the file and its sidecar are then copied to the deposit
 {bf:$teamsRawDataCanonical}) and to Z: ({bf:$dwZDrive}, when
 {bf:$dw_z_available} is set), as R's and Python's {bf:dw_save()} do (since
 v0.22.0; before, Stata wrote to {it:path} only). A copy that fails gives the
-warning {bf:SAVE_MIRROR_FAILED}, and the save stands. When neither has a place
+warning {bf:SAVE_MIRROR_FAILED}, and the save stands. So does one while Z: is
+not connected ({bf:$dw_z_available} is 0), with the warning
+{bf:SAVE_NO_Z_COPY}. When neither has a place
 for the file, a producer's save stops with error 459 and writes nothing: for a
-scratch file use Stata's {helpb save}. In reviewer mode, and with no mode,
-nothing is copied.{p_end}
+scratch file use Stata's {helpb save}. A producer's save to a path on Z: itself
+stops too, because Z: holds the copy of the deposit. In reviewer mode, and with
+no mode, nothing is copied, except a file written into the deposit with
+{cmd:allow_canonical_write}, which goes to Z: with its record.{p_end}
 
 {pstd}
 The sidecar is written before the file takes its final name: {cmd:dw_save}
@@ -152,7 +156,7 @@ internal {cmd:_dw_sha256 using} {it:file}, which returns {cmd:r(sha256)}.{p_end}
 {phang}
 {cmd:allow_canonical_write} — escape hatch for reviewer-mode writes
 under canonical roots (DBM bootstraps only; never use in regular
-review work).{p_end}
+review work), and for a producer's save straight on Z:.{p_end}
 
 {phang}
 {cmd:nocompress} — skip the {bf:compress} step.{p_end}

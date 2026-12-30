@@ -159,7 +159,8 @@ global dw_z_available "true"
 di as result "SPLACE-04 PASS"
 
 *------------------------------------------------------------------
-* SPLACE-05. a save into the deposit goes to Z: too, a save on Z: nowhere else
+* SPLACE-05. a save into the deposit goes to Z: too; one straight on Z: stops,
+* and with -allow_canonical_write- goes nowhere else
 *------------------------------------------------------------------
 _row 3
 _dw_files mkdir "`d'/teams/wrk/ws"
@@ -167,7 +168,11 @@ dw_save, filename(dep) path("`d'/teams/wrk/ws") idvars(id)
 _has "`d'/z/wrk/ws/dep.dta"
 assert r(f) == 1 & r(rec) == 1
 _dw_files mkdir "`d'/z/wrk/zz"
-dw_save, filename(onz) path("`d'/z/wrk/zz") idvars(id)
+capture dw_save, filename(onz) path("`d'/z/wrk/zz") idvars(id)
+assert _rc == 459
+_has "`d'/z/wrk/zz/onz.dta"
+assert r(f) == 0
+dw_save, filename(onz) path("`d'/z/wrk/zz") idvars(id) allow_canonical_write
 _has "`d'/teams/wrk/zz/onz.dta"
 assert r(f) == 0
 di as result "SPLACE-05 PASS"
@@ -201,11 +206,11 @@ foreach mode in reviewer "" {
         assert r(f) == 0 & r(rec) == 0
     }
 }
-* The bootstrap writes the file it names, and no other.
+* The bootstrap writes the file it names, and its copy on Z: with its record.
 global dw_mode "reviewer"
 dw_save, filename(boot) path("`d'/teams/wrk/ws") idvars(id) allow_canonical_write
 _has "`d'/z/wrk/ws/boot.dta"
-assert r(f) == 0
+assert r(f) == 1 & r(rec) == 1
 di as result "SPLACE-07 PASS"
 
 *------------------------------------------------------------------

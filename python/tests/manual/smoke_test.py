@@ -370,7 +370,7 @@ def main() -> int:
         try:
             cso_toolkit.dw_save(df14, path=str(Path(tdir) / "isolated.csv"))
         except PermissionError as exc:
-            assert "at least one of Teams" in str(exc)
+            assert "neither has a place for" in str(exc)
             assert "Fix:" in str(exc)
         else:
             raise AssertionError(
