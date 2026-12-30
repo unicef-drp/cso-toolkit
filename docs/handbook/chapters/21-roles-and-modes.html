@@ -574,7 +574,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>The deposit folders are numbered by lifecycle stage under one root, <code>060.DW-MASTER/01_dw_prep</code>: <code>011_rawdata</code> holds upstream pulls, including the frozen API fetches in <code>_apis/</code>, and <code>013_wrkdata</code> holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
-<p>Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads fall back to the deposit (with a Z: integrity check), and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer’s: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit’s file and record there, with a mark that says who did it (<a href="../chapters/31-io.html#sec-review-z">The copy on Z:</a>). And the publisher consumes only blessed outputs from <code>013_wrkdata</code>, never raw or staging paths.</p>
+<p>Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads look in the deposit first, then on Z:, and only then in the sandbox, and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer’s: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit’s file and record there, with a mark that says who did it (<a href="../chapters/31-io.html#sec-review-z">The copy on Z:</a>). And the publisher consumes only blessed outputs from <code>013_wrkdata</code>, never raw or staging paths.</p>
 <section id="what-each-role-must-not-do" class="level3" data-number="3.2.1">
 <h3 data-number="3.2.1" class="anchored" data-anchor-id="what-each-role-must-not-do"><span class="header-section-number">3.2.1</span> What each role must not do</h3>
 <p>The same boundaries, seen from the other side:</p>
@@ -686,7 +686,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>In R and Python the same guard also runs a <em>producer-side</em> pre-flight: in producer mode, a non-canonical (sandbox) write needs at least one of the Teams or Z: mirrors to be reachable, so a deposit never ends up living only on the producer’s laptop. Producer outputs are redundant by design. Every producer write fans out to both mirrors when they are available, and the Z: carbon copy is what later lets a reviewer check that Teams equals Z:.</p>
+<p><code>dw_save</code> also checks a <em>producer’s</em> write, in the three languages (in Stata since v0.22.0). The file must have a place in the deposit or on Z:, so that it never ends up only on the producer’s laptop. And it goes to the deposit, not straight to Z: (since v0.22.0): Z: holds the copy, which <code>dw_save</code> makes by itself, and a file saved only there would be missing from the deposit. When Z: is not connected the save stands, with the warning <code>SAVE_NO_Z_COPY</code>, because <code>dw_publish</code> later needs both copies.</p>
 </div>
 </div>
 </div>
@@ -772,9 +772,9 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
-<td>reads anywhere</td>
-<td>reads sandbox with canonical fallback; Z: integrity check</td>
-<td>reads the deposit; Z: integrity check</td>
+<td>reads the path given, else the same file in the deposit; Z: integrity check</td>
+<td>reads the deposit, else Z:, else the sandbox, with a warning for the last two; Z: integrity check</td>
+<td>reads the deposit, else Z:, with a warning; Z: integrity check</td>
 </tr>
 <tr class="odd">
 <td><code>dw_api_fetch</code></td>
