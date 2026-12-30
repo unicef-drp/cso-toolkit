@@ -100,6 +100,15 @@ program define   _dwrl_place
         if `"`r(path)'"' != "" local at `"`r(path)'"'
     }
     local place ""
+    if "$dw_mode" == "producer" & strtrim(`"$rootFolder"') != "" {
+        _dw_swap_root `"`file'"' `"$rootFolder"'
+        if r(under) {
+            capture quietly _dw_where `"`file'"', fn(dw_use)
+            if !_rc {
+                if r(set) local place `"`r(name)'"'
+            }
+        }
+    }
     foreach g in teamsWrkDataCanonical teamsWrkData teamsRawDataCanonical teamsRawData teamsFolderCanonical teamsFolder projectFolder rootFolder {
         if `"`place'"' != "" | strtrim(`"${`g'}"') == "" continue
         _dw_swap_root `"`at'"' `"${`g'}"'

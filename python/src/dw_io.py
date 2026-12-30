@@ -241,6 +241,9 @@ def _two_places(path: str) -> Dict[str, Any]:
         return str(x) if x not in (None, "") else None
 
     z_root, teams_root = root("dwZDrive"), root("teamsFolderCanonical")
+    home = _in_repo(path)
+    if home is not None and home["teams"] is not None:
+        path = str(home["teams"])
     teams = _swap_root(path, z_root, teams_root) if z_root and teams_root else None
     if teams is None:
         teams = _normalize(path) if dw_is_canonical(path) else _dw_remote_mirrors(path)["teams"]
@@ -1232,6 +1235,37 @@ def _record_places(sidecar: str, places: Mapping[str, str]) -> None:
         Path(sidecar).write_bytes(new)
 
 
+def _put_copy(path: str, to: str, sha: str, has_rec: bool) -> bool:
+    """Copy a file and its record to another place, and check the copy.
+
+    The copy is made and checked under another name; then the record, then the
+    file's own name.  If that fails, the record that was there is put back.
+    ``sha`` is the SHA-256 the copy must have, and ``has_rec`` says whether the
+    record goes with it.  ``False``: everything is as it was.
+    """
+    ext = ".provenance.json"
+    tmp, to_rec = Path(f"{to}.tmp"), Path(to + ext)
+    before, wrote = None, False
+    try:
+        Path(to).parent.mkdir(parents=True, exist_ok=True)
+        before = to_rec.read_bytes() if to_rec.exists() else None
+        shutil.copy2(path, tmp)
+        if _sha256_file(tmp) != sha:
+            raise OSError("the copy is not the same as the original")
+        if has_rec:
+            wrote = True
+            shutil.copy2(path + ext, to_rec)
+        tmp.replace(to)
+        return True
+    except OSError as exc:
+        _log.debug("[places] copy to %s failed: %s", to, exc)
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+            if wrote:
+                to_rec.unlink(missing_ok=True) if before is None else to_rec.write_bytes(before)
+        return False
+
+
 def _save_copies(at: Mapping[str, Any]) -> Dict[str, str]:
     """Make the copies of a saved original, check them, and finish the records.
 
@@ -1251,31 +1285,6 @@ def _save_copies(at: Mapping[str, Any]) -> Dict[str, str]:
         if isinstance(old, dict) and old.get("z") == "copy":
             places["z"] = "copy"
 
-    def put(to: str) -> bool:
-        # The copy is made and checked under another name; then the record,
-        # then the file's own name.  If that fails, the record that was there
-        # is put back.
-        tmp, to_rec = Path(f"{to}.tmp"), Path(to + ext)
-        before, wrote = None, False
-        try:
-            Path(to).parent.mkdir(parents=True, exist_ok=True)
-            before = to_rec.read_bytes() if to_rec.exists() else None
-            shutil.copy2(path, tmp)
-            if _sha256_file(tmp) != sha:
-                raise OSError("the copy is not the same as the original")
-            if has_rec:
-                wrote = True
-                shutil.copy2(rec, to_rec)
-            tmp.replace(to)
-            return True
-        except OSError as exc:
-            _log.debug("[dw_save] copy to %s failed: %s", to, exc)
-            with contextlib.suppress(OSError):
-                tmp.unlink(missing_ok=True)
-                if wrote:
-                    to_rec.unlink(missing_ok=True) if before is None else to_rec.write_bytes(before)
-            return False
-
     def finish() -> None:
         if not has_rec:
             return
@@ -1294,7 +1303,7 @@ def _save_copies(at: Mapping[str, Any]) -> Dict[str, str]:
                     fix="check the folder, then save again with overwrite=True.")
 
     if at["teams_copy"] is not None:
-        ok = put(at["teams_copy"])
+        ok = _put_copy(path, at["teams_copy"], sha, has_rec)
         places["teams"] = "copy" if ok else "failed"
         if not ok:
             finish()
@@ -1305,7 +1314,7 @@ def _save_copies(at: Mapping[str, Any]) -> Dict[str, str]:
                 "overwrite=True.", path=path)
         _log.info("[dw_save] Teams copy -> %s", at["teams_copy"])
     if at["z_copy"] is not None:
-        ok = put(at["z_copy"])
+        ok = _put_copy(path, at["z_copy"], sha, has_rec)
         places["z"] = "copy" if ok else "failed"
         if ok:
             _log.info("[dw_save] Z: copy -> %s", at["z_copy"])
@@ -2501,6 +2510,164 @@ def _resolve_for_read(path: str, fallback_canonical: bool) -> str:
     return _resolve_for_read_producer(path, fallback_canonical)
 
 
+def _use_at(path: str, fallback: bool = True) -> Optional[Dict[str, Any]]:
+    """Which file a producer's read takes in a project that sets ``places``.
+
+    The deposit's file, when it changed since this clone last read or saved
+    it, is brought into the repository first, and the one it replaces is kept.
+    The toolkit's own reads (the reference of a comparison) take the path as
+    given, and so does ``fallback_canonical=False``.  ``None``: the read goes
+    on as without ``places``.  Else ``path`` (the file to read), ``shared``
+    (the deposit's file, when it is the same; ``None`` otherwise) and
+    ``warned`` (whether it said that the file was changed).
+    """
+    from .dw_api import _keep_copy, _keep_folder
+    from .dw_download import _ext
+    from .dw_project import _base_decide, _base_get, _base_key, _base_set, _where
+    if not fallback or _UNLISTED or re.match("https?://", path, re.I) or _state._mode("dw_use") != "producer":
+        return None
+    at = _where(path, fn="dw_use")
+    if at is None:
+        return None
+    # The file's own record says where its original is; else its folder does.
+    said = (_record_of(at["repo"]) or {}).get("places")
+    own = [k for k in ("repo", "teams", "z") if isinstance(said, dict) and said.get(k) == "original"]
+    if len(own) == 1:
+        at["home"] = own[0]
+    canon = _state._get("teamsRawDataCanonical" if at["name"].startswith("raw/") else "teamsWrkDataCanonical")
+    on_teams = at["teams"] is not None and os.path.isdir(str(canon))
+    on_z = at["z"] is not None and os.path.isdir(str(_state._get("dwZDrive")))
+    file, repo, teams, home = os.path.basename(at["name"]), at["repo"], at["teams"], at["home"]
+    base = _base_get(at["root"], at["name"])
+
+    def has(key: str) -> None:
+        if key != base:
+            _base_set(at["root"], at["name"], key)
+
+    def not_found() -> Exception:
+        looked = [p for p in ((repo, teams) if home == "repo" else (teams, at["z"])) if p is not None]
+        more = (", and that the Teams folder is synchronised on this computer" if not on_teams else
+                ", and that Z: is connected" if home == "z" and not on_z else "")
+        return _stop("FILE_NOT_FOUND", FileNotFoundError,
+            f"[cso_toolkit.dw_use] {at['name']} was not found.\n  Looked in:\n    " + "\n    ".join(looked) +
+            f"\n  Fix: check the name{more}; if a colleague makes the file, ask for it to be saved again.", path=path)
+
+    if home != "repo":
+        main = at[home]
+        if on_z if home == "z" else on_teams:
+            if not os.path.isfile(main):
+                raise not_found()
+            has(_base_key(main, once=True))
+            return {"path": main, "shared": main if home == "teams" else None}
+        # The other shared place, whose copy nothing here can compare.
+        if home == "z" and on_teams and os.path.isfile(teams):
+            _warn("USE_LOCAL_COPY", "dw_use", path=teams,
+                message=f"Z: is not connected, and the original of {file} is kept there: its copy on Teams was read.",
+                why="nothing here can tell whether the original has changed since the copy was made.",
+                fix="connect Z:, load the profile again, and read the file again.")
+            return {"path": teams, "shared": None}
+        if home == "teams" and on_z and os.path.isfile(at["z"]):
+            _warn("USE_Z_COPY", "dw_use", path=at["z"],
+                message=f"The deposit does not have {file}, or cannot be reached: its copy on Z: was read, {at['z']}.",
+                why="the two shared stores should hold the same file, and only one has it.",
+                fix="check that Teams is in sync; if the file is not in the deposit, ask the producer to save it again.")
+            return {"path": at["z"], "shared": None}
+        raise not_found()
+
+    theirs = _base_key(teams, once=True) if on_teams else None
+    do = _base_decide(base, _base_key(repo, once=True), theirs)["read"]
+    if do == "none":
+        raise not_found()
+    if do == "local":
+        has(str(theirs))
+        return {"path": repo, "shared": teams}
+    if do == "local_warn":
+        if not theirs:
+            cut = theirs is None
+            _warn("USE_LOCAL_COPY", "dw_use", path=repo,
+                message=f"The Teams folder cannot be reached: the copy of {file} in the repository was read." if cut else
+                        f"The deposit does not have {file}: the file in the repository was read.",
+                why="nobody can tell whether a colleague has changed the file there." if cut else
+                    "somebody has deleted the deposit's file since it was last read or saved here." if base else
+                    "it was never saved with dw_save(), so nobody else has it.",
+                fix="check that the Teams folder is synchronised on this computer, and read the file again." if cut else
+                    "save it with dw_save(), if others need it.")
+        else:
+            _warn("USE_LOCAL_CHANGED", "dw_use", path=repo,
+                message=f"{file} was changed in the repository since it was last read or saved: the changed file was read, and the "
+                        "deposit has the earlier one.",
+                why="a program other than dw_save() wrote it, so colleagues and reviewers do not have what this result is made from.",
+                fix=f"save it with dw_save(); or, to read the deposit's file, delete the one here ({repo}) and read again.")
+        return {"path": repo, "shared": None, "warned": bool(theirs)}
+    rec = _record_of(teams) or {}
+    by, when = _str1(rec.get("user")), _str1(rec.get("written_at"))
+    who = f" The deposit's file was saved by {by}{f' at {when}' if when else ''}." if by else ""
+    if do in ("stop_unread", "stop_both"):
+        why = "both have changed since they were last the same" if do == "stop_both" else "the deposit's file was never read or saved from here"
+        raise _stop("FILE_DIFFERS", PermissionError,
+            f"[cso_toolkit.dw_use] {at['name']} was not read: the file in the repository and the deposit's file are different, and "
+            f"nothing says which one is right.\n  Why: {why}.{who}\n"
+            f"  Fix: to read the deposit's file, rename or delete the one here ({repo}) and read again; to keep the one here, save it "
+            "with dw_save(..., takeover=True), which the record keeps.", path=repo)
+    # copy, copy_keep
+    if _git_would_track(repo):
+        raise _stop("SAVE_FILE_IN_GIT", PermissionError,
+            f"[cso_toolkit.dw_use] Git would track {repo}, so the deposit's file was not copied there and not read.\n"
+            "  Why: the project keeps this folder's data out of Git; only the record of each file is committed.\n"
+            "  Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git "
+            "if it is there already: git rm --cached.", path=repo)
+
+    def failed(_: Any, why: Any) -> Exception:
+        return _stop("COPY_DAMAGED", OSError,
+            f"[cso_toolkit.dw_use] The deposit's {file} could not be brought into the repository: {why}.\n"
+            "  Why: a read never uses a copy that is not the same as the deposit's file, and never drops the file it replaces.\n"
+            f"  Fix: check the space on the disk, and that {repo} is not open in another program, then read again.", path=repo)
+
+    kept = None
+    if do == "copy_keep":
+        _keep_folder(repo, fail=failed)
+        kept = _keep_copy(repo, ext=_ext(file), fail=failed)["kept"]
+    has_rec = os.path.isfile(f"{teams}.provenance.json")
+    if not _put_copy(teams, repo, _sha256_file(teams), has_rec):
+        raise failed(repo, "the copy could not be made, or is not the same")
+    if not has_rec:
+        Path(f"{repo}.provenance.json").unlink(missing_ok=True)
+    has(_base_key(repo))
+    if base and base != theirs:
+        _warn("USE_COPY_UPDATED", "dw_use", path=repo,
+            message=f"The deposit has a newer {file} than the one last read or saved here: it was copied into the repository and read.{who}",
+            why="the file was no longer in the repository." if kept is None else f"the earlier one is kept: {kept}",
+            fix="nothing, if the new file is what you mean to use; results made from the earlier one may change.")
+    else:
+        _log.info("[dw_use] copied from Teams -> %s", repo)
+    return {"path": repo, "shared": teams}
+
+
+def _use_home(teams: str) -> Optional[str]:
+    """A deposited file's place in the repository, or ``None`` without ``places``."""
+    from .dw_project import _where
+    try:
+        at = _where(teams, fn="dw_use")
+    except (ImportError, OSError, ValueError):
+        return None
+    return None if at is None else str(at["repo"])
+
+
+def _in_repo(path: str) -> Optional[Dict[str, Any]]:
+    """A file of the repository by its place in a project that sets ``places``.
+
+    For a producer: a reviewer's sandbox may be a folder of the repository.
+    """
+    from .dw_project import _where
+    root = _state._get("rootFolder")
+    if not root or _state._mode("dw_use") != "producer" or _rel_under(path, str(root)) is None:
+        return None
+    try:
+        return _where(path, fn="dw_use")
+    except (ImportError, OSError, ValueError):
+        return None
+
+
 def dw_use(
     path: Optional[Union[str, Path]] = None,
     *,
@@ -2619,6 +2786,27 @@ def dw_use(
     record has none, or of another Office file.  What cannot be written warns with
     ``USE_RECORD_NOT_WRITTEN``, and the data are returned.
 
+    From cso-toolkit 0.23.0, in a project whose ``cso_project.yml`` sets
+    ``places``, a producer reads the file of the repository.  The path names
+    the file: the same path in the repository, on Teams or on Z: means the
+    same file.  First the read compares it with the deposit's file and with
+    the one last read or saved here:
+
+    * The deposit's file is new or has changed: it is copied into the
+      repository and read.  An earlier one is kept in ``_superseded`` beside
+      it, and the read says so (``USE_COPY_UPDATED``).
+    * The file here was changed by another program: it is read, with the
+      warning ``USE_LOCAL_CHANGED``.
+    * Both have changed, or the deposit has a different file that was never
+      read here: the read stops (``FILE_DIFFERS``).
+    * Teams cannot be reached, or does not have the file: the one here is
+      read, with the warning ``USE_LOCAL_COPY``.
+
+    A file whose original is kept on Teams or on Z: is read there.  A
+    reviewer and a publisher read the deposit, as in other projects.
+    ``fallback_canonical=False`` reads the path as it is given.  Without
+    ``places`` nothing changes.
+
     Raises
     ------
     FileNotFoundError
@@ -2659,16 +2847,19 @@ def dw_use(
     # Reviewer auto-stage (R v0.4.9).  Opt-in per call (stage=True) or for
     # the session (dw_autostage).  Off by default: read in place as before.
     stage_on = bool(stage) if stage is not None else bool(_state._get("dw_autostage"))
+    at = None
     if (stage_on and _state._mode("dw_use") == "reviewer"
             and not path.lower().startswith(("http://", "https://"))):
         resolved = dw_stage(path, overwrite=overwrite)
     else:
-        resolved = _resolve_for_read(path, fallback_canonical=fallback_canonical)
+        at = _use_at(path, fallback_canonical)
+        resolved = _resolve_for_read(path, fallback_canonical=fallback_canonical) if at is None else at["path"]
 
     # Z: integrity check (non-blocking)
-    if verify_z and dw_is_canonical(resolved) and _state._get("dw_z_available"):
+    shared = resolved if at is None else at["shared"]
+    if verify_z and shared is not None and dw_is_canonical(shared) and _state._get("dw_z_available"):
         cmp = "sha256" if verify_z == "sha256" else "size"
-        res = dw_verify_z(resolved, compare=cmp)
+        res = dw_verify_z(shared, compare=cmp)
         if res["status"] not in ("match_size", "match_sha256", "no_z_mirror"):
             _warn("USE_COPIES_DIFFER", "dw_use", path=res["path"],
                 message=f"Z: integrity check failed: {res['status']}. The Teams file was read; Z: {res.get('z_path')!s}",
@@ -2704,7 +2895,7 @@ def dw_use(
             "  Fix: ensure the file has one of the supported extensions.", path=resolved
         )
 
-    _read_keep(resolved, x, cols, not kwargs, fill_z, record)
+    _read_keep(resolved, x, cols, not kwargs, fill_z, record, warned=bool(at and at.get("warned")))
     _run_input(resolved)
     return x
 
@@ -2813,6 +3004,9 @@ def _place_name(path: str) -> str:
         x = _state._get(name)
         return str(x) if x not in (None, "") else None
 
+    home = _in_repo(path)
+    if home is not None:
+        return str(home["name"])
     at = _swap_root(path, root("dwZDrive"), root("teamsFolderCanonical")) or path
     for word, name in (("wrk", "teamsWrkDataCanonical"), ("wrk", "teamsWrkData"),
                        ("raw", "teamsRawDataCanonical"), ("raw", "teamsRawData"),
@@ -2929,10 +3123,11 @@ def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]]
     }, indent=2, ensure_ascii=False) + "\n"
 
 
-def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool) -> None:
+def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool, warned: bool = False) -> None:
     """Keep what a read of a file of the deposit says about it.
 
     Never stops: the data were read.  In a session without a mode, nothing.
+    ``warned``: the read said already that the file is not the recorded one.
     """
     from . import dw_review
     from .dw_publish import _OFFICE
@@ -2984,14 +3179,20 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
             checked = not _OFFICE.search(path) or (_is_workbook(path) and isinstance(rec, dict) and _str1(rec.get("content_sha256")))
             if checked and _fits_record(path, rec, sha) == "no" and said not in _sha256_eol_variants(path):
                 state = "differs"
-                _warn("USE_FILE_CHANGED", "dw_use", path=path,
-                      message=f"{os.path.basename(path)} is not the file its record describes: the SHA-256 differs. The data were read.",
-                      why="the file was changed after its record was written.",
-                      fix=(f"find out who changed it; if the new file is the right one, delete the record an earlier read made ({found}) "
-                           "and read it again." if by_read else "find out who changed it; the producer can save it again."))
-        elif mode == "producer" and here and _rel_under(path, at["teams"]) == "":
+                if not warned:
+                    _warn("USE_FILE_CHANGED", "dw_use", path=path,
+                          message=f"{os.path.basename(path)} is not the file its record describes: the SHA-256 differs. The data were read.",
+                          why="the file was changed after its record was written.",
+                          fix=(f"find out who changed it; if the new file is the right one, delete the record an earlier read made ({found}) "
+                               "and read it again." if by_read else "find out who changed it; the producer can save it again."))
+        elif mode == "producer" and here and (_rel_under(path, at["teams"]) == "" or
+                                              (_in_repo(path) is not None and _sha_once(at["teams"]) == sha)):
             text = _read_record_text(path, sha, x, cols, plain)
-            put(side(path), text)
+            put(side(at["teams"]), text)
+            # In a project that sets `places`, the repository has the record too.
+            home = _use_home(at["teams"])
+            if home is not None:
+                put(side(home), text)
             state = "read"
             z = at["z"]
             if (at["z_state"] == "here" and z is not None and os.path.isfile(z) and not os.path.exists(side(z))

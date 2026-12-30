@@ -161,9 +161,22 @@ program define   _dwrk_record
 
     * No record: the producer's goes beside the file, when it is the deposit's.
     local to ""
+    local home ""
     if "`mode'" == "producer" & `here' {
         _dw_swap_root `"`path'"' `"`teams'"'
-        if r(under) & `"`r(rel)'"' == "" local to `"`path'.provenance.json"'
+        if r(under) & `"`r(rel)'"' == "" local to `"`teams'.provenance.json"'
+        * In a project that sets places, the repository has the record too.
+        capture quietly _dw_where `"`teams'"', fn(dw_use)
+        if !_rc {
+            if r(set) local home `"`r(repo)'"'
+        }
+        if `"`to'"' == "" & `"`home'"' != "" {
+            _dw_swap_root `"`path'"' `"`home'"'
+            if r(under) & `"`r(rel)'"' == "" {
+                quietly _dw_read_keep sha `"`teams'"'
+                if "`r(sha256)'" == "`sha'" local to `"`teams'.provenance.json"'
+            }
+        }
     }
     else if `"`own'"' != "" local to `"`own'"'
     if `"`to'"' == "" exit
@@ -192,6 +205,11 @@ program define   _dwrk_record
     mata: st_local("folder", pathgetparent(st_local("to")))
     quietly _dw_files mkdir `"`folder'"'
     mata: st_local("rc", strofreal(_dwrk_put(st_local("to"), _dwrk_text)))
+    if !`rc' & `"`home'"' != "" {
+        mata: st_local("folder", pathgetparent(st_local("home")))
+        quietly _dw_files mkdir `"`folder'"'
+        mata: st_local("rc", strofreal(_dwrk_put(st_local("home") + ".provenance.json", _dwrk_text)))
+    }
     if !`rc' c_local state "read"
     if !`rc' & "`mode'" == "producer" & "`z_state'" == "here" & `"`z'"' != "" {
         * The same record on Z:, when the copy there is the same file.

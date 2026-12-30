@@ -4058,7 +4058,7 @@ program define _cert_ps_save
     local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
     local codes : list uniq codes
     local codes : list sort codes
-    global CERT_PS `"$CERT_PS"`key'": "`=strtrim("`ok' `codes'")'", "'
+    if "`key'" != "." global CERT_PS `"$CERT_PS"`key'": "`=strtrim("`ok' `codes'")'", "'
 end
 program define _cert_ps_show
     args key f
@@ -4087,6 +4087,38 @@ program define _cert_ps_kept
     mata: st_local("s", _cert_wholefile("`f'") == _cert_wholefile("`was'") ? "as it was" : "changed")
     global CERT_PS `"$CERT_PS"`key'": "`s'", "'
 end
+* The two clones, a and b, of a project that sets places; more: lines for its
+* project file, with | for the line's end.
+program define _cert_ps_clones
+    args d more
+    foreach k in a b {
+        _cert_mkdirs "`d'/`k'"
+        quietly _dw_shell, cmd(git -C "`d'/`k'" init -q)
+        mata: _cert_put("`d'/`k'/cso_project.yml", subinstr("schema: cso_project/1|`more'places:|  default: repo|  repo_raw: 01/raw|  repo_wrk: 01/wrk|  raw/nt: teams|", "|", char(10)))
+        mata: _cert_put("`d'/`k'/.gitignore", "01/**/*.csv" + char(10) + ".dw_base/" + char(10))
+    }
+end
+program define _cert_ps_use
+    args key d clone folder name how
+    global rootFolder "`d'/`clone'"
+    quietly dw_warnings, clear
+    capture noisily dw_use, filename("`name'") path("`d'/`folder'") `=cond("`how'" == "", "", "nofallback_canonical")'
+    local v = cond(_rc, "stopped", strofreal(v[1]))
+    quietly dw_warnings, clear
+    local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    global CERT_PS `"$CERT_PS"`key'": "`=strtrim("`v' `codes'")'", "'
+end
+program define _cert_ps_made
+    args key f1 f2 f3
+    local s ""
+    forvalues i = 1/3 {
+        quietly _dw_json using "`f`i''.provenance.json", keys(path record_origin) any
+        local s "`s'`=cond(`i' == 1, "", ", ")'`r(v1)' `r(v2)'"
+    }
+    global CERT_PS `"$CERT_PS"`key'": "`s'", "'
+end
 program define case_places_save
     local id places_save
     _cert_fresh `id'
@@ -4097,12 +4129,7 @@ program define case_places_save
     local sroot "$rootFolder"
     preserve
     _cert_rr_session "`d'" producer
-    foreach k in a b {
-        _cert_mkdirs "`d'/`k'"
-        quietly _dw_shell, cmd(git -C "`d'/`k'" init -q)
-        mata: _cert_put("`d'/`k'/cso_project.yml", subinstr("schema: cso_project/1|places:|  default: repo|  repo_raw: 01/raw|  repo_wrk: 01/wrk|  raw/nt: teams|", "|", char(10)))
-        mata: _cert_put("`d'/`k'/.gitignore", "01/**/*.csv" + char(10) + ".dw_base/" + char(10))
-    }
+    _cert_ps_clones "`d'"
     global CERT_PS ""
     _cert_ps_save first "`d'" a 1 "teams/wrk/ed" "t.csv"
     _cert_ps_show first_repo "`d'/a/01/wrk/ed/t.csv"
@@ -4188,6 +4215,103 @@ program define case_places_save
     local lists : list sort lists
     mata: st_local("in", strpos(_cert_wholefile("`d'/records/ed/produced.yml"), "t.csv") ? "true" : "false")
     local body `"$CERT_PS"_tmp_left": `tmps', "_cr_in_records": `crs', "_git_lists": "`lists'", "_in_the_report": `in'"'
+    restore
+    global CERT_PS ""
+    quietly dw_warnings, clear
+    global rootFolder "`sroot'"
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* A producer's reads in a project that sets places: see the notes of the case
+* places_use.
+program define case_places_use
+    local id places_use
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    preserve
+    _cert_rr_session "`d'" producer
+    _cert_ps_clones "`d'"
+    global CERT_PS ""
+    _cert_ps_save . "`d'" a 1 "teams/wrk/ed" "t.csv"
+    _cert_ps_use first "`d'" b "teams/wrk/ed" "t.csv"
+    _cert_ps_show first_repo "`d'/b/01/wrk/ed/t.csv"
+    _cert_ps_use again "`d'" b "b/01/wrk/ed" "t.csv"
+    _cert_ps_save . "`d'" a 2 "teams/wrk/ed" "t.csv"
+    _cert_ps_use updated "`d'" b "teams/wrk/ed" "t.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/t.csv", "id,v" + char(10) + "1,9" + char(10))
+    _cert_ps_use changed_here "`d'" b "teams/wrk/ed" "t.csv"
+    _cert_ps_use as_given "`d'" b "teams/wrk/ed" "t.csv" nofallback
+    _cert_ps_save . "`d'" a 3 "teams/wrk/ed" "t.csv"
+    _cert_ps_use both_changed "`d'" b "teams/wrk/ed" "t.csv"
+    erase "`d'/b/01/wrk/ed/t.csv"
+    _cert_ps_use deleted_here "`d'" b "teams/wrk/ed" "t.csv"
+    _cert_ps_save saved_after_the_read "`d'" b 4 "teams/wrk/ed" "t.csv"
+    _cert_ps_use back "`d'" a "a/01/wrk/ed" "t.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/u.csv", "id,v" + char(10) + "1,5" + char(10))
+    _cert_ps_save . "`d'" a 6 "teams/wrk/ed" "u.csv"
+    _cert_ps_use never_read "`d'" b "teams/wrk/ed" "u.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/s.csv", "id,v" + char(10) + "1,7" + char(10))
+    _cert_ps_save . "`d'" a 7 "teams/wrk/ed" "s.csv"
+    _cert_ps_use same_by_hand "`d'" b "teams/wrk/ed" "s.csv"
+    erase "`d'/teams/wrk/ed/s.csv"
+    _cert_ps_use gone_from_the_deposit "`d'" b "teams/wrk/ed" "s.csv"
+    mata: _cert_put("`d'/b/01/wrk/ed/q.csv", "id,v" + char(10) + "1,8" + char(10))
+    _cert_ps_use only_here "`d'" b "b/01/wrk/ed" "q.csv"
+    _cert_ps_use nowhere "`d'" b "teams/wrk/ed" "none.csv"
+    global teamsWrkDataCanonical "`d'/gone/wrk"
+    _cert_ps_use no_teams "`d'" b "b/01/wrk/ed" "t.csv"
+    _cert_ps_use no_teams_no_file "`d'" b "b/01/wrk/ed" "none.csv"
+    global teamsWrkDataCanonical "`d'/teams/wrk"
+    _cert_ps_save . "`d'" a 1 "teams/raw/nt" "big.csv"
+    _cert_ps_use teams_home "`d'" b "b/01/raw/nt" "big.csv"
+    _cert_ps_show teams_home_repo "`d'/b/01/raw/nt/big.csv"
+    _cert_ps_save teams_home_save "`d'" b 2 "teams/raw/nt" "big.csv"
+    _cert_ps_save . "`d'" a 1 "teams/wrk/ed" "y.csv" z
+    mata: _cert_put("`d'/z/wrk/ed/y.csv", "id,v" + char(10) + "1,7" + char(10))
+    _cert_ps_use home_in_the_record "`d'" a "teams/wrk/ed" "y.csv"
+    global dw_z_available "0"
+    _cert_ps_use home_not_connected "`d'" a "teams/wrk/ed" "y.csv"
+    global dw_z_available "1"
+    mata: _cert_put("`d'/teams/wrk/ed/g.tsv", "id,v" + char(10) + "1,1" + char(10))
+    mata: _cert_put("`d'/z/wrk/ed/g.tsv", "id,v" + char(10) + "1,1" + char(10))
+    _cert_ps_use in_git "`d'" b "teams/wrk/ed" "g.tsv"
+    mata: _cert_put("`d'/teams/wrk/ed/h.csv", "id,v" + char(10) + "1,3" + char(10))
+    mata: _cert_put("`d'/z/wrk/ed/h.csv", "id,v" + char(10) + "1,3" + char(10))
+    _cert_ps_use by_hand "`d'" b "teams/wrk/ed" "h.csv"
+    _cert_ps_made by_hand_records "`d'/b/01/wrk/ed/h.csv" "`d'/teams/wrk/ed/h.csv" "`d'/z/wrk/ed/h.csv"
+    mata: _cert_put("`d'/z/wrk/ed/h.csv", "id,v" + char(10) + "1,33" + char(10))
+    _cert_ps_use z_differs "`d'" b "teams/wrk/ed" "h.csv"
+    _cert_ps_clones "`d'" "collaboration: multi-producer|"
+    _cert_ps_save . "`d'" a 1 "teams/wrk/ed" "m.csv"
+    _cert_ps_use multi_read "`d'" b "teams/wrk/ed" "m.csv"
+    _cert_ps_save multi_save "`d'" b 2 "teams/wrk/ed" "m.csv"
+    _cert_mkdirs "`d'/run"
+    global CSO_RUN_DIR "`d'/run"
+    _cert_ps_use in_a_run "`d'" b "teams/wrk/ed" "t.csv"
+    global CSO_RUN_DIR ""
+    quietly _dw_files list "`d'"
+    local all `"`r(files)'"'
+    local tmps 0
+    foreach k in a b {
+        local kept_`k' ""
+    }
+    foreach f of local all {
+        if substr("`f'", -4, 4) == ".tmp" local ++tmps
+        if !ustrregexm("`f'", "^([ab])/01/.*__.*[.]csv$") continue
+        local k = ustrregexs(1)
+        mata: st_local("l", cat("`d'/`f'")[2])
+        local kept_`k' "`kept_`k'' `=substr("`l'", 3, .)'"
+    }
+    mata: st_local("n", strofreal(rows(cat("`d'/run/inputs.jsonl"))))
+    mata: st_local("place", ustrregexm(cat("`d'/run/inputs.jsonl")[1], "^[{]" + char(34) + "file" + char(34) + ": ?" + char(34) + "([^" + char(34) + "]*)") ? ustrregexs(1) : "?")
+    if `n' != 1 local place "`n' lines"
+    mata: st_local("in", strpos(_cert_wholefile("`d'/records/ed/reads.yml"), "wrk/ed/t.csv") ? "true" : "false")
+    local body `"$CERT_PS"_kept_a": "`: list sort kept_a'", "_kept_b": "`: list sort kept_b'", "_in_the_run": "`place'", "_in_reads": `in', "_tmp_left": `tmps'"'
     restore
     global CERT_PS ""
     quietly dw_warnings, clear

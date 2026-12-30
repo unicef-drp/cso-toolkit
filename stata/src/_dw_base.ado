@@ -14,9 +14,11 @@
 *       first), stop_unread, stop_both or none; r(save): save, stop_unread,
 *       stop_theirs, stop_both or stop_cut_off. An empty key: no such file.
 *       cutoff: the deposit cannot be reached.
-*   _dw_base key using <file>
+*   _dw_base key using <file> [, once]
 *       r(key): the file's SHA-256, or for an Excel workbook that of its
 *       contents, since SharePoint rewrites the rest. Empty: no file.
+*       once: a read takes the SHA-256 this session calculated, when the
+*       file's size and time are the same (_dw_read_keep sha).
 *   _dw_base get, root(<repository>) name(<raw/... or wrk/...>)
 *       r(key): the base, from .dw_base/<name>.sha256. One that cannot be
 *       read counts as none: a save then stops instead of replacing.
@@ -52,7 +54,7 @@ program define _dw_base, rclass
         exit
     }
     if "`what'" == "key" {
-        syntax using/
+        syntax using/ [, ONCE]
         return local key ""
         capture confirm file `"`using'"'
         if _rc exit
@@ -62,7 +64,8 @@ program define _dw_base, rclass
             local key "`r(sha256)'"
         }
         if "`key'" == "" {
-            capture quietly _dw_sha256 using `"`using'"'
+            if "`once'" == "" capture quietly _dw_sha256 using `"`using'"'
+            else capture quietly _dw_read_keep sha `"`using'"'
             if _rc == 1 exit 1
             if !_rc local key "`r(sha256)'"
         }

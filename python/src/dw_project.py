@@ -435,19 +435,21 @@ def _base_decide(base: str, local: str, deposit: Optional[str]) -> Dict[str, str
     return {"read": read, "save": save}
 
 
-def _base_key(path: Union[str, Path]) -> str:
+def _base_key(path: Union[str, Path], once: bool = False) -> str:
     """What identifies a file's contents in the base.
 
     Its SHA-256, or for an Excel workbook that of its contents, since
-    SharePoint rewrites the rest.  ``""`` when there is no file.
+    SharePoint rewrites the rest.  ``""`` when there is no file.  With
+    ``once``, for a read, the SHA-256 this session calculated is taken when
+    the file's size and time are the same; a save calculates it.
     """
-    from .dw_io import _content_sha256, _is_workbook
+    from .dw_io import _content_sha256, _is_workbook, _sha_once
     p = Path(path)
     if not p.is_file():
         return ""
     key = _content_sha256(p) if _is_workbook(p) else None
     try:
-        return (key or _sha256_file(p)).lower()
+        return (key or (_sha_once(str(p)) if once else _sha256_file(p))).lower()
     except OSError as e:
         raise OSError(f"[cso_toolkit.places] {p} cannot be read, so it cannot be compared.\n"
                       " Fix: close it in other programs, and run again.") from e

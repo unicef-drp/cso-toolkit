@@ -169,6 +169,30 @@ or of another Office file. What cannot be written warns with `USE_RECORD_NOT_WRI
 and the data are returned.
 }
 
+\section{Reading in a project that sets places}{
+
+From cso-toolkit 0.23.0, in a project whose `cso_project.yml` sets `places`,
+a producer reads the file of the repository. The path names the file: the
+same path in the repository, on Teams or on Z: means the same file. First
+the read compares it with the deposit's file and with the one last read or
+saved here:
+\itemize{
+\item The deposit's file is new or has changed: it is copied into the
+repository and read. An earlier one is kept in `_superseded` beside it, and
+the read says so (`USE_COPY_UPDATED`).
+\item The file here was changed by another program: it is read, with the
+warning `USE_LOCAL_CHANGED`.
+\item Both have changed, or the deposit has a different file that was never
+read here: the read stops (`FILE_DIFFERS`).
+\item Teams cannot be reached, or does not have the file: the one here is
+read, with the warning `USE_LOCAL_COPY`.
+}
+A file whose original is kept on Teams or on Z: is read there. A reviewer
+and a publisher read the deposit, as in other projects.
+`fallback_canonical = FALSE` reads the path as it is given. Without `places`
+nothing changes.
+}
+
 \examples{
 teamsWrkData <- file.path(tempfile("use_"), "wrk")
 dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),

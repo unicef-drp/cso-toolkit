@@ -25,6 +25,10 @@
 *       sets the base. A failed copy on Teams stops, with the original kept
 *       and the base as it was; one on Z: warns.
 
+*   _dw_save_places put "<from>" "<to>" <sha256> <1|0>
+*       one copy, for dw_use; the last is 1 when the record goes with it.
+*       r(done): 1, or 0 with everything as it was.
+
 cap program drop _dw_save_places
 program define _dw_save_places, rclass
     version 16
@@ -181,16 +185,24 @@ program define _dw_save_places, rclass
         _dw_base set, root(`"`root'"') name(`"`name'"') key(`r(key)')
         exit
     }
+    if "`what'" == "put" {
+        gettoken from 0 : 0
+        gettoken to 0 : 0
+        gettoken sha has_rec : 0
+        _dwsp_copy `"`from'"' `"`to'"' "`sha'" `has_rec'
+        return scalar done = `done'
+        exit
+    }
     di as error "_dw_save_places: unknown subcommand `what'"
     exit 198
 end
 
 * The copy is made and checked under another name; then the record, then the
 * file's own name. If that fails, the record that was there is put back. The
-* caller's local done is 1 or 0.
+* caller's local done is 1 or 0. has_rec 0: the file has no record.
 cap program drop _dwsp_copy
 program define _dwsp_copy
-    args from to sha
+    args from to sha has_rec
     local ext ".provenance.json"
     c_local done 0
     local dir = substr(`"`to'"', 1, strrpos(`"`to'"', "/") - 1)
@@ -204,8 +216,8 @@ program define _dwsp_copy
     if !_rc {
         capture quietly _dw_sha256 using `"`to'.tmp"'
         if !_rc & "`sha'" != "" & "`r(sha256)'" == "`sha'" {
-            local wrote 1
-            capture quietly copy `"`from'`ext'"' `"`to'`ext'"', replace
+            local wrote = "`has_rec'" != "0"
+            if `wrote' capture quietly copy `"`from'`ext'"' `"`to'`ext'"', replace
             if !_rc {
                 capture quietly copy `"`to'.tmp"' `"`to'"', replace
                 if !_rc {

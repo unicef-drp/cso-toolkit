@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 
 import cso_toolkit as m
+from cso_test_helpers import require_test_dep
 from cso_toolkit import _state
 from cso_toolkit.dw_project import _base_key, _base_set
 
@@ -65,7 +66,7 @@ def test_a_reviewer_saves_in_the_sandbox(tmp_path):
 
 
 def test_a_workbook_with_the_same_content_is_not_a_change(tmp_path):
-    pytest.importorskip("openpyxl")
+    require_test_dep("openpyxl")
     d = _clone(tmp_path)
     f = d / "teams/wrk/t.xlsx"
     # As a save here left it, then as SharePoint packs it again.

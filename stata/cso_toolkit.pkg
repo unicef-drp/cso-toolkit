@@ -73,6 +73,7 @@ f src/_dw_shell.ado
 f src/_dw_swap_root.ado
 f src/_dw_url_allowed.ado
 f src/_dw_url_freeze.ado
+f src/_dw_use_places.ado
 f src/_dw_utc.ado
 f src/_dw_warn.ado
 f src/_dw_where.ado
