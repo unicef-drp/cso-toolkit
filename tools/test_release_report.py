@@ -123,6 +123,19 @@ def test_what_the_report_says(repo):
     assert plain.startswith("# Test report: cso-toolkit v1.0.0\n")
 
 
+def test_the_status_names_are_the_certificate_s():
+    page = dict(status="divergence", note="#2: differs")
+    ok = {"status": "pass", "note": ""}
+    cert = {"cases": {"one": {"title": "t", "results": {"r": ok, "python": page, "stata": ok}}}, "stata_suites": {},
+            "versions": {lg: {"version": "1"} for lg in rr.LANGS}, "created_at": "2027-01-01T00:00:00Z",
+            "commit": "c" * 40, "content_hash": "h" * 64}
+    run = {"Result": "GATE GREEN", "Test Run": "d", "Started": "a", "Ended": "b", "Commit": "c" * 40, "Checks": "0 of 0",
+           "suites": []}
+    assert "divergence" in rr.certify.LABEL and "gap" in rr.certify.LABEL
+    text = rr.render({"cert": cert, "run": run, "version": "1.0.0", "after": False})
+    assert "| Known differences | 0 | 1 | 0 |" in text
+
+
 def test_the_report_says_when_the_code_is_later_than_the_release(repo):
     ready(repo)
     repo.git("tag", "v1.0.0")

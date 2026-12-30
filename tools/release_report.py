@@ -91,7 +91,7 @@ def render(rec: dict, page: bool = True) -> str:
           "| | " + " | ".join(LANGS.values()) + " |", "|:---|---:|---:|---:|",
           "| Language version | " + " | ".join(
               _cell(str(vers[lg]["version"]).replace("R version ", "").split(" (")[0]) for lg in LANGS) + " |"]
-    label = {"pass": "Cases that pass", "gap": "Known gaps", "diverges": "Known differences"}
+    label = {"pass": "Cases that pass", "gap": "Known gaps", "divergence": "Known differences"}
     seen = {s for c in status.values() for s in c}
     for s in [k for k in label if k in seen] + sorted(seen - set(label)):
         o.append(f"| {label.get(s, s)} | " + " | ".join(str(status[lg][s]) for lg in LANGS) + " |")
