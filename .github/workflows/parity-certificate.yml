@@ -5,6 +5,10 @@ name: Parity certificate
 # machine with R, Python and Stata). Runs nothing but Python's standard
 # library and git: a few seconds. Release PRs into main only, and on demand
 # (#190; local checks first, so no run on every push).
+#
+# It also verifies that the Stata QA (stata/qa/run_tests.do) ran green on
+# exactly this Stata code, from the history that run writes: GitHub's runners
+# have no Stata, and a release needs that run.
 
 on:
   pull_request:
@@ -26,5 +30,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0   # the QA history names the commit that was tested
       - name: Verify the parity certificate
         run: python3 conformance/certify.py --verify
+      - name: Verify the Stata QA run
+        if: ${{ !cancelled() }}
+        run: python3 tools/stata_qa.py --verify

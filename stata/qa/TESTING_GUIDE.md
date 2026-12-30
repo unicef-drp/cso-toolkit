@@ -102,6 +102,7 @@ Rules for a name:
 - The line is a comment at the start of a line, outside `mata:` and `python:`
   blocks (inside them a line that starts with `*` is code).
 
+`sh tools/check` and CI apply these rules without Stata (`tools/stata_qa.py`).
 The runner reads the names before anything runs. A suite with no name, with a
 name used twice, with a family that is not in the table, with the numbers of a
 family not running from 01 in the order of the file (a number may be skipped

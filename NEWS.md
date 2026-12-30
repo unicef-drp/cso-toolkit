@@ -6,6 +6,21 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Stata QA
+
+- **A release needs a green run of the Stata QA.** A pull request into `main`,
+  and a push of a version tag, now fail unless `stata/qa/test_history.txt` has
+  a green, clean, full run of `stata/qa/run_tests.do` on exactly the release's
+  Stata code and version (`tools/stata_qa.py --verify`). It was only a line in
+  a checklist, and v0.21.0 and v0.22.0 went out without it: their parity
+  certificates ran the same suites, all passing, but the QA had no record.
+- **The QA runs again.** Its runner does not start while a check has a wrong
+  name, and suites written since v0.20.2 had some. They are named, and
+  `sh tools/check` and CI now apply the same rules without Stata.
+- **The QA opens one console per suite on Windows, not one per shell command.**
+  The certificate has done so since v0.21.0. Without it a run was several times
+  slower, and could hang Windows Terminal.
+
 ### Handbook
 
 - **Every chapter names the three session modes.** The README, seven chapters,
