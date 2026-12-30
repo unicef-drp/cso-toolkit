@@ -2906,7 +2906,8 @@ def dw_use(
     * Both have changed, or the deposit has a different file that was never
       read here: the read stops (``FILE_DIFFERS``).
     * Teams cannot be reached, or does not have the file: the one here is
-      read, with the warning ``USE_LOCAL_COPY``.
+      read, with the warning ``USE_LOCAL_COPY``.  When neither has it, the
+      copy on Z: is read (``USE_Z_COPY``).
 
     A file whose original is kept on Teams or on Z: is read there.  A
     reviewer and a publisher read the deposit, as in other projects.

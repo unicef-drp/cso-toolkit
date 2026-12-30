@@ -73,6 +73,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **`dw_use()` reads the file of the repository, and brings the deposit's newer
   one there first**, keeping the one it replaces in `_superseded`. It warns when
   the file here was changed by another program, and stops when both changed.
+  A file that only Z: has is read there, with `USE_Z_COPY`.
 - **Data stay out of Git.** Both stop when Git would track the file.
 - New codes: `SAVE_COPY_FAILED`, `SAVE_FILE_IN_GIT`, `SAVE_PLACE_NOT_REACHED`,
   `USE_COPY_UPDATED` and `USE_LOCAL_CHANGED`.
@@ -102,7 +103,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 - **A downloaded workbook that SharePoint repackaged is the same file (#679).**
   `dw_download_raw()` and `dw_unzip()` compare an Excel file by its content, and
-  its record has `content_sha256`.
+  its record has `content_sha256`. A file that stays keeps its record: who saved
+  it, its SHA-256 and its size.
 
 ### R package
 

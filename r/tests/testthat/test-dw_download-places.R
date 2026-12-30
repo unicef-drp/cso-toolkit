@@ -103,6 +103,18 @@ test_that("a web address frozen inside the raw data follows `places`; one frozen
   unlink(f[2])
   expect_equal(.hush(dw_use(url, verbose = FALSE))$v, 4)
   expect_equal(n, 1)
+  # The copy that Teams never got is made at the next read.
+  unlink(file.path(d, "a/.dw_base"), recursive = TRUE)
+  expect_equal(.hush(dw_use(url, verbose = FALSE))$v, 4)
+  expect_true(file.exists(f[2]))
+  # A reviewer has the record only: the deposit's copy is read.
+  unlink(f[1])
+  for (frozen in c("a/01/raw/web", "box/web")) {
+    local_state(dw_mode = "reviewer", dw_apis_allowed = FALSE, teamsRawData = file.path(d, "box"), dw_frozen_root = file.path(d, frozen))
+    expect_equal(.hush(dw_use(url, verbose = FALSE))$v, 4)
+  }
+  expect_equal(n, 1)
+  local_state(dw_mode = "producer", dw_apis_allowed = TRUE, teamsRawData = file.path(d, "teams/raw"))
   local_state(dw_frozen_root = file.path(d, "a/_frozen"))
   .hush(dw_use(url, verbose = FALSE))
   expect_true(file.exists(file.path(d, "a/_frozen/example.org/x.csv")))

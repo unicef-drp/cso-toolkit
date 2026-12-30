@@ -381,6 +381,23 @@ else {
     erase "$D/teams/raw/web/127.0.0.1/x.csv"
     dw_use, filename("`web'")
     assert v[1] == 4
+    * The copy that Teams never got is made at the next read.
+    erase "$D/a/.dw_base/raw/web/127.0.0.1/x.csv.sha256"
+    dw_use, filename("`web'")
+    assert v[1] == 4
+    confirm file "$D/teams/raw/web/127.0.0.1/x.csv"
+    * A reviewer has the record only: the deposit's copy is read.
+    erase "$D/a/01/raw/web/127.0.0.1/x.csv"
+    _dw_files mkdir "$D/box"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "false"
+    global teamsRawData "$D/box"
+    foreach x in a/01/raw/web box/web {
+        global dw_frozen_root "$D/`x'"
+        clear
+        dw_use, filename("`web'")
+        assert v[1] == 4
+    }
     di as result "FHOME-11 PASS"
 }
 

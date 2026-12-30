@@ -76,7 +76,7 @@ compared. A table comes back as a data frame, JSON as the parsed object and
 `.txt` in another form: this is the way to read those copies.
 
 An `.rds` from before v0.21.0 is read as it is (`FETCH_OLD_FORMAT`), and
-nothing is written; [dw_api_fetch()] converts it. In a run that keeps
+never converted; [dw_api_fetch()] does that. In a run that keeps
 records the read is listed in `fetches.jsonl`, as a read of `dw_api_fetch()`
 is.
 }

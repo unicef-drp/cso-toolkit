@@ -177,7 +177,7 @@ The record (`.provenance.json`) is the same in the three places, and its block [
 
 `takeover` lets a save go through, and the record says what it passed over. An Excel workbook is compared by its [content](../appendices/b-provenance-schema.qmd#sec-content-sha256), because SharePoint changes the file on upload.
 
-**When a place cannot be reached.** A save stops when Teams is not there, or when the copy to Teams fails, because nobody else would have the file. Without Z: it warns, and the record says that the copy is missing. A read without Teams takes the file here and warns (`USE_LOCAL_COPY`).
+**When a place cannot be reached.** A save stops when Teams is not there, or when the copy to Teams fails, because nobody else would have the file. Without Z: it warns, and the record says that the copy is missing. A read without Teams takes the file here and warns (`USE_LOCAL_COPY`). When neither the repository nor Teams has the file, the copy on Z: is read (`USE_Z_COPY`).
 
 **Data stay out of Git.** A save or a read that would put data where Git tracks it stops with `SAVE_FILE_IN_GIT`. The [`.gitignore` template](checks-and-ci.qmd) has the lines. In a public repository the records of unpublished outputs stay out as well, until publication.
 
@@ -186,11 +186,11 @@ This is for producers. A reviewer and a publisher read the deposit, and a review
 **Fetches, downloads and zip files follow the setting as well.** What they bring is saved in the original's place and copied to the others, with one record, and so is a file that they replace.
 
 - `dw_api_fetch` reads a frozen copy by the rule of `dw_use` in the table above, and an overwrite follows the rule of `dw_save`. It stops before the API is called when a colleague's copy was never read here.
-- `dw_download_raw`, `dw_download_files` and `dw_unzip` compare the content in every place, and replace a different file only with `overwrite`. A file that a colleague already saved has the status `same`, and its record keeps who saved it.
-- `dw_unzip` reads the zip by the rule of `dw_use`, so a zip that is only on Teams is brought here first. The folder of the zip has one home, for all its files.
-- A web address read with `dw_use` follows the setting when `dw_frozen_root` is inside the raw or the working data. Elsewhere, such as the repository's `_frozen/`, the frozen copy is committed as before.
+- `dw_download_raw`, `dw_download_files` and `dw_unzip` compare the content in every place, and replace a different file only with `overwrite`. A file that a colleague already saved has the status `same`, and its record keeps who saved it. A workbook with the same content in other bytes stays as it is, and its record describes the file that is there.
+- `dw_unzip` reads the zip by the rule of `dw_use`, so a zip that is only on Teams is brought here first. The folder of the zip has one home, for all its files, and when Git would track one of them nothing is saved.
+- A web address read with `dw_use` follows the setting when `dw_frozen_root` is inside the raw or the working data. Elsewhere, such as the repository's `_frozen/`, the frozen copy is committed as before. A copy that Teams did not get the first time is made at the next read. A reviewer and a publisher read the deposit's copy, since Git has only its record.
 
-Parity cases `places_save`, `places_use`, `places_fetch`, `places_where` and `places_base` check the rules in the three languages.
+Parity cases `places_save`, `places_use`, `places_fetch`, `places_again`, `places_where` and `places_base` check the rules in the three languages.
 
 ### The reviewer's check {#the-reviewers-check}
 

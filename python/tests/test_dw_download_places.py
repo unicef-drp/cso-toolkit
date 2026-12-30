@@ -139,6 +139,15 @@ def test_a_web_address_frozen_inside_the_raw_data_follows_places(d, monkeypatch)
     assert all(x.exists() for x in f) and _rec(f[0])["places"] == COPIED
     f[1].unlink()
     assert m.dw_use(url)["v"][0] == 4 and len(calls) == 1
+    # The copy that Teams never got is made at the next read.
+    shutil.rmtree(d / "a/.dw_base")
+    assert m.dw_use(url)["v"][0] == 4 and f[1].exists() and len(calls) == 1
+    # A reviewer has the record only: the deposit's copy is read.
+    f[0].unlink()
+    for frozen in ("a/01/raw/web", "box/web"):
+        _state.configure(dw_mode="reviewer", dw_apis_allowed=False, teamsRawData=str(d / "box"), dw_frozen_root=str(d / frozen))
+        assert m.dw_use(url)["v"][0] == 4 and len(calls) == 1
+    _state.configure(dw_mode="producer", dw_apis_allowed=True, teamsRawData=str(d / "teams/raw"))
     # Frozen elsewhere, it does not.
     _state.configure(dw_frozen_root=str(d / "a/_frozen"))
     m.dw_use(url)

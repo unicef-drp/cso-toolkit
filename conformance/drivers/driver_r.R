@@ -3798,6 +3798,73 @@ cases <- list(
 		out_json(p$env$res, id)
 	},
 
+	# A second download, unzip or fetch in a project that sets places: what the
+	# records say of a file that stays. See the case's notes.
+	places_again = function(id) {
+		d <- .dw_path_form(.cert_fresh(id))
+		on.exit({ dw_warnings(clear = TRUE); set_state(rootFolder = NULL, teamsRawData = NULL, teamsRawDataCanonical = NULL, dw_url_allowlist = NULL); .cert_publish_unset(); plain() }, add = TRUE)
+		p <- .cert_places(d)
+		ignore <- "01/**\n!01/**/\n!01/**/*.provenance.json\n.dw_base/\n"
+		for (k in c("a", "b")) .cert_put(file.path(d, k, ".gitignore"), ignore)
+		set_state(dw_url_allowlist = "^file://")
+		ask <- function(key, clone, expr) {
+			set_state(rootFolder = file.path(d, clone))
+			dw_warnings(clear = TRUE)
+			v <- tryCatch(suppressWarnings(suppressMessages(expr)), error = function(e) "stopped")
+			if (is.logical(v)) v <- ifelse(v, "True", "False")
+			p$env$res[[key]] <- trimws(paste(paste(v, collapse = " "), paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")))
+		}
+		book <- function(n) file.path(fix_dir, "workbook", paste0(n, ".xlsx"))
+		get <- function(key, clone, from, rel, what = "status", ...) ask(key, clone,
+			dw_download_raw(paste0("file://", if (!startsWith(fix_dir, "/")) "/", book(from)), rel, verbose = FALSE, ...)[[what]])
+		# Say in the records that someone else saved the file.
+		by <- function(rel, places = c("a/01", "b/01", "teams", "z")) for (f in file.path(d, places, "raw", paste0(rel, ".provenance.json"))) {
+			if (file.exists(f)) .cert_put(f, sub("\"user\": \"[^\"]*\"", "\"user\": \"first\"", rawToChar(.cert_bytes(f))))
+		}
+		# Who saved the file by Teams' record, and whether the record is of the file.
+		who <- function(key, rel, from) {
+			f <- file.path(d, "teams/raw", rel)
+			x <- jsonlite::read_json(paste0(f, ".provenance.json"))
+			sha <- .dw_sha256_file(f)
+			p$env$res[[key]] <- paste(c(if (identical(x$user, "first")) "first" else "another",
+				ifelse(c(x$sha256 == sha, x$metadata$bytes == file.size(f), sha == .dw_sha256_file(book(from))), "yes", "no")), collapse = "|")
+		}
+		get(".", "a", "as_saved", "src/b.xlsx")
+		by("src/b.xlsx")
+		get("packed_again", "a", "repackaged", "src/b.xlsx")
+		who("packed_again_record", "src/b.xlsx", "as_saved")
+		get(".", "a", "one_cell", "src/c.xlsx")
+		get(".", "b", "one_cell", "src/c.xlsx")
+		get(".", "a", "as_saved", "src/c.xlsx", overwrite = TRUE)
+		by("src/c.xlsx", c("teams", "z"))
+		invisible(file.remove(file.path(d, "b/01/raw/src/c.xlsx")))
+		get("behind", "b", "repackaged", "src/c.xlsx")
+		who("behind_record", "src/c.xlsx", "as_saved")
+		.cert_rr_session(d)("reviewer")
+		get("reviewer", "b", "repackaged", "src/b.xlsx", "same_as_deposit")
+		.cert_rr_session(d)("producer")
+
+		zip <- function(key, from) ask(key, "a", dw_unzip(from, verbose = FALSE)$status)
+		invisible(file.copy(file.path(fix_dir, "download/tables.zip"), file.path(d, "teams/raw/src/t.zip")))
+		.cert_put(file.path(d, "a/.gitignore"), paste0(ignore, "!01/raw/src/t/notes.txt\n"))
+		zip("unzip_in_git", "src/t.zip")
+		p$env$res[["unzip_in_git_saved"]] <- dir.exists(file.path(d, "teams/raw/src/t"))
+		.cert_put(file.path(d, "a/.gitignore"), ignore)
+		zip("unzip_by_its_place_here", file.path(d, "a/01/raw/src/t.zip"))
+
+		fetch <- function(key, v, ...) ask(key, "a", dw_api_fetch("mine", "a", fetch = function() data.frame(id = 1, v = v), request = list(y = 1), verbose = FALSE, ...)$v)
+		fetch(".", 1)
+		invisible(file.remove(paste0(file.path(d, rep(c("a/01", "teams"), each = 2), "raw/_apis/mine/a.csv"), c("", ".provenance.json"))))
+		ask("only_on_z", "a", dw_use_fetch("mine", "a", request = list(y = 1), verbose = FALSE)$v)
+		fetch("only_on_z_not_called", 9)
+		fetch("only_on_z_overwrite", 2, overwrite = TRUE)
+		fetch("only_on_z_replaced", 2, overwrite = TRUE, takeover = TRUE)
+		p$show("only_on_z_teams", "teams/raw/_apis/mine/a.csv")
+		p$env$res[["only_on_z_kept"]] <- length(list.files(file.path(d, "z/raw/_apis/mine/_superseded"), "^a__.*[.]csv$"))
+		p$env$res[["."]] <- NULL
+		out_json(p$env$res, id)
+	},
+
 	# A producer's fetches, downloads and dw_unzip() in a project that sets
 	# places, and dw_use_fetch(). See the case's notes.
 	places_fetch = function(id) {

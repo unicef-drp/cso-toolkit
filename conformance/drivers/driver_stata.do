@@ -4342,6 +4342,7 @@ program define _cert_pf_ask
     if !`rc' {
         if "`what'" == "v" local v = strofreal(v[1])
         if "`what'" == "status" local v "`r(status)'"
+        if "`what'" == "asdep" local v = cond("`r(same_as_deposit)'" == "1", "True", "False")
         if "`what'" == "second" {
             quietly ds
             local x : word 2 of `r(varlist)'
@@ -4531,6 +4532,100 @@ program define case_places_fetch
     }
     local lists : list sort lists
     local body `"$CERT_PS"_in_the_run": "`run'", "_kept": "`kept_a' `kept_b' `kept_teams' `kept_z'", "_tmp_left": `tmps', "_cr_in_records": `crs', "_git_lists_besides_records": "`lists'""'
+    restore
+    _cert_unset CERT_PS CERT_CALLS CERT_V dw_url_allowlist
+    quietly dw_warnings, clear
+    global rootFolder "`sroot'"
+    global dw_records_dir "`srec'"
+    global dw_verbose "`sv'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* A second download, unzip or fetch in a project that sets places: what the
+* records say of a file that stays. See the case's notes.
+program define _cert_pa_by
+    args d rel places
+    foreach p of local places {
+        local f "`d'/`p'/raw/`rel'.provenance.json"
+        capture confirm file "`f'"
+        if !_rc mata: _cert_put("`f'", ustrregexrf(_cert_wholefile("`f'"), char(34) + "user" + char(34) + ": " + char(34) + "[^" + char(34) + "]*" + char(34), char(34) + "user" + char(34) + ": " + char(34) + "first" + char(34)))
+    }
+end
+program define _cert_pa_who
+    args key d rel book
+    local f "`d'/teams/raw/`rel'"
+    quietly _dw_sha256 using "`f'"
+    local sha "`r(sha256)'"
+    quietly _dw_sha256 using "`book'"
+    local is = cond("`r(sha256)'" == "`sha'", "yes", "no")
+    quietly _dw_files size "`f'"
+    local size = r(size)
+    quietly _dw_json using "`f'.provenance.json", keys(user sha256 metadata.bytes)
+    global CERT_PS `"$CERT_PS"`key'": "`=cond("`r(v1)'" == "first", "first", "another")'|`=cond("`r(v2)'" == "`sha'", "yes", "no")'|`=cond(real("`r(v3)'") == `size', "yes", "no")'|`is'", "'
+end
+program define case_places_again
+    local id places_again
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    local sv "$dw_verbose"
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    preserve
+    _cert_rr_session "`d'" producer
+    global dw_verbose "0"
+    _cert_ps_clones "`d'"
+    local ignore `""01/**" + char(10) + "!01/**/" + char(10) + "!01/**/*.provenance.json" + char(10) + ".dw_base/" + char(10)"'
+    foreach k in a b {
+        mata: _cert_put("`d'/`k'/.gitignore", `ignore')
+    }
+    global CERT_PS ""
+    global dw_url_allowlist `""^file://""'
+    local b "`fix'/workbook"
+    local u = "file://" + cond(substr("`fix'", 1, 1) == "/", "", "/") + "`b'"
+    _cert_pf_ask . "`d'/a" status dw_download_raw "`u'/as_saved.xlsx", to(src/b.xlsx)
+    _cert_pa_by "`d'" src/b.xlsx "a/01 teams z"
+    _cert_pf_ask packed_again "`d'/a" status dw_download_raw "`u'/repackaged.xlsx", to(src/b.xlsx)
+    _cert_pa_who packed_again_record "`d'" src/b.xlsx "`b'/as_saved.xlsx"
+    _cert_pf_ask . "`d'/a" status dw_download_raw "`u'/one_cell.xlsx", to(src/c.xlsx)
+    _cert_pf_ask . "`d'/b" status dw_download_raw "`u'/one_cell.xlsx", to(src/c.xlsx)
+    _cert_pf_ask . "`d'/a" status dw_download_raw "`u'/as_saved.xlsx", to(src/c.xlsx) overwrite
+    _cert_pa_by "`d'" src/c.xlsx "teams z"
+    erase "`d'/b/01/raw/src/c.xlsx"
+    _cert_pf_ask behind "`d'/b" status dw_download_raw "`u'/repackaged.xlsx", to(src/c.xlsx)
+    _cert_pa_who behind_record "`d'" src/c.xlsx "`b'/as_saved.xlsx"
+    _cert_rr_session "`d'" reviewer
+    _cert_pf_ask reviewer "`d'/b" asdep dw_download_raw "`u'/repackaged.xlsx", to(src/b.xlsx)
+    _cert_rr_session "`d'" producer
+
+    quietly copy "`fix'/download/tables.zip" "`d'/teams/raw/src/t.zip"
+    mata: _cert_put("`d'/a/.gitignore", `ignore' + "!01/raw/src/t/notes.txt" + char(10))
+    _cert_pf_ask unzip_in_git "`d'/a" files dw_unzip "src/t.zip"
+    mata: st_local("made", direxists("`d'/teams/raw/src/t") ? "true" : "false")
+    global CERT_PS `"$CERT_PS"unzip_in_git_saved": `made', "'
+    mata: _cert_put("`d'/a/.gitignore", `ignore')
+    _cert_pf_ask unzip_by_its_place_here "`d'/a" files dw_unzip "`d'/a/01/raw/src/t.zip"
+
+    local fetch "fetch(_cert_pf_source) request(y=1)"
+    global CERT_CALLS 0
+    global CERT_V 1
+    _cert_pf_ask . "`d'/a" v dw_api_fetch mine, fetchkey(a) `fetch'
+    foreach p in a/01 teams {
+        erase "`d'/`p'/raw/_apis/mine/a.csv"
+        erase "`d'/`p'/raw/_apis/mine/a.csv.provenance.json"
+    }
+    _cert_pf_ask only_on_z "`d'/a" v dw_use_fetch mine, fetchkey(a) request(y=1)
+    global CERT_V 9
+    _cert_pf_ask only_on_z_not_called "`d'/a" v dw_api_fetch mine, fetchkey(a) `fetch'
+    global CERT_V 2
+    _cert_pf_ask only_on_z_overwrite "`d'/a" v dw_api_fetch mine, fetchkey(a) `fetch' overwrite
+    _cert_pf_ask only_on_z_replaced "`d'/a" v dw_api_fetch mine, fetchkey(a) `fetch' overwrite takeover
+    _cert_ps_show only_on_z_teams "`d'/teams/raw/_apis/mine/a.csv"
+    local kept : dir "`d'/z/raw/_apis/mine/_superseded" files "a__*.csv"
+    local body `"$CERT_PS"only_on_z_kept": `: word count `kept''"'
     restore
     _cert_unset CERT_PS CERT_CALLS CERT_V dw_url_allowlist
     quietly dw_warnings, clear
