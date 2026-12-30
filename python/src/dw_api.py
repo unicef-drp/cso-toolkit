@@ -72,9 +72,9 @@ import pandas as pd
 from . import _state, dw_review
 from ._deprecation import args_renamed, reviewer_no_overwrite
 from .dw_io import (_age_days, _commit, _dw_remote_mirrors, _fill_z, _FrozenText, _normalize, _read_csv, _resolve_for_read,
-                    _run_fetch, _unlisted, _write_csv, _write_provenance, dw_save, dw_stage, dw_use)
+                    _run_fetch, _save_at, _save_copies, _unlisted, _use_at, _write_csv, _write_provenance, dw_save, dw_stage, dw_use)
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso, _sha256_eol_variants,
-                         _sha256_file, _str1)
+                         _sha256_file, _str1, _where)
 from .dw_warnings import _quiet, _record_of, _stop, _warn
 
 _log = logging.getLogger(__name__)
@@ -231,7 +231,7 @@ _FETCH_ARGS: Dict[str, Dict[str, Optional[str]]] = {
     "sdmx": {"providerId": None, "flowRef": None, "key": None, "version": None,
              "start": None, "end": None},
     "sdmx_codelist": {"agency": None, "codelist": None, "version": "1.0"},
-    "wb": {"indicator": None, "start_date": "2000", "end_date": "<default>", "country": None},
+    "wb": {"indicator": None, "start_date": "2000", "end_date": "<default>", "country": "countries_only"},
     "ilo": {"flowRef": None, "key": None, "version": "1.0", "start": None, "end": None},
     "unsd_sdg": {"series_codes": None,
                  "endpoint": "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"},
@@ -425,7 +425,11 @@ def _record_request(rec: Mapping[str, Any], api: str, text: bool = False) -> Opt
         args = m.groupdict()
     if not isinstance(args, dict) or api not in _FETCH_ARGS:
         return None
-    return _fetch_request(api, args, text, lang=(_record_language(rec) or "?").lower())
+    out = _fetch_request(api, args, text, lang=(_record_language(rec) or "?").lower())
+    # Python before v0.22.0 also returned the World Bank's groups of countries.
+    if api == "wb" and args.get("country") is None:
+        out.pop("country", None)
+    return out
 
 
 def _same_values(a: Optional[List[str]], b: Optional[List[str]], old: bool) -> bool:
@@ -532,6 +536,9 @@ def _fetch_check(api: str, fetch_key: str, path: str, args: Mapping[str, Any],
     def left_out(n: str) -> bool:
         return bare(n) in ignore or base(n) in ignore
 
+    # Before v0.23.0 a World Bank record had `country` only when the call did.
+    if api == "wb" and "country" not in frozen and args.get("country") is None:
+        skipped.append("country")
     keys = [n for n in sorted({*frozen, *asked} - set(skipped)) if not left_out(n)]
     differ = [n for n in keys if not _same_values(frozen.get(n), asked.get(n), old)]
     if differ:
@@ -624,6 +631,22 @@ def _fetch_parse(text: str, api: str, ext: str, extra: Mapping[str, Any]) -> Any
     return [s.removesuffix("\r") for s in lines]
 
 
+def _fetch_at(path: str) -> Optional[Dict[str, Any]]:
+    """The three places of a frozen copy, for a producer of a project that sets
+    ``places``: :func:`cso_toolkit.dw_project._where`'s answer, or ``None``."""
+    return _where(path, fn="dw_api_fetch") if _state._mode("dw_api_fetch") == "producer" else None
+
+
+def _fetch_here(path: str) -> str:
+    """The file to read for a frozen copy.
+
+    With ``places``, by the rule of :func:`dw_use`: the repository's, after the
+    deposit's was brought there when it is newer.  Else the path as it is.
+    """
+    at = _use_at(path)
+    return path if at is None else str(at["path"])
+
+
 def _fetch_read(path: str, api: str, args: Mapping[str, Any]) -> Any:
     """Read a frozen copy.  ``path`` is as :func:`dw_use` takes it: a
     reviewer's session reads the deposit's copy."""
@@ -648,8 +671,15 @@ def _fetch_resolved(path: str) -> str:
 
 def _fetch_find(api: str, fetch_key: str, exts: Iterable[str]) -> Optional[str]:
     """Find the frozen copy: the sandbox first, then the deposit."""
+    def there(p: str) -> bool:
+        if Path(p).exists():
+            return True
+        # The copy can be in the repository, or on Z:, and not on Teams.
+        at = _fetch_at(p)
+        return at is not None and any(at[k] is not None and Path(at[k]).exists() for k in ("repo", "teams", "z"))
+
     for place in (_dw_api_cache_path, _dw_api_canonical_cache_path):
-        here = [p for p in (place(api, fetch_key, e) for e in exts) if Path(p).exists()]
+        here = [p for p in (place(api, fetch_key, e) for e in exts) if there(p)]
         if len(here) > 1:
             raise ValueError(
                 f"[cso_toolkit.dw_api_fetch] {api}/{fetch_key} has more than one frozen copy: "
@@ -685,24 +715,26 @@ def _cell_text(v: Any) -> str:
 
 
 def _fetch_old(old: str, api: str, fetch_key: str, exts: Tuple[str, ...],
-               args: Mapping[str, Any], ignore: Sequence[str]) -> Any:
+               args: Mapping[str, Any], ignore: Sequence[str], convert: bool = True, fn: str = "dw_api_fetch") -> Any:
     """Read a copy from before v0.21.0, and convert it in a producer's session.
 
     The ``.pkl`` is read.  A producer's session also writes it in the open
     format of its source, in the producer's own folder and in no mirror, with
     the original fetch time and request in the record.  The old file is kept.
     If the new file does not read back the same, it is removed, and the old
-    one goes on being read.
+    one goes on being read.  ``convert=False`` writes nothing, for
+    :func:`dw_use_fetch`.
     """
+    old = _fetch_here(old)
     path = _fetch_resolved(old)
     old_text = len(exts) == 1 and _fetch_is_text(api, exts[0])
     rec = _fetch_check(api, fetch_key, path, args, ignore=ignore, text=old_text)
-    _fetch_note(api, fetch_key, path, rec)
+    _fetch_note(api, fetch_key, path, rec, fn=fn)
     with _unlisted():
         x = dw_use(old)
     what = f"The frozen copy of {api}/{fetch_key} is a .pkl, the format used before v0.21.0"
-    if _state._mode("dw_api_fetch") != "producer":
-        _warn("FETCH_OLD_FORMAT", "dw_api_fetch", f"{what}; it is read as it is.",
+    if not convert or _state._mode("dw_api_fetch") != "producer":
+        _warn("FETCH_OLD_FORMAT", fn, f"{what}; it is read as it is.",
               why="only Python can read it.",
               fix="ask the producer to call dw_api_fetch() for it once in Python, which writes the copy in an open format.",
               path=path)
@@ -717,8 +749,13 @@ def _fetch_old(old: str, api: str, fetch_key: str, exts: Tuple[str, ...],
         ext = "txt" if isinstance(x, list) and all(isinstance(s, str) for s in x) else "json"
     new = _dw_api_cache_path(api, fetch_key, ext)
     tmp = f"{new}.tmp"
-    back = None
+    back = at = None
     try:
+        if _fetch_at(new) is not None:
+            at = _save_at(new)
+            assert at is not None
+            new = at["path"]
+            tmp = f"{new}.tmp"
         out: Any
         if isinstance(x, pd.DataFrame) and not _fetch_is_text(api, ext):
             out = x
@@ -747,16 +784,19 @@ def _fetch_old(old: str, api: str, fetch_key: str, exts: Tuple[str, ...],
         else:
             _write_csv(out, tmp, sep="\t" if ext == "tsv" else ",")
         _commit(tmp, new, record=lambda: _write_provenance(new, out, fmt=ext, vintage=None, metadata=meta,
-                                                           isid=None, file=tmp))
+                                                           isid=None, file=tmp, at=at))
         back = _fetch_read(new, api, args)
         why_not = None if _same_content(x, back) else "the new file does not read back the same as the old one"
+        if why_not is None and at is not None:
+            _save_copies(at)
     except Exception as exc:  # whatever stops the conversion, the old copy is read
         why_not = f"{type(exc).__name__}: {exc}"
     if why_not is None:
         _warn("FETCH_OLD_FORMAT", "dw_api_fetch",
               f"{what}; it is now also kept as {Path(new).name}, with its original fetch time.",
               why="only Python can read a .pkl. The old file is kept.",
-              fix="nothing in this session; deposit the new file and its record beside the old one, for the reviewers.",
+              fix="nothing in this session; deposit the new file and its record beside the old one, for the reviewers."
+              if at is None else "nothing.",
               path=new)
         return back
     for p in (new, tmp, f"{new}.provenance.json"):
@@ -798,7 +838,8 @@ def _fetch_places(path: str, canonical: str) -> List[str]:
     """Every place an overwrite writes to that has a copy now, the deposit's
     first."""
     mirrors = _dw_remote_mirrors(path)
-    places = {_normalize(p): None for p in (canonical, path, mirrors["teams"], mirrors["z"]) if p}
+    here = (_fetch_at(path) or {}).get("repo")
+    places = {_normalize(p): None for p in (canonical, path, mirrors["teams"], mirrors["z"], here) if p}
     return [p for p in places if Path(p).exists()]
 
 
@@ -931,12 +972,14 @@ def _fetch_all_versions(api: str, fetch_key: str) -> List[Dict[str, Any]]:
         return _fetch_versions(Path(p).parent, Path(p).stem)
 
     here, deposit = _dw_api_cache_path(api, fetch_key), _dw_api_canonical_cache_path(api, fetch_key)
-    if _normalize(here) == _normalize(deposit):
+    repo = (_fetch_at(here) or {}).get("repo")
+    one = _normalize(here) == _normalize(deposit)
+    if one and repo is None:
         return at(here)
     theirs = at(deposit)
     if _state._reads_deposit("dw_api_fetch") and theirs:
         return theirs
-    every = at(here) + theirs
+    every = (at(repo) if repo is not None else []) + ([] if one else at(here)) + theirs
     # A staged file has no record, and its time is not a fetch time: it counts
     # only when no copy with a record has the same bytes.
     known = {v["sha256"] for v in every if v["sha256"]}
@@ -944,7 +987,7 @@ def _fetch_all_versions(api: str, fetch_key: str) -> List[Dict[str, Any]]:
 
 
 def _fetch_earlier(api: str, fetch_key: str, fetched_at: Any, args: Mapping[str, Any],
-                   ignore: Sequence[str], ext: Optional[str] = None) -> Any:
+                   ignore: Sequence[str], ext: Optional[str] = None, fn: str = "dw_api_fetch") -> Any:
     """Read the copy of a given fetch time, the current one or an earlier one.
     Never calls the API."""
     digits, part = _fetched_at_parts(fetched_at)
@@ -992,7 +1035,7 @@ def _fetch_earlier(api: str, fetch_key: str, fetched_at: Any, args: Mapping[str,
     # The file the session reads for that path, against the chosen record.
     _fetch_check(api, fetch_key, _fetch_resolved(path), args, ignore, text, earlier=v)
     _fetch_deposited(api, fetch_key, _fetch_resolved(path), earlier=True)
-    _fetch_note(api, fetch_key, _fetch_resolved(path), v["rec"], earlier=True)
+    _fetch_note(api, fetch_key, _fetch_resolved(path), v["rec"], earlier=True, fn=fn)
     if not old_format:
         return _fetch_read(path, api, args)
     with _unlisted():
@@ -1090,7 +1133,7 @@ def _fetch_spread(fetches: Iterable[Mapping[str, Any]]) -> Optional[Tuple[int, s
 
 
 def _fetch_note(api: str, fetch_key: str, path: Any, rec: Optional[Mapping[str, Any]], earlier: bool = False,
-                status: str = "frozen") -> None:
+                status: str = "frozen", fn: str = "dw_api_fetch") -> None:
     """Say how old the copy is that was just read, and list it for the run.
 
     ``FETCH_OLD`` when it is older than the project's limit for its source.
@@ -1110,7 +1153,7 @@ def _fetch_note(api: str, fetch_key: str, path: Any, rec: Optional[Mapping[str, 
               fix="nothing, if this is the data the result should be made from; or, as the producer, fetch it again "
                   "with overwrite=True.",
               path=str(path))
-    listed = _run_fetch("dw_api_fetch", path, status, api, fetch_key, rec=rec, chosen=earlier)
+    listed = _run_fetch(fn, path, status, api, fetch_key, rec=rec, chosen=earlier)
     if listed is None or listed["seen"] or earlier:
         return
     mine = listed["mine"]
@@ -1421,8 +1464,8 @@ def dw_api_fetch(
     (or ``.tsv``, for a ``github_raw`` file that is one).  ``json_get`` keeps
     the JSON text as it was sent, in a ``.json``, and ``http`` the body, in a
     ``.txt``; so does ``github_raw`` for any other file.  Read these with
-    ``dw_api_fetch()``, not with :func:`cso_toolkit.dw_use`, which takes a
-    ``.txt`` for a table.  A copy from before v0.21.0 can be a ``.pkl``, which
+    ``dw_api_fetch()`` or :func:`dw_use_fetch`, not with
+    :func:`cso_toolkit.dw_use`, which takes a ``.txt`` for a table.  A copy from before v0.21.0 can be a ``.pkl``, which
     only Python reads.  A producer's first read also writes it in the open
     format, with its original fetch time, and keeps the old file
     (``FETCH_OLD_FORMAT``).
@@ -1576,37 +1619,12 @@ def dw_api_fetch(
                 "  Why: fetched_at reads a copy that is on file; overwrite brings today's data.\n"
                 "  Fix: drop one of them.")
         return _fetch_earlier(api, fetch_key, fetched_at, kwargs, ignore, None if ext is None else exts[0])
-    hit = _fetch_find(api, fetch_key, exts)
-    if hit is None and api == "github_raw" and ext is None and len(exts) == 1:
-        # The key of a file of another type is taken: the check below then
-        # stops, as it does for another path of the same type.
-        hit = _fetch_find(api, fetch_key, [e for e in _fetch_exts(api, {}) if e not in exts])
-        if hit is not None and overwrite:
-            raise ValueError(
-                f"[cso_toolkit.dw_api_fetch] {api}/{fetch_key} is frozen as .{_ext_of(hit)}, and this call asks for a "
-                f".{exts[0]}.\n"
-                "  Why: one key stands for one request, so the new file cannot replace the old one.\n"
-                "  Fix: give the new request a new fetch_key.")
-    hit_old = _fetch_find(api, fetch_key, ("pkl",)) if hit is None else None
-
+    found = _fetch_hits(api, fetch_key, ext, exts, overwrite)
+    hit, hit_old = found
     if not overwrite:
-        if hit is not None:
-            _log.info("[dw_api/%s/%s] frozen copy: %s", api, fetch_key, hit)
-            rec = _fetch_check(api, fetch_key, _fetch_resolved(hit), kwargs, ignore,
-                               _fetch_is_text(api, _ext_of(hit)))
-            _fetch_deposited(api, fetch_key, _fetch_resolved(hit))
-            _fetch_note(api, fetch_key, _fetch_resolved(hit), rec)
-            return _fetch_read(hit, api, kwargs)
-        if hit_old is not None:
-            return _fetch_old(hit_old, api, fetch_key, exts, kwargs, ignore)
-        r_copy = _fetch_find(api, fetch_key, ("rds",))
-        if r_copy is not None:
-            raise _stop("FORMAT_NOT_SUPPORTED", ValueError,
-                f"[cso_toolkit.dw_api_fetch] The frozen copy of {api}/{fetch_key} is an .rds, the format R used "
-                "before v0.21.0, and Python cannot read it.\n"
-                f"  File: {r_copy}\n"
-                "  Fix: call dw_api_fetch() for it once in R, in a producer's session. That writes the copy in "
-                "an open format, with its original fetch time.", path=r_copy)
+        read = _fetch_saved(api, fetch_key, found, exts, kwargs, ignore)
+        if read is not None:
+            return read[0]
 
     # No copy (or `overwrite`): only a producer may call the API.
     ext_new = exts[0]                    # github_raw without a path: its fetcher stops
@@ -1633,6 +1651,9 @@ def dw_api_fetch(
 
     # What can refuse the overwrite does so before the API is called: the
     # guards of a multi-producer project, and a folder that cannot be written.
+    at = _fetch_at(cache_path)
+    if at is not None:
+        _save_at(cache_path, takeover=takeover)
     if overwrite:
         if Path(cache_path).exists():
             _collab_preflight(cache_path, takeover=takeover)
@@ -1704,6 +1725,8 @@ def dw_api_fetch(
 
     dw_save(result, path=cache_path, metadata=api_metadata,
             overwrite=replacing, force=replacing, takeover=takeover)
+    if at is not None:
+        cache_path = at[at["home"]]
     _same_answer(kept)
     if previous is not None:
         same = _sha256_file(cache_path).lower() == previous["sha256"]
@@ -1735,6 +1758,178 @@ def dw_api_fetch(
     return _fetch_read(cache_path, api, kwargs)
 
 
+def _fetch_hits(api: str, fetch_key: str, ext: Optional[str], exts: Tuple[str, ...],
+                overwrite: bool = False) -> Tuple[Optional[str], Optional[str]]:
+    """Find the frozen copy of a call, in the open format or in Python's old
+    one: two paths, each ``None`` when there is none."""
+    hit = _fetch_find(api, fetch_key, exts)
+    if hit is None and api == "github_raw" and ext is None and len(exts) == 1:
+        # The key of a file of another type is taken: the check of the request
+        # then stops, as it does for another path of the same type.
+        hit = _fetch_find(api, fetch_key, [e for e in _fetch_exts(api, {}) if e not in exts])
+        if hit is not None and overwrite:
+            raise ValueError(
+                f"[cso_toolkit.dw_api_fetch] {api}/{fetch_key} is frozen as .{_ext_of(hit)}, and this call asks for a "
+                f".{exts[0]}.\n"
+                "  Why: one key stands for one request, so the new file cannot replace the old one.\n"
+                "  Fix: give the new request a new fetch_key.")
+    return hit, _fetch_find(api, fetch_key, ("pkl",)) if hit is None else None
+
+
+def _fetch_saved(api: str, fetch_key: str, found: Tuple[Optional[str], Optional[str]], exts: Tuple[str, ...],
+                 args: Mapping[str, Any], ignore: Sequence[str], fn: str = "dw_api_fetch") -> Optional[Tuple[Any]]:
+    """Check the frozen copy against the call, and read it.  Never calls the
+    API.  ``None`` when there is no copy; else the content, in a tuple."""
+    hit, old = found
+    if hit is not None:
+        hit = _fetch_here(hit)
+        _log.info("[%s/%s/%s] frozen copy: %s", fn, api, fetch_key, hit)
+        file = _fetch_resolved(hit)
+        rec = _fetch_check(api, fetch_key, file, args, ignore, _fetch_is_text(api, _ext_of(hit)))
+        _fetch_deposited(api, fetch_key, file)
+        _fetch_note(api, fetch_key, file, rec, fn=fn)
+        return (_fetch_read(hit, api, args),)
+    if old is not None:
+        return (_fetch_old(old, api, fetch_key, exts, args, ignore, convert=fn == "dw_api_fetch", fn=fn),)
+    r_copy = _fetch_find(api, fetch_key, ("rds",))
+    if r_copy is not None:
+        raise _stop("FORMAT_NOT_SUPPORTED", ValueError,
+            f"[cso_toolkit.{fn}] The frozen copy of {api}/{fetch_key} is an .rds, the format R used "
+            "before v0.21.0, and Python cannot read it.\n"
+            f"  File: {r_copy}\n"
+            "  Fix: call dw_api_fetch() for it once in R, in a producer's session. That writes the copy in "
+            "an open format, with its original fetch time.", path=r_copy)
+    return None
+
+
+def dw_use_fetch(
+    api: str,
+    fetch_key: str,
+    *,
+    script: Optional[str] = None,
+    ext: Optional[str] = None,
+    ignore_args: Union[str, Sequence[str], None] = None,
+    fetched_at: Union[str, _dt.date, None] = None,
+    request: Optional[Mapping[str, Any]] = None,
+    **kwargs: Any,
+) -> Any:
+    """Read a saved fetch, and never call the API.
+
+    For the step of a pipeline that uses a fetch, when another step made it.
+    ``dw_use_fetch()`` finds the copy, checks it and reads it exactly as
+    :func:`dw_api_fetch` does, with the same warnings.  When there is no copy
+    it stops, in a producer's session too, and names the script that fetches.
+
+    Repeat the arguments of the fetch (``indicator``, ``url`` and so on), and
+    the call checks that the copy answers that request.  Without them nothing
+    is compared.  A table comes back as a data frame, JSON as the parsed
+    object and ``http`` as text.  :func:`cso_toolkit.dw_use` on the same file
+    would return a ``.json`` or a ``.txt`` in another form: this is the way to
+    read those copies.
+
+    A ``.pkl`` from before v0.21.0 is read as it is (``FETCH_OLD_FORMAT``),
+    and nothing is written; :func:`dw_api_fetch` converts it.  In a run that
+    keeps records the read is listed in ``fetches.jsonl``, as a read of
+    ``dw_api_fetch()`` is.
+
+    Parameters
+    ----------
+    api
+        The source, as in :func:`dw_api_fetch`, or your own name for it.
+    fetch_key
+        The key of the fetch: the name of its file.
+    script
+        The script that makes the fetch, named in the message when there is
+        no copy.
+    ext
+        File extension of the copy.  Default ``None``: the source's own
+        format.
+    ignore_args
+        Name, or names, of request arguments to leave out of the comparison
+        with the record.
+    fetched_at
+        Read the copy fetched at this time, as in :func:`dw_api_fetch`.
+    request
+        Mapping, for a source of your own: what its ``fetch`` asked for.
+    **kwargs
+        The arguments of the fetch, to compare with the record.
+
+    Returns
+    -------
+    object
+        The content of the copy, as :func:`dw_api_fetch` returns it.
+
+    Raises
+    ------
+    FileNotFoundError
+        When there is no saved fetch under this key, or none of the time
+        ``fetched_at`` gives.
+    DwError
+        When the copy is not the file of its record, or does not answer this
+        request.  Its ``code`` says which.
+    TypeError
+        When the call passes an argument the source does not take, or one that
+        only :func:`dw_api_fetch` has, such as ``overwrite``.
+    ValueError
+        When ``ext`` or ``ignore_args`` is not one the source has, or one of
+        the roots (``teamsRawData``, ``teamsRawDataCanonical``) is unset.
+
+    Examples
+    --------
+    A saved fetch, written by hand here in a temporary root, so it has no
+    record and the call warns that it has none:
+
+    >>> import tempfile, warnings
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_use_fetch
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _ = (root / "_apis" / "wb").mkdir(parents=True)
+    >>> pd.DataFrame({"iso3c": ["BFA"], "date": [2022], "value": [22e6]}).to_csv(
+    ...     root / "_apis" / "wb" / "wb_population.csv", index=False)
+    >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root))
+    >>> with warnings.catch_warnings():
+    ...     warnings.simplefilter("ignore")
+    ...     print(dw_use_fetch("wb", "wb_population", script="01_fetch.py").to_string(index=False))
+    iso3c  date      value
+      BFA  2022 22000000.0
+
+    Without a copy it stops, and names the script:
+
+    >>> try:
+    ...     dw_use_fetch("wb", "wb_gdp", script="01_fetch.py")
+    ... except FileNotFoundError as e:
+    ...     print("run 01_fetch.py first" in str(e))
+    True
+    """
+    live = [k for k in ("overwrite", "refresh", "fetch", "metadata", "takeover") if k in kwargs]
+    if live:
+        raise TypeError(
+            f"[cso_toolkit.dw_use_fetch] {live[0]} is not an argument of dw_use_fetch().\n"
+            "  Why: it only reads a saved fetch; it never calls the API and replaces nothing.\n"
+            "  Fix: leave it out here; use it in the call of dw_api_fetch() that makes the copy.")
+    if api == "wb_indicators":
+        _wb_indicators_removed(fetch_key)
+    own = request is not None
+    if own:
+        kwargs = _own_source(api, None, request, kwargs)
+    ignore = _check_ignore_args(ignore_args, api, kwargs, own)
+    exts = _fetch_ext(api, ext, kwargs)
+    _check_fetcher_args(api, exts, kwargs)
+    if fetched_at is not None:
+        return _fetch_earlier(api, fetch_key, fetched_at, kwargs, ignore, None if ext is None else exts[0], fn="dw_use_fetch")
+    read = _fetch_saved(api, fetch_key, _fetch_hits(api, fetch_key, ext, exts), exts, kwargs, ignore, fn="dw_use_fetch")
+    if read is None:
+        path = _dw_api_canonical_cache_path(api, fetch_key, exts[0])
+        raise _stop("FILE_NOT_FOUND", FileNotFoundError,
+            f"[cso_toolkit.dw_use_fetch] There is no saved fetch of {api}/{fetch_key}.\n"
+            f"  Looked for: {path}\n"
+            "  Why: this call only reads a saved fetch, and never calls the API.\n"
+            f"  Fix: check fetch_key; or, as the producer, run {script or 'the script that fetches it'} first, which makes "
+            "the copy with dw_api_fetch().", path=path)
+    return read[0]
+
+
 # ---------------------------------------------------------------------------
 # dw_api_inventory — list the frozen fetches
 # ---------------------------------------------------------------------------
@@ -1760,8 +1955,10 @@ def dw_api_inventory(api: Optional[str] = None, history: bool = False) -> pd.Dat
     -------
     pd.DataFrame
         Columns ``api``, ``fetch_key``, ``ext``, ``size_bytes``,
-        ``mtime``, ``fetched_at`` and ``age_days``, the whole days since then
-        (missing when the time is not known).  Empty when there are none.  With
+        ``mtime``, ``fetched_at``, ``age_days``, the whole days since then
+        (missing when the time is not known), and ``path``, the file, for
+        :func:`cso_toolkit.dw_use` (missing when only the record was kept).
+        Empty when there are none.  With
         ``history=True`` also ``fetched_by``, ``sha256`` (both from the
         record) and ``current``, in the order of the fetch times.  A fetch
         that brought the same data as the one after it has a row with size 0:
@@ -1814,6 +2011,7 @@ def dw_api_inventory(api: Optional[str] = None, history: bool = False) -> pd.Dat
                 "api": a, "fetch_key": v["fetch_key"], "ext": v["ext"], "size_bytes": size,
                 "mtime": _dt.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
                 "fetched_at": v["fetched_at"], "age_days": _age_days(v["fetched_at"]),
+                "path": str(v["path"]).replace("\\", "/") if v["there"] else None,
             }
             if history:
                 row.update(fetched_by=v["user"], sha256=v["sha256"] or None, current=v["current"])

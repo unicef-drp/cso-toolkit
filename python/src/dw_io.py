@@ -1137,7 +1137,8 @@ def _git_would_track(path: str) -> bool:
     return r.returncode == 1
 
 
-def _save_at(path: str, original: Optional[str] = None, takeover: bool = False) -> Optional[Dict[str, Any]]:
+def _save_at(path: str, original: Optional[str] = None, takeover: bool = False,
+             compare: bool = True) -> Optional[Dict[str, Any]]:
     """Where a producer's save goes in a project that sets ``places``, and
     whether it may.
 
@@ -1149,6 +1150,9 @@ def _save_at(path: str, original: Optional[str] = None, takeover: bool = False) 
     with), ``teams_copy`` and ``z_copy`` (``None``: none), ``pending`` (the
     block ``places`` while the copies are being made) and ``overrode`` (what
     a takeover passed).
+
+    ``compare=False`` is for the downloads, which compare the content of every
+    place themselves and replace nothing without ``overwrite``.
     """
     from .dw_project import _base_decide, _base_get, _base_key, _where
     if original not in (None, "teams", "z"):
@@ -1182,7 +1186,7 @@ def _save_at(path: str, original: Optional[str] = None, takeover: bool = False) 
             "  Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git "
             "if it is there already: git rm --cached.", path=at["repo"])
     do = _base_decide(_base_get(at["root"], at["name"]), _base_key(at["repo"]) if at["home"] == "repo" else "",
-                      _base_key(at["deposit"]))["save"]
+                      _base_key(at["deposit"]))["save"] if compare else "save"
     at["overrode"] = []
     if do != "save":
         there = os.path.exists(at["deposit"])
@@ -1233,11 +1237,42 @@ def _record_stands(sidecar: str, new: Mapping[str, Any]) -> bool:
 def _record_places(sidecar: str, places: Mapping[str, str]) -> None:
     """Write what became of the copies into a record, and leave every other byte."""
     old = Path(sidecar).read_bytes()
-    block = ('"places": {\n    "repo": "%s",\n    "teams": "%s",\n    "z": "%s"\n  }'
-             % (places["repo"], places["teams"], places["z"])).encode("ascii")
-    new = re.sub(rb'"places": \{[^}]*\}', lambda _: block, old, count=1)
+    new = _text_places(old, places)
     if new != old:
         Path(sidecar).write_bytes(new)
+
+
+def _text_places(record: bytes, places: Mapping[str, str]) -> bytes:
+    """The bytes of a record, with another block ``places``."""
+    block = ('"places": {\n    "repo": "%s",\n    "teams": "%s",\n    "z": "%s"\n  }'
+             % (places["repo"], places["teams"], places["z"])).encode("ascii")
+    return re.sub(rb'"places": \{[^}]*\}', lambda _: block, record, count=1)
+
+
+def _places_made(at: Mapping[str, Any], made: Iterable[str]) -> Dict[str, str]:
+    """The block ``places`` of a download, once its copies were made.
+
+    ``made`` has those of ``"teams"`` and ``"z"`` that were."""
+    done = set(made)
+    return {k: ("copy" if k in done else "failed") if v == "pending" else v for k, v in at["pending"].items()}
+
+
+def _places_say(at: Mapping[str, Any], places: Mapping[str, str], fn: str, what: str) -> None:
+    """What to say about the copies of a download.
+
+    Teams must have the file, as for :func:`dw_save`: without it the call
+    stops, after the records say so.
+    """
+    if places["teams"] == "failed":
+        raise _stop("SAVE_COPY_FAILED", OSError,
+            f"[cso_toolkit.{fn}] {what} was saved, but its copy on Teams could not be made: {at['teams']}\n"
+            "  Why: colleagues and reviewers read the file there, and would get the earlier one or none.\n"
+            "  Fix: check that the Teams folder can be written to and that the file is not open, then call again.", path=at["path"])
+    if places["z"] == "not connected":
+        _warn("SAVE_NO_Z_COPY", fn, path=at["path"],
+            message=f"Z: is not connected, so {what} was saved without its copy there.",
+            why="Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file that Z: lacks.",
+            fix="connect Z: and load the profile again, then call again.")
 
 
 def _put_copy(path: str, to: str, sha: str, has_rec: bool) -> bool:
@@ -2278,14 +2313,19 @@ def _write_remote_provenance(url: str, frozen_path: str, extra: Optional[dict] =
     return sidecar
 
 
-def _download_and_freeze(url: str, frozen_path: str) -> str:
-    """Download a URL once and freeze it under the local cache root."""
+def _download_and_freeze(url: str, frozen_path: str, at: Optional[Mapping[str, Any]] = None) -> str:
+    """Download a URL once and freeze it under the local cache root.
+
+    ``at`` is :func:`_save_at`'s answer in a project that sets ``places``."""
     import urllib.request
     Path(frozen_path).parent.mkdir(parents=True, exist_ok=True)
     _log.info("[dw_use:remote] Downloading: %s", url)
     urllib.request.urlretrieve(url, frozen_path)  # noqa: S310 (allowlisted)
-    sidecar = _write_remote_provenance(url, frozen_path)
+    sidecar = _write_remote_provenance(url, frozen_path, None if at is None else {"places": dict(at["pending"])})
     _log.info("[dw_use:remote] Frozen to: %s", frozen_path)
+    if at is not None:
+        _save_copies(at)
+        return frozen_path
     _log.info(
         "[dw_use:remote] COMMIT the frozen file + %s so subsequent runs are deterministic.",
         Path(sidecar).name,
@@ -2368,6 +2408,13 @@ def _resolve_remote_url(url: str) -> str:
             "    ])"
         )
     frozen_path = _url_to_frozen_path(url)
+    # A frozen folder inside the raw data follows `places`, for a producer.
+    at = None
+    if _state._mode("dw_use") == "producer":
+        from .dw_project import _where
+        at = _where(frozen_path, fn="dw_use")
+        if at is not None and any(at[k] is not None and Path(at[k]).exists() for k in ("repo", "teams", "z")):
+            frozen_path = (_use_at(frozen_path) or {"path": frozen_path})["path"]
     if Path(frozen_path).exists():
         _log.info("[dw_use:remote] Reading frozen: %s",
                   frozen_path.replace(_dw_frozen_root(), "<dw_frozen_root>"))
@@ -2384,7 +2431,11 @@ def _resolve_remote_url(url: str) -> str:
             "the frozen file + sidecar before the reviewer pipeline can "
             "read it."
         )
-    _download_and_freeze(url, frozen_path)
+    if at is not None:
+        at = _save_at(frozen_path)
+        assert at is not None
+        frozen_path = at["path"]
+    _download_and_freeze(url, frozen_path, at)
     _run_fetch("dw_use", frozen_path, "fetched", url=url)
     return frozen_path
 
