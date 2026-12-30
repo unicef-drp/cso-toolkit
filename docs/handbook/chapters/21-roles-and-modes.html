@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -846,10 +852,10 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <ul>
 <li>the deposit (Teams) has the file and its record, <code>&lt;file&gt;.provenance.json</code>;</li>
 <li>Z: has both too;</li>
-<li>the two copies are the same: the files byte for byte, the records apart from <code>z_copy</code>, the mark of a copy that a review added to Z:;</li>
+<li>the two copies are the same: the files byte for byte, or, from v0.23.0, two Excel files with the same content; the records apart from <code>z_copy</code>, the mark of a copy that a review added to Z:;</li>
 <li>the record is the file’s own: it holds the file’s SHA-256. A file that was changed after it was saved fails here, also when both places have the same changed file.</li>
 </ul>
-<p>The last rule leaves out Office files (Excel, Word, PowerPoint). SharePoint changes such a file when it is uploaded, with no change to its data, so its SHA-256 is no longer the one in the record. The report lists the file, and nothing stops. The first three rules still hold: when Z: has the file as it was before the upload, the two copies differ and the check stops. To avoid all of this, publish a CSV, and deposit an Excel source file as a zip.</p>
+<p>SharePoint changes an Office file (Excel, Word, PowerPoint) when it is uploaded, with no change to its data, so its SHA-256 is no longer the one in the record. From v0.23.0 the record of an Excel workbook also has a <a href="../appendices/b-provenance-schema.html#sec-content-sha256">checksum of its content</a>, which the upload does not change. With it, all four rules hold for a workbook: one that SharePoint repackaged passes, and one with another number in a cell stops. For Word and PowerPoint files, the older format <code>.xls</code> and records written before v0.23.0, the last rule is left out: the report lists the file, and nothing stops. The first three rules still hold there. A CSV has none of these exceptions, so publish a CSV when you can.</p>
 <p>The script that made the file is not run again: the reviewer did that. Nothing is copied or repaired either. A publisher who finds something missing sends it back to the person the message names.</p>
 <table class="caption-top table">
 <colgroup>

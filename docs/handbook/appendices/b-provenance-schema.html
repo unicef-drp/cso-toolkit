@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -448,10 +454,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#a-real-example-r-python" id="toc-a-real-example-r-python" class="nav-link" data-scroll-target="#a-real-example-r-python"><span class="header-section-number">B.3</span> A real example (R / Python)</a></li>
   <li><a href="#multi-producer-lineage-fields" id="toc-multi-producer-lineage-fields" class="nav-link" data-scroll-target="#multi-producer-lineage-fields"><span class="header-section-number">B.4</span> Multi-producer lineage fields</a>
   <ul class="collapse">
-  <li><a href="#the-baseline-object" id="toc-the-baseline-object" class="nav-link" data-scroll-target="#the-baseline-object"><span class="header-section-number">B.4.1</span> The <code>baseline</code> object</a></li>
-  <li><a href="#sec-z-copy" id="toc-sec-z-copy" class="nav-link" data-scroll-target="#sec-z-copy"><span class="header-section-number">B.4.2</span> The <code>z_copy</code> object</a></li>
-  <li><a href="#sec-read-record" id="toc-sec-read-record" class="nav-link" data-scroll-target="#sec-read-record"><span class="header-section-number">B.4.3</span> A record that a read made</a></li>
-  <li><a href="#sec-unzip-record" id="toc-sec-unzip-record" class="nav-link" data-scroll-target="#sec-unzip-record"><span class="header-section-number">B.4.4</span> The <code>metadata</code> of an extracted file</a></li>
+  <li><a href="#sec-content-sha256" id="toc-sec-content-sha256" class="nav-link" data-scroll-target="#sec-content-sha256"><span class="header-section-number">B.4.1</span> The checksum of a workbook’s content</a></li>
+  <li><a href="#the-baseline-object" id="toc-the-baseline-object" class="nav-link" data-scroll-target="#the-baseline-object"><span class="header-section-number">B.4.2</span> The <code>baseline</code> object</a></li>
+  <li><a href="#sec-z-copy" id="toc-sec-z-copy" class="nav-link" data-scroll-target="#sec-z-copy"><span class="header-section-number">B.4.3</span> The <code>z_copy</code> object</a></li>
+  <li><a href="#sec-read-record" id="toc-sec-read-record" class="nav-link" data-scroll-target="#sec-read-record"><span class="header-section-number">B.4.4</span> A record that a read made</a></li>
+  <li><a href="#sec-unzip-record" id="toc-sec-unzip-record" class="nav-link" data-scroll-target="#sec-unzip-record"><span class="header-section-number">B.4.5</span> The <code>metadata</code> of an extracted file</a></li>
   </ul></li>
   <li><a href="#the-stata-sidecar-same-shape-one-difference-that-matters" id="toc-the-stata-sidecar-same-shape-one-difference-that-matters" class="nav-link" data-scroll-target="#the-stata-sidecar-same-shape-one-difference-that-matters"><span class="header-section-number">B.5</span> The Stata sidecar: same shape, one difference that matters</a></li>
   <li><a href="#a-note-on-the-remote-url-freeze-sidecar" id="toc-a-note-on-the-remote-url-freeze-sidecar" class="nav-link" data-scroll-target="#a-note-on-the-remote-url-freeze-sidecar"><span class="header-section-number">B.6</span> A note on the remote-URL freeze sidecar</a></li>
@@ -518,12 +525,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 data-number="B.2" class="anchored" data-anchor-id="the-core-schema"><span class="header-section-number">B.2</span> The core schema</h2>
 <p>The following fields appear in every sidecar. The table gives the JSON key, its type, the field’s meaning, and which languages emit it.</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Key</th>
@@ -576,36 +577,42 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>R / Py / Stata</td>
 </tr>
 <tr class="even">
+<td><code>content_sha256</code></td>
+<td>string</td>
+<td>From v0.23.0, for an Excel workbook (<code>.xlsx</code>, <code>.xlsm</code>) only: a checksum of <a href="#sec-content-sha256">what the workbook says</a>, without its packaging.</td>
+<td>R / Py (in Stata, only a record that a read made: <code>dw_save</code> writes no workbook)</td>
+</tr>
+<tr class="odd">
 <td><code>datasignature</code></td>
 <td>string</td>
 <td>Stata’s native <code>datasignature</code> content hash (a checksum of variable names and values), written alongside <code>sha256</code>. <strong>Stata only.</strong></td>
 <td>Stata</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vintage</code></td>
 <td>string | null</td>
 <td>Optional vintage tag (e.g.&nbsp;<code>"2026-05"</code>), echoed from the <code>vintage</code> argument; <code>null</code> when not supplied (Python); R writes <code>{}</code>. <strong>R/Python only</strong> (Stata records vintage inside <code>metadata</code>, see below).</td>
 <td>R / Py</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>isid</code></td>
 <td>array&lt;string&gt; | null</td>
 <td>The key columns asserted unique before the write (the <code>isid</code> quality contract). <code>null</code> (Python) / <code>{}</code> (R) when no uniqueness check was requested. Stata, where <code>idvars()</code> is required, writes the <code>idvars()</code> variables, abbreviations expanded (an <code>isid</code> option after a comma, such as <code>missok</code>, is not part of it).</td>
 <td>R / Py / Stata</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>idvars</code></td>
 <td>string</td>
 <td>The <code>idvars()</code> string as passed to Stata’s uniqueness check, space-separated, written beside <code>isid</code>. <strong>Stata only.</strong></td>
 <td>Stata</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>schema</code></td>
 <td>object</td>
 <td>The shape of the written data: <code>rows</code>, <code>cols</code>, and (R/Python only) <code>columns</code>. Empty object <code>{}</code> (Python) or empty array <code>[]</code> (R) when the object was not a data frame.</td>
 <td>R / Py / Stata</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>metadata</code></td>
 <td>object</td>
 <td>The caller-supplied descriptive metadata. Present only when the caller passed <code>metadata</code> (R/Python); Stata always writes the block.</td>
@@ -836,8 +843,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p><code>previous_sha256</code> chains the sidecars: each one names the bytes its write replaced, so the history of an output can be walked back without the earlier files. The guards in <code>dw_save()</code> read the same sidecar: a file whose bytes no longer match its sidecar’s <code>sha256</code> was changed outside <code>dw_save()</code>, and a sidecar whose <code>written_at</code> is later than the session start and whose <code>user</code> is someone else records a concurrent write.</p>
 <p>A frozen fetch written with <code>overwrite = TRUE</code> over an earlier one also records <code>metadata.previous_fetch</code>: the <code>sha256</code>, <code>user</code> and <code>fetched_at</code> of the copy it replaced, and <code>kept_as</code>, where that copy <a href="../chapters/32-external-api.html#sec-kept-copies">is kept</a> in the source’s folder. When its <code>sha256</code> is the one of the new file, the answer had not changed, and only the earlier record is kept.</p>
-<section id="the-baseline-object" class="level3" data-number="B.4.1">
-<h3 data-number="B.4.1" class="anchored" data-anchor-id="the-baseline-object"><span class="header-section-number">B.4.1</span> The <code>baseline</code> object</h3>
+<section id="sec-content-sha256" class="level3" data-number="B.4.1">
+<h3 data-number="B.4.1" class="anchored" data-anchor-id="sec-content-sha256"><span class="header-section-number">B.4.1</span> The checksum of a workbook’s content</h3>
+<p>SharePoint changes an Excel file when it is uploaded: it adds the properties of the library and changes the lists of the file’s parts. The sheets stay as they are, and the SHA-256 does not. <code>content_sha256</code> leaves out what SharePoint changes. An Excel file is a zip, and the checksum covers its parts below <code>xl/</code> (the sheets, the texts, the formats), without the <code>.rels</code> files. The parts are taken in the order of their names; for each, the name, a line feed, its length in bytes, a line feed and its bytes go into one SHA-256. R, Python and Stata give the same value.</p>
+<p>A workbook whose <code>content_sha256</code> fits its record is the file of the record, whatever its SHA-256. One that does not fit was changed: a cell, a formula or a format. Saving the file again in Excel can change it too, with the same data. A record written before v0.23.0 has no such field, and for such a file the toolkit says nothing, as before. The older format <code>.xls</code> and Word and PowerPoint files have none.</p>
+</section>
+<section id="the-baseline-object" class="level3" data-number="B.4.2">
+<h3 data-number="B.4.2" class="anchored" data-anchor-id="the-baseline-object"><span class="header-section-number">B.4.2</span> The <code>baseline</code> object</h3>
 <p><code>dw_set_collaboration()</code> adds one object to every sidecar that existed when the project switched, as its last key:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="st">"baseline"</span><span class="er">:</span> <span class="fu">{</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"collaboration"</span><span class="fu">:</span> <span class="st">"multi-producer"</span><span class="fu">,</span></span>
@@ -877,9 +889,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>The object is inserted as text, before the sidecar’s closing brace, so <code>sha256</code> and every other field keep their bytes and the out-of-band check still holds. It marks the artefact as project-owned: the first multi-producer write over it does not report a change of producer, and that write’s <code>previous_sha256</code> is the baselined hash, so the lineage chain starts from the last single-producer state. Sidecars that already carry a <code>baseline</code>, or that were written under the multi-producer rules (they have <code>collaboration</code>), are left alone, which is what makes the call idempotent. A new multi-producer sidecar never carries a <code>baseline</code>. Stata sidecars receive the object too, since it is added to every <code>*.provenance.json</code>. Stata writes the lineage fields too and runs the guards (#168), without Python since #334 (the operating system’s hasher and git through <code>shell</code>); where <code>shell</code> cannot run, a multi-producer Stata write stops unless <code>takeover</code> is passed, and its <code>takeover.overrode</code> is then <code>["unguarded"]</code>.</p>
 </section>
-<section id="sec-z-copy" class="level3" data-number="B.4.2">
-<h3 data-number="B.4.2" class="anchored" data-anchor-id="sec-z-copy"><span class="header-section-number">B.4.2</span> The <code>z_copy</code> object</h3>
-<p>From v0.22.0. Only a record on Z: can have it: a reviewer’s run found the deposit’s file, or only its record, missing on Z: and <a href="../chapters/31-io.html#sec-review-z">added it</a>. The rest of the record is the producer’s, byte for byte, so the two records still count as the same.</p>
+<section id="sec-z-copy" class="level3" data-number="B.4.3">
+<h3 data-number="B.4.3" class="anchored" data-anchor-id="sec-z-copy"><span class="header-section-number">B.4.3</span> The <code>z_copy</code> object</h3>
+<p>From v0.22.0. Only a record on Z: can have it: a reviewer’s run found the deposit’s file, or only its record, missing on Z: and <a href="../chapters/31-io.html#sec-review-z">added it</a>. The rest of the record is the producer’s, byte for byte, so the two records still count as the same. From v0.23.0 a block <code>places</code>, which will say where a file’s original is kept, is left out of the comparison too.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -968,8 +980,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.</p>
 </section>
-<section id="sec-read-record" class="level3" data-number="B.4.3">
-<h3 data-number="B.4.3" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.3</span> A record that a read made</h3>
+<section id="sec-read-record" class="level3" data-number="B.4.4">
+<h3 data-number="B.4.4" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.4</span> A record that a read made</h3>
 <p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>. It says what was read, and nothing of who saved the file.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1044,8 +1056,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>Such a record is not the producer’s. <code>dw_publish()</code> stops on it, <code>dw_api_fetch()</code> treats the file as one with no record, and the lists of inputs and of outputs leave it out. <code>dw_save()</code>, a download or a fetch writes its own record in its place.</p>
 </section>
-<section id="sec-unzip-record" class="level3" data-number="B.4.4">
-<h3 data-number="B.4.4" class="anchored" data-anchor-id="sec-unzip-record"><span class="header-section-number">B.4.4</span> The <code>metadata</code> of an extracted file</h3>
+<section id="sec-unzip-record" class="level3" data-number="B.4.5">
+<h3 data-number="B.4.5" class="anchored" data-anchor-id="sec-unzip-record"><span class="header-section-number">B.4.5</span> The <code>metadata</code> of an extracted file</h3>
 <p>A file that <a href="../chapters/31-io.html#sec-unzip"><code>dw_unzip()</code></a> extracted has the fields of a saved file, and in <code>metadata</code>: <code>zip</code>, the zip’s name from the project’s folders; <code>zip_sha256</code>; <code>zip_member</code>, the file’s name in the zip; <code>bytes</code>; and <code>url</code> and <code>fetched_at</code> from the zip’s own record, null when it has none. The folder’s <code>unzip_manifest.json</code> has <code>format</code> (<code>dw_unzip.manifest/1</code>), <code>zip</code>, <code>zip_sha256</code>, <code>zip_bytes</code>, <code>url</code>, <code>fetched_at</code>, <code>unzipped_at</code>, <code>unzipped_by</code>, <code>written_with</code>, and <code>files</code>: for each file its name, <code>bytes</code>, <code>sha256</code> and the <code>zip_sha256</code> of the zip it came from.</p>
 </section>
 </section>

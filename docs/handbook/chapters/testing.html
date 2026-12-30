@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -700,7 +706,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>A suite passes only with return code 0 and its last line, <code>global cert_suite_done 1</code>, reached. A suite that left no result file failed.</li>
 <li>A full run appends one stanza to <code>stata/qa/test_history.txt</code>: the date, the branch and commit, the toolkit’s version, Stata’s, the checks by family, and a line per suite. Red runs are recorded too, and the file is never edited.</li>
 </ul>
-<p>These are the rules <code>sh tools/certify</code> follows when it runs the same suites for the parity certificate (<a href="parity.html" class="quarto-xref"><span>Chapter 17</span></a>). A release needs both. GitHub cannot run Stata, so <code>tools/stata_qa.py --verify</code> reads the history instead: a pull request into <code>main</code> fails unless the last full run of exactly its Stata code, with its version and from a clean checkout, is green. The folder <code>stata/qa/</code> holds the guide (<code>TESTING_GUIDE.md</code>) and the protocol for a change and for a release (<code>test_protocol.md</code>).</p>
+<p>These are the rules <code>sh tools/certify</code> follows when it runs the same suites for the parity certificate (<a href="parity.html" class="quarto-xref"><span>Chapter 17</span></a>). A release needs both. GitHub cannot run Stata, so <code>tools/stata_qa.py --verify</code> reads the history instead: a pull request into <code>main</code> fails unless the last full run of exactly its Stata code, with its version and from a clean checkout, is green. It also fails when the toolkit’s code has changed and the version is not higher than the one on <code>main</code>. The results of the latest run are in the <a href="../appendices/g-test-report.html">test report</a>. The folder <code>stata/qa/</code> holds the guide (<code>TESTING_GUIDE.md</code>) and the protocol for a change and for a release (<code>test_protocol.md</code>).</p>
 </section>
 <section id="rules-for-a-new-test" class="level2" data-number="18.12">
 <h2 data-number="18.12" class="anchored" data-anchor-id="rules-for-a-new-test"><span class="header-section-number">18.12</span> Rules for a new test</h2>
