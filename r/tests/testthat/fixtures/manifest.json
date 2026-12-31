@@ -217,8 +217,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 33268,
-      "sha256": "8979d288c3f6510b6976ca6682d00f4a850e19b946dd9a1be39f3046377a471d",
+      "bytes": 33663,
+      "sha256": "d0b4c2a77f607cabdbf669dbc9f47d9ac7e57f6a38d3697b339ebcfbb3070e31",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {
@@ -497,9 +497,9 @@
       "about": "Use cases (examples/): made-up national values of two indicators for AAA-FFF between 2014 and 2023. XX_EXAMPLE has one or two years per country: a 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out. XX_OTHER has a later year than XX_EXAMPLE for AAA, CCC and FFF, so a window that ignored the indicator would keep the wrong rows."
     },
     "use_cases/population.csv": {
-      "bytes": 160,
-      "sha256": "6cea2de55bfe8f0b09eea85f9102e5fe66fbb7bfcb59a9e8b1ab894014989f69",
-      "about": "Use cases (examples/): made-up population weights for AAA-FFF in 2022 and 2023, in the cached World Bank layout (iso3c, date, value)."
+      "bytes": 553,
+      "sha256": "8ff30134dce8082bfdd876868dc8cf51edb40368b6839cccddaae5802a4a588b",
+      "about": "Use cases (examples/): made-up population weights for AAA-FFF in 2022 and 2023, in thousands, in the layout of the UNICEF Data Warehouse's UN totals."
     },
     "wb_answer.json": {
       "bytes": 6020,

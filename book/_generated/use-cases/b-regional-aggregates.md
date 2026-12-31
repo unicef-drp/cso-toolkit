@@ -9,7 +9,7 @@
 #
 # From national values to regional and world aggregates: the latest value
 # per country inside a time window, population weights from the frozen
-# World Bank series, the regions from the pinned grouping release, the
+# UN estimates, the regions from the pinned grouping release, the
 # weighted means with their coverage, the footnote that goes with them, and
 # the saved result. The same aggregates come from dw_aggregate_groupings()
 # in one call, which the script checks.
@@ -32,8 +32,8 @@ teamsRawData <- teamsRawDataCanonical <- file.path(root, "raw")
 teamsWrkData <- teamsWrkDataCanonical <- file.path(root, "wrk")
 dw_mode <- "producer"
 dw_apis_allowed <- FALSE
-dir.create(file.path(teamsRawData, "_apis", "wb"), recursive = TRUE)
-population <- file.path(teamsRawData, "_apis", "wb", "wb_population_sp_pop_totl.csv")
+dir.create(file.path(teamsRawData, "_apis", "csv"), recursive = TRUE)
+population <- file.path(teamsRawData, "_apis", "csv", "un_population_total.csv")
 file.copy(file.path(fixtures, "population.csv"), population)
 
 ref <- strrep("a", 40)  # the release's commit; a real one is a git hash
@@ -49,7 +49,7 @@ for (f in c(population, release)) {
 old <- options(dw.grouping_ref = ref)
 
 # 2. The inputs: population in 2023 and the countries of each region
-pop <- dw_pop(year = 2023)
+pop <- dw_pop(source = "un", year = 2023)
 names(pop)[names(pop) == "OBS_VALUE"] <- "population"
 regions <- dw_groupings("MY_REGIONS")
 regions <- data.frame(REF_AREA = regions$REF_AREA, region = regions$GROUP)
@@ -84,7 +84,7 @@ first <- as.data.frame(dw_aggregate_data(frame, value = "OBS_VALUE",
 # 6. The same regional means in one call, from the release and the frozen
 #    population
 one_call <- dw_aggregate_groupings(latest, value = "OBS_VALUE",
-                                   groupings = "MY_REGIONS")
+                                   groupings = "MY_REGIONS", pop_source = "un")
 
 # 7. The footnote for the world aggregate
 world <- agg[agg$region == "WORLD", ]
@@ -138,7 +138,7 @@ if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
 
 From national values to regional and world aggregates: the latest value
 per country inside a time window, population weights from the frozen
-World Bank series, the regions from the pinned grouping release, the
+UN estimates, the regions from the pinned grouping release, the
 weighted means with their coverage, the footnote that goes with them, and
 the saved result. The same aggregates come from dw_aggregate_groupings()
 in one call, which the script checks.
@@ -171,8 +171,8 @@ fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures")) / "use_c
 #    there, each with the record of what it holds
 dw_verbosity(verbose=False)
 root = Path(tempfile.mkdtemp(prefix="use_case_b_"))
-(root / "raw" / "_apis" / "wb").mkdir(parents=True)
-population = root / "raw" / "_apis" / "wb" / "wb_population_sp_pop_totl.csv"
+(root / "raw" / "_apis" / "csv").mkdir(parents=True)
+population = root / "raw" / "_apis" / "csv" / "un_population_total.csv"
 shutil.copy(fixtures / "population.csv", population)
 
 ref = "a" * 40  # the release's commit; a real one is a git hash
@@ -190,7 +190,7 @@ _state.configure(
     dw_frozen_root=str(root / "frozen"), dw_grouping_ref=ref)
 
 # 2. The inputs: population in 2023 and the countries of each region
-pop = dw_pop(year=2023, verbose=False).rename(columns={"OBS_VALUE": "population"})
+pop = dw_pop(source="un", year=2023, verbose=False).rename(columns={"OBS_VALUE": "population"})
 regions = dw_groupings("MY_REGIONS")
 regions = pd.DataFrame({"REF_AREA": regions["REF_AREA"], "region": regions["GROUP"]})
 
@@ -219,7 +219,8 @@ first = dw_aggregate_data(frame, value="OBS_VALUE", weight="population", by=["re
 
 # 6. The same regional means in one call, from the release and the frozen
 #    population
-one_call = dw_aggregate_groupings(latest, value="OBS_VALUE", groupings="MY_REGIONS")
+one_call = dw_aggregate_groupings(latest, value="OBS_VALUE", groupings="MY_REGIONS",
+                                  pop_source="un")
 
 # 7. The footnote for the world aggregate
 world = agg[agg["region"] == "WORLD"].iloc[0]

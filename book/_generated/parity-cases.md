@@ -63,7 +63,8 @@
 | `places_sync` | json | dw_sync_places() brings a folder's files and records into the repository, Teams and Z:, and says what it leaves alone | checked | checked | checked |
 | `places_use` | json | In a project that sets places, a read takes the file of the repository, brings the deposit's newer one first, and stops when both have changed | checked | checked | checked |
 | `places_where` | json | A path in the repository, on Teams or on Z: is the same file, with the same home, in every language | checked | checked | checked |
-| `pop_from_cache` | values | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | checked | checked | checked |
+| `pop_from_cache` | values | dw_pop with the World Bank as its source reads the frozen copy, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | checked | checked | checked |
+| `pop_un` | json | dw_pop reads the frozen UN population by default: estimates, projections by name, sex, ages added up, scenarios; it says which options it used and where ages or scenarios do not fit the totals, and stops on a call that does not say what it wants | checked | checked | checked |
 | `produced_report` | json | A producer's dw_save keeps one entry per file in the folder for records, and the producer's report made from them, the same lines in each language | checked | checked | checked |
 | `project_scaffold` | values | create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included | checked | checked | checked |
 | `project_scaffold_guards` | json | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | checked | checked | checked |
@@ -78,7 +79,7 @@
 | `region_fetch_commit_check` | json | dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused | checked | checked | gap |
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | checked | checked |
 | `region_map_live` | values | dw_groupings fetches the toolkit's default region release from GitHub, checks it against its recorded SHA-256, and returns the same full table in R, Python and Stata | checked | checked | checked |
-| `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope | checked | checked | checked |
+| `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the frozen UN population, warns with the envelope about countries in no group, and refuses bad input with the envelope | checked | checked | checked |
 | `regions_not_a_frame` | json | dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope | checked | checked | gap |
 | `removed_names_scan` | json | cso_toolkit_update() and cso_toolkit_check() list a consumer's calls to the names a release removes, and leave out the names it defines itself | checked | checked | gap |
 | `replace_z` | json | dw_replace_z() replaces an old copy on Z: with the deposit's file and record, and nothing else | checked | checked | checked |
@@ -129,7 +130,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-126 cases: 365 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+127 cases: 368 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

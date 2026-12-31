@@ -173,4 +173,4 @@ On the branch `feat/dw-pop-un`, on 31 December 2026:
 | `dw_pop()` in R, Python and Stata: every option above | Works, tried on the live data. For all 13 scenarios, 2024 to 2100, women, men and both, the three languages return the same 702,702 rows |
 | The weights of `dw_aggregate_groupings()` in R, Python and Stata | Works |
 | Tests | One shared case in the three languages, and a test file in each |
-| Help pages, handbook, release notes | To do |
+| Help pages, handbook, release notes | Written |

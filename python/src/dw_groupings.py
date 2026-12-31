@@ -55,7 +55,7 @@ from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .aggregate_data import dw_aggregate_data_v2
 from .dw_io import _run_fetch, _url_to_frozen_path, _write_remote_provenance
-from .dw_pop import _pop_get, _pop_unnamed
+from .dw_pop import _Default, _named, _pop_get, _pop_unnamed
 from .dw_project import _sha256_file
 from .dw_warnings import _record_of, _stop, _warn
 
@@ -762,8 +762,8 @@ def dw_aggregate_groupings(
     verbose: Optional[bool] = None,
     debug: Optional[bool] = None,
     ref: Optional[str] = None,
-    pop_source: Optional[str] = None,
-    pop_type: Optional[str] = None,
+    pop_source: str = _Default("un"),
+    pop_type: str = _Default("estimate"),
     *,
     refresh_metadata: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
@@ -778,11 +778,16 @@ def dw_aggregate_groupings(
     all that is needed: every grouping is several times slower on a large
     table.
 
-    With ``weight="population"`` (the default), :func:`dw_pop` supplies World
-    Bank total-population weights, merged by ``REF_AREA`` and ``TIME_PERIOD``
-    (a year without a published population takes the country's latest year),
-    or by ``REF_AREA`` alone when ``data`` has no ``TIME_PERIOD``.  Any other
-    string names a weight column already in ``data``.
+    With ``weight="population"`` (the default), the weights are the total
+    population by the rules of :func:`dw_pop`, merged by ``REF_AREA`` and
+    ``TIME_PERIOD``, or by ``REF_AREA`` alone when ``data`` has no
+    ``TIME_PERIOD``.  They are the UN's by default, and ``pop_source="wb"``
+    takes the World Bank's, as up to v0.24.0.  A year without a population of
+    its own, such as a year after the UN's latest estimate, takes the
+    country's latest one, and the note ``POP_OPTIONS`` names those years.
+    With ``pop_type="projection"`` such a year takes the UN's medium
+    projection for that year.  Any other string names a weight column already
+    in ``data``.
 
     The release fetch follows the rule of a frozen remote file: reviewer mode
     alone forbids it, and ``dw_apis_allowed`` is not consulted (it still is
@@ -815,6 +820,12 @@ def dw_aggregate_groupings(
     ref
         Full commit hash of the release to read; ``None`` (default) as in
         :func:`dw_groupings`.
+    pop_source
+        ``"un"`` (default) or ``"wb"``: whose population
+        ``weight="population"`` takes.
+    pop_type
+        ``"estimate"`` (default), or ``"projection"`` for the UN's medium
+        projection in the years after its latest estimate.
     refresh_metadata
         Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
@@ -858,9 +869,13 @@ def dw_aggregate_groupings(
        NORTH       17.5
        SOUTH       30.0
 
-    With the default release and World Bank population weights:
+    With the default release and the UN's population as weights, then with the
+    World Bank's, as up to v0.24.0:
 
-    >>> out = dw_aggregate_groupings(national, value="OBS_VALUE")           # doctest: +SKIP
+    >>> out = dw_aggregate_groupings(national, value="OBS_VALUE",
+    ...                              pop_source="un")                       # doctest: +SKIP
+    >>> before = dw_aggregate_groupings(national, value="OBS_VALUE",
+    ...                                 pop_source="wb")                    # doctest: +SKIP
     >>> income = dw_aggregate_groupings(national, value="OBS_VALUE",
     ...                                 groupings="WB_INCOME")              # doctest: +SKIP
     """
@@ -915,6 +930,7 @@ def dw_aggregate_groupings(
     # 2. Weight column.
     working = data
     if weight == "population":
+        pop_source, pop_type = _named(pop_source), _named(pop_type)
         source, kind = pop_source or "un", pop_type or "estimate"
         if kind not in ("estimate", "projection"):
             raise ValueError(

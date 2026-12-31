@@ -61,46 +61,98 @@ Without `by`, the selection works by country only. A country keeps one row in to
 
 A regional figure needs two inputs that the country table does not hold: a population for each country, to weight by, and the list of countries in each group. Both come from outside the repository, so both follow the mode contract. `dw_pop` fetches through `dw_api_fetch`, so it inherits [the external-API contract](32-external-api.qmd) exactly: a producer session may fetch and freeze, a reviewer session reads the frozen copy and never goes to the network. `dw_groupings` reads a frozen remote file, under the rule of [`dw_use` with a URL](31-io.qmd): reviewer mode alone forbids its fetch, and `dw_apis_allowed` is not consulted. `dw_aggregate_groupings`, further on, uses both.
 
-In Stata neither of them fetches: `dw_groupings` reads the frozen file and `dw_pop` the frozen World Bank fetch that a producer fetched with R or Python and deposited. The differences are noted below where they apply.
+In Stata, `dw_groupings` never fetches: it reads the file that a producer froze with R or Python and deposited. `dw_pop` fetches the UN's figures, and reads the World Bank's from the frozen copy only.
 
 ### `dw_pop`: population denominators
 
 {{< include ../_generated/badges/dw_pop.md >}}
 
-`dw_pop()` wraps `dw_api_fetch(api = "wb")` for the World Bank total-population indicator `SP.POP.TOTL`. Every population-weighted regional mean needs a denominator; `dw_pop()` hides the indicator code, the fetch key and the column clean-up, and returns three columns, `REF_AREA`, `TIME_PERIOD` and `OBS_VALUE`, sorted by country and year.
+`dw_pop()` returns the population of each country, as a denominator for a rate or a weight for a regional average. The default source is the UN Population Division, by age and sex, as estimates or projections. `source = "wb"` gives the World Bank's total population, the only source up to v0.24.0.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-# All countries, latest year per country
-pop <- dw_pop()
+# The UN's latest estimate, all countries
+pop <- dw_pop(source = "un")
 
-# All countries, a specific year
-pop_2023 <- dw_pop(year = 2023)
+# Children of primary school age, by sex, in 2023
+dw_pop(source = "un", year = 2023, age = "6-11", sex = c("F", "M"))
 
-# A specific country list
-pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
+# A projection has to be asked for; the scenario is the medium one by default
+dw_pop(source = "un", year = 2030, type = "projection")
+dw_pop(source = "un", year = 2030, type = "projection", scenario = c("low", "high"))
+
+# A series that goes from estimates to projections
+dw_pop(source = "un", year = 2020:2030, type = c("estimate", "projection"))
+
+# The World Bank's total population, as up to v0.24.0
+dw_pop(source = "wb", countries = c("BFA", "MLI", "NER", "TCD"))
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
 from cso_toolkit import dw_pop
 
-pop = dw_pop()
-pop_2023 = dw_pop(year=2023)
-pop_sahel = dw_pop(countries=["BFA", "MLI", "NER", "TCD"])
+pop = dw_pop(source="un")
+dw_pop(source="un", year=2023, age="6-11", sex=["F", "M"])
+dw_pop(source="un", year=2030, type="projection")
+dw_pop(source="un", year=2030, type="projection", scenario=["low", "high"])
+dw_pop(source="un", year=range(2020, 2031), type=["estimate", "projection"])
+dw_pop(source="wb", countries=["BFA", "MLI", "NER", "TCD"])
 ```
 
 #### Stata {.unnumbered .unlisted}
 ```stata
 * Each replaces the data in memory with the population table
-dw_pop
-dw_pop, year(2023)
-dw_pop, countries(BFA MLI NER TCD)
+dw_pop, source(un)
+dw_pop, source(un) year(2023) age(6-11) sex(F M)
+dw_pop, source(un) year(2030) type(projection)
+dw_pop, source(un) year(2030) type(projection) scenario(low high)
+dw_pop, source(un) year(2020/2030) type(estimate projection)
+dw_pop, source(wb) countries(BFA MLI NER TCD)
 ```
 :::
 
-The arguments are `year` (a year or several; `NULL`/`None` returns the latest year per country), `indicator` (default `"SP.POP.TOTL"`), `countries` (a filter on ISO3 or M49 codes; `NULL`/`None` keeps all), `overwrite` (force a live fetch and replace the frozen copy, producer only) and `fetch_key` (default `"wb_population_sp_pop_totl"`). R and Python use the same names, defaults and fetch key. Stata takes `year()`, `countries()` (codes separated by spaces), `indicator()` and `fetchkey()`, with the same defaults, and has no `overwrite` because it never fetches; a missing frozen copy stops (error 459 in a reviewer session, 198 in a producer session). The function looks for the country, year and value columns under several names (`iso3c` or `iso2c`; `date` or `TIME_PERIOD`; `value`, `OBS_VALUE` or the indicator code), because World Bank client packages have changed their columns over time, and stops with a fix if any of the three cannot be found. It drops rows missing any of the three, so sparse World Bank aggregate rows do not leak through.
+| Option | Values | Default |
+|---|---|---|
+| `source` | `"un"`, `"wb"` | `"un"` |
+| `type` | `"estimate"`, `"projection"`, or both | `"estimate"` |
+| `scenario` | `"medium"`, `"high"`, `"low"` and ten others; one or several | `"medium"`; only with a projection |
+| `year` | one or more years | the year of the UN's latest estimate; with `"wb"`, each country's latest year |
+| `age` | a range (`"6-11"`), an open range (`"65+"`), one age (`"5"`), or several of them | all ages |
+| `sex` | `"F"`, `"M"`, `"_T"`, or several | `"_T"`, both sexes |
+| `countries` | ISO3 codes | every country and area |
+| `overwrite` | fetch again and replace the frozen copy, producer only | `FALSE` |
+| `indicator`, `fetch_key` | the World Bank's indicator and the name of its frozen file; only with `"wb"` | `"SP.POP.TOTL"`, `"wb_population_sp_pop_totl"` |
+
+: The options of `dw_pop()`, with the same names and defaults in R, Python and Stata (`fetchkey()` in Stata)
+
+The table has `REF_AREA`, `TIME_PERIOD`, then `SEX` and `AGE` when they are asked for, `OBS_VALUE` in persons, `TYPE` (`estimate` or `projection`) and, when a projection is asked for, `SCENARIO`. It has countries and areas only: the regions that the source also has are left out. With `source = "wb"` it has `REF_AREA`, `TIME_PERIOD` and `OBS_VALUE`.
+
+**A projection is never given by accident.** A year after the latest estimate stops the call, unless `type` has `"projection"`:
+
+```text
+[cso_toolkit.dw_pop] The UN's last estimate is for 2023; 2030 would be a projection.
+  Fix: pass type = "projection" to ask for it, or type = c("estimate", "projection") for a series with both.
+```
+
+**Every call says what it used.** A note, `POP_OPTIONS`, lists all the options and marks the ones left at their defaults. A script reads the same values in `attr(x, "dw_pop_options")` in R, `df.attrs["dw_pop_options"]` in Python and `r(source)` to `r(defaults)` in Stata.
+
+```text
+[cso_toolkit.dw_pop] POP_OPTIONS (note): source=un; type=projection; scenario=medium (default); year=2030; age=all ages (default); sex=_T (default); countries=BRA.
+```
+
+Three warnings can follow, listed with the others in [Appendix C](../appendices/c-error-taxonomy.qmd#sec-codes):
+
+| Code | When | What it means |
+|---|---|---|
+| `POP_SOURCE_DEFAULT` | `source` is not given | The figures are the UN's, and no longer the World Bank's. Name the source and it goes away |
+| `POP_AGES_DIFFER` | A country's single ages do not add up to its total | The warehouse publishes the two in different datasets, and one can be older. The warning says by how much; the figures are returned as published |
+| `POP_SCENARIOS_DIFFER` | The UN's file of scenarios and the warehouse have another medium projection for a country | The same, for the medium projection |
+
+**Where the figures come from.** They are those of the World Population Prospects 2024. The medium scenario comes from the UNICEF Data Warehouse, and the other scenarios from the UN Population Division's own file, which has them for totals and by sex but not by age. The first call of a producer's session fetches and freezes a file of about 14 MB with every total, and one of about 25 MB for each year of single ages. A reviewer's session reads those copies, and stops when one is missing.
+
+In Stata, `dw_pop` fetches the UN figures too, and reads the World Bank's from the copy that a producer froze with R or Python. The UN Population Division's file is compressed. Stata unpacks it with its Java (17 or later), or with `gunzip` on a Mac or Linux; without them, fetch it once in R or Python.
 
 ### `dw_groupings`: the one map of groups and countries
 
@@ -335,7 +387,7 @@ alt = dw_aggregate_groupings(national, value="OBS_VALUE", weight="births_under5"
 ```stata
 dw_use , filename("dw_ed_edu.csv") path("$teamsWrkData/ed")
 
-* The default weight is the frozen World Bank population (dw_pop)
+* The default weight is the UN's population (dw_pop)
 dw_aggregate_groupings, value(OBS_VALUE)
 dw_aggregate_groupings, value(OBS_VALUE) groupings(WB_INCOME)
 dw_aggregate_groupings, value(OBS_VALUE) weight(births_under5)
@@ -345,10 +397,15 @@ dw_aggregate_groupings, value(OBS_VALUE) weight(births_under5)
 It runs five steps:
 
 1. **Resolve the map.** It calls `dw_groupings(groupings = groupings, ref = ref)`, with the three derived groups. `groupings = NULL` (the default) keeps every grouping; `overwrite = TRUE` fetches the release again in producer mode; a reviewer session stops. A group code that sits in two groupings of a release is refused until you name one grouping.
-2. **Attach the weight.** With `weight = "population"` (the default), `dw_pop()` supplies World Bank denominators, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. Where the World Bank has not yet published a year, the country's latest population fills in. Any other string names a weight column that must already be in `data`. Stata does the same with `weight(population)`, its default too, reading the population with `dw_pop`; the frozen copy must be there, since Stata does not fetch it (a missing frozen copy stops, with a fix).
+2. **Attach the weight.** With `weight = "population"` (the default), the weight is the total population by the rules of `dw_pop()`, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. It is the UN's, and `pop_source = "wb"` takes the World Bank's, as up to v0.24.0. A year without a population of its own, such as a year after the UN's latest estimate, takes the country's latest one, and the note `POP_OPTIONS` names those years. With `pop_type = "projection"` such a year takes the UN's medium projection for that year. Any other string names a weight column that must already be in `data`.
 3. **Join the data to the map.** A country counts once in each group it belongs to. Country codes that are in no group are excluded with a warning that names them, not dropped silently.
 4. **Aggregate per group** with `dw_aggregate_data_v2(by = c("GROUP", by), global = FALSE, validate = FALSE, method = method)`. The aggregator adds no global row of its own; with every grouping, the world rows come from the map (`WORLD_UNICEF`, `UNICEF_REPORTING_REGIONS`). There is no `coverage_threshold`: every group value is returned, so check `Pop_Covered` before you publish one.
 5. **Stack.** The group rows are made to match the input (`GROUP` becomes `REF_AREA`, `Aggregate` becomes your `value` column) and appended to the original rows. Group rows also carry the coverage columns (`Pop_Covered`, `Country_Coverage`, ...), left missing on the country rows.
+
+::: {.callout-important}
+## The default weights changed in v0.25.0
+Up to v0.24.0 the weights were the World Bank's population. They are now the UN's, so a regional average can change a little on the same data. `pop_source = "wb"` (Stata `popsource(wb)`) gives the averages of before. Until a call names the source, the warning `POP_SOURCE_DEFAULT` says so.
+:::
 
 ### Arguments
 
@@ -357,6 +414,8 @@ It runs five steps:
 | Country-level input | `data` | the data in memory | — |
 | Column to aggregate | `value` | `value()` | — |
 | Weight: `"population"` for `dw_pop()`, or a column of `data` | `weight` | `weight()` | `"population"` |
+| Whose population `"population"` is: `"un"` or `"wb"` | `pop_source` | `popsource()` | `"un"` |
+| `"projection"` for the UN's medium projection after its latest estimate | `pop_type` | `poptype()` | `"estimate"` |
 | Aggregation method, passed to `dw_aggregate_data_v2()` | `method` | `method()` | `"weighted_mean"` |
 | Grouping codes to aggregate to | `groupings` | `groupings()` | every grouping |
 | Columns kept within each group | `by` | `by()` | `INDICATOR` and `TIME_PERIOD` |

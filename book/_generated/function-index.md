@@ -61,7 +61,7 @@
 | `dw_apply_time_window` | Filter data to latest observation within a time window, with exemptions | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_generate_agg_footnote` | Generate standardized footnotes for aggregated estimates | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_nestweight` | Redistribute survey weights from missing nested observations | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
-| `dw_pop` | Latest country-level population numbers | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
+| `dw_pop` | Population by country, from the UN or the World Bank | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_groupings` | The groups of countries of the Country and Region Metadata release | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_aggregate_groupings` | Group aggregates appended to a country-level tibble | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 

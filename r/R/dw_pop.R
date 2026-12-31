@@ -1,72 +1,114 @@
 # =============================================================================
-# dw_pop -- convenience wrapper for World Bank population indicators
+# dw_pop -- population by country, from the UN or the World Bank
 # =============================================================================
 #
-# Thin wrapper around `dw_api_fetch(api = "wb")` for the World Bank
-# total-population indicator (`SP.POP.TOTL`).  Every UNICEF sector needs
-# a population denominator for weighted regional aggregates; pulling it
-# directly via `dw_api_fetch` requires the caller to remember the
-# indicator code, the fetch key, and the column names.  `dw_pop()`
-# wraps all three and returns a tidy `(REF_AREA, TIME_PERIOD,
-# OBS_VALUE)` tibble.
+# A denominator for a rate, or a weight for a regional average. The default
+# source is the UN Population Division: totals, by sex and by single age, as
+# estimates or projections, read from the UNICEF Data Warehouse; the scenarios
+# other than the medium come from the Division's own file. `source = "wb"` is
+# the World Bank's total population (`SP.POP.TOTL`).
 #
-# Mode contract: inherits whatever `dw_api_fetch()` enforces -- producer
-# sessions can hit the network (and freeze the result via `dw_save`),
-# reviewer sessions read the frozen deposit only (no live fetch).
+# Mode contract: every read goes through `dw_api_fetch()` -- a producer's
+# session fetches and freezes, a reviewer's reads the frozen copy only.
 #
-# Python sibling ships at `python/src/dw_pop.py`.
-# Stata sibling ships at `stata/src/dw_pop.ado`; it reads the copy
-# only (a producer fetches it with R or Python).
+# Python sibling: `python/src/dw_pop.py`. Stata sibling: `stata/src/dw_pop.ado`.
 
-#' Latest country-level population numbers
+#' Population by country, from the UN or the World Bank
 #'
-#' Convenience wrapper around [dw_api_fetch()] for the World Bank
-#' total-population indicator (`SP.POP.TOTL`).  Returns a tidy tibble
-#' suitable for use as a weight column in [dw_aggregate_data_v2()] or for
-#' merging directly into a country-level dataset.
+#' The population of each country: a denominator for a rate, or a weight for a
+#' regional average.  The default source is the UN Population Division, by age
+#' and sex, as estimates or projections.  `source = "wb"` gives the World
+#' Bank's total population, the only source up to v0.24.0.
 #'
-#' When `year` is `NULL` (the default), only the latest available year
-#' per country is returned.  When a specific year (or vector of years)
-#' is supplied, the tibble is filtered to that subset.
+#' A projection has to be asked for: a year after the latest estimate stops
+#' unless `type` has `"projection"`.  The scenario is then the medium one,
+#' unless `scenario` names another.
 #'
-#' @param year Numeric or `NULL`.  Year (or years) to keep.  Default
-#'   `NULL` returns the latest year per country.
-#' @param indicator Character.  World Bank indicator code.  Default
-#'   `"SP.POP.TOTL"` (total population).
-#' @param countries Character or `NULL`.  ISO3 / M49 country codes to
-#'   keep.  Default `NULL` returns every country in the World Bank
-#'   response.
+#' Every call shows a note, `POP_OPTIONS`, with all the options it used and
+#' marks the ones left at their defaults.  The same values are in
+#' `attr(x, "dw_pop_options")` and in [dw_warnings()].  Three warnings can
+#' follow:
+#'
+#' \itemize{
+#'   \item `POP_SOURCE_DEFAULT`: `source` is not given, so the figures are the
+#'     UN's and no longer the World Bank's.
+#'   \item `POP_AGES_DIFFER`: the single ages of a country do not add up to
+#'     its total.  It says by how much; the figures are returned as published.
+#'   \item `POP_SCENARIOS_DIFFER`: the UN's file of scenarios and the
+#'     warehouse do not have the same medium projection for a country.
+#' }
+#'
+#' The UN figures are those of the World Population Prospects 2024.  The
+#' medium scenario comes from the UNICEF Data Warehouse, and the others from
+#' the UN Population Division's own file.  Every read goes through
+#' [dw_api_fetch()]: a producer's session fetches and freezes, a reviewer's
+#' session reads the frozen copy.  The totals are one file of about 14 MB;
+#' single ages are one file for each year, of about 25 MB.
+#'
+#' @param year Numeric or `NULL`.  Year (or years) to return.  Default
+#'   `NULL` is the year of the UN's latest estimate, or each country's latest
+#'   year with `source = "wb"`.  A projection needs a year.
+#' @param indicator Character.  World Bank indicator code, only with
+#'   `source = "wb"`.  Default `"SP.POP.TOTL"` (total population).
+#' @param countries Character or `NULL`.  ISO3 codes to keep.  Default `NULL`
+#'   returns every country and area.
 #' @param overwrite Logical.  When `TRUE` and the session is in producer
 #'   mode, force a live fetch and replace the frozen copy.  Default
 #'   `FALSE` (the frozen copy first).
-#' @param fetch_key Character.  The file name, without its extension, forwarded to
-#'   [dw_api_fetch()].  Default `"wb_population_sp_pop_totl"`.
+#' @param fetch_key Character.  Name of the World Bank's frozen file, without
+#'   its extension, only with `source = "wb"`.  Default
+#'   `"wb_population_sp_pop_totl"`.
+#' @param source `"un"` (default) or `"wb"`.
+#' @param age Character or `NULL`.  One or more age ranges: `"6-11"`, `"65+"`,
+#'   `"5"`.  Single ages from 0 to 100 and over are added up.  Default `NULL`
+#'   is all ages, without a column `AGE`.
+#' @param sex `"F"`, `"M"`, `"_T"`, or several of them.  Default `NULL` is both
+#'   sexes together, without a column `SEX`.
+#' @param type `"estimate"` (default), `"projection"`, or both for a series
+#'   that goes from one to the other.
+#' @param scenario One or more scenarios of a projection.  Default `"medium"`.
+#'   The others are `"high"`, `"low"`, `"constant_fertility"`,
+#'   `"instant_replacement"`, `"zero_migration"`, `"constant_mortality"`,
+#'   `"no_change"`, `"momentum"`, `"instant_replacement_zero_migration"`,
+#'   `"no_fertility_below_18"`, `"accelerated_abr_decline"` and
+#'   `"accelerated_abr_decline_recovery"` (ABR is the adolescent birth rate);
+#'   they have no figures by age.
 #' @param refresh,cache_key Renamed `overwrite` and `fetch_key` in v0.21.0;
 #'   a call that uses them stops.
 #'
-#' @return A tibble with columns `REF_AREA`, `TIME_PERIOD`,
-#'   `OBS_VALUE`.  Sorted by `REF_AREA`, `TIME_PERIOD` (ascending).
+#' @return A tibble with `REF_AREA`, `TIME_PERIOD`, `SEX` and `AGE` when they
+#'   are asked for, `OBS_VALUE` in persons, `TYPE` (`"estimate"` or
+#'   `"projection"`) and, when a projection is asked for, `SCENARIO`.  With
+#'   `source = "wb"`: `REF_AREA`, `TIME_PERIOD` and `OBS_VALUE`.  Sorted by
+#'   country and year.
 #'
 #' @examples
-#' # Read the frozen World Bank population; here the copy is written by
-#' # hand in a temporary root, and the network is off
+#' # Read the frozen UN population; here the copy is written by hand in a
+#' # temporary root, with made-up figures, and the network is off
 #' root <- tempfile("pop_")
-#' dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
-#' write.csv(data.frame(iso3c = c("BFA", "MLI", "BFA"), date = c(2022, 2022, 2023),
-#'                      value = c(22e6, 22e6, 23e6)),
-#'           file.path(root, "_apis", "wb", "wb_population_sp_pop_totl.csv"),
+#' dir.create(file.path(root, "_apis", "csv"), recursive = TRUE)
+#' write.csv(data.frame(REF_AREA = rep(c("BFA", "MLI"), each = 3), SEX = "_T", AGE = "_T",
+#'                      TIME_PERIOD = c(2022, 2023, 2030),
+#'                      OBS_VALUE = c(22000, 23000, 27000, 22500, 23500, 29000),
+#'                      UNIT_MULTIPLIER = 3, OBS_STATUS = c("A", "A", "PR")),
+#'           file.path(root, "_apis", "csv", "un_population_total.csv"),
 #'           row.names = FALSE)
 #' teamsRawData <- root; teamsRawDataCanonical <- root; dw_apis_allowed <- FALSE
 #'
-#' # The latest year per country, then one year and one country
-#' dw_pop(verbose = FALSE)
-#' dw_pop(year = 2022, countries = "MLI", verbose = FALSE)
+#' # The latest estimate, then a projection, which has to be asked for
+#' suppressWarnings(dw_pop(source = "un", verbose = FALSE))
+#' x <- suppressWarnings(dw_pop(source = "un", year = 2030, type = "projection",
+#'                              countries = "MLI", verbose = FALSE))
+#' x
+#' attr(x, "dw_pop_options")$defaults   # the options that nobody set
 #' rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
 #'
 #' \dontrun{
 #' # In a producer session with dw_apis_allowed, a missing copy is fetched
-#' pop <- dw_pop()
-#' pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
+#' dw_pop(year = 2023, age = "6-11", sex = c("F", "M"))
+#' dw_pop(year = 2020:2030, type = c("estimate", "projection"))
+#' dw_pop(year = 2030, type = "projection", scenario = c("low", "medium", "high"))
+#' dw_pop(source = "wb")   # as up to v0.24.0
 #' }
 #' @seealso [dw_aggregate_groupings()] for the standard group-aggregate
 #'   workflow that consumes `dw_pop()` output;

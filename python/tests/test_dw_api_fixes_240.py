@@ -180,7 +180,7 @@ def test_dw_pop_reads_a_cache_python_wrote(tmp_path, monkeypatch):
     frame.to_csv(cache / "wb_population_sp_pop_totl.csv", index=False)
     _set(monkeypatch, teamsRawData=str(tmp_path), teamsRawDataCanonical=str(tmp_path),
          dw_apis_allowed=False)
-    out = m.dw_pop(verbose=False)
+    out = m.dw_pop(source="wb", verbose=False)
     assert list(out.columns) == ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"]
     assert set(out["REF_AREA"]) == {"BRA", "NAM"}
     assert (out["TIME_PERIOD"] == 2021).all()

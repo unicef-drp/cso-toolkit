@@ -22,6 +22,19 @@ from .dw_api import _http_call, dw_api_fetch
 from .dw_warnings import _warn
 
 
+class _Default(str):
+    """A default value that a call can be told from: R's ``missing()``.
+
+    The signature shows the value itself, and the note of the call can still
+    say which options nobody set.
+    """
+
+
+def _named(x: Any) -> Any:
+    """``None`` when the call left the option at its default, else its value."""
+    return None if isinstance(x, _Default) else x
+
+
 def dw_pop(
     year: Optional[Union[int, Sequence[int]]] = None,
     indicator: Optional[str] = None,
@@ -29,49 +42,90 @@ def dw_pop(
     overwrite: bool = False,
     fetch_key: Optional[str] = None,
     verbose: Optional[bool] = None,
-    source: Optional[str] = None,
+    source: str = _Default("un"),
     age: Optional[Union[str, Sequence[str]]] = None,
     sex: Optional[Union[str, Sequence[str]]] = None,
-    type: Optional[Union[str, Sequence[str]]] = None,
-    scenario: Optional[Union[str, Sequence[str]]] = None,
+    type: Union[str, Sequence[str]] = _Default("estimate"),
+    scenario: Union[str, Sequence[str]] = _Default("medium"),
     *,
     refresh: Any = RENAMED_ARG,
     cache_key: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
-    """Latest country-level population numbers.
+    """Population by country, from the UN or the World Bank.
 
-    Convenience wrapper around :func:`cso_toolkit.dw_api_fetch` for the
-    World Bank total-population indicator (``SP.POP.TOTL``).  Returns a
-    tidy frame suitable for use as a weight column in
-    :func:`dw_aggregate_data_v2` or for merging directly into a
-    country-level dataset.
+    The population of each country: a denominator for a rate, or a weight for
+    a regional average.  The default source is the UN Population Division, by
+    age and sex, as estimates or projections.  ``source="wb"`` gives the World
+    Bank's total population, the only source up to v0.24.0.
 
-    When ``year`` is ``None`` (the default), only the latest available
-    year per country is returned.  When a specific year (or sequence of
-    years) is supplied, the frame is filtered to that subset.
+    A projection has to be asked for: a year after the latest estimate stops
+    unless ``type`` has ``"projection"``.  The scenario is then the medium
+    one, unless ``scenario`` names another.
+
+    Every call shows a note, ``POP_OPTIONS``, with all the options it used and
+    marks the ones left at their defaults.  The same values are in
+    ``df.attrs["dw_pop_options"]`` and in :func:`dw_warnings`.  Three warnings
+    can follow:
+
+    * ``POP_SOURCE_DEFAULT``: ``source`` is not given, so the figures are the
+      UN's and no longer the World Bank's.
+    * ``POP_AGES_DIFFER``: the single ages of a country do not add up to its
+      total.  It says by how much; the figures are returned as published.
+    * ``POP_SCENARIOS_DIFFER``: the UN's file of scenarios and the warehouse
+      do not have the same medium projection for a country.
+
+    The UN figures are those of the World Population Prospects 2024.  The
+    medium scenario comes from the UNICEF Data Warehouse, and the others from
+    the UN Population Division's own file.  Every read goes through
+    :func:`cso_toolkit.dw_api_fetch`: a producer's session fetches and
+    freezes, a reviewer's session reads the frozen copy.  The totals are one
+    file of about 14 MB; single ages are one file for each year, of about
+    25 MB.
 
     Parameters
     ----------
     year
-        Year (or years) to keep.  ``None`` (default) returns the latest
-        year per country.
+        Year (or years) to return.  ``None`` (default) is the year of the UN's
+        latest estimate, or each country's latest year with ``source="wb"``.
+        A projection needs a year.
     indicator
-        World Bank indicator code.  Default ``"SP.POP.TOTL"`` (total
-        population).
+        World Bank indicator code, only with ``source="wb"``.  Default
+        ``"SP.POP.TOTL"`` (total population).
     countries
-        ISO3 / M49 country code (or codes) to keep.  ``None`` (default)
-        returns every country in the World Bank response.
+        ISO3 code (or codes) to keep.  ``None`` (default) returns every
+        country and area.
     overwrite
         When ``True`` and the session is in producer mode, force a live
         fetch and replace the frozen copy.  Default ``False`` (the frozen copy first).
     fetch_key
-        The file name, without its extension, forwarded to :func:`dw_api_fetch`.
-        Default ``"wb_population_sp_pop_totl"``.
+        Name of the World Bank's frozen file, without its extension, only with
+        ``source="wb"``.  Default ``"wb_population_sp_pop_totl"``.
     verbose
         Print a one-line progress / result message.
         ``None`` (default) follows the session's setting, which
         :func:`dw_verbosity` sets (on when unset); ``True`` / ``False``
         overrides it for this call.
+    source
+        ``"un"`` (default) or ``"wb"``.
+    age
+        One or more age ranges: ``"6-11"``, ``"65+"``, ``"5"``.  Single ages
+        from 0 to 100 and over are added up.  ``None`` (default) is all ages,
+        without a column ``AGE``.
+    sex
+        ``"F"``, ``"M"``, ``"_T"``, or several of them.  ``None`` (default) is
+        both sexes together, without a column ``SEX``.
+    type
+        ``"estimate"`` (default), ``"projection"``, or both for a series that
+        goes from one to the other.
+    scenario
+        One or more scenarios of a projection.  Default ``"medium"``.  The
+        others are ``"high"``, ``"low"``, ``"constant_fertility"``,
+        ``"instant_replacement"``, ``"zero_migration"``,
+        ``"constant_mortality"``, ``"no_change"``, ``"momentum"``,
+        ``"instant_replacement_zero_migration"``, ``"no_fertility_below_18"``,
+        ``"accelerated_abr_decline"`` and
+        ``"accelerated_abr_decline_recovery"`` (ABR is the adolescent birth
+        rate); they have no figures by age.
     refresh, cache_key
         Renamed ``overwrite`` and ``fetch_key`` in v0.21.0; using them
         raises an error.
@@ -79,50 +133,62 @@ def dw_pop(
     Returns
     -------
     pd.DataFrame
-        A frame with columns ``REF_AREA``, ``TIME_PERIOD``,
-        ``OBS_VALUE``.  Sorted by ``REF_AREA``, ``TIME_PERIOD``
-        (ascending), with a fresh ``RangeIndex``.
+        ``REF_AREA``, ``TIME_PERIOD``, ``SEX`` and ``AGE`` when they are asked
+        for, ``OBS_VALUE`` in persons, ``TYPE`` (``"estimate"`` or
+        ``"projection"``) and, when a projection is asked for, ``SCENARIO``.
+        With ``source="wb"``: ``REF_AREA``, ``TIME_PERIOD`` and ``OBS_VALUE``.
+        Sorted by country and year, with a fresh ``RangeIndex``.
 
     Examples
     --------
-    Read the frozen World Bank population; here the copy is written by hand
-    in a temporary root, and the network is off:
+    Read the frozen UN population; here the copy is written by hand in a
+    temporary root, with made-up figures, and the network is off:
 
-    >>> import tempfile
+    >>> import tempfile, warnings
     >>> import pandas as pd
     >>> from pathlib import Path
     >>> from cso_toolkit import _state
+    >>> warnings.simplefilter("ignore")
     >>> root = Path(tempfile.mkdtemp())
-    >>> _ = (root / "_apis" / "wb").mkdir(parents=True)
-    >>> pd.DataFrame({"iso3c": ["BFA", "MLI", "BFA"], "date": [2022, 2022, 2023],
-    ...               "value": [22e6, 22e6, 23e6]}).to_csv(
-    ...     root / "_apis" / "wb" / "wb_population_sp_pop_totl.csv", index=False)
+    >>> _ = (root / "_apis" / "csv").mkdir(parents=True)
+    >>> pd.DataFrame({"REF_AREA": ["BFA"] * 3 + ["MLI"] * 3, "SEX": "_T", "AGE": "_T",
+    ...               "TIME_PERIOD": [2022, 2023, 2030] * 2,
+    ...               "OBS_VALUE": [22000, 23000, 27000, 22500, 23500, 29000],
+    ...               "UNIT_MULTIPLIER": 3, "OBS_STATUS": ["A", "A", "PR"] * 2}).to_csv(
+    ...     root / "_apis" / "csv" / "un_population_total.csv", index=False)
     >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root),
     ...                  dw_apis_allowed=False)
 
-    The latest year per country, then one year and one country:
+    The latest estimate, then a projection, which has to be asked for:
 
-    >>> print(dw_pop(verbose=False).to_string(index=False))
-    REF_AREA  TIME_PERIOD  OBS_VALUE
-         BFA         2023 23000000.0
-         MLI         2022 22000000.0
-    >>> print(dw_pop(year=2022, countries=["MLI"], verbose=False).to_string(index=False))
-    REF_AREA  TIME_PERIOD  OBS_VALUE
-         MLI         2022 22000000.0
+    >>> print(dw_pop(source="un", verbose=False).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE     TYPE
+         BFA         2023 23000000.0 estimate
+         MLI         2023 23500000.0 estimate
+    >>> x = dw_pop(source="un", year=2030, type="projection", countries="MLI", verbose=False)
+    >>> print(x.to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE       TYPE SCENARIO
+         MLI         2030 29000000.0 projection   medium
+    >>> x.attrs["dw_pop_options"]["defaults"]   # the options that nobody set
+    ['scenario', 'age', 'sex']
 
     In a producer session with ``dw_apis_allowed``, a missing copy is fetched:
 
-    >>> pop = dw_pop()                                   # doctest: +SKIP
-    >>> sahel = dw_pop(countries=["BFA", "MLI", "NER", "TCD"])  # doctest: +SKIP
+    >>> dw_pop(year=2023, age="6-11", sex=["F", "M"])                         # doctest: +SKIP
+    >>> dw_pop(year=range(2020, 2031), type=["estimate", "projection"])       # doctest: +SKIP
+    >>> dw_pop(year=2030, type="projection", scenario=["low", "high"])        # doctest: +SKIP
+    >>> dw_pop(source="wb")                      # as up to v0.24.0           # doctest: +SKIP
 
     See Also
     --------
+    dw_aggregate_groupings : regional averages weighted by this population.
     dw_api_fetch : the frozen copies underneath.
     """
     args_renamed("dw_pop", {"refresh": "overwrite", "cache_key": "fetch_key"},
                  {"refresh": refresh, "cache_key": cache_key})
     reviewer_no_overwrite("dw_pop", "a frozen fetch", overwrite)
     verbose = _state._vd(verbose)[0]
+    source, type, scenario = _named(source), _named(type), _named(scenario)
     out = _pop_get("dw_pop", source or "un", year, age, sex, countries, indicator, fetch_key,
                    overwrite, "estimate" if type is None else type, scenario, quiet=not verbose)
     opt = _pop_options(source, type, scenario, year, age, sex, countries, indicator)

@@ -116,7 +116,7 @@ dw_api_fetch wb, fetchkey(wb_SI.POV.DDAY)
 
 {{< include ../_generated/functions-aggregation.md >}}
 
-`dw_nestweight` ports the World Bank EduAnalyticsToolkit's Stata command `edukit_nestweight`. `dw_pop` wraps `dw_api_fetch()` for the World Bank total-population indicator (`SP.POP.TOTL`); `dw_aggregate_groupings` reads the groups of countries from `dw_groupings()` and appends the aggregate of each group, computed via `dw_aggregate_data_v2()`.
+`dw_nestweight` ports the World Bank EduAnalyticsToolkit's Stata command `edukit_nestweight`. `dw_pop` reads the population of the UN Population Division, or with `source = "wb"` the World Bank's (`SP.POP.TOTL`), through `dw_api_fetch()`; `dw_aggregate_groupings` reads the groups of countries from `dw_groupings()` and appends the aggregate of each group, computed via `dw_aggregate_data_v2()`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}

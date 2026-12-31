@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.1 14DEC2026}{...}
+{* *! version 1.2 31DEC2026}{...}
 {viewerjumpto "Syntax" "dw_aggregate_groupings##syntax"}{...}
 {viewerjumpto "Description" "dw_aggregate_groupings##description"}{...}
 {viewerjumpto "Options" "dw_aggregate_groupings##options"}{...}
@@ -16,7 +16,7 @@
 {title:Syntax}
 
 {p 8 17 2}
-{cmd:dw_aggregate_groupings} {cmd:,} {cmd:value(}{it:var}{cmd:)} [{cmd:weight(}{cmd:population}|{it:var}{cmd:)} {cmd:method(}{it:m}{cmd:)} {cmd:groupings(}{it:codes}{cmd:)} {cmd:by(}{it:vars}{cmd:)} {cmd:ref(}{it:commit}{cmd:)}]
+{cmd:dw_aggregate_groupings} {cmd:,} {cmd:value(}{it:var}{cmd:)} [{cmd:weight(}{cmd:population}|{it:var}{cmd:)} {cmd:method(}{it:m}{cmd:)} {cmd:groupings(}{it:codes}{cmd:)} {cmd:by(}{it:vars}{cmd:)} {cmd:ref(}{it:commit}{cmd:)} {cmd:popsource(un}|{cmd:wb)} {cmd:poptype(estimate}|{cmd:projection)}]
 
 {marker description}{...}
 {title:Description}
@@ -25,14 +25,18 @@
 {cmd:dw_aggregate_groupings} is R's and Python's {bf:dw_aggregate_groupings()}. On the country rows in memory ({cmd:REF_AREA} an ISO3 code) it takes the map of groups and countries from {help dw_groupings}, joins each country to its groups (codes in no group are named in a warning and left out of the aggregates), aggregates {cmd:value()} by group and {cmd:by()} with {help dw_aggregate_data_v2} (no world row), and appends the group rows to the country rows: the group code in {cmd:REF_AREA}, the aggregate in {cmd:value()}, and {cmd:Pop_Covered}, {cmd:Country_Coverage} and {cmd:Total_Countries} as new columns.{p_end}
 
 {pstd}
-The weight is World Bank population by default, as in R and Python: {cmd:weight(population)} takes it from {help dw_pop}, merged on {cmd:REF_AREA} and {cmd:TIME_PERIOD} when the data have {cmd:TIME_PERIOD} (a year with no figure in the cache takes the country's latest year) and on {cmd:REF_AREA} alone otherwise. It does so even when the data have a variable named {cmd:population}. {help dw_pop} reads the cache only, so a missing copy stops (601): a producer fetches it with R or Python. Any other {cmd:weight()} names a variable of the data. A group code in two groupings of the release stops: pass the one grouping to aggregate to. On error the data are left as they were.{p_end}
+The weight is the total population by default, by the rules of {help dw_pop}: {cmd:weight(population)} merges it on {cmd:REF_AREA} and {cmd:TIME_PERIOD} when the data have {cmd:TIME_PERIOD}, and on {cmd:REF_AREA} alone otherwise. It does so even when the data have a variable named {cmd:population}. It is the UN's population, and {cmd:popsource(wb)} takes the World Bank's, as up to v0.24.0. A year without a population of its own, such as a year after the UN's latest estimate, takes the country's latest one, and the note {bf:POP_OPTIONS} names those years. With {cmd:poptype(projection)} such a year takes the UN's medium projection for that year. Any other {cmd:weight()} names a variable of the data. A group code in two groupings of the release stops: pass the one grouping to aggregate to. On error the data are left as they were.{p_end}
 
 {marker options}{...}
 {title:Options}
 
 {phang}{cmd:value(}{it:var}{cmd:)} the value variable.{p_end}
 
-{phang}{cmd:weight(population}|{it:var}{cmd:)} the weight: {cmd:population} (the default) for the cached World Bank population, or a variable of the data.{p_end}
+{phang}{cmd:weight(population}|{it:var}{cmd:)} the weight: {cmd:population} (the default) for the population of {help dw_pop}, or a variable of the data.{p_end}
+
+{phang}{cmd:popsource(un}|{cmd:wb)} whose population {cmd:weight(population)} takes; default {bf:un}.{p_end}
+
+{phang}{cmd:poptype(estimate}|{cmd:projection)} {bf:estimate} (the default), or {bf:projection} for the UN's medium projection in the years after its latest estimate.{p_end}
 
 {phang}{cmd:method()} as in {help dw_aggregate_data_v2}; default {cmd:weighted_mean}.{p_end}
 
@@ -52,6 +56,10 @@ The weight is World Bank population by default, as in R and Python: {cmd:weight(
 {phang}{cmd:. gen w = real(word("1 3 2", _n))}{p_end}
 {phang}{cmd:. dw_aggregate_groupings, value(value) weight(w) groupings(WB_INCOME)}{p_end}
 {phang}{cmd:. list}{p_end}
+
+{pstd}With the UN's population as weights, then with the World Bank's{p_end}
+{phang}{cmd:. dw_aggregate_groupings, value(OBS_VALUE) popsource(un)}{p_end}
+{phang}{cmd:. dw_aggregate_groupings, value(OBS_VALUE) popsource(wb)}{p_end}
 
 {marker stored_results}{...}
 {title:Stored results}

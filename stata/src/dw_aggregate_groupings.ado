@@ -1,21 +1,23 @@
-*! version 1.1 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.2 31DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_aggregate_groupings -- group aggregates appended to a country table.
 *
 *   dw_aggregate_groupings , value(<var>) [weight(population|<var>)
-*       method(<m>) groupings(<codes>) by(<vars>) ref(<commit>)]
+*       method(<m>) groupings(<codes>) by(<vars>) ref(<commit>)
+*       popsource(un|wb) poptype(estimate|projection)]
 *
 * Stata's dw_aggregate_groupings() (r/R/dw_aggregate_groupings.R,
 * python/src/dw_groupings.py). On the country rows in memory (REF_AREA an
 * ISO3 code):
 *   1. the map of groups and countries comes from dw_groupings (every
 *      grouping, or those in groupings(); the release at ref());
-*   2. with weight(population) (the default), dw_pop supplies the World
-*      Bank population as the weight, as in R and Python: merged on
-*      REF_AREA and TIME_PERIOD when the data have TIME_PERIOD (a year the
-*      cache has no figure for takes the country's latest), on REF_AREA
-*      alone otherwise; any other weight() names a variable of the data;
+*   2. with weight(population) (the default), the weight is the UN's
+*      population by the rules of dw_pop, or the World Bank's with
+*      popsource(wb): merged on REF_AREA and TIME_PERIOD when the data have
+*      TIME_PERIOD (a year without a figure takes the country's latest, or
+*      its projection with poptype(projection)), on REF_AREA alone
+*      otherwise; any other weight() names a variable of the data;
 *   3. each country row is joined to the groups it belongs to; codes in no
 *      group are named in a warning and left out of the aggregates;
 *   4. dw_aggregate_data_v2 aggregates value() by group and by(), with
@@ -26,9 +28,8 @@
 *      country rows).
 * by() defaults to INDICATOR TIME_PERIOD.
 *
-* weight(population) uses dw_pop even when the data have a variable named
-* population, as R and Python do; dw_pop reads the cache only, so a
-* missing cache stops (601). A group code that belongs to two groupings of the release stops: pass the
+* weight(population) uses dw_pop's rules even when the data have a variable
+* named population, as R and Python do. A group code that belongs to two groupings of the release stops: pass the
 * one grouping to aggregate to. On error the data are left as they were.
 *
 * Returns r(N) (rows), r(n_groups) (group rows appended).

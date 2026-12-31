@@ -263,13 +263,13 @@
       "stata": "Yes (replaces the data in memory, as `collapse` does)"
     },
     "dw_pop": {
-      "stata": "Yes: reads the cache only (no fetch); a producer fetches it with R or Python"
+      "stata": "Yes: fetches the UN's figures; reads the World Bank's from the frozen copy, which a producer fetches with R or Python"
     },
     "dw_groupings": {
       "stata": "Yes (reads the frozen release file only; a producer fetches it with R or Python)"
     },
     "dw_aggregate_groupings": {
-      "stata": "Yes (`weight(population)` reads the cached World Bank population with `dw_pop`)"
+      "stata": "Yes (`popsource(wb)` reads the World Bank's population from the frozen copy)"
     },
     "cso_toolkit_check": {
       "stata": "Yes: `cso_toolkit_check [tag]` returns the versions and `r(behind_target)` in `r()`; `noquiet` prints the box"
