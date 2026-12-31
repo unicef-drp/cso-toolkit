@@ -6,6 +6,14 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Handbook
+
+- **Text overtaken by v0.25.0.** Appendix C explains the stop when the years of
+  the data need a projection that the call did not ask for. Chapter 44 lists the
+  releases that carried the breaking changes, and Appendix A and the README say
+  that Stata's `dw_pop` fetches the UN's population. The plan for 1.0 is up to
+  date. No function changes.
+
 ## v0.25.0 (2026-12-31)
 
 Population by age and sex, from the UN. `dw_pop()` now reads the figures of the

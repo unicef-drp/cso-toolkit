@@ -89,7 +89,7 @@ For a source that Stata does not fetch, an R or Python producer writes the depos
 In a reviewer session, Stata's `dw_api_fetch` refuses a live call with error 459, as R and Python do. `dw_require_no_api` is the preflight gate for a `.do` script that would reach a live API by other means: in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its `context()` option.
 
 ::: {.callout-warning}
-A Stata-only pipeline can fetch a CSV at a URL or a file from GitHub, but nothing else. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO or UNSD-SDG must be written in R or Python. Plan the language split at design time, not after the fact.
+A Stata-only pipeline can fetch a CSV at a URL, a file from GitHub and, with `dw_pop`, the UN's population, but nothing else. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO or UNSD-SDG must be written in R or Python. Plan the language split at design time, not after the fact.
 :::
 
 The eleven `api =` keys, and the languages that fetch each, are listed in the external-API contract chapter.
