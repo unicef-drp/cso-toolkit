@@ -1067,7 +1067,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>USE_RECORD_NOT_WRITTEN</code></td>
 <td>warning</td>
-<td><code>dw_use()</code> read the file, but could not write what a read leaves behind: the record of a file that has none, the list of the files read, or the report.</td>
+<td><code>dw_use()</code> read the file, or <code>dw_unzip()</code> extracted the zip, but could not write what a read leaves behind: the record of a file that has none, the list of the files read, or the report.</td>
 <td>Check the folder, then read the file again; or turn it off with <code>record</code>.</td>
 </tr>
 <tr class="even">

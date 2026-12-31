@@ -971,7 +971,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>method</code></td>
 <td>string</td>
-<td>the function that made the check: <code>dw_save</code> or <code>dw_download_raw</code></td>
+<td>the function that made the check or read the file, such as <code>dw_save</code>, <code>dw_download_raw</code>, <code>dw_use</code> or <code>dw_unzip</code></td>
 </tr>
 <tr class="odd">
 <td><code>written_with</code></td>
@@ -1076,7 +1076,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="sec-read-record" class="level3" data-number="B.4.6">
 <h3 data-number="B.4.6" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.6</span> A record that a read made</h3>
-<p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>. It says what was read, and nothing of who saved the file.</p>
+<p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>, and after v0.23.0 <code>dw_unzip()</code> does for a zip. It says what was read, and nothing of who saved the file.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1124,7 +1124,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>schema</code></td>
 <td>object or null</td>
-<td><code>rows</code>, <code>cols</code> and <code>columns</code>; for a workbook those of the first sheet, with <code>sheet: 1</code>. Null when the read passed options to the reader</td>
+<td><code>rows</code>, <code>cols</code> and <code>columns</code>; for a workbook those of the first sheet, with <code>sheet: 1</code>. Null when the read passed options to the reader, and for a zip</td>
 </tr>
 <tr class="odd">
 <td><code>read_at</code>, <code>read_by</code></td>
@@ -1139,7 +1139,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>note</code></td>
 <td>string</td>
-<td>the same in words</td>
+<td>the same in words, with the function that read the file</td>
 </tr>
 </tbody>
 </table>
