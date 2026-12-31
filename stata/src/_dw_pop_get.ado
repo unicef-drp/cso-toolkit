@@ -219,6 +219,9 @@ program define   _dw_pop_get
         capture order AGE, before(OBS_VALUE)
         order OBS_VALUE TYPE, last
         capture order SCENARIO, last
+        foreach v of varlist _all {
+            label variable `v' ""
+        }
         compress
         recast long TIME_PERIOD, force
         recast double OBS_VALUE

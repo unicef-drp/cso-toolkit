@@ -9,6 +9,7 @@ still overrides it. Mirror: r/tests/testthat/test-verbosity-defaults.R.
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -48,7 +49,7 @@ def _calls(tmp_path: Path):
     return {
         "dw_profile_review": lambda **kw: dw_profile_review(profile, **kw),
         "dw_test_scripts": lambda **kw: dw_test_scripts(str(scripts), **kw),
-        "dw_pop": lambda **kw: dw_pop(**kw),
+        "dw_pop": lambda **kw: dw_pop(source="wb", **kw),
         "dw_nestweight": lambda **kw: dw_nestweight(data, "v", "s", weight="w", **kw),
     }
 
@@ -57,6 +58,8 @@ def _printed(capsys, caplog) -> str:
     cap = capsys.readouterr()
     text = cap.out + cap.err + caplog.text
     caplog.clear()
+    # dw_pop() says which options it used in every call, whatever the session.
+    text = re.sub(r"\[cso_toolkit\.dw_pop\] POP_OPTIONS \(note\):.*\n(?:  .*\n)*", "", text)
     return text
 
 

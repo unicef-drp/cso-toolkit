@@ -469,11 +469,11 @@ dw_api_inventory
 assert r(N) == 3
 dw_api_inventory wb
 assert r(N) == 1 & fetch_key == "wb_population_sp_pop_totl"
-dw_pop
+dw_pop, source(wb)
 assert _N == 2 & TIME_PERIOD == 2022
-dw_pop, year(2019 2022)
+dw_pop, source(wb) year(2019 2022)
 assert _N == 4
-dw_pop, countries(AFG BGD) year(2020)
+dw_pop, source(wb) countries(AFG BGD) year(2020)
 assert _N == 2 & OBS_VALUE[2] == 6000
 
 * DOC-32. dw_api_fetch, dw_publish and dw_default_unicef_allowlist: a copy read, a fetch, a dry run and an added pattern

@@ -955,8 +955,8 @@ def defaults_files(cid: str) -> None:
         out["published"] = [r["status"], r["response_body"]["endpoint"]]
         state.configure(dw_mode="reviewer", dw_apis_allowed=False)
         out["reviewer_may_call"] = not _refused(lambda: m.dw_require_no_api())["refused"]
-        (d / "raw" / "_apis" / "wb").mkdir(parents=True)
-        shutil.copyfile(fx("wb_population_cache.csv"), d / "raw" / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+        (d / "raw" / "_apis" / "csv").mkdir(parents=True)
+        shutil.copyfile(fx("un_population_total.csv"), d / "raw" / "_apis" / "csv" / "un_population_total.csv")
         state.configure(teamsRawDataCanonical=str(d / "raw"))
         out["pop"] = _cells(m.dw_pop().sort_values("REF_AREA"))
         out_json(out, cid)
@@ -4958,10 +4958,59 @@ def pop_from_cache(cid: str) -> None:
                  "bbb_2021": {"countries": "BBB", "year": 2021}}
         parts = []
         for k, kw in calls.items():
-            x = m.dw_pop(verbose=False, **kw)
+            x = m.dw_pop(source="wb", verbose=False, **kw)
             if len(x):
                 parts.append(x.assign(call=k)[["call", "REF_AREA", "TIME_PERIOD", "OBS_VALUE"]])
         out_csv(pd.concat(parts, ignore_index=True), cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None, teamsRawData=None)
+        plain()
+
+
+def pop_un(cid: str) -> None:
+    d = _fresh(cid)
+    (d / "_apis" / "csv").mkdir(parents=True)
+    (d / "_apis" / "un_wpp").mkdir(parents=True)
+    for f in ("total", "total_by_sex", "age_2023", "age_2025"):
+        shutil.copyfile(fx(f"un_population_{f}.csv"), d / "_apis" / "csv" / f"un_population_{f}.csv")
+    shutil.copyfile(fx("un_population_scenarios.csv"), d / "_apis" / "un_wpp" / "un_population_scenarios.csv")
+    plain()
+    both = ["estimate", "projection"]
+    calls = {
+        "default": {},
+        "projection": {"year": 2025, "type": "projection"},
+        "series": {"year": range(2021, 2026), "type": both, "countries": "AAA"},
+        "sex": {"source": "un", "year": 2023, "sex": ["F", "M", "_T"], "countries": ["AAA", "BBB"]},
+        "age": {"source": "un", "year": 2023, "age": ["0-4", "15-49", "65+", "100+", "5"]},
+        "age_projection": {"source": "un", "year": [2023, 2025], "type": both, "age": "6-11", "sex": "F", "countries": ["CCC", "BBB"]},
+        "scenarios": {"source": "un", "year": [2023, 2025], "type": both,
+                      "scenario": ["high", "medium", "accelerated_abr_decline_recovery"]},
+        "scenario_sex": {"source": "un", "year": 2024, "type": "projection", "scenario": "low", "sex": ["F", "M"], "countries": "AAA"},
+    }
+    stops = {
+        "needs_projection": {"year": 2025}, "past_projection": {"year": 2022, "type": "projection"},
+        "no_year": {"type": "projection"}, "scenario_alone": {"scenario": "medium"},
+        "scenario_unknown": {"year": 2025, "type": "projection", "scenario": "middle"},
+        "scenario_age": {"year": 2025, "type": "projection", "scenario": "high", "age": "5"},
+        "wb_age": {"source": "wb", "age": "5"}, "wb_projection": {"source": "wb", "year": 2025, "type": "projection"},
+        "un_indicator": {"indicator": "SP.POP.TOTL"}, "un_year": {"year": 2200}, "age_wrong": {"age": "5-200"},
+        "sex_wrong": {"sex": "X"}, "type_wrong": {"type": "actual"}, "source_wrong": {"source": "who"},
+    }
+    try:
+        state.configure(teamsRawDataCanonical=str(d), teamsRawData=str(d), dw_mode="reviewer", dw_apis_allowed=False)
+        out = {}
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            for k, kw in calls.items():
+                m.dw_warnings(clear=True)
+                x = m.dw_pop(verbose=False, **kw)
+                said = m.dw_warnings(clear=True)
+                said = said[said["code"].str.startswith("POP_")]
+                out[k] = {"cells": _cells(x), "codes": sorted(said["code"]),
+                          "said": sorted(said.loc[said["code"] != "POP_SOURCE_DEFAULT", "message"]),
+                          "defaults": x.attrs["dw_pop_options"]["defaults"]}
+            out["stops"] = {k: _refused(lambda kw=kw: m.dw_pop(verbose=False, **kw)) for k, kw in stops.items()}
+        out_json(out, cid)
     finally:
         state.configure(teamsRawDataCanonical=None, teamsRawData=None)
         plain()
@@ -5121,8 +5170,8 @@ def region_fetch_commit_check(cid: str) -> None:
 
 def regions_append(cid: str) -> None:
     d = _fresh(cid).resolve()
-    (d / "_apis" / "wb").mkdir(parents=True)
-    shutil.copyfile(fx("wb_population_cache.csv"), d / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+    (d / "_apis" / "csv").mkdir(parents=True)
+    shutil.copyfile(fx("un_population_total.csv"), d / "_apis" / "csv" / "un_population_total.csv")
     _cert_region_release(d, _cert_ref("c"), pd.DataFrame({
         "is_latest": "True", "unicef_root_code": "G", "unicef_aggregate_code": ["R1", "R1", "R2", ""],
         "country_iso3": ["AAA", "BBB", "CCC", "EEE"], "native_aggregate_name": "",
@@ -5145,14 +5194,19 @@ def regions_append(cid: str) -> None:
             warnings.simplefilter("always")
             by_w = q(x, value="value", weight="w")
         warned = next((str(w.message) for w in caught if "dw_aggregate_groupings" in str(w.message)), None)
-        # 2021: AAA has 110 and BBB none, so BBB takes its latest year (55 in 2022).
+        # 2021: AAA has 110 and BBB 55.  2025 is a projection: each country has
+        # its latest estimate, or the projection when the call asks for it.
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
+            late = q(x.assign(TIME_PERIOD=2025), value="value")
+            late_projection = q(x.assign(TIME_PERIOD=2025), value="value", pop_type="projection")
             by_pop = q(x.assign(TIME_PERIOD=2021), value="value")
             one = q(x, value="value", weight="w", groupings="G")
         kept = by_w.iloc[:len(x)][list(x.columns)].reset_index(drop=True)
         out_json({
             "weight_column": regional(by_w),
+            "population_2025": regional(late),
+            "population_2025_projection": regional(late_projection),
             "population": regional(by_pop),
             "rows": len(by_w),
             "country_rows_kept": bool(kept.equals(x)),
@@ -5357,6 +5411,7 @@ def download_kept(cid: str) -> None:
 CASES = {
     "api_inventory": api_inventory,
     "pop_from_cache": pop_from_cache,
+    "pop_un": pop_un,
     "project_scaffold": project_scaffold,
     "project_scaffold_guards": project_scaffold_guards,
     "sector_scripts": sector_scripts,

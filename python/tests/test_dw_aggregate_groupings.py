@@ -71,6 +71,7 @@ def seeded(tmp_path):
 
 
 def q(*a, **k):
+    k.setdefault("pop_source", "wb")
     return dw_aggregate_groupings(*a, verbose=False, **k)
 
 
@@ -353,7 +354,7 @@ def test_a_first_fetch_and_the_request_to_deposit_are_shown_and_verbose_false_hi
     _state.configure(dw_mode="producer", dw_frozen_root=str(d / "_frozen"))
     fake_fetch(monkeypatch, region_release_frame(**taxonomy_fixture()))
     capsys.readouterr()
-    dw_aggregate_groupings(national(), value="OBS_VALUE", ref=grouping_ref("c"), verbose=True)
+    dw_aggregate_groupings(national(), value="OBS_VALUE", ref=grouping_ref("c"), verbose=True, pop_source="wb")
     shown = "".join(capsys.readouterr())
     assert "fetching the region release" in shown
     assert "deposit it with country_region.csv.provenance.json" in shown

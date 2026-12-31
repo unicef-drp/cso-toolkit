@@ -1,0 +1,347 @@
+{
+  "id": "pop_un",
+  "title": "dw_pop reads the frozen UN population by default: estimates, projections by name, sex, ages added up, scenarios; it says which options it used and where ages or scenarios do not fit the totals, and stops on a call that does not say what it wants",
+  "surface": [
+    "dw_pop"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "un_population_age_2023.csv",
+    "un_population_age_2025.csv",
+    "un_population_scenarios.csv",
+    "un_population_total.csv",
+    "un_population_total_by_sex.csv"
+  ],
+  "expect": {
+    "default": {
+      "cells": {
+        "names": [
+          "REF_AREA",
+          "TIME_PERIOD",
+          "OBS_VALUE",
+          "TYPE"
+        ],
+        "types": "t n n t",
+        "rows": [
+          "AAA|2023|130000|estimate",
+          "BBB|2023|65000|estimate",
+          "CCC|2023|72000|estimate"
+        ]
+      },
+      "codes": [
+        "POP_OPTIONS",
+        "POP_SOURCE_DEFAULT"
+      ],
+      "said": [
+        "source=un (default); type=estimate (default); year=latest estimate (default); age=all ages (default); sex=_T (default); countries=all (default)."
+      ],
+      "defaults": [
+        "source",
+        "type",
+        "year",
+        "age",
+        "sex",
+        "countries"
+      ]
+    },
+    "projection": {
+      "cells": {
+        "names": [
+          "REF_AREA",
+          "TIME_PERIOD",
+          "OBS_VALUE",
+          "TYPE",
+          "SCENARIO"
+        ],
+        "types": "t n n t t",
+        "rows": [
+          "AAA|2025|140000|projection|medium",
+          "BBB|2025|90000|projection|medium",
+          "CCC|2025|74000|projection|medium"
+        ]
+      },
+      "codes": [
+        "POP_OPTIONS",
+        "POP_SOURCE_DEFAULT"
+      ],
+      "said": [
+        "source=un (default); type=projection; scenario=medium (default); year=2025; age=all ages (default); sex=_T (default); countries=all (default)."
+      ],
+      "defaults": [
+        "source",
+        "scenario",
+        "age",
+        "sex",
+        "countries"
+      ]
+    },
+    "series": {
+      "cells": {
+        "names": [
+          "REF_AREA",
+          "TIME_PERIOD",
+          "OBS_VALUE",
+          "TYPE",
+          "SCENARIO"
+        ],
+        "types": "t n n t t",
+        "rows": [
+          "AAA|2021|110000|estimate|estimate",
+          "AAA|2022|120000|estimate|estimate",
+          "AAA|2023|130000|estimate|estimate",
+          "AAA|2024|135000|projection|medium",
+          "AAA|2025|140000|projection|medium"
+        ]
+      },
+      "codes": [
+        "POP_OPTIONS",
+        "POP_SOURCE_DEFAULT"
+      ],
+      "said": [
+        "source=un (default); type=estimate,projection; scenario=medium (default); year=2021,2022,2023,2024,2025; age=all ages (default); sex=_T (default); countries=AAA."
+      ],
+      "defaults": [
+        "source",
+        "scenario",
+        "age",
+        "sex"
+      ]
+    },
+    "sex": {
+      "cells": {
+        "names": [
+          "REF_AREA",
+          "TIME_PERIOD",
+          "SEX",
+          "OBS_VALUE",
+          "TYPE"
+        ],
+        "types": "t n t n t",
+        "rows": [
+          "AAA|2023|F|66307|estimate",
+          "AAA|2023|M|63693|estimate",
+          "AAA|2023|_T|130000|estimate",
+          "BBB|2023|F|33157|estimate",
+          "BBB|2023|M|31843|estimate",
+          "BBB|2023|_T|65000|estimate"
+        ]
+      },
+      "codes": [
+        "POP_OPTIONS"
+      ],
+      "said": [
+        "source=un; type=estimate (default); year=2023; age=all ages (default); sex=F,M,_T; countries=AAA,BBB."
+      ],
+      "defaults": [
+        "type",
+        "age"
+      ]
+    },
+    "age": {
+      "cells": {
+        "names": [
+          "REF_AREA",
+          "TIME_PERIOD",
+          "AGE",
+          "OBS_VALUE",
+          "TYPE"
+        ],
+        "types": "t n t n t",
+        "rows": [
+          "AAA|2023|0-4|12542|estimate",
+          "AAA|2023|15-49|60932|estimate",
+          "AAA|2023|65+|16790|estimate",
+          "AAA|2023|100+|25|estimate",
+          "AAA|2023|5|2422|estimate",
+          "BBB|2023|0-4|6920|estimate",
+          "BBB|2023|15-49|33504|estimate",
+          "BBB|2023|65+|9226|estimate",
+          "BBB|2023|100+|13|estimate",
+          "BBB|2023|5|1332|estimate",
+          "CCC|2023|0-4|6978|estimate",
+          "CCC|2023|15-49|33770|estimate",
+          "CCC|2023|65+|9288|estimate",
+          "CCC|2023|100+|13|estimate",
+          "CCC|2023|5|1342|estimate"
+        ]
+      },
+      "codes": [
+        "POP_AGES_DIFFER",
+        "POP_OPTIONS"
+      ],
+      "said": [
+        "In 2023 the single ages do not add up to the total for BBB (ages 71,500, total 65,000: +6,500, +10.0%).",
+        "source=un; type=estimate (default); year=2023; age=0-4,15-49,65+,100+,5; sex=_T (default); countries=all (default)."
+      ],
+      "defaults": [
+        "type",
+        "sex",
+        "countries"
+      ]
+    },
+    "age_projection": {
+      "cells": {
+        "names": [
+          "REF_AREA",
+          "TIME_PERIOD",
+          "SEX",
+          "AGE",
+          "OBS_VALUE",
+          "TYPE",
+          "SCENARIO"
+        ],
+        "types": "t n t t n t t",
+        "rows": [
+          "BBB|2023|F|6-11|3925|estimate|estimate",
+          "BBB|2025|F|6-11|5435|projection|medium",
+          "CCC|2023|F|6-11|3954|estimate|estimate",
+          "CCC|2025|F|6-11|4066|projection|medium"
+        ]
+      },
+      "codes": [
+        "POP_AGES_DIFFER",
+        "POP_AGES_DIFFER",
+        "POP_OPTIONS"
+      ],
+      "said": [
+        "In 2023 the single ages do not add up to the total for BBB (ages 71,500, total 65,000: +6,500, +10.0%).",
+        "In 2025 the single ages do not add up to the total for BBB (ages 99,000, total 90,000: +9,000, +10.0%).",
+        "source=un; type=estimate,projection; scenario=medium (default); year=2023,2025; age=6-11; sex=F; countries=CCC,BBB."
+      ],
+      "defaults": [
+        "scenario"
+      ]
+    },
+    "scenarios": {
+      "cells": {
+        "names": [
+          "REF_AREA",
+          "TIME_PERIOD",
+          "OBS_VALUE",
+          "TYPE",
+          "SCENARIO"
+        ],
+        "types": "t n n t t",
+        "rows": [
+          "AAA|2023|130000|estimate|estimate",
+          "AAA|2025|145600|projection|high",
+          "AAA|2025|140000|projection|medium",
+          "AAA|2025|135800|projection|accelerated_abr_decline_recovery",
+          "BBB|2023|65000|estimate|estimate",
+          "BBB|2025|104000|projection|high",
+          "BBB|2025|90000|projection|medium",
+          "BBB|2025|97000|projection|accelerated_abr_decline_recovery",
+          "CCC|2023|72000|estimate|estimate",
+          "CCC|2025|76960|projection|high",
+          "CCC|2025|74000|projection|medium",
+          "CCC|2025|71780|projection|accelerated_abr_decline_recovery"
+        ]
+      },
+      "codes": [
+        "POP_OPTIONS",
+        "POP_SCENARIOS_DIFFER"
+      ],
+      "said": [
+        "The UN's file of scenarios and the warehouse do not have the same medium projection for BBB (2025: file 100,000, warehouse 90,000: +10,000, +11.1%).",
+        "source=un; type=estimate,projection; scenario=high,medium,accelerated_abr_decline_recovery; year=2023,2025; age=all ages (default); sex=_T (default); countries=all (default)."
+      ],
+      "defaults": [
+        "age",
+        "sex",
+        "countries"
+      ]
+    },
+    "scenario_sex": {
+      "cells": {
+        "names": [
+          "REF_AREA",
+          "TIME_PERIOD",
+          "SEX",
+          "OBS_VALUE",
+          "TYPE",
+          "SCENARIO"
+        ],
+        "types": "t n t n t t",
+        "rows": [
+          "AAA|2024|F|65414|projection|low",
+          "AAA|2024|M|62836|projection|low"
+        ]
+      },
+      "codes": [
+        "POP_OPTIONS"
+      ],
+      "said": [
+        "source=un; type=projection; scenario=low; year=2024; age=all ages (default); sex=F,M; countries=AAA."
+      ],
+      "defaults": [
+        "age"
+      ]
+    },
+    "stops": {
+      "needs_projection": {
+        "refused": true,
+        "envelope": true
+      },
+      "past_projection": {
+        "refused": true,
+        "envelope": true
+      },
+      "no_year": {
+        "refused": true,
+        "envelope": true
+      },
+      "scenario_alone": {
+        "refused": true,
+        "envelope": true
+      },
+      "scenario_unknown": {
+        "refused": true,
+        "envelope": true
+      },
+      "scenario_age": {
+        "refused": true,
+        "envelope": true
+      },
+      "wb_age": {
+        "refused": true,
+        "envelope": true
+      },
+      "wb_projection": {
+        "refused": true,
+        "envelope": true
+      },
+      "un_indicator": {
+        "refused": true,
+        "envelope": true
+      },
+      "un_year": {
+        "refused": true,
+        "envelope": true
+      },
+      "age_wrong": {
+        "refused": true,
+        "envelope": true
+      },
+      "sex_wrong": {
+        "refused": true,
+        "envelope": true
+      },
+      "type_wrong": {
+        "refused": true,
+        "envelope": true
+      },
+      "source_wrong": {
+        "refused": true,
+        "envelope": true
+      }
+    }
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "A reviewer's session reads made-up frozen copies in the layouts of the UNICEF Data Warehouse and of the UN Population Division's file; nothing is fetched. AAA, BBB and CCC have estimates for 2021 to 2023 and projections for 2024 and 2025; the region WORLD_A is left out. Each call gives its table (cells), the codes that start with POP_, the messages of all but POP_SOURCE_DEFAULT, which names the argument as each language writes it, and the options nobody set. BBB's ages add up to 10% more than its total and CCC's to 51 persons more, which rounding explains, so only BBB is named; in the same way BBB's medium scenario in the UN file is 11.1% above the warehouse's, while CCC's differs by 2 persons in 2024. The country ZZZ, which only the UN file has, is left out. stops lists calls that say too little or ask for what a source does not have. Codes and messages are sorted, because Stata lists notes before warnings.",
+  "gaps": {},
+  "divergences": {}
+}

@@ -278,7 +278,7 @@ dw_pop <- function(year      = NULL,
 		x <- do.call(rbind, lapply(years, function(y) {
 			.dw_pop_sum(fn, get(sprintf("un_population_age_%d", y), sprintf(
 				"UNPD,%s/.DM_POP_TOT_AGE...?format=csv&startPeriod=%d&endPeriod=%d",
-				if (y <= last) "UNPD_DEMOGRAPHY" else "UNPD_DM_PROJECTIONS", y, y)), ages, total, countries)
+				c("UNPD_DM_PROJECTIONS", "UNPD_DEMOGRAPHY")[1L + (y <= last)], y, y)), ages, total, countries)
 		}))
 		if (!is.null(x)) x$SCENARIO <- ifelse(x$TYPE == "projection", "medium", "estimate")
 	}
