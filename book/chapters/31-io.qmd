@@ -328,7 +328,7 @@ A file is published only when the deposit and Z: both have it, with its record. 
 
 {{< include ../_generated/badges/dw_replace_z.md >}}
 
-After v0.23.0. A producer without access to Z: saves a new version of a file. Teams then has the new version and Z: still has the old one, and `dw_publish` stops with `PUBLISH_COPIES_DIFFER`. The producer can save the file again when Z: is connected. If that is not possible, a reviewer replaces the copy, one file at a time:
+From v0.24.0. A producer without access to Z: saves a new version of a file. Teams then has the new version and Z: still has the old one, and `dw_publish` stops with `PUBLISH_COPIES_DIFFER`. The producer can save the file again when Z: is connected. If that is not possible, a reviewer replaces the copy, one file at a time:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -398,7 +398,7 @@ Nothing is kept for a file outside the deposit, for what the toolkit reads for i
 
 #### A zip and the files extracted from it {#sec-read-zip}
 
-A zip that [`dw_unzip`](#sec-unzip) extracts counts as a file that was read (after v0.23.0). It gets a line in `reads.yml`, and a record when it has none. The files extracted from it are then not listed one by one: each has a record that names its zip, and the zip is the input.
+A zip that [`dw_unzip`](#sec-unzip) extracts counts as a file that was read (from v0.24.0). It gets a line in `reads.yml`, and a record when it has none. The files extracted from it are then not listed one by one: each has a record that names its zip, and the zip is the input.
 
 A file from a zip keeps a line of its own in two cases:
 
