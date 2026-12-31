@@ -4439,6 +4439,80 @@ cases <- list(
 		out_json(res, id)
 	},
 
+	# The zip that dw_unzip() extracts, listed as a file that was read. See the
+	# case's notes.
+	unzip_reads = function(id) {
+		d <- .cert_fresh(id)
+		plain()
+		on.exit({
+			dw_warnings(clear = TRUE)
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL, dw_record_reads = NULL, dw_fill_z = NULL)
+			.cert_publish_unset()
+			plain()
+		}, add = TRUE)
+		x <- ".provenance.json"
+		place <- function(from, ...) for (to in c(...)) file.copy(fx(file.path("download", from)), file.path(d, to), overwrite = TRUE)
+		session <- .cert_rr_session(d)
+		unzip <- function(zip = "src/tables.zip", ...) .cert_rr_codes(dw_unzip(zip, ...))
+		use <- function(p) .cert_rr_codes(dw_use(file.path(d, p, "raw/src/tables/data/population.csv")))
+		reads <- function() {
+			t <- .cert_rr_text(file.path(d, "records/src/reads.yml"))
+			I(t[-(1:3)])
+		}
+		section <- function(role) {
+			t <- .cert_rr_text(file.path(d, "records/src", paste0("report_", role, ".md")))
+			I(t[startsWith(t, "| raw/")])
+		}
+		session("producer")
+		place("tables.zip", "teams/raw/src/tables.zip", "z/raw/src/tables.zip")
+		zip <- file.path(d, "teams/raw/src/tables.zip")
+		res <- list(unzip = unzip())
+		r <- jsonlite::fromJSON(paste0(zip, x))
+		res$record <- paste(r$path, r$format, r$record_origin, if (is.null(r$user)) "-", r$dw_mode, substr(r$sha256, 1, 8), r$bytes,
+		                    if (is.null(r$schema)) "-", if (identical(r$read_by, .dw_current_user())) "<user>", r$note, sep = "|")
+		res$record_fields <- .cert_rr_fields(paste0(zip, x))
+		res$same_on_z <- identical(.cert_bytes(paste0(zip, x)), .cert_bytes(file.path(d, paste0("z/raw/src/tables.zip", x))))
+		res$reads <- reads()
+		was <- .cert_bytes(paste0(zip, x))
+		res$again <- unzip()
+		res$again_left_alone <- identical(.cert_bytes(paste0(zip, x)), was)
+		res$use <- use("teams")
+		res$use_reads <- reads()
+		csv <- file.path(d, "teams/raw/src/tables/data/population.csv")
+		.cert_put(csv, "id,v\nx,9\n")
+		res$changed <- use("teams")
+		res$changed_reads <- reads()
+		.cert_put(csv, "id,v\nx,1\n")
+		res$put_back <- use("teams")
+		res$put_back_reads <- reads()
+		res$report <- section("producer")
+		session("reviewer")
+		res$reviewer_use <- use("sandbox")
+		res$reviewer_use_reads <- reads()
+		res$reviewer_unzip <- unzip()
+		res$reviewer_then_use <- use("sandbox")
+		res$reviewer_reads <- reads()
+		res$reviewer_report <- section("reviewer")
+		unlink(file.path(d, "z/raw/src/tables.zip", fsep = "/"))
+		unlink(file.path(d, paste0("z/raw/src/tables.zip", x)))
+		res$not_on_z <- c(unzip(), sub("^.*(z: [^,]*),.*$", "\\1", grep("tables.zip", reads(), value = TRUE)))
+		set_state(dw_fill_z = "all")
+		res$filled <- c(unzip(), sub("^.*(z: [^,]*),.*$", "\\1", grep("tables.zip", reads(), value = TRUE)))
+		res$filled_there <- file.exists(file.path(d, "z/raw/src/tables.zip"))
+		set_state(dw_fill_z = NULL)
+		session("publisher")
+		res$publisher_use <- use("teams")
+		session("producer")
+		place("tables_new.zip", "teams/raw/src/other.zip", "teams/raw/src/off.zip")
+		.cert_put(file.path(d, paste0("teams/raw/src/other.zip", x)), paste0('{"sha256": "', strrep("0", 64), '", "user": "ana"}'))
+		res$other_content <- unzip("src/other.zip")
+		set_state(dw_record_reads = FALSE)
+		res$turned_off <- c(unzip("src/off.zip"), if (file.exists(file.path(d, paste0("teams/raw/src/off.zip", x)))) "record" else "no record")
+		set_state(dw_record_reads = NULL)
+		res$last_reads <- reads()
+		out_json(res, id)
+	},
+
 	# The age of the frozen fetches behind a file to publish (#603): see the case's notes.
 	publish_fetch_age = function(id) {
 		w <- .cert_fresh(id)

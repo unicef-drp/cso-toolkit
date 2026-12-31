@@ -2574,7 +2574,8 @@ dw_save <- function(x,
 #' \item **A line in `<dw_records_dir>/<folder>/reads.yml`**, and in the
 #' section "Files read" of that folder's report for the session's mode, which
 #' is written when it is not there. Neither says that the file was reproduced
-#' or compared.
+#' or compared. A file that [dw_unzip()] extracted gets no line when its zip is
+#' listed for the same role.
 #' }
 #' When the file is not the one its record describes, the read warns with the
 #' code `USE_FILE_CHANGED`. SharePoint changes Office files on upload, so an
@@ -3065,18 +3066,18 @@ assign("sha", list(), envir = .dw_lists)
 
 # What a read leaves behind: a record of a file that has none, a line in the
 # folder's reads.yml and the section "Files read" of its report (dw_review.R).
-# The same in Python (dw_io.py) and Stata (_dw_read_keep.ado); parity case
-# read_records.
+# A zip that dw_unzip() extracts is read too. The same in Python (dw_io.py) and
+# Stata (_dw_read_keep.ado); parity cases read_records and unzip_reads.
 
 #' Whether reads leave a record: `record`, or the session's `dw_record_reads`
 #' @keywords internal
 #' @noRd
-.dw_record_reads <- function(value = NULL) {
+.dw_record_reads <- function(value = NULL, fn = "dw_use") {
 	x <- if (is.null(value)) .try_get("dw_record_reads") else value
 	if (is.null(x) || (is.null(value) && length(x) == 1L && is.na(x))) return(TRUE)
 	if (is.logical(x) && length(x) == 1L && !is.na(x)) return(x)
-	stop(sprintf("[cso_toolkit.dw_use] `%s` must be TRUE or FALSE.\n  Why: it says whether a read leaves a record of a file that has none.\n  Fix: use TRUE (the default) or FALSE.",
-	             if (is.null(value)) "dw_record_reads" else "record"), call. = FALSE)
+	stop(sprintf("[cso_toolkit.%s] `%s` must be TRUE or FALSE.\n  Why: it says whether a read leaves a record of a file that has none.\n  Fix: use TRUE (the default) or FALSE.",
+	             fn, if (is.null(value)) "dw_record_reads" else "record"), call. = FALSE)
 }
 
 #' The text of the record that a read makes
@@ -3089,17 +3090,17 @@ assign("sha", list(), envir = .dw_lists)
 #'   may be a part of the file.
 #' @keywords internal
 #' @noRd
-.dw_read_record_text <- function(path, sha, x, cols, plain) {
+.dw_read_record_text <- function(path, sha, x, cols, plain, fn = "dw_use") {
 	fmt <- tolower(tools::file_ext(sub("\\.gz$", "", path, ignore.case = TRUE)))
 	names <- if (!is.data.frame(x) || !plain) NULL else if (is.null(cols)) names(x) else .dw_quiet(.dw_schema_cols(path, fmt))
 	schema <- if (is.null(names)) NA else c(list(rows = nrow(x), cols = length(names), columns = I(names)),
 	                                        if (fmt %in% c("xlsx", "xlsm")) list(sheet = 1L))
 	paste0(jsonlite::toJSON(c(list(
-		path = .dw_place_name(path), format = fmt, record_origin = "read", written_at = NA, user = NA, dw_mode = .dw_mode("dw_use"),
+		path = .dw_place_name(path), format = fmt, record_origin = "read", written_at = NA, user = NA, dw_mode = .dw_mode(fn),
 		sha256 = sha), if (.dw_is_workbook(path)) list(content_sha256 = .dw_content_sha256(path)), list(
 		bytes = unname(file.size(path)), file_modified_at = .dw_iso(file.mtime(path)), schema = schema,
 		read_at = .dw_now_iso(), read_by = .dw_current_user(), read_with = .dw_written_with(),
-		note = "Made by dw_use() for a file that had no record: who saved the file, when and from what is not known."
+		note = sprintf("Made by %s() for a file that had no record: who saved the file, when and from what is not known.", fn)
 	)), auto_unbox = TRUE, pretty = 2, na = "null", null = "null", digits = NA), "\n")
 }
 
@@ -3110,25 +3111,27 @@ assign("sha", list(), envir = .dw_lists)
 #' @param record `.dw_record_reads()`.
 #' @param warned The read said already that the file is not the recorded one.
 #' @param z_found What the read found on Z: (`.dw_reads_note()`).
+#' @param fn The function that read the file: `dw_use`, or `dw_unzip` for a zip.
 #' @keywords internal
 #' @noRd
-.dw_read_keep <- function(path, x, cols, plain, fill, record, warned = FALSE, z_found = NA_character_) {
-	mode <- .dw_mode("dw_use")
+.dw_read_keep <- function(path, x, cols, plain, fill, record, warned = FALSE, z_found = NA_character_, fn = "dw_use") {
+	mode <- .dw_mode(fn)
 	if (is.na(mode)) return(invisible(NULL))
 	if (isTRUE(.dw_lists$off) || !record) {
-		if (identical(mode, "reviewer")) .dw_reads_note(path, fill, z_found = z_found)
+		if (identical(mode, "reviewer")) .dw_reads_note(path, fill, z_found = z_found, fn = fn)
 		return(invisible(NULL))
 	}
-	failed <- function(what, e) .dw_warn("USE_RECORD_NOT_WRITTEN", "dw_use", path = path,
+	failed <- function(what, e) .dw_warn("USE_RECORD_NOT_WRITTEN", fn, path = path,
 		message = sprintf("%s of %s could not be written: %s. The file itself was read.", what, basename(path), conditionMessage(e)),
 		why = "a folder that cannot be written to, or another program that holds the file.",
-		fix = "check the folder, then read the file again; or pass record = FALSE.")
+		fix = if (identical(fn, "dw_use")) "check the folder, then read the file again; or pass record = FALSE."
+		      else "check the folder, then call again; or set dw_record_reads to FALSE.")
 	put <- function(file, text) {
 		dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
 		if (!isTRUE(suppressWarnings(tryCatch({ writeBin(charToRaw(enc2utf8(text)), file); TRUE }, error = function(e) FALSE)))) stop("cannot write ", file, call. = FALSE)
 	}
 	side <- function(p) paste0(p, ".provenance.json")
-	state <- "none"; sha <- NA_character_
+	state <- "none"; sha <- NA_character_; by_zip <- FALSE
 	tryCatch({
 		.require("jsonlite")
 		path <- .dw_full_path(path)
@@ -3139,7 +3142,7 @@ assign("sha", list(), envir = .dw_lists)
 		found <- found[file.exists(found)]
 		own <- NULL                       # where a reviewer's or a publisher's record goes
 		if (!length(found) && here && !identical(mode, "producer")) {
-			dir <- if (exists("dw_records_dir", envir = .GlobalEnv)) .dw_quiet(.dw_records_dir("dw_use", "record of the read"))
+			dir <- if (exists("dw_records_dir", envir = .GlobalEnv)) .dw_quiet(.dw_records_dir(fn, "record of the read"))
 			if (!is.null(dir)) own <- file.path(dir, at$folder, "read", paste0(at$key, ".json"))
 			if (!is.null(own) && file.exists(own)) found <- own
 		}
@@ -3150,15 +3153,16 @@ assign("sha", list(), envir = .dw_lists)
 			checked <- !.dw_publish_office(path) || (.dw_is_workbook(path) && !is.na(.dw_str1(rec$content_sha256)))
 			if (checked && identical(.dw_fits_record(path, rec, sha), "no") && !said %in% .dw_sha256_eol_variants(path)) {
 				state <- "differs"
-				if (!warned) .dw_warn("USE_FILE_CHANGED", "dw_use", path = path,
+				if (!warned) .dw_warn("USE_FILE_CHANGED", fn, path = path,
 					message = sprintf("%s is not the file its record describes: the SHA-256 differs. The data were read.", basename(path)),
 					why = "the file was changed after its record was written.",
 					fix = if (.dw_made_by_read(rec)) sprintf("find out who changed it; if the new file is the right one, delete the record an earlier read made (%s) and read it again.", found[1])
 					      else "find out who changed it; the producer can save it again.")
 			}
+			if (identical(state, "found")) by_zip <- .dw_reads_by_zip(rec, at$teams, mode)
 		} else if (identical(mode, "producer") && here && (identical(.dw_rel_under(path, at$teams), "") ||
 		           (!is.null(.dw_in_repo(path)) && identical(.dw_sha_once(at$teams), sha)))) {
-			text <- .dw_read_record_text(path, sha, x, cols, plain)
+			text <- .dw_read_record_text(path, sha, x, cols, plain, fn)
 			put(side(at$teams), text)
 			# In a project that sets `places`, the repository has the record too.
 			home <- .dw_use_home(at$teams)
@@ -3167,12 +3171,12 @@ assign("sha", list(), envir = .dw_lists)
 			if (identical(at$z_state, "here") && !is.na(at$z) && file.exists(at$z) && !file.exists(side(at$z)) &&
 			    identical(file.size(at$z), file.size(path)) && identical(tolower(.dw_sha256_file(at$z)), sha)) put(side(at$z), text)
 		} else if (!is.null(own)) {
-			put(own, .dw_read_record_text(path, sha, x, cols, plain))
+			put(own, .dw_read_record_text(path, sha, x, cols, plain, fn))
 			state <- "read"
 		}
 	}, error = function(e) failed("The record", e))
-	.dw_reads_note(path, if (identical(mode, "reviewer")) fill else "none", read = list(mode = mode, sha = sha, state = state, failed = failed),
-	               z_found = z_found)
+	.dw_reads_note(path, if (identical(mode, "reviewer")) fill else "none", read = list(mode = mode, sha = sha, state = state, failed = failed, by_zip = by_zip),
+	               z_found = z_found, fn = fn)
 	invisible(NULL)
 }
 

@@ -2,7 +2,8 @@
 *
 * The parity case unzip compares the three languages; here is the rest: the
 * names that are refused, the zip formats, a file placed by hand, a zip whose
-* record is of another content, a copy that fails, and what stops the command.
+* record is of another content, a copy that fails, what stops the command, and
+* what it leaves in reads.yml (parity case unzip_reads has the main path).
 * Mirrors: r/tests/testthat/test-dw_unzip.R, python/tests/test_dw_unzip.py.
 *
 * The command needs Stata 17 or later (Java); in Stata 16 the suite checks the
@@ -18,7 +19,7 @@ adopath ++ "`repo'/stata/src/"
 run "`repo'/stata/tests/_helpers.do"
 local GL dw_mode dw_apis_allowed dw_verbose dw_debug CSO_RUN_DIR CSO_USER_ID dw_records_dir projectFolder ///
     teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical ///
-    dwZDrive dw_z_available dw_record_reads
+    dwZDrive dw_z_available dw_record_reads dw_fill_z
 foreach g of local GL {
     global `g' ""
 }
@@ -59,6 +60,9 @@ program define _session
     global teamsRawDataCanonical "$R"
     global dwZDrive "$D/z"
     global dw_z_available "1"
+    global dw_records_dir ""
+    global dw_record_reads ""
+    global dw_fill_z ""
     foreach f of local 0 {
         _fixture "download/`f'"
         copy "`r(path)'" "$R/src/`f'"
@@ -173,6 +177,59 @@ assert r(rc) == 198
 _log_has "`lf'" "profile is not loaded"
 assert r(found) == "1"
 _there "$R/src/zip64"
+assert r(there) == 0
+
+* META-03. a zip at the top of the raw data folder is listed, and a file of it is not
+_session 8 zip64.zip
+global dw_records_dir "$D/records"
+copy "$R/src/zip64.zip" "$R/zip64.zip"
+dw_unzip "zip64.zip"
+local path `"`r(path1)'"'
+dw_use, filename("`path'")
+local listed : dir "$D/records" dirs "*", respectcase
+local n : list sizeof listed
+assert `n' == 1
+gettoken folder : listed
+mata: st_local("text", _t_get("$D/records/`folder'/reads.yml"))
+assert strpos(`"`text'"', "raw/zip64.zip") > 0 & strpos(`"`text'"', "good.csv") == 0
+
+* META-04. a file whose zip is listed with another content keeps its line, as nothing else names it
+_session 9 zip64.zip
+global dw_records_dir "$D/records"
+dw_unzip "src/zip64.zip"
+local path `"`r(path1)'"'
+mata: _t_put("$D/records/src/reads.yml", ustrregexra(_t_get("$D/records/src/reads.yml"), "sha256: .[0-9a-f]{64}.", "sha256: " + char(34) + 64 * "0" + char(34)) + char(10))
+dw_use, filename("`path'")
+mata: st_local("text", _t_get("$D/records/src/reads.yml"))
+assert strpos(`"`text'"', "raw/src/zip64.zip") > 0 & strpos(`"`text'"', "raw/src/zip64/good.csv") > 0
+
+* ERR-06. a list that cannot be written is a warning, and the files are extracted
+_session 10 zip64.zip
+global dw_records_dir "$D/records"
+mata: _t_put("$D/records", "a file where the folder should be")
+dw_unzip "src/zip64.zip"
+assert "`r(status1)'" == "new"
+local codes `r(warning_codes)'
+local codes : list uniq codes
+assert "`codes'" == "USE_RECORD_NOT_WRITTEN"
+
+* ERR-07. a setting that cannot be used stops the command before anything is saved
+_session 11 zip64.zip
+global dw_records_dir "$D/records"
+global dw_record_reads "yes"
+_run "`lf'" dw_unzip "src/zip64.zip"
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_unzip] the global dw_record_reads must be"
+assert r(found) == "1"
+global dw_record_reads ""
+global dw_fill_z "some"
+_run "`lf'" dw_unzip "src/zip64.zip"
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_unzip]"
+assert r(found) == "1"
+_there "$R/src/zip64"
+assert r(there) == 0
+_there "$D/records"
 assert r(there) == 0
 
 foreach g of local GL {

@@ -1,4 +1,4 @@
-*! version 1.0 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 31DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_unzip -- extract a zip of the raw data folder, with a record of each file.
@@ -13,6 +13,9 @@
 * dw_use, and its files are kept in the repository, on Teams and on Z:, or
 * where the folder's home is. An Excel workbook is compared by its content.
 *
+* The zip is listed in reads.yml as a file that was read, as by dw_use, and gets
+* a record when it has none (_dw_read_keep). Parity case unzip_reads.
+*
 *   dw_unzip "<zip>" [, files("<name>" ...) overwrite]
 *
 * The zip is read with Java, which Stata has from version 17. The Java lines
@@ -25,8 +28,12 @@ program define   dw_unzip, rclass
     local n_before = 0$DW_WARN_N
     _dw_mode, fn(dw_unzip) notpublisher("extracts nothing")
     if "`overwrite'" != "" _dw_args producer dw_unzip "an extracted file"
+    _dw_read_keep setting, fn(dw_unzip)
+    local keep = r(record)
+    _dw_z_check setting, fn(dw_unzip)
+    local fillz "`r(fill)'"
     tempfile work
-    capture noisily _dwuz_body `zip', work(`"`work'"') files(`files') `overwrite'
+    capture noisily _dwuz_body `zip', work(`"`work'"') keep(`keep') fillz(`fillz') files(`files') `overwrite'
     local rc = _rc
     if !`rc' return add
     * What was extracted to the temporary folder goes, whatever happened.
@@ -52,7 +59,7 @@ end
 
 cap program drop _dwuz_body
 program define   _dwuz_body, rclass
-    syntax anything(name=zip), WORK(string) [ FILES(string asis) OVERWRITE ]
+    syntax anything(name=zip), WORK(string) KEEP(integer) FILLZ(string) [ FILES(string asis) OVERWRITE ]
     local zip `zip'
     local fn "dw_unzip"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -118,6 +125,7 @@ program define   _dwuz_body, rclass
     foreach k in z_sha vintage url fetched_at {
         local `k' ""
     }
+    local warned ""
     capture quietly _dw_json using `"`src'.provenance.json"', keys(sha256 vintage metadata.url metadata.fetched_at)
     if !_rc {
         local i 0
@@ -130,6 +138,7 @@ program define   _dwuz_body, rclass
                 message(`"`name' is not the file its record describes: the SHA-256 differs. Its files were extracted."') ///
                 why("the zip was changed after its record was written.") ///
                 fix("find out who changed it; the producer can download it again.")
+            local warned "warned"
             foreach k in vintage url fetched_at {
                 local `k' ""
             }
@@ -454,6 +463,19 @@ program define   _dwuz_body, rclass
             message(`"`n_old' file(s) in the folder of `name' are of an earlier zip: `old'."') ///
             why("the zip was replaced since they were extracted, and this call did not extract them again.") ///
             fix("call again with these files, or with none named, and overwrite; or stop reading them if the zip no longer has them.")
+    }
+
+    * The zip is a file that was read, as one that dw_use reads.
+    if `keep' _dw_read_keep read `"`src'"', fill(`fillz') fn(`fn') `warned'
+    else if `reviewer' {
+        capture noisily _dw_review reads `"`src'"', fill(`fillz') fn(`fn')
+        if _rc {
+            local rc = _rc
+            _dw_warn REVIEW_CHECK_FAILED, fn(`fn') path(`"`src'"') ///
+                message(`"The list of the files only read could not be brought up to date with `name' (error `rc'). The file itself was read."') ///
+                why("Z: or the folder for records could not be read or written.") ///
+                fix("check the folder dw_records_dir names, then read the file again.")
+        }
     }
 
     local said ""

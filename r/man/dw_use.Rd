@@ -159,7 +159,8 @@ download or a fetch writes its own in its place.
 \item **A line in `<dw_records_dir>/<folder>/reads.yml`**, and in the
 section "Files read" of that folder's report for the session's mode, which
 is written when it is not there. Neither says that the file was reproduced
-or compared.
+or compared. A file that [dw_unzip()] extracted gets no line when its zip is
+listed for the same role.
 }
 When the file is not the one its record describes, the read warns with the
 code `USE_FILE_CHANGED`. SharePoint changes Office files on upload, so an

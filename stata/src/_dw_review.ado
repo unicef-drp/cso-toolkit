@@ -78,6 +78,11 @@ program define _dw_review, rclass
         return add
         exit
     }
+    if "`sub'" == "byzip" {
+        _dw_reads_byzip `rest'
+        return add
+        exit
+    }
     if "`sub'" == "filesread" {
         gettoken base 0 : rest
         syntax , FOLDER(string) ROLE(string)
@@ -414,25 +419,35 @@ end
 * confirm it, so a reviewer's read of one that is not complete on Z: only says
 * so there; with $dw_fill_z all it is added to Z:, and the mark says "not
 * reproduced". What the toolkit reads for itself is listed only when it is not
-* complete on Z:. Parity cases review_z and read_records.
+* complete on Z:. A zip that dw_unzip extracts is listed as a file that was
+* read; a file of that zip is then left out, so that one input has one line.
+* Parity cases review_z, read_records and unzip_reads.
 *
 *   _dw_review reads "<file>", fill(<word>) [dir(<folder for records>)
-*                    mode(<role>) sha(<hex>) state(<word>) zfound(<word>)]
+*                    mode(<role>) sha(<hex>) state(<word>) zfound(<word>)
+*                    fn(<command>) byzip]
 *       Says nothing of a file outside the deposit. What Z: has is not looked
 *       at when Z: is not connected, nor for a file that a reviewer's run
 *       writes itself (the sandbox has it, and not as a staged copy). mode(),
 *       sha() and state() are what dw_use found (_dw_read_keep); without them,
 *       a read of the toolkit's own or a save. zfound(): same or differs, when
 *       the read compared the copy on Z: with the deposit's file; without it the
-*       entry says there. Called under -capture-.
+*       entry says there. fn(): the command that read the file, for the
+*       messages. byzip: the file's zip is listed. Called under -capture-.
+*   _dw_review byzip "<record>", teams(<the file in the deposit>) mode(<role>)
+*       r(byzip): byzip when reads.yml has the zip that the file of this
+*       record was extracted from, for the same role and with the content the
+*       record names. A file that was read and not extracted by that role
+*       keeps its line, since nothing else names it.
 *   _dw_review filesread "<folder of the reports>", folder(<name>) role(<role>)
 *       Brings the section "Files read" of that role's report up to date.
 * ----------------------------------------------------------------------------
 cap program drop _dw_reads
 program define   _dw_reads, rclass
     version 16
-    syntax anything(name=path id="path"), FILL(string) [ DIR(string) MODE(string) SHA(string) STATE(string) ZFOUND(string) ]
+    syntax anything(name=path id="path"), FILL(string) [ DIR(string) MODE(string) SHA(string) STATE(string) ZFOUND(string) FN(string) BYZIP ]
     local path `path'
+    if "`fn'" == "" local fn "dw_use"
     _dw_publish_check places `"`path'"'
     foreach k in teams z folder z_state {
         local `k' `"`r(`k')'"'
@@ -459,7 +474,7 @@ program define   _dw_reads, rclass
     local z_by ""
     local z_status = cond(!`seen', "", cond(!`z_file', "missing", cond(`teams_side' & !`z_side', "no record", "there")))
     if !`own' & !inlist("`z_status'", "", "there") & "`fill'" == "all" {
-        _dw_z_check check `"`teams'"', fn(dw_use) review(not reproduced) fill(all)
+        _dw_z_check check `"`teams'"', fn(`fn') review(not reproduced) fill(all)
         local z_status "`r(status)'"
         local z_by `"`r(filled_by)'"'
     }
@@ -474,7 +489,7 @@ program define   _dw_reads, rclass
             if `"$projectFolder"' == "" {
                 * Said only when there is a file to list.
                 if `own' | !inlist("`z_status'", "missing", "no record", "differs", "filled") exit
-                _dw_warn REVIEW_NO_FOLDER, fn(dw_use) ///
+                _dw_warn REVIEW_NO_FOLDER, fn(`fn') ///
                     message("The global dw_records_dir is a relative folder and the global projectFolder is not set; no list of the files only read was written.") ///
                     why("the list of the files only read goes to the project's folder for records.") ///
                     fix("run the project profile, or give dw_records_dir as a full path.")
@@ -496,9 +511,46 @@ program define   _dw_reads, rclass
     }
     local rfile `"`dir'/`folder'/reads.yml"'
     local put 0
-    quietly _dw_files mkdir `"`dir'/`folder'"'
     mata: _dwrd_lines()
     if `put' exit `put'
+end
+
+cap program drop _dw_reads_byzip
+program define   _dw_reads_byzip, rclass
+    version 16
+    syntax anything(name=rec id="record"), MODE(string) [ TEAMS(string) ]
+    local rec `rec'
+    local dir = subinstr(strtrim(`"$dw_records_dir"'), "\", "/", .)
+    if `"`teams'"' == "" | `"`dir'"' == "" exit
+    if !ustrregexm(`"`dir'"', "^([A-Za-z]:|[/~])") {
+        if `"$projectFolder"' == "" exit
+        local dir = subinstr(`"$projectFolder/`dir'"', "\", "/", .)
+    }
+    capture quietly _dw_json using `"`rec'"', keys(metadata.zip metadata.zip_sha256 metadata.zip_member)
+    if _rc exit
+    if "`r(t1)'" != "string" | "`r(t2)'" != "string" | "`r(t3)'" != "string" exit
+    foreach p in "1 zip" "2 sha" "3 member" {
+        gettoken i to : p
+        local to = strtrim("`to'")
+        mata: st_local("`to'", st_global("r(v`i')"))
+    }
+    local cut = strlen(`"`teams'"') - strlen(`"`member'"') - 1
+    if `cut' < 1 exit
+    if substr(`"`teams'"', `cut' + 1, .) != `"/`member'"' exit
+    * The zip is beside the folder its files are in.
+    local beside = substr(`"`teams'"', 1, `cut')
+    local beside = substr(`"`beside'"', 1, strrpos(`"`beside'"', "/"))
+    local zip = `"`beside'"' + substr(`"`zip'"', strrpos(`"`zip'"', "/") + 1, .)
+    _dw_publish_check places `"`zip'"'
+    local folder `"`r(folder)'"'
+    _dw_swap_root `"`zip'"' `"$teamsFolderCanonical"'
+    local rel `"`r(rel)'"'
+    if `"`rel'"' == "" {
+        quietly _dw_run_list place `"`zip'"'
+        local rel `"`r(place)'"'
+    }
+    mata: st_local("byzip", _dwrd_has(st_local("dir") + "/" + st_local("folder") + "/reads.yml", st_local("rel"), strlower(st_local("sha")), st_local("mode")) ? "byzip" : "")
+    return local byzip "`byzip'"
 end
 
 * ----------------------------------------------------------------------------
@@ -644,6 +696,7 @@ capture mata: mata drop _dwrd_read()
 capture mata: mata drop _dwrd_byread()
 capture mata: mata drop _dwrd_lines()
 capture mata: mata drop _dwrd_role()
+capture mata: mata drop _dwrd_has()
 capture mata: mata drop _dwrd_section()
 capture mata: mata drop _dwrd_report()
 capture mata: mata drop _dwpr_place()
@@ -1089,6 +1142,16 @@ real scalar _dwrd_role(string scalar role)
     return(role == "producer" ? 6 : (role == "reviewer" ? 7 : 8))
 }
 
+/* Whether reads.yml has a file with this content, read in this role. */
+real scalar _dwrd_has(string scalar file, string scalar rel, string scalar sha, string scalar role)
+{
+    string matrix R
+    real scalar i
+    R = _dwrd_read(file)
+    for (i = 1; i <= rows(R); i++) if (R[i, 1] == rel) return(R[i, 5] == sha & R[i, _dwrd_role(role)] != "")
+    return(0)
+}
+
 /* The section "Files read" of a report, the last one of each. */
 string colvector _dwrd_section(string matrix R, string scalar role)
 {
@@ -1171,10 +1234,16 @@ void _dwrd_lines()
     if (mode != "") {
         // Another content: who read the one before says nothing of this one.
         if (e[5] != st_local("sha")) e = (e[|1 \ 3|], J(1, 5, ""))
-        e[5] = st_local("sha")
-        e[4] = st_local("state")
         c = _dwrd_role(mode)
-        if (substr(e[c], 1, strlen(st_local("me")) + 2) != st_local("me") + ", ") e[c] = st_local("me") + ", " + st_local("now")
+        if (st_local("byzip") != "") {
+            e[c] = ""
+            if (e[6] + e[7] + e[8] == "") e[4] = e[5] = ""
+        }
+        else {
+            e[5] = st_local("sha")
+            e[4] = st_local("state")
+            if (substr(e[c], 1, strlen(st_local("me")) + 2) != st_local("me") + ", ") e[c] = st_local("me") + ", " + st_local("now")
+        }
     }
     if (own) e[2] = e[3] = ""
     else if (!(anyof(("same", "there"), z) & e[2] == "filled")) {
@@ -1185,6 +1254,12 @@ void _dwrd_lines()
     if (e[6] + e[7] + e[8] != "" | (!own & anyof(("missing", "no record", "differs", "filled"), e[2]))) R = R \ e
     if (rows(R)) R = sort(R, 1)
     else if (!fileexists(file)) return
+    // The folder is made only when there is something to write.
+    rc = _stata("quietly _dw_files mkdir " + char(96) + char(34) + char(96) + "dir'/" + char(96) + "folder'" + char(34) + char(39))
+    if (rc) {
+        st_local("put", strofreal(rc))
+        return
+    }
     F = ("", "z", "filled_by", "record", "sha256", "producer", "reviewer", "publisher")
     out = ("# Files of " + st_local("folder") + " that were read, and who first read this content in each role.") \
           "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit." \

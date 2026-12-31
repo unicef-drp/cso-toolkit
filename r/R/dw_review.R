@@ -708,8 +708,10 @@
 # confirm it, so a reviewer's read of one that is not complete on Z: only says
 # so there; with `dw_fill_z` "all" it is added to Z:, and the mark says "not
 # reproduced". What the toolkit reads for itself is listed only when it is not
-# complete on Z:. The same in Python (dw_review.py) and Stata (_dw_review.ado);
-# parity cases review_z and read_records.
+# complete on Z:. A zip that dw_unzip() extracts is listed as a file that was
+# read; a file of that zip is then left out, so that one input has one line. The
+# same in Python (dw_review.py) and Stata (_dw_review.ado); parity cases
+# review_z, read_records and unzip_reads.
 
 #' The entries of `reads.yml`, by path below the deposit's root
 #' @keywords internal
@@ -797,6 +799,36 @@
 	writeLines(enc2utf8(lines), con, sep = "\n", useBytes = TRUE)
 }
 
+#' The name of a file in `reads.yml`: its path below the deposit's root
+#' @keywords internal
+#' @noRd
+.dw_reads_key <- function(teams) {
+	key <- .dw_rel_under(teams, .dw_str1(.try_get("teamsFolderCanonical")))
+	if (is.na(key)) .dw_place_name(teams) else key
+}
+
+#' Whether `reads.yml` has the zip that a file was extracted from
+#'
+#' Then the file needs no line of its own. The zip has to be listed for the same
+#' role, with the content the file's record names. A file that was read and not
+#' extracted by that role keeps its line, since nothing else names it.
+#' @param rec The record of the file, which is the file it describes.
+#' @param teams The file's path in the deposit, or `NA`.
+#' @param mode The role.
+#' @keywords internal
+#' @noRd
+.dw_reads_by_zip <- function(rec, teams, mode) {
+	meta <- if (is.list(rec$metadata)) rec$metadata else list()
+	zip <- .dw_str1(meta$zip); sha <- tolower(.dw_str1(meta$zip_sha256)); member <- .dw_str1(meta$zip_member)
+	if (anyNA(c(teams, zip, sha, member)) || !endsWith(teams, paste0("/", member)) || !exists("dw_records_dir", envir = .GlobalEnv)) return(FALSE)
+	# The zip is beside the folder its files are in.
+	zip <- file.path(dirname(substr(teams, 1L, nchar(teams) - nchar(member) - 1L)), basename(zip))
+	dir <- .dw_quiet(.dw_records_dir("dw_use", "list of the files read"))
+	if (is.null(dir)) return(FALSE)
+	e <- .dw_reads_read(file.path(dir, .dw_two_places(zip)$folder, "reads.yml"))[[.dw_reads_key(zip)]]
+	!is.null(e) && identical(e$sha256, sha) && !is.na(e[[mode]])
+}
+
 #' List a file that was read, and look at Z: for it
 #'
 #' Says nothing of a file outside the deposit. What Z: has is not looked at
@@ -806,13 +838,15 @@
 #' @param path The file read, or the one just written.
 #' @param fill `.dw_fill_z()`.
 #' @param dir The folder for records; `NULL` looks it up.
-#' @param read What `dw_use()` found (`mode`, `sha`, `state`, and `failed()` to
-#'   warn with); `NULL` for a read of the toolkit's own and for a save.
+#' @param read What `dw_use()` or `dw_unzip()` found (`mode`, `sha`, `state`,
+#'   `by_zip`, for a file whose zip is listed, and `failed()` to warn with);
+#'   `NULL` for a read of the toolkit's own and for a save.
 #' @param z_found `"same"` or `"differs"`, when the read compared the copy on Z:
 #'   with the deposit's file; `NA` when it did not, and the entry says `there`.
+#' @param fn The function that read the file, for the messages.
 #' @keywords internal
 #' @noRd
-.dw_reads_note <- function(path, fill, dir = NULL, read = NULL, z_found = NA_character_) {
+.dw_reads_note <- function(path, fill, dir = NULL, read = NULL, z_found = NA_character_, fn = "dw_use") {
 	tryCatch({
 		at <- .dw_two_places(path)
 		seen <- !is.na(at$z) && identical(at$z_state, "here")
@@ -828,28 +862,32 @@
 		z <- list(status = if (!seen) NA_character_ else if (!file.exists(at$z)) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "there",
 		          filled_by = NA_character_)
 		lacks <- function() z$status %in% c("missing", "no record", "differs", "filled")
-		if (!own && lacks() && identical(fill, "all")) z <- .dw_z_check("dw_use", at$teams, "not reproduced", NA_character_, fill)
+		if (!own && lacks() && identical(fill, "all")) z <- .dw_z_check(fn, at$teams, "not reproduced", NA_character_, fill)
 		if (identical(z$status, "there") && !is.na(z_found)) z$status <- z_found
 		if (!exists("dw_records_dir", envir = .GlobalEnv)) return(invisible(NULL))
 		if (is.null(dir)) {
 			# A folder that cannot be used is said only when there is a file to list.
-			look <- function() .dw_records_dir("dw_use", "list of the files only read")
+			look <- function() .dw_records_dir(fn, "list of the files only read")
 			dir <- if (own || !lacks()) .dw_quiet(look()) else look()
 		}
 		if (is.null(dir)) return(invisible(NULL))
 		file <- file.path(dir, at$folder, "reads.yml")
 		files <- .dw_reads_read(file)
-		key <- .dw_rel_under(at$teams, .dw_str1(.try_get("teamsFolderCanonical")))
-		if (is.na(key)) key <- .dw_place_name(at$teams)
+		key <- .dw_reads_key(at$teams)
 		e <- files[[key]]
 		if (is.null(e)) e <- .dw_reads_entry()
 		if (!is.null(read)) {
 			# Another content: who read the one before says nothing of this one.
 			if (!identical(e$sha256, read$sha)) e <- utils::modifyList(.dw_reads_entry(), e[c("status", "filled_by")])
-			e$sha256 <- read$sha
-			e$record <- read$state
-			who <- .dw_current_user()
-			if (is.na(e[[read$mode]]) || !startsWith(e[[read$mode]], paste0(who, ", "))) e[[read$mode]] <- paste0(who, ", ", .dw_now_iso())
+			if (isTRUE(read$by_zip)) {
+				e[[read$mode]] <- NA_character_
+				if (all(is.na(unlist(e[.dw_reads_roles])))) e[c("sha256", "record")] <- NA_character_
+			} else {
+				e$sha256 <- read$sha
+				e$record <- read$state
+				who <- .dw_current_user()
+				if (is.na(e[[read$mode]]) || !startsWith(e[[read$mode]], paste0(who, ", "))) e[[read$mode]] <- paste0(who, ", ", .dw_now_iso())
+			}
 		}
 		if (own || !(z$status %in% c("same", "there") && identical(e$status, "filled"))) e[c("status", "filled_by")] <- if (own) NA_character_ else z
 		# Without a reader, an entry is there only for what Z: lacks.
@@ -863,7 +901,7 @@
 		invisible(z)
 	}, error = function(e) {
 		if (!is.null(read)) return(invisible(read$failed("The list of the files read, or the report, with a line", e)))
-		.dw_warn("REVIEW_CHECK_FAILED", "dw_use", path = path,
+		.dw_warn("REVIEW_CHECK_FAILED", fn, path = path,
 			message = sprintf("The list of the files only read could not be brought up to date with %s: %s. The file itself was read.", basename(path), conditionMessage(e)),
 			why = "Z: or the folder for records could not be read or written.",
 			fix = "check the folder dw_records_dir names, then read the file again.")

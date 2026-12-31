@@ -469,9 +469,10 @@ a reviewer's local copy or, in a project that sets {cmd:places}, the producer's
 file in the repository or the copy on Teams. A warning.{p_end}
 
 {phang}
-{cmd:USE_RECORD_NOT_WRITTEN} {hline 2} {cmd:dw_use} read the file, but could
-not write what a read leaves behind: the record of a file that has none, the
-list of the files read, or the report. A warning.{p_end}
+{cmd:USE_RECORD_NOT_WRITTEN} {hline 2} {cmd:dw_use} read the file, or
+{cmd:dw_unzip} extracted the zip, but could not write what a read leaves
+behind: the record of a file that has none, the list of the files read, or the
+report. A warning.{p_end}
 
 {phang}
 {cmd:USE_Z_COPY} {hline 2} The copy on Z: was read, because the deposit does

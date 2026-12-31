@@ -1,7 +1,8 @@
 # dw_unzip(): the files of a zip, beside it, each with a record. The parity
 # case unzip compares the three languages; here is the rest: the names that are
 # refused, the zip formats, a file placed by hand, a zip whose record is of
-# another content, a copy that fails, and what stops the call.
+# another content, a copy that fails, what stops the call, and what it leaves in
+# reads.yml (parity case unzip_reads has the main path).
 # Mirrors: python/tests/test_dw_unzip.py, stata/tests/test_dw_unzip.do.
 
 skip_if_not_installed("digest")
@@ -20,6 +21,21 @@ local_zips <- function(..., mode = "producer", env = parent.frame()) {
 	list(top = top, raw = raw, z = file.path(top, "z/raw"))
 }
 code_of <- function(expr) tryCatch({ expr; "ok" }, error = function(e) conditionMessage(e))
+# The same, with a folder for records. reads(): the files listed in it.
+local_records <- function(..., mode = "producer", env = parent.frame()) {
+	s <- local_zips(..., mode = mode, env = env)
+	assign("dw_records_dir", file.path(s$top, "records"), envir = globalenv())
+	withr::defer(suppressWarnings(rm("dw_records_dir", envir = globalenv())), envir = env)
+	s
+}
+reads <- function(s, folder) yaml::read_yaml(file.path(s$top, "records", folder, "reads.yml"))$files
+codes_of <- function(expr) {
+	codes <- character(0)
+	withCallingHandlers(expr, warning = function(w) {
+		codes <<- c(codes, regmatches(conditionMessage(w), regexpr("[A-Z]+(_[A-Z]+)+", conditionMessage(w)))); invokeRestart("muffleWarning")
+	})
+	codes
+}
 json <- function(f) jsonlite::fromJSON(f, simplifyVector = FALSE)
 
 test_that("a name that would save a file elsewhere, twice, or as a record is refused, and nothing is saved", {
@@ -93,4 +109,46 @@ test_that("arguments that cannot be used, and a session with no profile, stop th
 	rm("teamsRawData", envir = globalenv())
 	expect_match(code_of(dw_unzip("src/zip64.zip")), "profile is not loaded")
 	expect_false(dir.exists(file.path(s$raw, "src/zip64")))
+})
+
+test_that("a zip at the top of the raw data folder is listed, and a file of it is not", {
+	skip_if_not_installed("yaml")
+	s <- local_records("zip64.zip")
+	file.rename(file.path(s$raw, "src/zip64.zip"), file.path(s$raw, "zip64.zip"))
+	got <- dw_unzip("zip64.zip")
+	dw_use(got$path)
+	listed <- list.files(file.path(s$top, "records"), pattern = "reads.yml", recursive = TRUE)
+	expect_identical(unlist(lapply(dirname(listed), function(d) names(reads(s, d)))), "raw/zip64.zip")
+	# Nor does it leave an empty folder.
+	expect_identical(list.dirs(file.path(s$top, "records"), full.names = FALSE, recursive = FALSE), "_root")
+})
+
+test_that("a file whose zip is listed with another content keeps its line, as nothing else names it", {
+	skip_if_not_installed("yaml")
+	s <- local_records("zip64.zip")
+	got <- dw_unzip("src/zip64.zip")
+	f <- file.path(s$top, "records/src/reads.yml")
+	text <- readLines(f)
+	writeLines(sub("sha256: \"[0-9a-f]+\"", paste0("sha256: \"", strrep("0", 64), "\""), text), f)
+	dw_use(got$path)
+	expect_identical(sort(names(reads(s, "src"))), c("raw/src/zip64.zip", "raw/src/zip64/good.csv"))
+})
+
+test_that("a list that cannot be written is a warning, and the files are extracted", {
+	s <- local_records("zip64.zip")
+	writeLines("a file where the folder should be", file.path(s$top, "records"))
+	codes <- codes_of(got <- dw_unzip("src/zip64.zip"))
+	expect_identical(got$status, "new")
+	expect_true(length(codes) > 0L && all(codes == "USE_RECORD_NOT_WRITTEN"))
+})
+
+test_that("a setting that cannot be used stops the call before anything is saved", {
+	s <- local_records("zip64.zip")
+	withr::defer(suppressWarnings(rm("dw_record_reads", "dw_fill_z", envir = globalenv())))
+	assign("dw_record_reads", "yes", envir = globalenv())
+	expect_match(code_of(dw_unzip("src/zip64.zip")), "[cso_toolkit.dw_unzip] `dw_record_reads` must be", fixed = TRUE)
+	rm("dw_record_reads", envir = globalenv())
+	assign("dw_fill_z", "some", envir = globalenv())
+	expect_match(code_of(dw_unzip("src/zip64.zip")), "[cso_toolkit.dw_unzip] Unknown dw_fill_z", fixed = TRUE)
+	expect_false(dir.exists(file.path(s$raw, "src/zip64")) || dir.exists(file.path(s$top, "records")))
 })

@@ -109,6 +109,7 @@
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
 | `unzip` | json | dw_unzip extracts a zip of the raw data folder beside it, with a record of each file and a list of all, and says when the files are of an earlier zip | checked | checked | checked |
+| `unzip_reads` | json | The zip that dw_unzip extracts is listed in reads.yml and in the report of its role, and a file of that zip gets no line of its own | checked | checked | checked |
 | `use_blank_text_cell` | json | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | checked | checked | checked |
 | `use_excel_codes` | json | dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is | checked | checked | checked |
 | `use_excel_missing` | json | dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else | checked | checked | checked |
@@ -127,7 +128,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-124 cases: 359 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+125 cases: 362 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

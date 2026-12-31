@@ -1,0 +1,96 @@
+{
+  "id": "unzip_reads",
+  "title": "The zip that dw_unzip extracts is listed in reads.yml and in the report of its role, and a file of that zip gets no line of its own",
+  "surface": [
+    "dw_unzip",
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "download/tables.zip",
+    "download/tables_new.zip"
+  ],
+  "expect": {
+    "unzip": "ok",
+    "record": "raw/src/tables.zip|zip|read|-|producer|d64a6c5a|249|-|<user>|Made by dw_unzip() for a file that had no record: who saved the file, when and from what is not known.",
+    "record_fields": [
+      "path",
+      "format",
+      "record_origin",
+      "written_at",
+      "user",
+      "dw_mode",
+      "sha256",
+      "bytes",
+      "file_modified_at",
+      "schema",
+      "read_at",
+      "read_by",
+      "read_with",
+      "note"
+    ],
+    "same_on_z": true,
+    "reads": [
+      "  \"raw/src/tables.zip\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"d64a6c5a\", producer: \"<user>, <time>\", reviewer: null, publisher: null}"
+    ],
+    "again": "ok",
+    "again_left_alone": true,
+    "use": "ok",
+    "use_reads": [
+      "  \"raw/src/tables.zip\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"d64a6c5a\", producer: \"<user>, <time>\", reviewer: null, publisher: null}"
+    ],
+    "changed": "USE_FILE_CHANGED",
+    "changed_reads": [
+      "  \"raw/src/tables.zip\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"d64a6c5a\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
+      "  \"raw/src/tables/data/population.csv\": {z: \"there\", filled_by: null, record: \"differs\", sha256: \"eab23e60\", producer: \"<user>, <time>\", reviewer: null, publisher: null}"
+    ],
+    "put_back": "ok",
+    "put_back_reads": [
+      "  \"raw/src/tables.zip\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"d64a6c5a\", producer: \"<user>, <time>\", reviewer: null, publisher: null}"
+    ],
+    "report": [
+      "| raw/src/tables.zip | <user>, <time> | d64a6c5a1dec | made by a read |"
+    ],
+    "reviewer_use": "ok",
+    "reviewer_use_reads": [
+      "  \"raw/src/tables.zip\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"d64a6c5a\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
+      "  \"raw/src/tables/data/population.csv\": {z: \"there\", filled_by: null, record: \"found\", sha256: \"e8ec12fb\", producer: null, reviewer: \"<user>, <time>\", publisher: null}"
+    ],
+    "reviewer_unzip": "ok",
+    "reviewer_then_use": "ok",
+    "reviewer_reads": [
+      "  \"raw/src/tables.zip\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"d64a6c5a\", producer: \"<user>, <time>\", reviewer: \"<user>, <time>\", publisher: null}"
+    ],
+    "reviewer_report": [
+      "| raw/src/tables.zip | <user>, <time> | d64a6c5a1dec | made by a read |"
+    ],
+    "not_on_z": [
+      "ok",
+      "z: \"missing\""
+    ],
+    "filled": [
+      "REVIEW_Z_FILLED",
+      "z: \"filled\""
+    ],
+    "filled_there": true,
+    "publisher_use": "ok",
+    "other_content": "USE_FILE_CHANGED",
+    "turned_off": [
+      "ok",
+      "no record"
+    ],
+    "last_reads": [
+      "  \"raw/src/other.zip\": {z: \"missing\", filled_by: null, record: \"differs\", sha256: \"f314f322\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
+      "  \"raw/src/tables.zip\": {z: \"filled\", filled_by: \"<user>\", record: \"read\", sha256: \"d64a6c5a\", producer: \"<user>, <time>\", reviewer: \"<user>, <time>\", publisher: null}",
+      "  \"raw/src/tables/data/population.csv\": {z: \"there\", filled_by: null, record: \"found\", sha256: \"e8ec12fb\", producer: null, reviewer: null, publisher: \"<user>, <time>\"}"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Each step is a call of dw_unzip or a read with dw_use, followed by the lines of reads.yml, with names and times replaced and each SHA-256 cut to 8 characters. unzip: a producer extracts a zip that has no record, which makes one (record) beside the zip and on Z:, and one line, for the zip. again changes nothing. use reads an extracted file: no line, since the zip has one. changed: the same file changed by hand is listed, with record differs; put_back: with its content restored the line goes away. reviewer_use: a reviewer reads the extracted file and has not called dw_unzip, so the file is listed for the reviewer; after the reviewer's own dw_unzip (reviewer_then_use) only the zip is. not_on_z and filled: Z: lacks the zip, and dw_fill_z is first the default and then all. publisher_use: a publisher extracts nothing, so the file is listed. other_content: the zip is not the one its record describes, which warns once. turned_off: with dw_record_reads off, no record.",
+  "gaps": {},
+  "divergences": {}
+}

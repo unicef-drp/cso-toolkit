@@ -68,6 +68,16 @@ next call says which files are still of the earlier zip, with the code
 `UNZIP_FILES_OLD`.
 }
 
+\section{What the call records of the zip}{
+
+The zip is a file that was read, so a session with a `dw_mode` keeps what
+[dw_use()] keeps: a line in the `reads.yml` of its folder and in the section
+"Files read" of the report, and a record when the zip has none. A file of
+that zip then gets no line of its own. `dw_record_reads` set to `FALSE`
+turns this off, and `dw_fill_z` says what a reviewer's call does with a zip
+that Z: lacks.
+}
+
 \examples{
 # A zip in the raw data folder, here a temporary one
 raw <- tempfile("raw_"); dir.create(raw)

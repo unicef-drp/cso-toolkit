@@ -206,7 +206,7 @@ From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposi
 | `reviewed_sha256` | string | the checksum of the reviewer's own file |
 | `code_commit` | string or null | the commit of the project's code |
 | `run` | string or null | the name of the run's folder, when the file was saved in a `dw_run` that keeps one |
-| `method` | string | the function that made the check: `dw_save` or `dw_download_raw` |
+| `method` | string | the function that made the check or read the file, such as `dw_save`, `dw_download_raw`, `dw_use` or `dw_unzip` |
 | `written_with` | object | the language, its version and the toolkit's |
 
 When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.
@@ -248,7 +248,7 @@ From v0.23.0. [`dw_sync_places(by_hand = ...)`](../chapters/31-io.qmd#sec-sync-p
 
 ### A record that a read made {#sec-read-record}
 
-From v0.22.0. `dw_use()` leaves this record for [a file of the deposit that had none](../chapters/31-io.qmd#sec-read-records). It says what was read, and nothing of who saved the file.
+From v0.22.0. `dw_use()` leaves this record for [a file of the deposit that had none](../chapters/31-io.qmd#sec-read-records), and after v0.23.0 `dw_unzip()` does for a zip. It says what was read, and nothing of who saved the file.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -259,10 +259,10 @@ From v0.22.0. `dw_use()` leaves this record for [a file of the deposit that had 
 | `dw_mode` | string | the mode of the session that read the file |
 | `sha256`, `bytes` | string, integer | the checksum and the size of the file |
 | `file_modified_at` | string | when the file was last changed, in UTC |
-| `schema` | object or null | `rows`, `cols` and `columns`; for a workbook those of the first sheet, with `sheet: 1`. Null when the read passed options to the reader |
+| `schema` | object or null | `rows`, `cols` and `columns`; for a workbook those of the first sheet, with `sheet: 1`. Null when the read passed options to the reader, and for a zip |
 | `read_at`, `read_by` | string | when it was first read (UTC), and by whom |
 | `read_with` | object | the language, its version and the toolkit's |
-| `note` | string | the same in words |
+| `note` | string | the same in words, with the function that read the file |
 
 Such a record is not the producer's. `dw_publish()` stops on it, `dw_api_fetch()` treats the file as one with no record, and the lists of inputs and of outputs leave it out. `dw_save()`, a download or a fetch writes its own record in its place.
 

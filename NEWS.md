@@ -6,6 +6,23 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Records
+
+- **The zip that `dw_unzip()` extracts is listed as an input (#717).**
+  `reads.yml` and the section "Files read" of the report had a line for every
+  file taken from a zip, and none for the zip itself. Now they have one line,
+  for the zip. A file from it keeps a line of its own when somebody changed it
+  afterwards, and when the session's role read it without calling `dw_unzip()`.
+  A line that an earlier read left goes away with that role's next read.
+- **A zip without a record gets one.** As `dw_use()` does for any other file, a
+  producer's `dw_unzip()` writes `<zip>.provenance.json` beside the zip, and a
+  reviewer's writes in the folder for records. The record says that a read made
+  it, so it does not count as the producer's. `dw_record_reads` turns the line
+  and the record off, and `dw_fill_z` applies to the zip as to any file read.
+  The same in R, Python and Stata.
+- **Stata: a read that lists nothing no longer leaves an empty folder** in the
+  folder for records. R and Python never did.
+
 ### Handbook
 
 - **Chapter 52 showed the collection registry's comments as headings.**

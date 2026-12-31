@@ -751,3 +751,67 @@ Asserts:   2098
 Result:    GATE GREEN
 Logs:      stata/qa/logs/test_<suite>.log
 ==============================================================================
+
+==============================================================================
+Test Run:  31 Dec 2026
+Started:   06:21:33
+Ended:     06:33:24
+Duration:  11m 51s
+Branch:    feat/unzip-in-reads
+Commit:    377043920e1cfd014127a2029235f56b268154f2
+Dirty:     no
+Version:   0.23.0
+Stata:     17 MP (Windows)
+Suites:    46 run, 46 green, 0 red
+Checks:    577 of 577
+Families:  ENV 7, SMOKE 6, DET 160, REGR 4, ERR 169, EDGE 58, EXT 1, DATA 17, TRANS 10, META 73, DISC 5, SYNC 10, INT 9, DOC 43, XPLAT 5
+Asserts:   2109
+  - collab_guards              passed      15 checks   89 asserts    15s
+  - config_user_block          passed      9 checks    20 asserts    4s
+  - cso_toolkit_vendoring      passed      10 checks   43 asserts    17s
+  - dw_api_cache               passed      6 checks    25 asserts    4s
+  - dw_api_fetch_publish       passed      11 checks   71 asserts    10s
+  - dw_api_frozen              passed      12 checks   64 asserts    27s
+  - dw_api_kept                passed      15 checks   51 asserts    38s
+  - dw_api_own                 passed      9 checks    38 asserts    12s
+  - dw_api_places              passed      6 checks    24 asserts    15s
+  - dw_compare                 passed      20 checks   71 asserts    3s
+  - dw_compare_report          passed      20 checks   42 asserts    3s
+  - dw_deposit                 passed      8 checks    37 asserts    10s
+  - dw_download                passed      33 checks   158 asserts   72s
+  - dw_fetch_age               passed      11 checks   38 asserts    12s
+  - dw_fetch_homes             passed      11 checks   56 asserts    53s
+  - dw_map_drive               passed      6 checks    12 asserts    6s
+  - dw_places                  passed      10 checks   63 asserts    48s
+  - dw_provenance              passed      7 checks    75 asserts    3s
+  - dw_publish_check           passed      8 checks    43 asserts    21s
+  - dw_require_no_api          passed      5 checks    18 asserts    2s
+  - dw_review                  passed      13 checks   60 asserts    20s
+  - dw_review_reports          passed      8 checks    53 asserts    2s
+  - dw_review_z                passed      9 checks    32 asserts    24s
+  - dw_run                     passed      109 checks  209 asserts   55s
+  - dw_save_contract           passed      11 checks   31 asserts    3s
+  - dw_save_homes              passed      4 checks    16 asserts    9s
+  - dw_save_places             passed      8 checks    30 asserts    7s
+  - dw_set_collaboration       passed      6 checks    30 asserts    2s
+  - dw_unzip                   passed      11 checks   37 asserts    21s
+  - dw_use_guards              passed      22 checks   60 asserts    12s
+  - dw_use_homes               passed      5 checks    16 asserts    20s
+  - dw_use_records             passed      8 checks    15 asserts    10s
+  - dw_warnings                passed      8 checks    22 asserts    5s
+  - examples                   passed      39 checks   80 asserts    26s
+  - field_check                passed      1 checks    3 asserts     14s
+  - indent_guard               passed      1 checks    4 asserts     1s
+  - native_helpers             passed      6 checks    126 asserts   20s
+  - places_setting             passed      3 checks    4 asserts     1s
+  - project_scaffold           passed      17 checks   64 asserts    11s
+  - recorded_identity          passed      5 checks    18 asserts    3s
+  - reviewer_guard             passed      9 checks    2 asserts     2s
+  - same_content               passed      9 checks    15 asserts    20s
+  - shared_places              passed      4 checks    25 asserts    2s
+  - stata_aggregation          passed      12 checks   48 asserts    8s
+  - stata_core                 passed      16 checks   67 asserts    5s
+  - use_cases                  passed      1 checks    4 asserts     33s
+Result:    GATE GREEN
+Logs:      stata/qa/logs/test_<suite>.log
+==============================================================================
