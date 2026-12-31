@@ -330,7 +330,8 @@ a reviewer reads only the frozen copy. Secrets in caller kwargs are
 redacted before they reach the provenance sidecar. Stata reads any
 source's frozen table (`dw_api_fetch`, `dw_use_fetch`, `dw_api_inventory`,
 and `dw_pop` for the World Bank's population) and fetches the `csv` and `github_raw`
-sources itself; the others are fetched with R or Python.
+sources itself, and the UN's population with `dw_pop`; the others are fetched with
+R or Python.
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|

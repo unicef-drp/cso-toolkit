@@ -159,7 +159,7 @@ The toolkit is deliberately still in its `0.x` line. `v1.0.0` commits to the pub
 |---|---|
 | The first sector pilot lands | Met on 24 December 2026 |
 | A second repository vendors the helpers without modification | Open; the repository is still to be named |
-| The breaking changes are done | Shipped in `v0.20.0` and `v0.21.0` |
+| The breaking changes are done | Met: shipped in `v0.20.0`, `v0.21.0`, `v0.23.0` (where a file lives) and `v0.25.0` (the default population) |
 | `dw_publish()` has its publisher mode ([#604](https://github.com/unicef-drp/cso-toolkit/issues/604)) | Met in `v0.22.0` |
 | The Stata field check passes on a sector laptop ([#334](https://github.com/unicef-drp/cso-toolkit/issues/334)) | Open |
 | Every function has a parity case or a registered gap, and the tests line up across the languages | Met; must still hold on the `1.0.0` commit |
