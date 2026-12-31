@@ -462,7 +462,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#the-tag-is-immutable" id="toc-the-tag-is-immutable" class="nav-link" data-scroll-target="#the-tag-is-immutable"><span class="header-section-number">16.3.3</span> The tag is immutable</a></li>
   <li><a href="#the-release-step-by-step" id="toc-the-release-step-by-step" class="nav-link" data-scroll-target="#the-release-step-by-step"><span class="header-section-number">16.3.4</span> The release, step by step</a></li>
   </ul></li>
-  <li><a href="#the-road-to-v1.0.0" id="toc-the-road-to-v1.0.0" class="nav-link" data-scroll-target="#the-road-to-v1.0.0"><span class="header-section-number">16.4</span> The road to v1.0.0</a></li>
+  <li><a href="#the-road-to-v1.0.0" id="toc-the-road-to-v1.0.0" class="nav-link" data-scroll-target="#the-road-to-v1.0.0"><span class="header-section-number">16.4</span> The road to v1.0.0</a>
+  <ul class="collapse">
+  <li><a href="#sec-promise" id="toc-sec-promise" class="nav-link" data-scroll-target="#sec-promise"><span class="header-section-number">16.4.1</span> What 1.0 promises</a></li>
+  </ul></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/44-versioning-release.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -700,7 +703,7 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 </tr>
 <tr class="even">
 <td>What 1.0 promises is written down, here and in the README</td>
-<td>Open</td>
+<td>Met: <a href="#sec-promise">What 1.0 promises</a></td>
 </tr>
 </tbody>
 </table>
@@ -710,9 +713,101 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 <p><strong>The publisher mode.</strong> <code>dw_publish()</code> is inside the 1.0 promise, so <code>v1.0.0</code> waited for the session mode that governs it, which came in <code>v0.22.0</code>. It does not wait for live submission (<a href="https://github.com/unicef-drp/cso-toolkit/issues/15">#15</a>). Today, in R, Python and Stata alike, a call that asks for a live submission stops with <code>[cso_toolkit.dw_publish] Live submission not yet implemented</code>. Adding it later turns that refusal into a working call, which breaks nothing.</p>
 <p><strong>The quiet cycle.</strong> For four weeks, in DW-Production and in the second repository, no release needs a migration note. One that does restarts the four weeks. They were to start at <code>v0.21.0</code>; <code>v0.22.0</code> to <code>v0.25.0</code> have such notes (“Before you update” in <code>NEWS.md</code>), so they start at <code>v0.25.0</code>.</p>
 <p><strong>The tests line up.</strong> The maintainer added this condition on 5 December 2026: every function has a parity case in each language that has it (or a registered gap), and the QA tests have been revisited so that the three languages’ tests line up. Both parts were met on 6 December 2026: every function in the coverage table had at least one case, and the QA revisit in <code>docs/qa-audit-2026-12-05/</code> ended with the step-4 decisions, merged in #309–#319. <code>v0.16.0</code> reopened the first part: it gave Stata <code>dw_api_fetch</code>, and R and Python <code>dw_require_no_api</code>, and no case checked them there. Cases for the three were added on 20 December 2026, and <code>sh tools/docs-tables</code> now fails while a function has neither a case nor a registered gap, so the condition holds on every commit and must hold on the <code>1.0.0</code> commit (<a href="../chapters/parity.html#in-the-release-checklist">The parity certificate</a>).</p>
-<p>Once <code>v1.0.0</code> is cut, the SemVer contract hardens: breaking changes can no longer ride inside MINOR bumps as they have through the <code>0.4.x</code> line; they require a MAJOR bump and a migration note. Until then, read the migration notes, not just the digits.</p>
+<section id="sec-promise" class="level3" data-number="16.4.1">
+<h3 data-number="16.4.1" class="anchored" data-anchor-id="sec-promise"><span class="header-section-number">16.4.1</span> What 1.0 promises</h3>
+<p>From <code>v1.0.0</code>, code that calls the toolkit as its documentation says keeps working, and keeps its meaning, until <code>v2.0.0</code>. A project can take any <code>1.x</code> release without changing its code. This section says what that covers. It takes effect at <code>v1.0.0</code>; until then, read the migration notes.</p>
+<p><strong>Covered.</strong> A change that breaks one of these waits for a new major version:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>What</th>
+<th>In detail</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The public functions</td>
+<td>Their names, their arguments, the order of the arguments and what they return, in each language that has them. The <a href="../appendices/a-coverage-matrix.html">coverage matrix</a> lists them</td>
+</tr>
+<tr class="even">
+<td>Their defaults</td>
+<td>A call that leaves an argument out goes on meaning the same. R, Python and Stata share the same defaults, apart from a few that belong to the language, such as the type of table</td>
+</tr>
+<tr class="odd">
+<td>The rules of the three roles</td>
+<td>What a producer, a reviewer and a publisher may do, and what stops each of them, <code>dw_publish()</code> included</td>
+</tr>
+<tr class="even">
+<td>Errors and warnings a program can read</td>
+<td>The <a href="../appendices/c-error-taxonomy.html#sec-codes">codes</a>, the types of error in R and Python, and Stata’s error numbers</td>
+</tr>
+<tr class="odd">
+<td>The files the toolkit writes</td>
+<td>The <a href="../appendices/b-provenance-schema.html">provenance record</a>, the manifest of a vendored copy, the manifests of a project’s data files, the lists of files read, and the formats of frozen fetches. A <code>1.x</code> release reads what an earlier <code>1.x</code> release wrote</td>
+</tr>
+<tr class="even">
+<td>The settings of a project</td>
+<td>The settings in <code>cso_project.yml</code> and the session settings that the handbook documents</td>
+</tr>
+<tr class="odd">
+<td>Agreement between the languages</td>
+<td>Every release has a <a href="../chapters/parity.html">parity certificate</a> and a green run of the Stata QA</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Not covered.</strong> These can change in any release:</p>
+<ul>
+<li><strong>The run plan and the indicator register:</strong> <code>run_plan.yml</code>, the register’s files, and the functions that read them (<code>dw_run()</code>, <code>dw_run_scope()</code>, <code>dw_run_indicators()</code>, <code>dw_indicator_register()</code> and <code>dw_indicator_register_seed()</code>). They join the promise when a second repository uses them.</li>
+<li><strong>Internal functions:</strong> names that begin with <code>.</code> in R or with <code>_</code> in Python and Stata.</li>
+<li><strong>The wording</strong> of messages, notes and reports. Match a code, never a sentence.</li>
+<li><strong>New projects:</strong> the files that the scaffolders write into a new repository can improve. A repository that already exists is not touched.</li>
+<li><strong>Stata in CI.</strong> Stata is checked by the parity certificate and the Stata QA, both run on a computer with Stata, not on GitHub (<a href="https://github.com/unicef-drp/cso-toolkit/issues/133">#133</a>).</li>
+<li><strong>Other agencies’ services.</strong> The toolkit cannot promise that a source keeps its address or its figures. That is what the frozen copy is for.</li>
+</ul>
+<p><strong>Which number changes.</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Change</th>
+<th>Release</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A public function or argument is removed or renamed; a default changes; a call that worked now stops</td>
+<td>Major</td>
+</tr>
+<tr class="even">
+<td>A new function, a new optional argument, a new code; a call that stopped now works</td>
+<td>Minor</td>
+</tr>
+<tr class="odd">
+<td>A new optional field in a record, or a new kind of entry in a manifest. Readers ignore a field they do not know</td>
+<td>Minor</td>
+</tr>
+<tr class="even">
+<td>The toolkit’s default <em>edition</em> of reference data moves to a newer one: the region release, or the UN’s population. The release has a “Before you update” note, and a project keeps its figures by naming the region release (<code>ref</code>) and by reading its frozen copy of the population</td>
+<td>Minor</td>
+</tr>
+<tr class="odd">
+<td>A newer minimum version of Python or Stata (now Python 3.9 and Stata 16), with a “Before you update” note</td>
+<td>Minor</td>
+</tr>
+<tr class="even">
+<td>A fix that makes a function do what its documentation says. When it can change a figure, <code>NEWS.md</code> says which and why</td>
+<td>Patch</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Removing something.</strong> A function or an argument that is to go is kept for the whole of <code>1.x</code>. It warns, with a code, and names its replacement. It is removed in <code>v2.0.0</code> at the earliest.</p>
+<p>Until <code>v1.0.0</code>, a breaking change can still ride in a minor release, as it has through the <code>0.x</code> line. Read the migration notes, not just the digits.</p>
 
 
+</section>
 </section>
 
 </main> <!-- /main -->
