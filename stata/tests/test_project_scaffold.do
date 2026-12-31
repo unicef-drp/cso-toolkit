@@ -127,7 +127,7 @@ _t_put("`tk'/r/R/test_scripts.R", "# test_scripts.R at v0.1.0`nl'")
 (void) _t_git("`tk'", "add -A")
 (void) _t_git("`tk'", "commit --quiet -m v0.1.0")
 (void) _t_git("`tk'", "tag v0.1.0")
-V = ("dw_io.R", "dw_api.R", "cso_toolkit_sync.R", "dw_provenance.R", "dw_deposit.R", "dw_project.R", "test_scripts.R", "zzz.R", "profile_helpers.R", "create_sector_script.R")
+V = ("dw_io.R", "dw_api.R", "cso_toolkit_sync.R", "dw_provenance.R", "dw_deposit.R", "dw_project.R", "dw_publish.R", "dw_review.R", "test_scripts.R", "zzz.R", "profile_helpers.R", "create_sector_script.R")
 for (i = 1; i <= cols(V); i++) _t_put("`tk'/r/R/" + V[i], "# " + V[i] + " at v0.2.0`nl'")
 (void) _t_git("`tk'", "add -A")
 (void) _t_git("`tk'", "commit --quiet -m v0.2.0")
@@ -279,7 +279,7 @@ assert `ok'
 * SYNC-03. no tag given: the latest release of the clone is vendored
 * No tag given: the clone's latest release.
 create_research_project "`d'/latest", collaboration(single-producer) vendor toolkitsource("`tk'")
-assert "`r(pulled_version)'" == "v0.2.0" & r(nvendored) == 8
+assert "`r(pulled_version)'" == "v0.2.0" & r(nvendored) == 10
 
 * SYNC-04. vendorlayout(flat): the helpers and their manifest go to 00_functions/ itself, and the three files that name the folder say so
 create_research_project "`d'/flat", collaboration(single-producer) vendorfiles(zzz.R) toolkitsource("`tk'") vendorlayout(flat)

@@ -84,7 +84,8 @@ string rowvector _csop_vendor_set(string scalar kind)
 {
     string rowvector v
     v = ("dw_io.R", "dw_api.R", "cso_toolkit_sync.R", "dw_provenance.R",
-         "dw_deposit.R", "dw_project.R", "test_scripts.R", "zzz.R")
+         "dw_deposit.R", "dw_project.R", "dw_publish.R", "dw_review.R",
+         "test_scripts.R", "zzz.R")
     if (kind == "official-stats") v = v, ("profile_helpers.R", "create_sector_script.R")
     return(v)
 }

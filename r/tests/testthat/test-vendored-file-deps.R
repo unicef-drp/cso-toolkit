@@ -239,3 +239,92 @@ test_that("each R file runs, sourced with only zzz.R, dw_io.R and the files in i
   info <- paste(out, collapse = "\n")
   for (f in names(.deps_calls)) expect_identical(unname(got[f]), "ok", label = f, info = info)
 })
+
+# Whether `fn` looks for the other file before it calls it: exists() of any
+# function defined there.
+.deps_guarded <- function(fn, there) {
+  asked <- character()
+  walk <- function(e) {
+    if (is.call(e)) {
+      if (identical(e[[1]], as.name("exists")) && length(e) > 1L && is.character(e[[2]])) asked <<- c(asked, e[[2]])
+      lapply(as.list(e), walk)
+    } else if (is.pairlist(e)) lapply(as.list(e), function(x) if (!missing(x)) walk(x))
+    invisible(NULL)
+  }
+  walk(body(fn))
+  any(asked %in% there)
+}
+
+test_that("a file calls no function of a file that its row does not list, unless it looks first (#737)", {
+  skip_if_not_installed("codetools")
+  src <- .deps_src()
+  tab <- .deps_table(src)
+  defs <- lapply(stats::setNames(names(tab), names(tab)), function(f) {
+    e <- new.env(parent = globalenv())
+    sys.source(file.path(src, f), envir = e)
+    mget(Filter(function(n) is.function(get(n, e)), ls(e, all.names = TRUE)), envir = e)
+  })
+  loose <- character()
+  for (f in names(tab)) {
+    have <- unlist(lapply(unique(c("zzz.R", "dw_io.R", tab[[f]], f)), function(g) names(defs[[g]])))
+    for (n in names(defs[[f]])) {
+      calls <- setdiff(codetools::findGlobals(defs[[f]][[n]], merge = FALSE)$functions, have)
+      for (g in setdiff(names(tab), f)) {
+        hit <- intersect(calls, names(defs[[g]]))
+        if (length(hit) && !.deps_guarded(defs[[f]][[n]], names(defs[[g]]))) {
+          loose <- c(loose, sprintf("%s: %s() calls %s() of %s", f, n, hit, g))
+        }
+      }
+    }
+  }
+  expect_identical(loose, character())
+})
+
+# One session per set of files and per mode: save, read and fetch as a
+# project's script does, with a deposit, and with a folder for records.
+.deps_use_driver <- '
+a <- commandArgs(TRUE); spec <- readRDS(a[1]); d <- spec$dir
+dw_mode <- spec$mode; dw_apis_allowed <- FALSE
+for (x in c("raw/ed", "wrk/ed", "box/raw/ed", "box/wrk/ed")) dir.create(file.path(d, x), recursive = TRUE, showWarnings = FALSE)
+rootFolder <- projectFolder <- d; dw_records_dir <- "records"
+teamsRawDataCanonical <- file.path(d, "raw"); teamsWrkDataCanonical <- file.path(d, "wrk")
+own <- if (dw_mode == "reviewer") file.path(d, "box") else d
+teamsRawData <- file.path(own, "raw"); teamsWrkData <- file.path(own, "wrk")
+for (f in c("zzz.R", setdiff(spec$files, "zzz.R"))) source(file.path(spec$src, f))
+x <- data.frame(REF_AREA = c("BFA", "MLI"), OBS_VALUE = c(1.5, NA))
+utils::write.csv(x, file.path(d, "raw/ed/in.csv"), row.names = FALSE)
+try_ <- function(what, e) cat(what, "\\t", tryCatch({ if (isTRUE(e)) "ok" else "another table" }, error = function(err) gsub("\\n", " ", conditionMessage(err))), "\\n", sep = "")
+same <- function(y) { y <- as.data.frame(y); identical(names(y), names(x)) && identical(as.character(y$REF_AREA), x$REF_AREA) && identical(as.numeric(y$OBS_VALUE), x$OBS_VALUE) }
+try_("raw csv", same(dw_use(name = "in.csv", sector = "ed", kind = "raw", verbose = FALSE)))
+for (ext in c("csv", "rds", if (spec$xlsx) "xlsx")) {
+  f <- paste0("out.", ext)
+  try_(paste("save", ext), { dw_save(x, name = f, sector = "ed", kind = "wrk", isid = "REF_AREA", overwrite = TRUE, verbose = FALSE); TRUE })
+  try_(paste("use", ext), same(dw_use(name = f, sector = "ed", kind = "wrk", verbose = FALSE)))
+  try_(paste("use again", ext), same(dw_use(name = f, sector = "ed", kind = "wrk", verbose = FALSE)))
+}
+'
+
+test_that("the files that a new project gets can save and read, in each mode (#737)", {
+  src <- .deps_src()
+  xlsx <- requireNamespace("writexl", quietly = TRUE) && requireNamespace("readxl", quietly = TRUE)
+  research <- .CSO_PROJECT_KINDS$research$vendor
+  sets <- list(research = research, `official-stats` = .CSO_PROJECT_KINDS$`official-stats`$vendor,
+               # The set of v0.22.0 to v0.25.0, which older projects have.
+               before = setdiff(research, c("dw_review.R", "dw_publish.R")))
+  rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+  for (s in names(sets)) for (mode in c("producer", "reviewer")) {
+    W <- withr::local_tempdir()
+    spec <- file.path(W, "spec.rds"); driver <- file.path(W, "driver.R")
+    saveRDS(list(src = src, files = sets[[s]], mode = mode, dir = normalizePath(W, winslash = "/"), xlsx = xlsx), spec)
+    writeLines(.deps_use_driver, driver)
+    out <- suppressWarnings(system2(rscript, c("--no-init-file", shQuote(driver), shQuote(spec)), stdout = TRUE, stderr = TRUE))
+    res <- grep("^(raw|save|use)[a-z ]*\t", out, value = TRUE)
+    info <- paste(c(s, mode, out), collapse = "\n")
+    expect_length(res, if (xlsx) 10L else 7L)
+    expect_true(all(endsWith(res, "\tok")), info = info)
+    # Without dw_review.R the list of files read is not kept, and that is said once.
+    said <- sum(grepl("the list of the files read is not kept", out, fixed = TRUE))
+    expect_identical(said, if (s == "before") 1L else 0L, info = info)
+    expect_identical(length(list.files(file.path(W, "records"), "^reads[.]yml$", recursive = TRUE)) > 0L, s != "before", info = info)
+  }
+})

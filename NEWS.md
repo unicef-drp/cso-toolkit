@@ -6,6 +6,26 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fixed
+
+- **`dw_use()` works in a new project again, and `dw_save()` saves a workbook
+  there** (R; #737). In v0.22.0 to v0.25.0 `dw_use()` stopped with
+  `could not find function ".dw_reads_note"` wherever `dw_review.R` was not
+  vendored. That was every project created with `vendor = TRUE`, and every
+  repository that keeps the same set of files. `dw_api_fetch()` stopped in the
+  same way when a reviewer read a frozen text file, and since v0.23.0
+  `dw_save()` stopped on an `.xlsx` file. Now all three need only `zzz.R`,
+  `dw_io.R` and, for fetches, `dw_api.R`. Without `dw_review.R` the list of the
+  files read (`reads.yml`) is not kept, and in a project that keeps records
+  `dw_use()` says so once.
+- **New projects get `dw_publish.R` and `dw_review.R`** (R, Python, Stata;
+  #737), so that they keep that list, and a reviewer's `dw_save()` checks its
+  file against the deposit. To add them to a project that you have:
+  `cso_toolkit_update("v0.25.1", add = c("dw_publish.R", "dw_review.R"))`.
+- **Two tests hold this.** One saves and reads with the files a new project
+  gets, as a producer and as a reviewer. The other finds a call to a function
+  of a file that `r/R/README.md` does not list.
+
 ### Handbook
 
 - **What 1.0 promises is written down,** in chapter 44, with a summary in the

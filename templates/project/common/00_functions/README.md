@@ -21,7 +21,8 @@ top of `tools/check.R`. (In a flat layout, the files are in this folder.)
   list the file under `local_edits:` and say why in the pull request.
 - **Not vendored yet?** Copy the helpers from a cso-toolkit clone at a release
   tag (`dw_io.R`, `dw_api.R`, `cso_toolkit_sync.R`, `dw_provenance.R`,
-  `dw_deposit.R`, `dw_project.R`, `test_scripts.R`, `zzz.R`), write the
+  `dw_deposit.R`, `dw_project.R`, `dw_publish.R`, `dw_review.R`,
+  `test_scripts.R`, `zzz.R`), write the
   manifest (template: cso-toolkit `templates/.toolkit_manifest.yml`), then add
   `contract-audit` and `vintage` back to `CHECKS` at the top of
   `tools/check.R`.
