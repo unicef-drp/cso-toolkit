@@ -32,6 +32,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **Stata: a read that lists nothing no longer leaves an empty folder** in the
   folder for records. R and Python never did.
 
+### Speed
+
+- **`dw_isid()` in R is much faster on large tables (#708).** It now asks first
+  whether any key is repeated, and looks for the rows only then:
+  200,000 rows with six keys take a few hundredths of a second instead of one,
+  and 2 million rows about a tenth. `dw_save(isid = )` makes the same check. The
+  result and the message are as before. The function now needs the package
+  `vctrs`, which `dplyr` installs. Python and Stata are unchanged.
+
 ### Handbook
 
 - **Chapter 52 showed the collection registry's comments as headings.**
