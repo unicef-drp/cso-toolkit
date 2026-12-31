@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-56fd40b4869018bf9392d9342dd79123.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -467,6 +467,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" id="toc-input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="nav-link" data-scroll-target="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.7.6</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</a></li>
   <li><a href="#downloaded-source-files-dw_download_raw-dw_download_files" id="toc-downloaded-source-files-dw_download_raw-dw_download_files" class="nav-link" data-scroll-target="#downloaded-source-files-dw_download_raw-dw_download_files"><span class="header-section-number">C.7.7</span> Downloaded source files (<code>dw_download_raw</code>, <code>dw_download_files</code>)</a></li>
   <li><a href="#run-comparison-dw_provenance_read-dw_provenance_diff" id="toc-run-comparison-dw_provenance_read-dw_provenance_diff" class="nav-link" data-scroll-target="#run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.7.8</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</a></li>
+  <li><a href="#sec-population-years" id="toc-sec-population-years" class="nav-link" data-scroll-target="#sec-population-years"><span class="header-section-number">C.7.9</span> Years without a population (<code>dw_pop</code>, <code>dw_aggregate_groupings</code>)</a></li>
   </ul></li>
   <li><a href="#vendor-drift" id="toc-vendor-drift" class="nav-link" data-scroll-target="#vendor-drift"><span class="header-section-number">C.8</span> 5. Vendor drift</a></li>
   <li><a href="#reading-any-envelope-a-debugging-recipe" id="toc-reading-any-envelope-a-debugging-recipe" class="nav-link" data-scroll-target="#reading-any-envelope-a-debugging-recipe"><span class="header-section-number">C.9</span> Reading any envelope: a debugging recipe</a></li>
@@ -1278,8 +1279,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>Integrity / <code>isid</code> failure</td>
-<td><code>[cso_toolkit.dw_isid]</code>, <code>[cso_toolkit.dw_save]</code>, <code>[cso_toolkit.dw_compare]</code>, <code>[cso_toolkit.dw_stage]</code>, <code>[cso_toolkit.dw_verify_z]</code>, <code>[cso_toolkit.dw_fetch_inputs]</code>, <code>[cso_toolkit.dw_check_deposit]</code>, <code>[cso_toolkit.dw_provenance_read]</code>, <code>[cso_toolkit.dw_provenance_diff]</code></td>
-<td>Declared keys are not unique or, in a comparison, not in both files, two copies of a “frozen” artefact disagree by hash, a local input is missing from or differs from the deposit, or a provenance sidecar is missing or unreadable.</td>
+<td><code>[cso_toolkit.dw_isid]</code>, <code>[cso_toolkit.dw_save]</code>, <code>[cso_toolkit.dw_compare]</code>, <code>[cso_toolkit.dw_stage]</code>, <code>[cso_toolkit.dw_verify_z]</code>, <code>[cso_toolkit.dw_fetch_inputs]</code>, <code>[cso_toolkit.dw_check_deposit]</code>, <code>[cso_toolkit.dw_provenance_read]</code>, <code>[cso_toolkit.dw_provenance_diff]</code>, <code>[cso_toolkit.dw_pop]</code>, <code>[cso_toolkit.dw_aggregate_groupings]</code></td>
+<td>Declared keys are not unique or, in a comparison, not in both files, two copies of a “frozen” artefact disagree by hash, a local input is missing from or differs from the deposit, a provenance sidecar is missing or unreadable, or the years of the data need a population that the call did not ask for.</td>
 <td>IO contract, staging, input deposit, run comparison</td>
 </tr>
 <tr class="odd">
@@ -1613,6 +1614,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>PROVENANCE_OUTPUT_CHANGED: Same inputs as the previous run but a different output</code> — a <strong>warning</strong> (status <code>output_changed</code>): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run <code>dw_compare()</code> on the two outputs. Pass <code>warn = FALSE</code> (Stata: <code>nowarn</code>) to silence it.</li>
 </ul>
 </section>
+<section id="sec-population-years" class="level3" data-number="C.7.9">
+<h3 data-number="C.7.9" class="anchored" data-anchor-id="sec-population-years"><span class="header-section-number">C.7.9</span> Years without a population (<code>dw_pop</code>, <code>dw_aggregate_groupings</code>)</h3>
+<p>A projection of the UN’s population is used only when the call asks for one by name. When the years and the type of population do not match, the call stops, and the message names the years:</p>
+<pre class="text"><code>[cso_toolkit.dw_aggregate_groupings] The UN's last estimate is for 2023; 2025 would be a projection.
+  Fix: pass pop_type = "projection" to ask for it, or pop_type = c("estimate", "projection") for a series with both.</code></pre>
+<ul>
+<li><strong>The argument</strong> is <code>type</code> in <code>dw_pop()</code> and <code>pop_type</code> in <code>dw_aggregate_groupings()</code>; in Stata, <code>type()</code> and <code>poptype()</code>.</li>
+<li><strong>The other way round:</strong> <code>The UN has estimates, not projections, up to 2023</code> means that the call asks for projections only, and some years have an estimate. Fix: ask for <code>"estimate"</code>, or for both.</li>
+<li><strong>A year outside the UN’s range</strong> stops with <code>The UN has no population for &lt;years&gt;</code>. Fix: pass a year in the range that the message gives.</li>
+</ul>
+<p>These errors have no code, because a person has to choose. Python raises <code>ValueError</code>, and Stata stops with error 198. With the World Bank’s population (<code>source = "wb"</code>, or <code>pop_source = "wb"</code>) there are no projections to ask for. <a href="../chapters/33-aggregation.html">The default weights changed</a> has the table of years and values.</p>
+</section>
 </section>
 <section id="vendor-drift" class="level2" data-number="C.8">
 <h2 data-number="C.8" class="anchored" data-anchor-id="vendor-drift"><span class="header-section-number">C.8</span> 5. Vendor drift</h2>
@@ -1630,22 +1643,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_check</span>()       <span class="co"># warns if behind the target; logs if behind upstream</span></span>
-<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>()        <span class="co"># release notes, per-file diff, then pull (producer only)</span></span>
-<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_diff</span>()        <span class="co"># or step by step: what changed between pinned and latest</span></span>
-<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.10.0"</span>) <span class="co"># refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_check</span>()       <span class="co"># warns if behind the target; logs if behind upstream</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>()        <span class="co"># release notes, per-file diff, then pull (producer only)</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_diff</span>()        <span class="co"># or step by step: what changed between pinned and latest</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.10.0"</span>) <span class="co"># refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check()</span>
-<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync()</span>
-<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff()</span>
-<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.10.0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check()</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync()</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff()</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.10.0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check                     <span class="co">// warns if behind the target; logs if behind upstream</span></span>
-<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync, toolkitsource(<span class="st">"$TK"</span>) dryrun   <span class="co">// release notes, then what the pull would do</span></span>
-<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff, toolkitsource(<span class="st">"$TK"</span>)          <span class="co">// or step by step: what changed</span></span>
-<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull v0.10.0, noconfirm toolkitsource(<span class="st">"$TK"</span>)  <span class="co">// refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check                     <span class="co">// warns if behind the target; logs if behind upstream</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync, toolkitsource(<span class="st">"$TK"</span>) dryrun   <span class="co">// release notes, then what the pull would do</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff, toolkitsource(<span class="st">"$TK"</span>)          <span class="co">// or step by step: what changed</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull v0.10.0, noconfirm toolkitsource(<span class="st">"$TK"</span>)  <span class="co">// refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
