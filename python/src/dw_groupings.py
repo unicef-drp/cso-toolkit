@@ -47,7 +47,7 @@ import subprocess
 import tempfile
 import urllib.request
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import pandas as pd
 
@@ -55,7 +55,7 @@ from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .aggregate_data import dw_aggregate_data_v2
 from .dw_io import _run_fetch, _url_to_frozen_path, _write_remote_provenance
-from .dw_pop import dw_pop
+from .dw_pop import _pop_get, _pop_unnamed
 from .dw_project import _sha256_file
 from .dw_warnings import _record_of, _stop, _warn
 
@@ -711,17 +711,27 @@ def dw_groupings(
     return out
 
 
-def _population(working: pd.DataFrame, d: bool) -> "tuple[pd.DataFrame, str]":
-    """Merge World Bank population into ``working``; return it and the weight column."""
+def _population(working: pd.DataFrame, d: bool, source: str,
+                type: str) -> "tuple[pd.DataFrame, str, List[int]]":
+    """Merge the population into ``working`` by the rules of :func:`dw_pop`.
+
+    Returns it, the weight column, and the years for which each country has its
+    latest population.
+    """
+    def pop_of(year: Any = None, types: Sequence[str] = ("estimate",)) -> pd.DataFrame:
+        return _pop_get("dw_aggregate_groupings", source, year, type=list(types), strict=False)
+
+    late: List[int] = []
     w = "__cso_population"
     if "TIME_PERIOD" in working.columns:
         tp = pd.to_numeric(working["TIME_PERIOD"], errors="coerce")
         years = sorted({int(y) for y in tp.dropna()})
-        pop_exact = dw_pop(year=years, verbose=False) if years else \
+        pop_exact = pop_of(years, ("estimate", "projection") if type == "projection" else ("estimate",)) if years else \
             pd.DataFrame(columns=["REF_AREA", "TIME_PERIOD", "OBS_VALUE"])
         # A (country, year) without a published population takes the
         # country's latest year, so the merge still attaches a denominator.
-        latest = dw_pop(verbose=False)[["REF_AREA", "OBS_VALUE"]]
+        latest = pop_of()[["REF_AREA", "OBS_VALUE"]]
+        late = sorted(set(years) - set(pop_exact["TIME_PERIOD"].astype(int)))
         have = set(zip(pop_exact["REF_AREA"], pop_exact["TIME_PERIOD"].astype(int)))
         wanted = [(c, y) for c in _unique(working["REF_AREA"]) for y in years if (c, y) not in have]
         filled = pd.DataFrame(wanted, columns=["REF_AREA", "TIME_PERIOD"]).merge(
@@ -734,11 +744,11 @@ def _population(working: pd.DataFrame, d: bool) -> "tuple[pd.DataFrame, str]":
         working = working.assign(__cso_tp=tp.astype("Int64"))
         working = working.merge(pop, on=["REF_AREA", "__cso_tp"], how="left").drop(columns="__cso_tp")
     else:
-        pop = dw_pop(verbose=False)[["REF_AREA", "OBS_VALUE"]].rename(columns={"OBS_VALUE": w})
+        pop = pop_of()[["REF_AREA", "OBS_VALUE"]].rename(columns={"OBS_VALUE": w})
         working = working.merge(pop, on="REF_AREA", how="left")
     _dbg("dw_aggregate_groupings", d, f"population attached to {int(working[w].notna().sum())} "
                                       f"of {len(working)} rows")
-    return working, w
+    return working, w, late
 
 
 def dw_aggregate_groupings(
@@ -752,6 +762,8 @@ def dw_aggregate_groupings(
     verbose: Optional[bool] = None,
     debug: Optional[bool] = None,
     ref: Optional[str] = None,
+    pop_source: Optional[str] = None,
+    pop_type: Optional[str] = None,
     *,
     refresh_metadata: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
@@ -903,13 +915,27 @@ def dw_aggregate_groupings(
     # 2. Weight column.
     working = data
     if weight == "population":
-        working, weight_col = _population(working, d)
+        source, kind = pop_source or "un", pop_type or "estimate"
+        if kind not in ("estimate", "projection"):
+            raise ValueError(
+                f'[cso_toolkit.{fn}] `pop_type` must be "estimate" or "projection".\n'
+                '  Fix: pass pop_type = "projection" for projected weights in the years after the last estimate.')
+        working, weight_col, late = _population(working, d, source, kind)
+        _warn("POP_OPTIONS", fn,
+              f"weight=population; pop_source={source}{' (default)' if pop_source is None else ''}; "
+              f"pop_type={kind}{' (default)' if pop_type is None else ''}"
+              + ("; scenario=medium (default)" if kind == "projection" else "")
+              + (f"; for {','.join(map(str, late))} each country has its latest population" if late else "") + ".",
+              "The averages depend on these weights.",
+              "Nothing to fix. Name an option in the call to choose another value.")
+        if pop_source is None:
+            _pop_unnamed(fn, "pop_source")
     else:
         if weight not in working.columns:
             raise ValueError(
                 f"[cso_toolkit.{fn}] Weight column '{weight}' not in data.\n"
                 f"  Available: {', '.join(map(str, list(working.columns)[:10]))}\n"
-                "  Fix: pass `weight=\"population\"` to fetch WB SP.POP.TOTL, or name an existing "
+                "  Fix: pass `weight=\"population\"` for the population of each country, or name an existing "
                 "column."
             )
         weight_col = weight

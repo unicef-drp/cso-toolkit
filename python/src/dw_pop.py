@@ -1,38 +1,38 @@
-"""Convenience wrapper for World Bank population indicators.
+"""Population by country: a denominator for a rate, a weight for an average.
 
-Python port of ``r/R/dw_pop.R``.  Thin wrapper around
-:func:`cso_toolkit.dw_api_fetch` (``api="wb"``) for the World Bank
-total-population indicator (``SP.POP.TOTL``).  Every UNICEF sector needs
-a population denominator for weighted regional aggregates; pulling it
-directly via ``dw_api_fetch`` requires the caller to remember the
-indicator code, the fetch key, and the column names.  :func:`dw_pop`
-wraps all three and returns a tidy ``(REF_AREA, TIME_PERIOD,
-OBS_VALUE)`` frame.
-
-Mode contract: inherits whatever :func:`dw_api_fetch` enforces —
-producer sessions can hit the network (and freeze the result via
-``dw_save``), reviewer sessions read the frozen deposit only (no live
-fetch).
+Python port of ``r/R/dw_pop.R``.  :func:`dw_pop` reads the figures of the UN
+Population Division, as the UNICEF Data Warehouse serves them, by age and sex,
+as estimates or projections; ``source="wb"`` reads the World Bank's total
+population (``SP.POP.TOTL``).  Every read goes through
+:func:`cso_toolkit.dw_api_fetch`: a producer session fetches and freezes, a
+reviewer session reads the frozen copy only.
 """
 
 from __future__ import annotations
 
-from typing import Any, Optional, Sequence, Union
+import re
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import pandas as pd
 
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .dw_api import dw_api_fetch
+from .dw_warnings import _warn
 
 
 def dw_pop(
     year: Optional[Union[int, Sequence[int]]] = None,
-    indicator: str = "SP.POP.TOTL",
+    indicator: Optional[str] = None,
     countries: Optional[Union[str, Sequence[str]]] = None,
     overwrite: bool = False,
-    fetch_key: str = "wb_population_sp_pop_totl",
+    fetch_key: Optional[str] = None,
     verbose: Optional[bool] = None,
+    source: Optional[str] = None,
+    age: Optional[Union[str, Sequence[str]]] = None,
+    sex: Optional[Union[str, Sequence[str]]] = None,
+    type: Optional[Union[str, Sequence[str]]] = None,
+    scenario: Optional[str] = None,
     *,
     refresh: Any = RENAMED_ARG,
     cache_key: Any = RENAMED_ARG,
@@ -122,12 +122,236 @@ def dw_pop(
                  {"refresh": refresh, "cache_key": cache_key})
     reviewer_no_overwrite("dw_pop", "a frozen fetch", overwrite)
     verbose = _state._vd(verbose)[0]
+    out = _pop_get("dw_pop", source or "un", year, age, sex, countries, indicator, fetch_key,
+                   overwrite, "estimate" if type is None else type, scenario, quiet=not verbose)
+    opt = _pop_options(source, type, scenario, year, age, sex, countries, indicator)
+    _warn("POP_OPTIONS", "dw_pop", _pop_line(opt) + ".",
+          "The figures depend on these options, the ones left at their defaults included.",
+          "Nothing to fix. Name an option in the call to choose another value.")
+    if source is None:
+        _pop_unnamed("dw_pop", "source")
     if verbose:
-        span = "(latest/country)" if year is None else (
-            f"year={','.join(str(y) for y in _as_list(year))}"
-        )
-        print(f"dw_pop(): population indicator={indicator} {span}")
+        print(f"dw_pop(): returned {len(out)} rows")
+    out.attrs["dw_pop_options"] = opt
+    return out
 
+
+# The UN figures as the UNICEF Data Warehouse serves them.  The totals of every
+# year are one file; single ages are a file for each year, about 25 MB.
+_POP_URL = "https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/data/"
+
+
+def _pop_options(source: Any, type: Any, scenario: Any, year: Any, age: Any, sex: Any,
+                 countries: Any, indicator: Any) -> Dict[str, Any]:
+    """The options of a call as they were used, and ``defaults``: the ones nobody set."""
+    un = (source or "un") == "un"
+    given: Dict[str, Any] = {"source": source, "type": type}
+    default = {"source": "un", "type": "estimate", "scenario": "medium",
+               "year": "latest estimate" if un else "latest", "age": "all ages", "sex": "_T",
+               "countries": "all", "indicator": "SP.POP.TOTL"}
+    if "projection" in _as_list(type):
+        given["scenario"] = scenario
+    given["year"] = [int(y) for y in _as_list(year)] if year is not None else None
+    if un:
+        given.update(age=age, sex=sex)
+    given["countries"] = countries
+    if not un:
+        given["indicator"] = indicator
+    opt: Dict[str, Any] = {}
+    for k, x in given.items():
+        x = default[k] if x is None else x
+        x = _as_list(x)
+        opt[k] = x[0] if len(x) == 1 else x
+    opt["defaults"] = [k for k, x in given.items() if x is None]
+    return opt
+
+
+def _pop_line(opt: Dict[str, Any]) -> str:
+    def one(k: str) -> str:
+        x = _as_list(opt[k])
+        if len(x) > 6:
+            text = (f"{min(x)} to {max(x)} ({len(x)} years)" if k == "year" else f"{len(x)} values")
+        else:
+            text = ",".join(map(str, x))
+        return f"{k}={text}" + (" (default)" if k in opt["defaults"] else "")
+    return "; ".join(one(k) for k in opt if k != "defaults")
+
+
+def _pop_unnamed(fn: str, arg: str) -> None:
+    _warn("POP_SOURCE_DEFAULT", fn, f"`{arg}` is not given, so the population is the UN's.",
+          "Before v0.25.0 it was the World Bank's, and the two differ for some countries.",
+          f'Pass {arg} = "un" to confirm, or {arg} = "wb" for the figures of before.')
+
+
+def _pop_get(fn: str, source: str = "un", year: Any = None, age: Any = None, sex: Any = None,
+             countries: Any = None, indicator: Optional[str] = None, fetch_key: Optional[str] = None,
+             overwrite: bool = False, type: Any = "estimate", scenario: Optional[str] = None,
+             strict: bool = True, quiet: bool = True) -> pd.DataFrame:
+    """The work of :func:`dw_pop`, without its note and its warning.
+
+    :func:`dw_aggregate_groupings` follows the same rules through it, and says
+    so once.  With ``strict=False`` a year that ``type`` does not cover is left
+    out instead of stopping the call.
+    """
+    def bad(text: str) -> None:
+        raise ValueError(f"[cso_toolkit.{fn}] {text}")
+
+    if source not in ("un", "wb"):
+        bad('`source` must be "un" or "wb".\n  Fix: pass source = "un" (UN Population Division) or '
+            'source = "wb" (World Bank).')
+    if sex is not None and (not _as_list(sex) or not set(_as_list(sex)) <= {"F", "M", "_T"}):
+        bad('`sex` must be "F", "M" or "_T", or several of them.\n  Fix: pass, for example, sex = ["F", "M"].')
+    types = _as_list(type)
+    if not types or not set(types) <= {"estimate", "projection"}:
+        bad('`type` must be "estimate", "projection" or both.\n  Fix: pass, for example, type = "projection".')
+    proj = "projection" in types
+    if source == "wb" and proj:
+        bad('The World Bank source has no projections here.\n  Fix: leave `type` out, or pass source = "un".')
+    if scenario is not None:
+        if not proj:
+            bad('`scenario` belongs to a projection, and this call asks for estimates.\n  Fix: pass type = '
+                '"projection" with it, or leave it out.')
+        if scenario != "medium":
+            bad('Only the medium scenario is available so far.\n  Fix: pass scenario = "medium", or leave it out.')
+    if proj and year is None:
+        bad("A projection needs a year.\n  Fix: pass, for example, year = 2030.")
+    if source == "wb" and (age is not None or sex is not None):
+        bad('The World Bank source has total population only, without `age` or `sex`.\n  Fix: leave them out, '
+            'or pass source = "un".')
+    if source == "un" and (indicator is not None or fetch_key is not None):
+        bad("`indicator` and `fetch_key` belong to the World Bank source, and the default source is now the "
+            'UN.\n  Fix: pass source = "wb" with them, or leave them out.')
+    if source == "wb":
+        return _pop_wb(year, indicator or "SP.POP.TOTL", countries, overwrite,
+                       fetch_key or "wb_population_sp_pop_totl")
+    return _pop_un(fn, year, _pop_ages(fn, age), sex, countries, overwrite, types, strict)
+
+
+def _pop_ages(fn: str, age: Any) -> Optional[Dict[str, Tuple[int, int]]]:
+    """``age`` as first and last ages: ``"6-11"``, ``"15"``, ``"100+"``, ``"0-100+"``."""
+    if age is None:
+        return None
+    out: Dict[str, Tuple[int, int]] = {}
+    wrong: List[str] = []
+    for a in (str(x).strip() for x in _as_list(age)):
+        m = re.fullmatch(r"([0-9]{1,3})(?:-([0-9]{1,3})(\+)?|(\+))?", a)
+        first = int(m[1]) if m else 0
+        last = 0 if not m else 100 if m[4] else int(m[2]) if m[2] else first
+        # The last group is 100 and over, so 100 without a plus is not an age.
+        if (not m or last > 100 or first > last or (m[3] and last != 100)
+                or (last == 100 and not m[3] and not m[4])):
+            wrong.append(a)
+        else:
+            out[a] = (first, last)
+    if wrong or not out:
+        raise ValueError(
+            f"[cso_toolkit.{fn}] `age` must be ages or ranges from 0 to 100+; got {', '.join(wrong)}.\n"
+            '  Fix: pass, for example, age = "5", "6-11", "65+" or ["0-4", "15-49"].')
+    return out
+
+
+def _pop_read(fn: str, key: str, path: str, overwrite: bool) -> pd.DataFrame:
+    """One fetch of the warehouse: countries and areas only, in persons."""
+    raw = pd.DataFrame(dw_api_fetch(api="csv", fetch_key=key, url=_POP_URL + path, overwrite=overwrite))
+    need = ["REF_AREA", "SEX", "AGE", "TIME_PERIOD", "OBS_VALUE", "UNIT_MULTIPLIER", "OBS_STATUS"]
+    lacks = [c for c in need if c not in raw.columns]
+    if lacks:
+        raise RuntimeError(
+            f"[cso_toolkit.{fn}] Unexpected answer from the UNICEF Data Warehouse: missing column(s) "
+            f"{', '.join(lacks)}.\n  Fix: re-run with `overwrite=True` to fetch it again, or open the frozen file.")
+    # A code of three capital letters is a country or an area; the regions and
+    # groups that the warehouse also has are longer.
+    raw = raw.loc[raw["REF_AREA"].astype("string").str.fullmatch("[A-Z]{3}").fillna(False).astype(bool), need].copy()
+    raw["TIME_PERIOD"] = pd.to_numeric(raw["TIME_PERIOD"], errors="coerce")
+    raw["OBS_VALUE"] = (pd.to_numeric(raw["OBS_VALUE"], errors="coerce")
+                        * 10.0 ** pd.to_numeric(raw["UNIT_MULTIPLIER"], errors="coerce"))
+    raw["TYPE"] = ["projection" if s == "PR" else "estimate" for s in raw["OBS_STATUS"]]
+    raw = raw.dropna(subset=["TIME_PERIOD", "OBS_VALUE"])
+    raw["TIME_PERIOD"] = raw["TIME_PERIOD"].astype(int)
+    return raw
+
+
+def _pop_un(fn: str, year: Any, ages: Optional[Dict[str, Tuple[int, int]]], sex: Any, countries: Any,
+            overwrite: bool, types: List[str], strict: bool) -> pd.DataFrame:
+    total = _pop_read(fn, "un_population_total",
+                      "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T._T._T?format=csv", overwrite)
+    last = int(total.loc[total["TYPE"] == "estimate", "TIME_PERIOD"].max())   # the last year not projected
+    lo, hi = int(total["TIME_PERIOD"].min()), int(total["TIME_PERIOD"].max())
+    years = [last] if year is None else sorted({int(y) for y in _as_list(year) if not pd.isna(y)})
+    covered = [y for y in years if lo <= y <= hi and ("estimate" if y <= last else "projection") in types]
+    off = [y for y in years if y not in covered]
+    if strict and off:
+        def names(x: List[int]) -> str:
+            return ", ".join(map(str, x))
+        beyond = [y for y in off if not lo <= y <= hi]
+        if beyond:
+            text = (f"The UN has no population for {names(beyond)}; its years are {lo} to {hi}.\n"
+                    "  Fix: pass a year in that range.")
+        elif max(off) > last:
+            text = (f"The UN's last estimate is for {last}; {names(off)} would be a projection.\n"
+                    '  Fix: pass type = "projection" to ask for it, or type = ["estimate", "projection"] '
+                    "for a series with both.")
+        else:
+            text = (f"The UN has estimates, not projections, up to {last}; the call asks for {names(off)}.\n"
+                    '  Fix: pass type = "estimate", or type = ["estimate", "projection"] for a series with both.')
+        raise ValueError(f"[cso_toolkit.{fn}] {text}")
+    sexes = ["_T"] if sex is None else _as_list(sex)
+    if ages is None:
+        x = total
+        if any(s != "_T" for s in sexes):
+            x = pd.concat([x, _pop_read(fn, "un_population_total_by_sex",
+                                        "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T.F+M._T?format=csv", overwrite)])
+        x = x[x["TIME_PERIOD"].isin(covered)]
+    else:
+        x = pd.concat([_pop_sum(fn, _pop_read(
+            fn, f"un_population_age_{y}",
+            f"UNPD,{'UNPD_DEMOGRAPHY' if y <= last else 'UNPD_DM_PROJECTIONS'}/.DM_POP_TOT_AGE...?format=csv"
+            f"&startPeriod={y}&endPeriod={y}", overwrite), y, ages, total, countries)
+            for y in covered] or [total.iloc[:0]])
+    if countries is not None:
+        x = x[x["REF_AREA"].isin(set(_as_list(countries)))]
+    x = x[x["SEX"].isin(sexes)]
+    order = {a: i for i, a in enumerate(ages or {})}
+    x = (x.assign(_at=[order.get(a, 0) for a in x["AGE"]])
+         .sort_values(["REF_AREA", "TIME_PERIOD", "SEX", "_at"]).reset_index(drop=True))
+    return x[["REF_AREA", "TIME_PERIOD", *(["SEX"] if sex is not None else []),
+              *(["AGE"] if ages is not None else []), "OBS_VALUE", "TYPE"]]
+
+
+def _pop_sum(fn: str, x: pd.DataFrame, year: int, ages: Dict[str, Tuple[int, int]], total: pd.DataFrame,
+             countries: Any) -> pd.DataFrame:
+    """Add single ages up to the ranges asked for, and compare them with the total."""
+    n = pd.to_numeric(x["AGE"].astype("string").str.replace(r"^Y(_GE)?", "", regex=True), errors="coerce")
+    x = x.assign(_n=n)[n.notna().to_numpy()]
+    key = ["REF_AREA", "SEX"]
+    first = x.drop_duplicates(key).set_index(key)[["TIME_PERIOD", "TYPE"]]
+    parts = []
+    for a, (lo, hi) in ages.items():
+        g = x[x["_n"].between(lo, hi)].groupby(key)["OBS_VALUE"].agg(["sum", "count"]).reindex(first.index)
+        short = first.index[(g["count"].fillna(0) != hi - lo + 1).to_numpy()]
+        if len(short):
+            who = list(dict.fromkeys(i[0] for i in short))[:5]
+            raise ValueError(
+                f"[cso_toolkit.{fn}] Single ages are missing for {', '.join(who)} in {year}, so {a} cannot be "
+                "added up.\n  Fix: fetch them again with `overwrite=True`, or ask for another range.")
+        parts.append(first.assign(AGE=a, OBS_VALUE=g["sum"]).reset_index())
+    # Each of the 101 ages and the total is rounded to one person, so rounding
+    # alone explains up to 51.  More than that is a real difference.
+    every = x[x["SEX"] == "_T"].groupby("REF_AREA", sort=False)["OBS_VALUE"].sum()
+    whole = total[total["TIME_PERIOD"] == year].drop_duplicates("REF_AREA").set_index("REF_AREA")["OBS_VALUE"]
+    keep = None if countries is None else set(_as_list(countries))
+    far = [(c, v, whole[c]) for c, v in every.items()
+           if c in whole.index and abs(v - whole[c]) > 51 and (keep is None or c in keep)]
+    if far:
+        said = "; ".join(f"{c} (ages {v:,.0f}, total {w:,.0f}: {'+' if v > w else '-'}{abs(v - w):,.0f}, "
+                         f"{100 * (v / w - 1):+.1f}%)" for c, v, w in far)
+        _warn("POP_AGES_DIFFER", fn, f"In {year} the single ages do not add up to the total for {said}.",
+              "The warehouse publishes ages and totals in two datasets, and one can be older than the other.",
+              "Check these countries before using figures by age; the figures are returned as published.")
+    return pd.concat(parts, ignore_index=True)
+
+
+def _pop_wb(year: Any, indicator: str, countries: Any, overwrite: bool, fetch_key: str) -> pd.DataFrame:
     # Resolve via the frozen API fetches.
     raw = dw_api_fetch(api="wb", fetch_key=fetch_key, overwrite=overwrite,
                        indicator=indicator)
@@ -181,8 +405,6 @@ def dw_pop(
     # Stable sort: country, year ascending.
     tidy = tidy.sort_values(["REF_AREA", "TIME_PERIOD"]).reset_index(drop=True)
 
-    if verbose:
-        print(f"  returned {len(tidy)} rows")
     return tidy
 
 
