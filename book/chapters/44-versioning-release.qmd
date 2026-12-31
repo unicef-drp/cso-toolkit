@@ -164,7 +164,7 @@ The toolkit is deliberately still in its `0.x` line. `v1.0.0` commits to the pub
 | The Stata field check passes on a sector laptop ([#334](https://github.com/unicef-drp/cso-toolkit/issues/334)) | Open |
 | Every function has a parity case or a registered gap, and the tests line up across the languages | Met; must still hold on the `1.0.0` commit |
 | A quiet cycle of four weeks | Starts at `v0.25.0`, which asks for checks before an update |
-| What 1.0 promises is written down, here and in the README | Open |
+| What 1.0 promises is written down, here and in the README | Met: [What 1.0 promises](#sec-promise) |
 
 **The first sector pilot.** The pilot is the trial of `dw_run()` in DW-Production, which ran seven sectors on 20 December 2026 and wrote the same files as the project conductor ([Running the pipeline](running-the-pipeline.qmd)). It landed when its two adoption pull requests merged into DW-Production's `dev` branch, on 24 December.
 
@@ -178,4 +178,42 @@ The condition is exacting on purpose. Much of the `0.4.x` history is fixes that 
 
 **The tests line up.** The maintainer added this condition on 5 December 2026: every function has a parity case in each language that has it (or a registered gap), and the QA tests have been revisited so that the three languages' tests line up. Both parts were met on 6 December 2026: every function in the coverage table had at least one case, and the QA revisit in `docs/qa-audit-2026-12-05/` ended with the step-4 decisions, merged in #309–#319. `v0.16.0` reopened the first part: it gave Stata `dw_api_fetch`, and R and Python `dw_require_no_api`, and no case checked them there. Cases for the three were added on 20 December 2026, and `sh tools/docs-tables` now fails while a function has neither a case nor a registered gap, so the condition holds on every commit and must hold on the `1.0.0` commit ([The parity certificate](parity.qmd#in-the-release-checklist)).
 
-Once `v1.0.0` is cut, the SemVer contract hardens: breaking changes can no longer ride inside MINOR bumps as they have through the `0.4.x` line; they require a MAJOR bump and a migration note. Until then, read the migration notes, not just the digits.
+### What 1.0 promises {#sec-promise}
+
+From `v1.0.0`, code that calls the toolkit as its documentation says keeps working, and keeps its meaning, until `v2.0.0`. A project can take any `1.x` release without changing its code. This section says what that covers. It takes effect at `v1.0.0`; until then, read the migration notes.
+
+**Covered.** A change that breaks one of these waits for a new major version:
+
+| What | In detail |
+|---|---|
+| The public functions | Their names, their arguments, the order of the arguments and what they return, in each language that has them. The [coverage matrix](../appendices/a-coverage-matrix.qmd) lists them |
+| Their defaults | A call that leaves an argument out goes on meaning the same. R, Python and Stata share the same defaults, apart from a few that belong to the language, such as the type of table |
+| The rules of the three roles | What a producer, a reviewer and a publisher may do, and what stops each of them, `dw_publish()` included |
+| Errors and warnings a program can read | The [codes](../appendices/c-error-taxonomy.qmd#sec-codes), the types of error in R and Python, and Stata's error numbers |
+| The files the toolkit writes | The [provenance record](../appendices/b-provenance-schema.qmd), the manifest of a vendored copy, the manifests of a project's data files, the lists of files read, and the formats of frozen fetches. A `1.x` release reads what an earlier `1.x` release wrote |
+| The settings of a project | The settings in `cso_project.yml` and the session settings that the handbook documents |
+| Agreement between the languages | Every release has a [parity certificate](parity.qmd) and a green run of the Stata QA |
+
+**Not covered.** These can change in any release:
+
+- **The run plan and the indicator register:** `run_plan.yml`, the register's files, and the functions that read them (`dw_run()`, `dw_run_scope()`, `dw_run_indicators()`, `dw_indicator_register()` and `dw_indicator_register_seed()`). They join the promise when a second repository uses them.
+- **Internal functions:** names that begin with `.` in R or with `_` in Python and Stata.
+- **The wording** of messages, notes and reports. Match a code, never a sentence.
+- **New projects:** the files that the scaffolders write into a new repository can improve. A repository that already exists is not touched.
+- **Stata in CI.** Stata is checked by the parity certificate and the Stata QA, both run on a computer with Stata, not on GitHub ([#133](https://github.com/unicef-drp/cso-toolkit/issues/133)).
+- **Other agencies' services.** The toolkit cannot promise that a source keeps its address or its figures. That is what the frozen copy is for.
+
+**Which number changes.**
+
+| Change | Release |
+|---|---|
+| A public function or argument is removed or renamed; a default changes; a call that worked now stops | Major |
+| A new function, a new optional argument, a new code; a call that stopped now works | Minor |
+| A new optional field in a record, or a new kind of entry in a manifest. Readers ignore a field they do not know | Minor |
+| The toolkit's default *edition* of reference data moves to a newer one: the region release, or the UN's population. The release has a "Before you update" note, and a project keeps its figures by naming the region release (`ref`) and by reading its frozen copy of the population | Minor |
+| A newer minimum version of Python or Stata (now Python 3.9 and Stata 16), with a "Before you update" note | Minor |
+| A fix that makes a function do what its documentation says. When it can change a figure, `NEWS.md` says which and why | Patch |
+
+**Removing something.** A function or an argument that is to go is kept for the whole of `1.x`. It warns, with a code, and names its replacement. It is removed in `v2.0.0` at the earliest.
+
+Until `v1.0.0`, a breaking change can still ride in a minor release, as it has through the `0.x` line. Read the migration notes, not just the digits.
