@@ -844,18 +844,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes: reads any api’s CSV cache; fetches <code>csv</code> and <code>github_raw</code> itself (the other sources route via R or Python)</td>
 </tr>
 <tr class="even">
+<td><code>dw_use_fetch</code></td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes: reads tables; a copy that is JSON or text is read in R or Python</td>
+</tr>
+<tr class="odd">
 <td><code>dw_api_inventory</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: replaces the data in memory with one row per cache file</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_require_no_api</code> (reviewer gate)</td>
 <td>Yes (also defined by the generated profile)</td>
 <td>Yes (also defined by the generated profile)</td>
 <td>Yes (<code>dw_require_no_api.ado</code>)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_publish</code> (Helix submission)</td>
 <td>Yes: a dry run (<code>dry_run = TRUE</code>, the default) returns a validated payload, and in publisher mode checks the deposit and Z:; <code>dry_run = FALSE</code> stops until live submission lands (#15)</td>
 <td>Yes: the same dry run (<code>dry_run=True</code>); <code>dry_run=False</code> raises until live submission lands (#15)</td>
