@@ -5194,8 +5194,8 @@ def regions_append(cid: str) -> None:
             warnings.simplefilter("always")
             by_w = q(x, value="value", weight="w")
         warned = next((str(w.message) for w in caught if "dw_aggregate_groupings" in str(w.message)), None)
-        # 2021: AAA has 110 and BBB 55.  2025 is a projection: each country has
-        # that, or its latest estimate when the call asks for it.
+        # 2021: AAA has 110 and BBB 55.  2025 is a projection, which the call has
+        # to ask for; a series over both asks for both.
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             def note() -> str:
@@ -5203,10 +5203,11 @@ def regions_append(cid: str) -> None:
                 return "".join(w.loc[w["code"] == "POP_OPTIONS", "message"])
 
             note()
-            late = q(x.assign(TIME_PERIOD=2025), value="value")
+            late = q(x.assign(TIME_PERIOD=2025), value="value", pop_type="projection")
             notes = {"2025": note()}
-            late_estimate = q(x.assign(TIME_PERIOD=2025), value="value", pop_type="estimate")
-            notes["estimate"] = note()
+            series = q(pd.concat([x.assign(TIME_PERIOD=2023), x.assign(TIME_PERIOD=2025)], ignore_index=True),
+                       value="value", by="INDICATOR", pop_type=["estimate", "projection"])
+            notes["series"] = note()
             by_pop = q(x.assign(TIME_PERIOD=2021), value="value")
             notes["2021"] = note()
             one = q(x, value="value", weight="w", groupings="G")
@@ -5214,7 +5215,10 @@ def regions_append(cid: str) -> None:
         out_json({
             "weight_column": regional(by_w),
             "population_2025": regional(late),
-            "population_2025_estimate": regional(late_estimate),
+            "population_series": regional(series),
+            "projection_not_asked_for": _refused(lambda: q(x.assign(TIME_PERIOD=2025), value="value")),
+            "estimate_not_asked_for": _refused(
+                lambda: q(x.assign(TIME_PERIOD=2021), value="value", pop_type="projection")),
             "notes": notes,
             "population": regional(by_pop),
             "rows": len(by_w),

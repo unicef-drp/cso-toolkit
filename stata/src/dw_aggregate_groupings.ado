@@ -5,7 +5,7 @@
 *
 *   dw_aggregate_groupings , value(<var>) [weight(population|<var>)
 *       method(<m>) groupings(<codes>) by(<vars>) ref(<commit>)
-*       popsource(un|wb) poptype(projection|estimate)]
+*       popsource(un|wb) poptype(estimate|projection)]
 *
 * Stata's dw_aggregate_groupings() (r/R/dw_aggregate_groupings.R,
 * python/src/dw_groupings.py). On the country rows in memory (REF_AREA an
@@ -15,10 +15,10 @@
 *   2. with weight(population) (the default), the weight is the UN's
 *      population by the rules of dw_pop, or the World Bank's with
 *      popsource(wb): merged on REF_AREA and TIME_PERIOD when the data have
-*      TIME_PERIOD (the years after the UN's latest estimate take its medium
-*      projection, or the country's latest estimate with
-*      poptype(estimate)), on REF_AREA alone otherwise; any other weight()
-*      names a variable of the data;
+*      TIME_PERIOD, on REF_AREA alone otherwise. The UN's are estimates
+*      unless poptype() asks for its medium projection, and a year that
+*      poptype() does not cover stops the call; any other weight() names a
+*      variable of the data;
 *   3. each country row is joined to the groups it belongs to; codes in no
 *      group are named in a warning and left out of the aggregates;
 *   4. dw_aggregate_data_v2 aggregates value() by group and by(), with
@@ -86,13 +86,7 @@ program define   dw_aggregate_groupings, rclass
     }
 
     local psource = cond(`"`popsource'"' == "", "un", `"`popsource'"')
-    * The World Bank source has no projections
-    local ptype = cond(`"`poptype'"' != "", `"`poptype'"', cond(`"`psource'"' == "wb", "estimate", "projection"))
-    if `bypop' & !inlist(`"`ptype'"', "estimate", "projection") {
-        noi di as error "{phang}[cso_toolkit.`fn'] poptype() must be projection or estimate.{p_end}"
-        noi di as error "{phang}  Fix: pass poptype(estimate) to give the years after the last estimate each country's latest estimate.{p_end}"
-        error 198
-    }
+    local ptype = cond(`"`poptype'"' == "", "estimate", `"`poptype'"')
 
     * --- 1. Map of groups and countries ----------------------------------
     tempfile data map joined regional
@@ -134,16 +128,17 @@ program define   dw_aggregate_groupings, rclass
 
     * --- 2. Weight: the population, or a variable of the data --------------
     * As R and Python: by REF_AREA and year when the data have TIME_PERIOD,
-    * a (country, year) the cache has no figure for taking the country's
-    * latest year; by REF_AREA alone (the latest year) otherwise. A row whose
-    * TIME_PERIOD is not a year gets no weight.
+    * where a year that poptype() does not cover stops, and a country and year
+    * that the World Bank has no figure for takes the country's latest one; by
+    * REF_AREA alone (the latest estimate) otherwise. A row whose TIME_PERIOD
+    * is not a year gets no weight.
     local wvar `weight'
     local src `data'
     if `bypop' {
         tempvar pw px ptp
         tempfile work plt pex
         local years ""
-        local ahead ""
+        local late ""
         quietly use `data', clear
         capture confirm variable TIME_PERIOD, exact
         local hastp = (_rc == 0)
@@ -156,39 +151,44 @@ program define   dw_aggregate_groupings, rclass
         quietly save `work'
         local oldv "$dw_verbose"
         global dw_verbose "0"
-        capture noisily _dw_pop_get, fn(`fn') source(`psource') nostrict
+        local opts = cond("`years'" == "", "", "year(`years')")
+        capture noisily _dw_pop_get, fn(`fn') source(`psource') type(`ptype') `opts'
         local rc = _rc
         if !`rc' {
             quietly {
-                keep REF_AREA OBS_VALUE
-                rename OBS_VALUE `pw'
-                save `plt'
+                if "`years'" != "" {
+                    levelsof TIME_PERIOD, local(had)
+                    keep REF_AREA TIME_PERIOD OBS_VALUE
+                    rename (TIME_PERIOD OBS_VALUE) (`ptp' `px')
+                    bysort REF_AREA `ptp': keep if _n == 1
+                    save `pex'
+                }
+                else {
+                    keep REF_AREA OBS_VALUE
+                    rename OBS_VALUE `pw'
+                    save `plt'
+                }
             }
-            if `"`years'"' != "" {
-                local both = cond("`ptype'" == "projection", "estimate projection", "estimate")
-                capture noisily _dw_pop_get, fn(`fn') source(`psource') type(`both') year(`years') nostrict
+            if "`years'" != "" & "`psource'" == "wb" {
+                local late : list years - had
+                capture noisily _dw_pop_get, fn(`fn') source(`psource')
                 local rc = _rc
                 if !`rc' {
                     quietly {
-                        capture confirm variable TYPE, exact
-                        if !_rc levelsof TIME_PERIOD if TYPE == "projection", local(ahead)
-                        keep REF_AREA TIME_PERIOD OBS_VALUE
-                        rename (TIME_PERIOD OBS_VALUE) (`ptp' `px')
-                        bysort REF_AREA `ptp': keep if _n == 1
-                        levelsof `ptp', local(had)
-                        save `pex'
+                        keep REF_AREA OBS_VALUE
+                        rename OBS_VALUE `pw'
+                        save `plt'
                     }
                 }
             }
         }
         global dw_verbose "`oldv'"
         if `rc' exit `rc'
-        local late : list years - had
         local late : list sort late
         local late = subinstr("`late'", " ", ",", .)
-        local ahead = cond("`ahead'" == "", "none", subinstr("`ahead'", " ", ",", .))
+        local ptext = subinstr(strtrim(stritrim(`"`ptype'"')), " ", ",", .)
         _dw_warn POP_OPTIONS, fn(`fn') ///
-            message("weight=population; pop_source=`psource'`=cond(`"`popsource'"' == "", " (default)", "")'; pop_type=`ptype'`=cond(`"`poptype'"' == "", " (default)", "")'`=cond("`ptype'" == "projection", "; scenario=medium (default); projected years: `ahead'", "")'`=cond("`late'" == "", "", "; for `late' each country has its latest population")'.") ///
+            message("weight=population; pop_source=`psource'`=cond(`"`popsource'"' == "", " (default)", "")'; pop_type=`ptext'`=cond(`"`poptype'"' == "", " (default)", "")'`=cond(strpos("`ptype'", "projection"), "; scenario=medium (default)", "")'`=cond("`late'" == "", "", "; for `late' each country has its latest population")'.") ///
             why("The averages depend on these weights.") ///
             fix("Nothing to fix. Name an option in the call to choose another value.")
         if `"`popsource'"' == "" {
@@ -198,9 +198,10 @@ program define   dw_aggregate_groupings, rclass
         }
         quietly {
             use `work', clear
-            merge m:1 REF_AREA using `plt', keep(master match) nogenerate
+            if "`years'" == "" | "`psource'" == "wb" merge m:1 REF_AREA using `plt', keep(master match) nogenerate
+            else gen double `pw' = .
             if `hastp' {
-                if `"`years'"' != "" {
+                if "`years'" != "" {
                     merge m:1 REF_AREA `ptp' using `pex', keep(master match) nogenerate
                     replace `pw' = `px' if !missing(`px')
                     drop `px'

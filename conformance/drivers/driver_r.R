@@ -663,8 +663,8 @@ cases <- list(
 		warned <- NULL
 		by_w <- withCallingHandlers(dw_aggregate_groupings(x, value = "value", weight = "w"),
 		                            warning = function(w) {warned <<- conditionMessage(w); invokeRestart("muffleWarning")})
-		# 2021: AAA has 110 and BBB 55. 2025 is a projection: each country has
-		# that, or its latest estimate when the call asks for it.
+		# 2021: AAA has 110 and BBB 55. 2025 is a projection, which the call has
+		# to ask for; a series over both asks for both.
 		# Unequal weights, so an unweighted mean (15) would not pass.
 		note <- function() {
 			w <- dw_warnings(clear = TRUE)
@@ -674,12 +674,17 @@ cases <- list(
 		by_pop <- suppressWarnings(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2021L), value = "value"))
 		note_2021 <- note()
 		late <- function(...) regional(suppressWarnings(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2025L), value = "value", ...)))
-		by_2025 <- late(); note_2025 <- note()
-		by_estimate <- late(pop_type = "estimate"); note_estimate <- note()
+		by_2025 <- late(pop_type = "projection"); note_2025 <- note()
+		by_series <- regional(suppressWarnings(dw_aggregate_groupings(
+			rbind(transform(x, TIME_PERIOD = 2023L), transform(x, TIME_PERIOD = 2025L)),
+			value = "value", by = "INDICATOR", pop_type = c("estimate", "projection"))))
+		note_series <- note()
 		out_json(list(
 			population_2025 = by_2025,
-			population_2025_estimate = by_estimate,
-			notes = list(`2021` = note_2021, `2025` = note_2025, estimate = note_estimate),
+			population_series = by_series,
+			projection_not_asked_for = refused(late()),
+			estimate_not_asked_for = refused(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2021L), value = "value", pop_type = "projection")),
+			notes = list(`2021` = note_2021, `2025` = note_2025, series = note_series),
 			weight_column = regional(by_w),
 			population = regional(by_pop),
 			rows = nrow(by_w),

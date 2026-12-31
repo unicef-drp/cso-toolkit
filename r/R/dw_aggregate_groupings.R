@@ -56,13 +56,18 @@
 #' When `weight = "population"` (the default), the weights are the total
 #' population by the rules of [dw_pop()], merged into `data` by
 #' `REF_AREA` + `TIME_PERIOD`.  They are the UN's by default, and
-#' `pop_source = "wb"` takes the World Bank's, as up to v0.24.0.  The
-#' years after the UN's latest estimate take its medium projection, and
-#' the note `POP_OPTIONS` names them.  With `pop_type = "estimate"` they
-#' take the country's latest estimate instead, and so does any year
-#' without a population of its own.  Pass a different string (matching a
-#' column already present in `data`) to use a sector-specific weight
-#' instead.
+#' `pop_source = "wb"` takes the World Bank's, as up to v0.24.0.
+#'
+#' They are estimates unless `pop_type` asks for the UN's medium
+#' projection, and the call stops when the years of `data` do not match
+#' `pop_type`: a year after the UN's latest estimate needs
+#' `"projection"`, a year up to it needs `"estimate"`, and data with both
+#' need `c("estimate", "projection")`.  The World Bank has estimates
+#' only; there a year without a figure takes the country's latest one,
+#' and the note `POP_OPTIONS` names it.
+#'
+#' Pass a different string (matching a column already present in `data`)
+#' to use a sector-specific weight instead.
 #'
 #' `dw_regions()` is the name this function had up to v0.14.0.  It was
 #' removed in v0.20.0 and now stops with a message naming this
@@ -92,10 +97,9 @@
 #'   [dw_groupings()].
 #' @param pop_source `"un"` (default) or `"wb"`: whose population
 #'   `weight = "population"` takes.
-#' @param pop_type What the years after the UN's latest estimate take:
-#'   `"projection"` (default), the UN's medium projection for that year, or
-#'   `"estimate"`, the country's latest estimate.  The World Bank has no
-#'   projections, so with `pop_source = "wb"` it is `"estimate"`.
+#' @param pop_type `"estimate"` (default), `"projection"` (the UN's medium
+#'   scenario) or both, as `type` of [dw_pop()].  A year in `data` that it
+#'   does not cover stops the call.
 #' @param refresh_metadata Renamed `overwrite` in v0.21.0; a call that uses
 #'   it stops.
 #'
@@ -138,6 +142,9 @@
 #' # With the default release and the UN's population as weights
 #' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 #' enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "un")
+#' # A series that goes past the UN's latest estimate
+#' ahead <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "un",
+#'                                 pop_type = c("estimate", "projection"))
 #' # With the World Bank's population, as up to v0.24.0
 #' before <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb")
 #' income <- dw_aggregate_groupings(national, value = "OBS_VALUE",
@@ -165,7 +172,7 @@ dw_aggregate_groupings <- function(data,
                                    debug            = NULL,
                                    ref              = NULL,
                                    pop_source       = "un",
-                                   pop_type         = "projection",
+                                   pop_type         = "estimate",
                                    refresh_metadata) {
 
 	.dw_args_renamed("dw_aggregate_groupings", c(refresh_metadata = "overwrite"), !missing(refresh_metadata))
@@ -246,74 +253,46 @@ dw_aggregate_groupings <- function(data,
 	# --- 2. Weight column ---------------------------------------------------
 	working <- data
 	if (identical(weight, "population")) {
-		# Total population, by the rules of dw_pop().  When `data` has TIME_PERIOD, merge by
-		# REF_AREA + TIME_PERIOD; otherwise merge on REF_AREA (using the
-		# latest year per country from dw_pop()).
-		if (!is.character(pop_type) || length(pop_type) != 1L || !pop_type %in% c("estimate", "projection")) {
-			stop("[cso_toolkit.dw_aggregate_groupings] `pop_type` must be \"projection\" or \"estimate\".\n  Fix: pass pop_type = \"estimate\" to give the years after the last estimate each country's latest estimate.", call. = FALSE)
-		}
+		# Total population, by the rules of dw_pop(): a year that `pop_type` does
+		# not cover stops there.  Merged by REF_AREA + TIME_PERIOD when `data` has
+		# TIME_PERIOD, by REF_AREA (the latest estimate) otherwise.
 		unset <- c(missing(pop_source), missing(pop_type))
-		# The World Bank source has no projections.
-		if (unset[2] && identical(pop_source, "wb")) pop_type <- "estimate"
-		pop_of <- function(year = NULL, type = "estimate") {
-			.dw_pop_get("dw_aggregate_groupings", pop_source, year, type = type, strict = FALSE, d = d)
+		pop_of <- function(year = NULL) {
+			.dw_pop_get("dw_aggregate_groupings", pop_source, year, type = pop_type, d = d)
 		}
-		late <- ahead <- NULL
+		late <- NULL
+		keys <- "REF_AREA"
 		if ("TIME_PERIOD" %in% names(working)) {
-			years_needed <- unique(working$TIME_PERIOD)
-			pop_exact <- pop_of(suppressWarnings(as.integer(years_needed)),
-			                    if (pop_type == "projection") c("estimate", "projection") else "estimate")
-			# For any (country, year) pair without a published
-			# population (e.g. very recent sector vintage),
-			# paint that country's latest-year value onto each
-			# missing year so the merge on (REF_AREA, TIME_PERIOD)
-			# actually attaches a denominator.  Country-years still
-			# without any record at all drop out of the weighted
-			# average naturally (NA propagates).
-			latest_per_country <- pop_of()
-			late <- setdiff(as.integer(years_needed), pop_exact$TIME_PERIOD)
-			ahead <- sort(unique(pop_exact$TIME_PERIOD[pop_exact$TYPE == "projection"]))
-			latest_per_country$TIME_PERIOD <- NULL
-			names(latest_per_country)[names(latest_per_country) == "OBS_VALUE"] <- "OBS_VALUE_LATEST"
-			missing_keys <- expand.grid(
-				REF_AREA    = unique(working$REF_AREA),
-				TIME_PERIOD = as.integer(years_needed),
-				stringsAsFactors = FALSE
-			)
-			# Drop pairs we already have an exact match for
-			have <- paste(pop_exact$REF_AREA, pop_exact$TIME_PERIOD, sep = "::")
-			want <- paste(missing_keys$REF_AREA, missing_keys$TIME_PERIOD, sep = "::")
-			missing_keys <- missing_keys[!(want %in% have), , drop = FALSE]
-			filled <- merge(missing_keys, latest_per_country,
-			                by = "REF_AREA", all.x = TRUE)
-			names(filled)[names(filled) == "OBS_VALUE_LATEST"] <- "OBS_VALUE"
-			pop <- dplyr::bind_rows(pop_exact, filled)
-			# Defensive de-dup; the merge above should already be unique.
-			pop <- pop[!duplicated(pop[, c("REF_AREA", "TIME_PERIOD")]), ,
-			           drop = FALSE]
-			working <- merge(working,
-			                 pop[, c("REF_AREA", "TIME_PERIOD", "OBS_VALUE")],
-			                 by = c("REF_AREA", "TIME_PERIOD"),
-			                 all.x = TRUE, suffixes = c("", ".pop"))
-			weight_col <- "OBS_VALUE.pop"
-			# When OBS_VALUE was the value column, the merge renamed pop to
-			# OBS_VALUE.pop above.  Otherwise it's just OBS_VALUE.
-			if (!weight_col %in% names(working)) weight_col <- "OBS_VALUE"
-		}
-		else {
+			keys <- c("REF_AREA", "TIME_PERIOD")
+			years <- unique(suppressWarnings(as.integer(working$TIME_PERIOD)))
+			years <- years[!is.na(years)]
+			pop <- pop_of(if (length(years)) years)
+			if (pop_source == "wb" && length(years)) {
+				# A country and year that the World Bank has no figure for takes
+				# the country's latest one.
+				late <- setdiff(years, pop$TIME_PERIOD)
+				pairs <- expand.grid(REF_AREA = unique(working$REF_AREA), TIME_PERIOD = years,
+				                     stringsAsFactors = FALSE)
+				pairs <- pairs[!paste(pairs$REF_AREA, pairs$TIME_PERIOD, sep = "::") %in%
+				               	paste(pop$REF_AREA, pop$TIME_PERIOD, sep = "::"), , drop = FALSE]
+				latest <- pop_of()
+				pairs$OBS_VALUE <- latest$OBS_VALUE[match(pairs$REF_AREA, latest$REF_AREA)]
+				pop <- dplyr::bind_rows(pop, pairs)
+			}
+		} else {
 			pop <- pop_of()
-			working <- merge(working, pop[, c("REF_AREA", "OBS_VALUE")],
-			                 by = "REF_AREA",
-			                 all.x = TRUE, suffixes = c("", ".pop"))
-			weight_col <- "OBS_VALUE.pop"
-			if (!weight_col %in% names(working)) weight_col <- "OBS_VALUE"
 		}
+		pop <- pop[!duplicated(pop[, keys]), c(keys, "OBS_VALUE"), drop = FALSE]
+		working <- merge(working, pop, by = keys, all.x = TRUE, suffixes = c("", ".pop"))
+		# When the data have an OBS_VALUE, the merge named the population
+		# OBS_VALUE.pop.  Otherwise it is just OBS_VALUE.
+		weight_col <- if ("OBS_VALUE.pop" %in% names(working)) "OBS_VALUE.pop" else "OBS_VALUE"
 	}
 	if (identical(weight, "population")) {
 		.dw_warn("POP_OPTIONS", "dw_aggregate_groupings",
 		         paste0("weight=population; pop_source=", pop_source, if (unset[1]) " (default)",
-		                "; pop_type=", pop_type, if (unset[2]) " (default)",
-		                if (pop_type == "projection") paste0("; scenario=medium (default); projected years: ", if (length(ahead)) paste(ahead, collapse = ",") else "none"),
+		                "; pop_type=", paste(pop_type, collapse = ","), if (unset[2]) " (default)",
+		                if ("projection" %in% pop_type) "; scenario=medium (default)",
 		                if (length(late)) paste0("; for ", paste(sort(late), collapse = ","), " each country has its latest population"), "."),
 		         "The averages depend on these weights.",
 		         "Nothing to fix. Name an option in the call to choose another value.")

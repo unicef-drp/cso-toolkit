@@ -253,27 +253,28 @@ def _pop_unnamed(fn: str, arg: str) -> None:
 def _pop_get(fn: str, source: str = "un", year: Any = None, age: Any = None, sex: Any = None,
              countries: Any = None, indicator: Optional[str] = None, fetch_key: Optional[str] = None,
              overwrite: bool = False, type: Any = "estimate", scenario: Any = None,
-             strict: bool = True, quiet: bool = True) -> pd.DataFrame:
+             quiet: bool = True) -> pd.DataFrame:
     """The work of :func:`dw_pop`, without its note and its warning.
 
     :func:`dw_aggregate_groupings` follows the same rules through it, and says
-    so once.  With ``strict=False`` a year that ``type`` does not cover is left
-    out instead of stopping the call.
+    so once.  There the arguments are ``pop_source`` and ``pop_type``, and the
+    messages name them so.
     """
     def bad(text: str) -> None:
         raise ValueError(f"[cso_toolkit.{fn}] {text}")
 
+    src, typ = ("pop_source", "pop_type") if fn == "dw_aggregate_groupings" else ("source", "type")
     if source not in ("un", "wb"):
-        bad('`source` must be "un" or "wb".\n  Fix: pass source = "un" (UN Population Division) or '
-            'source = "wb" (World Bank).')
+        bad(f'`{src}` must be "un" or "wb".\n  Fix: pass {src} = "un" (UN Population Division) or '
+            f'{src} = "wb" (World Bank).')
     if sex is not None and (not _as_list(sex) or not set(_as_list(sex)) <= {"F", "M", "_T"}):
         bad('`sex` must be "F", "M" or "_T", or several of them.\n  Fix: pass, for example, sex = ["F", "M"].')
     types = _as_list(type)
     if not types or not set(types) <= {"estimate", "projection"}:
-        bad('`type` must be "estimate", "projection" or both.\n  Fix: pass, for example, type = "projection".')
+        bad(f'`{typ}` must be "estimate", "projection" or both.\n  Fix: pass, for example, {typ} = "projection".')
     proj = "projection" in types
     if source == "wb" and proj:
-        bad('The World Bank source has no projections here.\n  Fix: leave `type` out, or pass source = "un".')
+        bad(f'The World Bank source has no projections here.\n  Fix: leave `{typ}` out, or pass {src} = "un".')
     if scenario is not None:
         if not proj:
             bad('`scenario` belongs to a projection, and this call asks for estimates.\n  Fix: pass type = '
@@ -286,7 +287,9 @@ def _pop_get(fn: str, source: str = "un", year: Any = None, age: Any = None, sex
             bad('Only the medium scenario has figures by age here.\n  Fix: leave `age` out, or pass '
                 'scenario = "medium".')
     if proj and year is None:
-        bad("A projection needs a year.\n  Fix: pass, for example, year = 2030.")
+        bad("A projection needs a year.\n  Fix: " + (
+            "pass, for example, year = 2030." if typ == "type"
+            else 'give the data a TIME_PERIOD with the years, or pass pop_type = "estimate".'))
     if source == "wb" and (age is not None or sex is not None):
         bad('The World Bank source has total population only, without `age` or `sex`.\n  Fix: leave them out, '
             'or pass source = "un".')
@@ -297,7 +300,7 @@ def _pop_get(fn: str, source: str = "un", year: Any = None, age: Any = None, sex
         return _pop_wb(year, indicator or "SP.POP.TOTL", countries, overwrite,
                        fetch_key or "wb_population_sp_pop_totl")
     return _pop_un(fn, year, _pop_ages(fn, age), sex, countries, overwrite, types,
-                   list(dict.fromkeys(_as_list(scenario))) or ["medium"], strict)
+                   list(dict.fromkeys(_as_list(scenario))) or ["medium"], typ)
 
 
 def _pop_ages(fn: str, age: Any) -> Optional[Dict[str, Tuple[int, int]]]:
@@ -346,7 +349,7 @@ def _pop_read(fn: str, key: str, path: str, overwrite: bool) -> pd.DataFrame:
 
 
 def _pop_un(fn: str, year: Any, ages: Optional[Dict[str, Tuple[int, int]]], sex: Any, countries: Any,
-            overwrite: bool, types: List[str], scenarios: List[str], strict: bool) -> pd.DataFrame:
+            overwrite: bool, types: List[str], scenarios: List[str], typ: str) -> pd.DataFrame:
     total = _pop_read(fn, "un_population_total",
                       "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T._T._T?format=csv", overwrite)
     last = int(total.loc[total["TYPE"] == "estimate", "TIME_PERIOD"].max())   # the last year not projected
@@ -354,7 +357,7 @@ def _pop_un(fn: str, year: Any, ages: Optional[Dict[str, Tuple[int, int]]], sex:
     years = [last] if year is None else sorted({int(y) for y in _as_list(year) if not pd.isna(y)})
     covered = [y for y in years if lo <= y <= hi and ("estimate" if y <= last else "projection") in types]
     off = [y for y in years if y not in covered]
-    if strict and off:
+    if off:
         def names(x: List[int]) -> str:
             return ", ".join(map(str, x))
         beyond = [y for y in off if not lo <= y <= hi]
@@ -363,11 +366,11 @@ def _pop_un(fn: str, year: Any, ages: Optional[Dict[str, Tuple[int, int]]], sex:
                     "  Fix: pass a year in that range.")
         elif max(off) > last:
             text = (f"The UN's last estimate is for {last}; {names(off)} would be a projection.\n"
-                    '  Fix: pass type = "projection" to ask for it, or type = ["estimate", "projection"] '
+                    f'  Fix: pass {typ} = "projection" to ask for it, or {typ} = ["estimate", "projection"] '
                     "for a series with both.")
         else:
             text = (f"The UN has estimates, not projections, up to {last}; the call asks for {names(off)}.\n"
-                    '  Fix: pass type = "estimate", or type = ["estimate", "projection"] for a series with both.')
+                    f'  Fix: pass {typ} = "estimate", or {typ} = ["estimate", "projection"] for a series with both.')
         raise ValueError(f"[cso_toolkit.{fn}] {text}")
     sexes = ["_T"] if sex is None else _as_list(sex)
     if ages is None:

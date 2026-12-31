@@ -45,6 +45,9 @@ def test_the_un_file_is_fetched_once_and_frozen_as_text(frozen, monkeypatch):
     record = json.loads((copy.parent / (copy.name + ".provenance.json")).read_text(encoding="utf-8"))
     assert "WPP2024_TotalPopulationBySex.csv.gz" in json.dumps(record)
     assert _scenario(scenario="high").equals(first) and len(calls) == 1
+    # The total is fetched again too: from the fixture, not from the network.
+    api = importlib.import_module("cso_toolkit.dw_api")
+    monkeypatch.setitem(api._DISPATCH, "csv", lambda url, **kw: pd.read_csv(fixture_path("un_population_total.csv")))
     _scenario(scenario="low", overwrite=True)
     assert len(calls) == 2
 

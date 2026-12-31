@@ -30,6 +30,8 @@ test_that("the UN file is fetched once and frozen as text", {
   expect_match(paste(readLines(paste0(copy, ".provenance.json")), collapse = ""), "WPP2024_TotalPopulationBySex.csv.gz", fixed = TRUE)
   expect_identical(.un_quiet(year = 2025, type = "projection", scenario = "high"), first)
   expect_identical(calls, 1L)
+  # The total is fetched again too: from the fixture, not from the network.
+  local_mocked_bindings(.api_fetch_csv = function(url, ...) as.data.frame(.dw_cells_as_sent(fixture_path("un_population_total.csv"))))
   .un_quiet(year = 2025, type = "projection", scenario = "low", overwrite = TRUE)
   expect_identical(calls, 2L)
 })

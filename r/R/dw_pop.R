@@ -192,28 +192,30 @@ dw_pop <- function(year      = NULL,
 #'
 #' The work of [dw_pop()], without its note and its warning, so that
 #' [dw_aggregate_groupings()] follows the same rules and says so once.
-#' @param strict When `FALSE`, a year that `type` does not cover is left out
-#'   instead of stopping the call.
+#' There the arguments are `pop_source` and `pop_type`, and the messages name
+#' them so.
 #' @return The table.
 #' @keywords internal
 #' @noRd
 .dw_pop_get <- function(fn, source = "un", year = NULL, age = NULL, sex = NULL, countries = NULL,
                         indicator = NULL, fetch_key = NULL, overwrite = FALSE, v = FALSE, d = FALSE,
-                        type = "estimate", scenario = NULL, strict = TRUE) {
+                        type = "estimate", scenario = NULL) {
 	.cso_require("dplyr", where = fn)
 	bad <- function(...) stop(sprintf("[cso_toolkit.%s] ", fn), ..., call. = FALSE)
+	src <- if (fn == "dw_aggregate_groupings") "pop_source" else "source"
+	typ <- if (fn == "dw_aggregate_groupings") "pop_type" else "type"
 	if (!is.character(source) || length(source) != 1L || !source %in% c("un", "wb")) {
-		bad("`source` must be \"un\" or \"wb\".\n  Fix: pass source = \"un\" (UN Population Division) or source = \"wb\" (World Bank).")
+		bad("`", src, "` must be \"un\" or \"wb\".\n  Fix: pass ", src, " = \"un\" (UN Population Division) or ", src, " = \"wb\" (World Bank).")
 	}
 	if (!is.null(sex) && (!is.character(sex) || !length(sex) || !all(sex %in% c("F", "M", "_T")))) {
 		bad("`sex` must be \"F\", \"M\" or \"_T\", or several of them.\n  Fix: pass, for example, sex = c(\"F\", \"M\").")
 	}
 	if (!is.character(type) || !length(type) || !all(type %in% c("estimate", "projection"))) {
-		bad("`type` must be \"estimate\", \"projection\" or both.\n  Fix: pass, for example, type = \"projection\".")
+		bad("`", typ, "` must be \"estimate\", \"projection\" or both.\n  Fix: pass, for example, ", typ, " = \"projection\".")
 	}
 	proj <- "projection" %in% type
 	if (source == "wb" && proj) {
-		bad("The World Bank source has no projections here.\n  Fix: leave `type` out, or pass source = \"un\".")
+		bad("The World Bank source has no projections here.\n  Fix: leave `", typ, "` out, or pass ", src, " = \"un\".")
 	}
 	if (!is.null(scenario)) {
 		if (!proj) bad("`scenario` belongs to a projection, and this call asks for estimates.\n  Fix: pass type = \"projection\" with it, or leave it out.")
@@ -226,7 +228,8 @@ dw_pop <- function(year      = NULL,
 		}
 	}
 	if (proj && is.null(year)) {
-		bad("A projection needs a year.\n  Fix: pass, for example, year = 2030.")
+		bad("A projection needs a year.\n  Fix: ", if (typ == "type") "pass, for example, year = 2030."
+		    else "give the data a TIME_PERIOD with the years, or pass pop_type = \"estimate\".")
 	}
 	if (source == "wb" && (!is.null(age) || !is.null(sex))) {
 		bad("The World Bank source has total population only, without `age` or `sex`.\n  Fix: leave them out, or pass source = \"un\".")
@@ -239,7 +242,7 @@ dw_pop <- function(year      = NULL,
 		.dw_pop_wb(year, if (is.null(indicator)) "SP.POP.TOTL" else indicator, countries, overwrite,
 		           if (is.null(fetch_key)) "wb_population_sp_pop_totl" else fetch_key, v, d)
 	} else .dw_pop_un(fn, year, .dw_pop_ages(age, bad), sex, countries, overwrite, v, d, type,
-	                  if (is.null(scenario)) "medium" else unique(scenario), strict)
+	                  if (is.null(scenario)) "medium" else unique(scenario), typ)
 }
 
 # `age` as a list of first and last ages: "6-11", "15", "100+", "0-100+".
@@ -283,7 +286,7 @@ dw_pop <- function(year      = NULL,
 	raw[!is.na(raw$TIME_PERIOD) & !is.na(raw$OBS_VALUE), , drop = FALSE]
 }
 
-.dw_pop_un <- function(fn, year, ages, sex, countries, overwrite, v, d, type, scenario, strict) {
+.dw_pop_un <- function(fn, year, ages, sex, countries, overwrite, v, d, type, scenario, typ) {
 	get <- function(key, path) .dw_pop_read(fn, key, path, overwrite, v, d)
 	total <- get("un_population_total", "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T._T._T?format=csv")
 	last <- max(total$TIME_PERIOD[total$TYPE == "estimate"])   # the last year that is not a projection
@@ -291,7 +294,7 @@ dw_pop <- function(year      = NULL,
 	years <- if (is.null(year)) last else sort(unique(year[!is.na(year)]))
 	covered <- years >= span[1] & years <= span[2] &
 		((years <= last & "estimate" %in% type) | (years > last & "projection" %in% type))
-	if (strict && !all(covered)) {
+	if (!all(covered)) {
 		no <- function(...) stop(sprintf("[cso_toolkit.%s] ", fn), ..., call. = FALSE)
 		off <- years[!covered]; list <- paste(off, collapse = ", ")
 		if (any(off < span[1] | off > span[2])) {
@@ -299,12 +302,11 @@ dw_pop <- function(year      = NULL,
 			   "; its years are ", span[1], " to ", span[2], ".\n  Fix: pass a year in that range.")
 		}
 		if (any(off > last)) {
-			no("The UN's last estimate is for ", last, "; ", list, " would be a projection.\n  Fix: pass type = \"projection\" to ask for it, or type = c(\"estimate\", \"projection\") for a series with both.")
+			no("The UN's last estimate is for ", last, "; ", list, " would be a projection.\n  Fix: pass ", typ, " = \"projection\" to ask for it, or ", typ, " = c(\"estimate\", \"projection\") for a series with both.")
 		}
 		no("The UN has estimates, not projections, up to ", last, "; the call asks for ", list,
-		   ".\n  Fix: pass type = \"estimate\", or type = c(\"estimate\", \"projection\") for a series with both.")
+		   ".\n  Fix: pass ", typ, " = \"estimate\", or ", typ, " = c(\"estimate\", \"projection\") for a series with both.")
 	}
-	years <- years[covered]
 	if (is.null(ages)) {
 		x <- total
 		if (!is.null(sex) && any(sex != "_T")) {

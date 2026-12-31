@@ -9,29 +9,32 @@
 * Replaces the data in memory with REF_AREA, TIME_PERIOD, SEX and AGE when
 * asked for, OBS_VALUE and, for the UN, TYPE.
 *
-* nostrict: a year that type() does not cover is left out, and does not stop
-* the call.
+* There the options are popsource() and poptype(), and the messages name them
+* so.
 
 cap program drop _dw_pop_get
 program define   _dw_pop_get
     version 16
     syntax , FN(string) [ SOUrce(string) TYPe(string) SCENario(string) YEAR(numlist integer) AGE(string) ///
-        SEX(string) COUNTries(string) INDicator(string) FETCHkey(string) OVERwrite noSTRICT ]
+        SEX(string) COUNTries(string) INDicator(string) FETCHkey(string) OVERwrite ]
     if `"`source'"' == "" local source "un"
     if `"`type'"' == ""   local type "estimate"
+    local agg = ("`fn'" == "dw_aggregate_groupings")
+    local src = cond(`agg', "popsource", "source")
+    local typ = cond(`agg', "poptype", "type")
     if !inlist(`"`source'"', "un", "wb") {
-        _dw_pop_bad `fn' `"source() must be un or wb."' `"pass source(un) (UN Population Division) or source(wb) (World Bank)."'
+        _dw_pop_bad `fn' `"`src'() must be un or wb."' `"pass `src'(un) (UN Population Division) or `src'(wb) (World Bank)."'
     }
     foreach s of local sex {
         if !inlist(`"`s'"', "F", "M", "_T") _dw_pop_bad `fn' `"sex() must be F, M or _T, or several of them."' `"pass, for example, sex(F M)."'
     }
     foreach s of local type {
-        if !inlist(`"`s'"', "estimate", "projection") _dw_pop_bad `fn' `"type() must be estimate, projection or both."' `"pass, for example, type(projection)."'
+        if !inlist(`"`s'"', "estimate", "projection") _dw_pop_bad `fn' `"`typ'() must be estimate, projection or both."' `"pass, for example, `typ'(projection)."'
     }
     local proj : list posof "projection" in type
     local esti : list posof "estimate" in type
     if "`source'" == "wb" & `proj' {
-        _dw_pop_bad `fn' `"The World Bank source has no projections here."' `"leave type() out, or pass source(un)."'
+        _dw_pop_bad `fn' `"The World Bank source has no projections here."' `"leave `typ'() out, or pass `src'(un)."'
     }
     if `"`scenario'"' != "" {
         if !`proj' _dw_pop_bad `fn' `"scenario() belongs to a projection, and this call asks for estimates."' `"pass type(projection) with it, or leave it out."'
@@ -47,6 +50,7 @@ program define   _dw_pop_get
         }
     }
     if `proj' & "`year'" == "" {
+        if `agg' _dw_pop_bad `fn' `"A projection needs a year."' `"give the data a TIME_PERIOD with the years, or pass poptype(estimate)."'
         _dw_pop_bad `fn' `"A projection needs a year."' `"pass, for example, year(2030)."'
     }
     if "`source'" == "wb" & `"`age'`sex'"' != "" {
@@ -123,12 +127,12 @@ program define   _dw_pop_get
             if `y' > `last' local ahead 1
         }
     }
-    if "`strict'" == "" & "`off'" != "" {
+    if "`off'" != "" {
         local off = subinstr(strtrim("`off'"), " ", ", ", .)
         local beyond = subinstr(strtrim("`beyond'"), " ", ", ", .)
         if "`beyond'" != "" _dw_pop_bad `fn' `"The UN has no population for `beyond'; its years are `first' to `final'."' `"pass a year in that range."'
-        if "`ahead'" == "1" _dw_pop_bad `fn' `"The UN's last estimate is for `last'; `off' would be a projection."' `"pass type(projection) to ask for it, or type(estimate projection) for a series with both."'
-        _dw_pop_bad `fn' `"The UN has estimates, not projections, up to `last'; the call asks for `off'."' `"pass type(estimate), or type(estimate projection) for a series with both."'
+        if "`ahead'" == "1" _dw_pop_bad `fn' `"The UN's last estimate is for `last'; `off' would be a projection."' `"pass `typ'(projection) to ask for it, or `typ'(estimate projection) for a series with both."'
+        _dw_pop_bad `fn' `"The UN has estimates, not projections, up to `last'; the call asks for `off'."' `"pass `typ'(estimate), or `typ'(estimate projection) for a series with both."'
     }
 
     local sexes = cond("`sex'" == "", "_T", "`sex'")

@@ -132,12 +132,13 @@ become the UN's too. Two arguments choose others:
 | Argument | Values | Default |
 |---|---|---|
 | `pop_source` | `"un"`, `"wb"` | `"un"` |
-| `pop_type` | `"projection"`, `"estimate"` | `"projection"`; with `"wb"`, `"estimate"` |
+| `pop_type` | `"estimate"`, `"projection"` or both | `"estimate"` |
 
-For data of 2024 or later, the weights are the medium projection of the same
-year, and the note names those years. With `pop_type = "estimate"` they are each
-country's latest estimate. This is the one place where a projection is used
-without being asked for: weights of 2023 would move the newest averages further.
+The rule is the one of `dw_pop()`: a projection has to be asked for. Data for
+2024 or later stop the call until `pop_type` is `"projection"`, which is the
+medium scenario. Data with years on both sides need both values. The World Bank
+has estimates only; there a year without a figure takes each country's latest
+population, and the note names that year.
 
 **The figures change.** In 2023, of the 216 countries and areas in both
 sources, 148 agree within 0.1%, 38 differ by more than 1%, and 10 by more than

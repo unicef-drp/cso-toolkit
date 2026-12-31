@@ -13,7 +13,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
    `source = "wb"` for the figures of before.
 2. Regional averages from `dw_aggregate_groupings()` with the default weights:
    the weights are now the UN's population, so an average can change a little.
-   Add `pop_source = "wb"` for the averages of before.
+   Add `pop_source = "wb"` for the averages of before. With the UN's population,
+   data for 2024 or later now stop the call: add `pop_type = "projection"`, or
+   `pop_type = c("estimate", "projection")` when the data also have earlier
+   years.
 3. A call of `dw_pop()` with `indicator` or `fetch_key`: it now stops unless it
    also has `source = "wb"`.
 4. A repository whose reviewers use `dw_pop()` or the default weights: a
@@ -42,10 +45,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   published. `POP_SCENARIOS_DIFFER` does the same when the UN's file of
   scenarios and the warehouse have another medium projection.
 - **The default weights of `dw_aggregate_groupings()` are the UN's population.**
-  `pop_source = "wb"` takes the World Bank's. The years after the UN's latest
-  estimate take its medium projection, and the note names them; with
-  `pop_type = "estimate"` they take the country's latest estimate instead. In
-  Stata: `popsource()` and `poptype()`.
+  `pop_source = "wb"` takes the World Bank's. The weights are estimates unless
+  `pop_type` asks for the UN's medium projection, and the call stops when the
+  years of the data and `pop_type` do not match, as in `dw_pop()`. In Stata:
+  `popsource()` and `poptype()`.
 - **Stata: `dw_aggregate_groupings` no longer stops when the World Bank has none
   of the years in the data.** The merge of the weights ended with error 106. Each
   country now takes its latest population, as in R and Python.

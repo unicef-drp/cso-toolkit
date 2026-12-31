@@ -135,7 +135,7 @@
       "debug = NULL",
       "ref = NULL",
       "pop_source = \"un\"",
-      "pop_type = \"projection\"",
+      "pop_type = \"estimate\"",
       "refresh_metadata"
     ],
     "dw_api_cached": [
@@ -764,7 +764,7 @@
       "debug=None",
       "ref=None",
       "pop_source='un'",
-      "pop_type='projection'",
+      "pop_type='estimate'",
       "*",
       "refresh_metadata=<renamed>"
     ],

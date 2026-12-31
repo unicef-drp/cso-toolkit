@@ -16,7 +16,7 @@ dw_aggregate_groupings(
   debug = NULL,
   ref = NULL,
   pop_source = "un",
-  pop_type = "projection",
+  pop_type = "estimate",
   refresh_metadata
 )
 }
@@ -62,10 +62,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{pop_source}{`"un"` (default) or `"wb"`: whose population
 `weight = "population"` takes.}
 
-\item{pop_type}{What the years after the UN's latest estimate take:
-`"projection"` (default), the UN's medium projection for that year, or
-`"estimate"`, the country's latest estimate.  The World Bank has no
-projections, so with `pop_source = "wb"` it is `"estimate"`.}
+\item{pop_type}{`"estimate"` (default), `"projection"` (the UN's medium
+scenario) or both, as `type` of [dw_pop()].  A year in `data` that it
+does not cover stops the call.}
 
 \item{refresh_metadata}{Renamed `overwrite` in v0.21.0; a call that uses
 it stops.}
@@ -104,13 +103,18 @@ table.  Pass `groupings` when one grouping is all that is needed.
 When `weight = "population"` (the default), the weights are the total
 population by the rules of [dw_pop()], merged into `data` by
 `REF_AREA` + `TIME_PERIOD`.  They are the UN's by default, and
-`pop_source = "wb"` takes the World Bank's, as up to v0.24.0.  The
-years after the UN's latest estimate take its medium projection, and
-the note `POP_OPTIONS` names them.  With `pop_type = "estimate"` they
-take the country's latest estimate instead, and so does any year
-without a population of its own.  Pass a different string (matching a
-column already present in `data`) to use a sector-specific weight
-instead.
+`pop_source = "wb"` takes the World Bank's, as up to v0.24.0.
+
+They are estimates unless `pop_type` asks for the UN's medium
+projection, and the call stops when the years of `data` do not match
+`pop_type`: a year after the UN's latest estimate needs
+`"projection"`, a year up to it needs `"estimate"`, and data with both
+need `c("estimate", "projection")`.  The World Bank has estimates
+only; there a year without a figure takes the country's latest one,
+and the note `POP_OPTIONS` names it.
+
+Pass a different string (matching a column already present in `data`)
+to use a sector-specific weight instead.
 
 `dw_regions()` is the name this function had up to v0.14.0.  It was
 removed in v0.20.0 and now stops with a message naming this
@@ -149,6 +153,9 @@ rm(dw_frozen_root)
 # With the default release and the UN's population as weights
 national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "un")
+# A series that goes past the UN's latest estimate
+ahead <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "un",
+                                pop_type = c("estimate", "projection"))
 # With the World Bank's population, as up to v0.24.0
 before <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb")
 income <- dw_aggregate_groupings(national, value = "OBS_VALUE",

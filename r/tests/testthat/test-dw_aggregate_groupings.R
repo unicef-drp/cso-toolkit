@@ -539,3 +539,39 @@ test_that("the World Bank's weights are estimates without asking, and a projecti
   expect_error(suppressWarnings(dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb", pop_type = "projection", verbose = FALSE)),
                "The World Bank source has no projections here", fixed = TRUE)
 })
+
+test_that("the UN's weights are estimates unless the call asks for a projection, and other years stop", {
+  d <- local_tempdir()
+  .dw_aggregate_groupings_seed_caches(d)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE)
+  dir.create(file.path(d, "_apis", "csv"))
+  write.csv(data.frame(REF_AREA = rep(c("BFA", "MLI"), each = 2), INDICATOR = "DM_POP_TOT", RESIDENCE = "_T", SEX = "_T",
+                       AGE = "_T", TIME_PERIOD = c(2023, 2025), OBS_VALUE = c(10, 10, 30, 10), UNIT_MULTIPLIER = 3,
+                       OBS_STATUS = c("PRED", "PR")),
+            file.path(d, "_apis", "csv", "un_population_total.csv"), row.names = FALSE)
+  x <- function(...) data.frame(REF_AREA = rep(c("BFA", "MLI"), times = ...length()), INDICATOR = "X",
+                                TIME_PERIOD = rep(c(...), each = 2), OBS_VALUE = c(1, 3))
+  q <- function(data, ...) suppressWarnings(dw_aggregate_groupings(data, value = "OBS_VALUE", verbose = FALSE, ...))
+  wca <- function(...) {out <- q(...); out$OBS_VALUE[out$REF_AREA == "WCA"]}
+  both <- c("estimate", "projection")
+
+  expect_equal(wca(x(2023)), 2.5)
+  expect_equal(wca(x(2025), pop_type = "projection"), 2)
+  expect_equal(sort(wca(x(2023, 2025), pop_type = both)), c(2, 2.5))
+  # Without TIME_PERIOD: the latest estimate
+  expect_equal(wca(x(2025)[-3], by = "INDICATOR"), 2.5)
+
+  stops <- function(text, ...) expect_envelope(expect_error(q(...), text, fixed = TRUE), "dw_aggregate_groupings")
+  ahead <- "The UN's last estimate is for 2023; 2025 would be a projection.\n  Fix: pass pop_type = \"projection\" to ask for it, or pop_type = c("
+  stops(ahead, x(2025))
+  stops(ahead, x(2023, 2025))
+  stops("The UN has estimates, not projections, up to 2023; the call asks for 2023.\n  Fix: pass pop_type = \"estimate\"",
+        x(2023, 2025), pop_type = "projection")
+  stops("The UN has no population for 2101", x(2101), pop_type = both)
+  stops("A projection needs a year.\n  Fix: give the data a TIME_PERIOD", x(2025)[-3], by = "INDICATOR", pop_type = "projection")
+  stops("`pop_type` must be \"estimate\", \"projection\" or both", x(2023), pop_type = "actual")
+  stops("`pop_source` must be \"un\" or \"wb\"", x(2023), pop_source = "who")
+  # A row whose TIME_PERIOD is not a year has no weight, and does not stop
+  y <- x(2023, NA)
+  expect_equal(wca(y, by = "INDICATOR"), 2.5)
+})

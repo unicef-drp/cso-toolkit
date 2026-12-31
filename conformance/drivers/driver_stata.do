@@ -2579,23 +2579,34 @@ program define case_regions_append
         capture confirm variable `v', exact
         if _rc local incl 0
     }
-    * 2025 is a projection: each country has that, or its latest estimate
-    * when the call asks for it.
-    foreach t in estimate projection {
-        use `x', clear
-        quietly replace TIME_PERIOD = 2025
-        quietly dw_warnings, clear
-        if "`t'" == "projection" quietly dw_aggregate_groupings, value(value)
-        else quietly dw_aggregate_groupings, value(value) poptype(`t')
-        _cert_pop_note
-        local note_`t' `"`r(s)'"'
-        _cert_regional
-        local late_`t' `"`r(s)'"'
-    }
+    * 2025 is a projection, which the call has to ask for; a series over both
+    * asks for both.
+    use `x', clear
+    quietly replace TIME_PERIOD = 2025
+    _cert_refused, id(regions_append_projection) cmd(dw_aggregate_groupings, value(value))
+    local noproj `"`r(s)'"'
+    quietly dw_warnings, clear
+    quietly dw_aggregate_groupings, value(value) poptype(projection)
+    _cert_pop_note
+    local note_2025 `"`r(s)'"'
+    _cert_regional
+    local late `"`r(s)'"'
+    use `x', clear
+    quietly expand 2, gen(copy)
+    quietly replace TIME_PERIOD = cond(copy, 2025, 2023)
+    drop copy
+    quietly dw_warnings, clear
+    quietly dw_aggregate_groupings, value(value) by(INDICATOR) poptype(estimate projection)
+    _cert_pop_note
+    local note_series `"`r(s)'"'
+    _cert_regional
+    local series `"`r(s)'"'
     * 2021: AAA has 110 and BBB 55. The default weight is the frozen UN
     * population, as in R and Python.
     use `x', clear
     quietly replace TIME_PERIOD = 2021
+    _cert_refused, id(regions_append_estimate) cmd(dw_aggregate_groupings, value(value) poptype(projection))
+    local noesti `"`r(s)'"'
     quietly dw_warnings, clear
     quietly dw_aggregate_groupings, value(value)
     _cert_pop_note
@@ -2629,7 +2640,7 @@ program define case_regions_append
     _cert_bool `warn_ddd'
     local warn_ddd `r(s)'
     set linesize `ls'
-    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population_2025": `late_projection', "population_2025_estimate": `late_estimate', "notes": {"2021": "`note_2021'", "2025": "`note_projection'", "estimate": "`note_estimate'"}, "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
+    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population_2025": `late', "population_series": `series', "projection_not_asked_for": `noproj', "estimate_not_asked_for": `noesti', "notes": {"2021": "`note_2021'", "2025": "`note_2025'", "series": "`note_series'"}, "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
 end
 
 * ---- Deposit and staging (v0.16.0) ---------------------------------------
