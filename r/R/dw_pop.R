@@ -80,21 +80,192 @@
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #' @export
 dw_pop <- function(year      = NULL,
-                   indicator = "SP.POP.TOTL",
+                   indicator = NULL,
                    countries = NULL,
                    overwrite = FALSE,
-                   fetch_key = "wb_population_sp_pop_totl",
+                   fetch_key = NULL,
                    verbose   = NULL,
                    debug     = NULL,
+                   source    = "un",
+                   age       = NULL,
+                   sex       = NULL,
                    refresh, cache_key) {
 
 	.dw_args_renamed("dw_pop", c(refresh = "overwrite", cache_key = "fetch_key"),
 	                 c(!missing(refresh), !missing(cache_key)))
 	.dw_reviewer_no_overwrite("dw_pop", "a frozen fetch", overwrite)
-	.cso_require("dplyr", where = "dw_pop")
-	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-	.dw_msg("dw_pop", "population: indicator=", indicator, if (is.null(year)) " (latest/country)" else paste0(" year=", paste(year, collapse = ",")), v = v)
+	vd <- .dw_vd(verbose, debug)
+	named <- !missing(source)
+	out <- .dw_pop_get("dw_pop", source, year, age, sex, countries, indicator, fetch_key,
+	                   overwrite, vd$v, vd$d)
+	.dw_pop_says("dw_pop", "source", named, out$used)
+	.dw_msg("dw_pop", "returned ", nrow(out$data), " rows", v = vd$v)
+	out$data
+}
 
+# The UN figures as the UNICEF Data Warehouse serves them. The totals of every
+# year are one file; single ages are a file for each year, about 25 MB.
+.dw_pop_url <- "https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/data/"
+
+#' Population from one source, with the options it used
+#'
+#' The work of [dw_pop()], without its note and its warning, so that
+#' [dw_aggregate_groupings()] follows the same rules and says so once.
+#' @return A list: `data`, and `used`, one line with every option.
+#' @keywords internal
+#' @noRd
+.dw_pop_get <- function(fn, source = "un", year = NULL, age = NULL, sex = NULL, countries = NULL,
+                        indicator = NULL, fetch_key = NULL, overwrite = FALSE, v = FALSE, d = FALSE) {
+	.cso_require("dplyr", where = fn)
+	bad <- function(...) stop(sprintf("[cso_toolkit.%s] ", fn), ..., call. = FALSE)
+	if (!is.character(source) || length(source) != 1L || !source %in% c("un", "wb")) {
+		bad("`source` must be \"un\" or \"wb\".\n  Fix: pass source = \"un\" (UN Population Division) or source = \"wb\" (World Bank).")
+	}
+	if (!is.null(sex) && (!is.character(sex) || !length(sex) || !all(sex %in% c("F", "M", "_T")))) {
+		bad("`sex` must be \"F\", \"M\" or \"_T\", or several of them.\n  Fix: pass, for example, sex = c(\"F\", \"M\").")
+	}
+	if (source == "wb" && (!is.null(age) || !is.null(sex))) {
+		bad("The World Bank source has total population only, without `age` or `sex`.\n  Fix: leave them out, or pass source = \"un\".")
+	}
+	if (source == "un" && (!is.null(indicator) || !is.null(fetch_key))) {
+		bad("`indicator` and `fetch_key` belong to the World Bank source, and the default source is now the UN.\n  Fix: pass source = \"wb\" with them, or leave them out.")
+	}
+	year <- if (!is.null(year)) as.integer(year)
+	data <- if (source == "wb") {
+		.dw_pop_wb(year, if (is.null(indicator)) "SP.POP.TOTL" else indicator, countries, overwrite,
+		           if (is.null(fetch_key)) "wb_population_sp_pop_totl" else fetch_key, v, d)
+	} else .dw_pop_un(fn, year, .dw_pop_ages(age, bad), sex, countries, overwrite, v, d)
+
+	say <- function(name, x, default) {
+		paste0(name, "=", if (is.null(x)) paste0(default, " (default)") else paste(x, collapse = ","))
+	}
+	span <- if (length(year) > 6L) paste0(min(year, na.rm = TRUE), " to ", max(year, na.rm = TRUE), " (", length(year), " years)") else year
+	used <- c(say("year", span, if (source == "un") "latest estimate" else "latest"),
+	          say("countries", if (length(countries) > 6L) paste(length(countries), "codes") else countries, "all"),
+	          if (source == "un") c(say("age", age, "all ages"), say("sex", sex, "_T")),
+	          if (source == "wb") say("indicator", indicator, "SP.POP.TOTL"))
+	list(data = data, source = source, used = paste(used, collapse = "; "))
+}
+
+# The note with every option, and the warning when nobody chose the source.
+.dw_pop_says <- function(fn, arg, named, used) {
+	un <- grepl("(^|; )age=", used)
+	src <- if (un) "un" else "wb"
+	.dw_warn("POP_OPTIONS", fn, paste0(arg, "=", src, if (!named) " (default)", "; ", used, "."),
+	         "The figures depend on these options, the ones left at their defaults included.",
+	         "Nothing to fix. Name an option in the call to choose another value.")
+	if (!named) {
+		.dw_warn("POP_SOURCE_DEFAULT", fn, paste0("`", arg, "` is not given, so the population is the UN's."),
+		         "Before v0.25.0 it was the World Bank's, and the two differ for some countries.",
+		         paste0("Pass ", arg, " = \"un\" to confirm, or ", arg, " = \"wb\" for the figures of before."))
+	}
+	invisible(NULL)
+}
+
+# `age` as a list of first and last ages: "6-11", "15", "100+", "0-100+".
+.dw_pop_ages <- function(age, bad) {
+	if (is.null(age)) return(NULL)
+	age <- trimws(as.character(age))
+	one <- function(a) {
+		m <- regmatches(a, regexec("^([0-9]{1,3})(-([0-9]{1,3})(\\+)?|(\\+))?$", a))[[1]]
+		if (!length(m)) return(NULL)
+		from <- as.integer(m[2])
+		to <- if (nzchar(m[6])) 100L else if (nzchar(m[4])) as.integer(m[4]) else from
+		if (nzchar(m[5]) && to != 100L) return(NULL)
+		# The last group is 100 and over, so 100 without a plus is not an age.
+		if (to > 100L || from > to || (to == 100L && !nzchar(m[5]) && !nzchar(m[6]))) return(NULL)
+		c(from, to)
+	}
+	r <- lapply(age, one)
+	if (!length(age) || any(vapply(r, is.null, NA))) {
+		bad("`age` must be ages or ranges from 0 to 100+; got ", paste(age[vapply(r, is.null, NA)], collapse = ", "),
+		    ".\n  Fix: pass, for example, age = \"5\", \"6-11\", \"65+\" or c(\"0-4\", \"15-49\").")
+	}
+	stats::setNames(r, age)
+}
+
+# One fetch of the warehouse, countries and areas only, in persons.
+.dw_pop_read <- function(fn, key, path, overwrite, v, d) {
+	raw <- as.data.frame(dw_api_fetch(api = "csv", fetch_key = key, url = paste0(.dw_pop_url, path),
+	                                  overwrite = overwrite, verbose = v, debug = d))
+	need <- c("REF_AREA", "SEX", "AGE", "TIME_PERIOD", "OBS_VALUE", "UNIT_MULTIPLIER", "OBS_STATUS")
+	if (!all(need %in% names(raw))) {
+		stop(sprintf("[cso_toolkit.%s] Unexpected answer from the UNICEF Data Warehouse: missing column(s) %s.\n  Fix: re-run with `overwrite = TRUE` to fetch it again, or open the frozen file.",
+		             fn, paste(setdiff(need, names(raw)), collapse = ", ")), call. = FALSE)
+	}
+	# A code of three capital letters is a country or an area; the regions and
+	# groups that the warehouse also has are longer.
+	raw <- raw[grepl("^[A-Z]{3}$", raw$REF_AREA), need, drop = FALSE]
+	raw$TIME_PERIOD <- suppressWarnings(as.integer(raw$TIME_PERIOD))
+	raw$OBS_VALUE <- suppressWarnings(as.numeric(raw$OBS_VALUE)) * 10^suppressWarnings(as.numeric(raw$UNIT_MULTIPLIER))
+	raw$TYPE <- ifelse(raw$OBS_STATUS == "PR", "projection", "estimate")
+	raw[!is.na(raw$TIME_PERIOD) & !is.na(raw$OBS_VALUE), , drop = FALSE]
+}
+
+.dw_pop_un <- function(fn, year, ages, sex, countries, overwrite, v, d) {
+	get <- function(key, path) .dw_pop_read(fn, key, path, overwrite, v, d)
+	total <- get("un_population_total", "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T._T._T?format=csv")
+	last <- max(total$TIME_PERIOD[total$TYPE == "estimate"])   # the last year that is not a projection
+	if (is.null(ages)) {
+		x <- total
+		if (!is.null(sex) && any(sex != "_T")) {
+			x <- rbind(x, get("un_population_total_by_sex", "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T.F+M._T?format=csv"))
+		}
+		x <- x[x$TIME_PERIOD %in% (if (is.null(year)) last else year), , drop = FALSE]
+	} else {
+		years <- if (is.null(year)) last else sort(unique(year))
+		off <- setdiff(years, unique(total$TIME_PERIOD))
+		if (length(off)) {
+			stop(sprintf("[cso_toolkit.%s] The UN has no population for %s; its years are %d to %d.\n  Fix: pass a year in that range.",
+			             fn, paste(off, collapse = ", "), min(total$TIME_PERIOD), max(total$TIME_PERIOD)), call. = FALSE)
+		}
+		x <- do.call(rbind, lapply(years, function(y) {
+			.dw_pop_sum(fn, get(sprintf("un_population_age_%d", y), sprintf(
+				"UNPD,%s/.DM_POP_TOT_AGE...?format=csv&startPeriod=%d&endPeriod=%d",
+				if (y <= last) "UNPD_DEMOGRAPHY" else "UNPD_DM_PROJECTIONS", y, y)), ages, total, countries)
+		}))
+	}
+	if (!is.null(countries)) x <- x[x$REF_AREA %in% countries, , drop = FALSE]
+	x <- x[x$SEX %in% (if (is.null(sex)) "_T" else sex), , drop = FALSE]
+	at <- if (is.null(ages)) rep(1L, nrow(x)) else match(x$AGE, names(ages))
+	x <- x[order(x$REF_AREA, x$TIME_PERIOD, x$SEX, at, method = "radix"), , drop = FALSE]
+	dplyr::as_tibble(x[c("REF_AREA", "TIME_PERIOD", if (!is.null(sex)) "SEX", if (!is.null(ages)) "AGE", "OBS_VALUE", "TYPE")])
+}
+
+# Add single ages up to the ranges asked for, and compare them with the total.
+.dw_pop_sum <- function(fn, x, ages, total, countries) {
+	n <- suppressWarnings(as.integer(sub("^Y(_GE)?", "", x$AGE)))
+	x <- x[!is.na(n), , drop = FALSE]; n <- n[!is.na(n)]
+	id <- paste(x$REF_AREA, x$TIME_PERIOD, x$SEX, sep = "|")
+	first <- x[!duplicated(id), , drop = FALSE]; ids <- id[!duplicated(id)]
+	add <- function(from, to) {
+		w <- n >= from & n <= to
+		s <- rowsum(x$OBS_VALUE[w], id[w]); k <- rowsum(rep(1L, sum(w)), id[w])
+		list(sum = s[match(ids, rownames(s)), 1], n = k[match(ids, rownames(k)), 1])
+	}
+	out <- do.call(rbind, lapply(names(ages), function(a) {
+		r <- ages[[a]]; s <- add(r[1], r[2])
+		short <- is.na(s$n) | s$n != r[2] - r[1] + 1L
+		if (any(short)) {
+			stop(sprintf("[cso_toolkit.%s] Single ages are missing for %s in %d, so %s cannot be added up.\n  Fix: fetch them again with `overwrite = TRUE`, or ask for another range.",
+			             fn, paste(utils::head(unique(first$REF_AREA[short]), 5), collapse = ", "), first$TIME_PERIOD[1], a), call. = FALSE)
+		}
+		o <- first; o$AGE <- a; o$OBS_VALUE <- unname(s$sum); o
+	}))
+	all <- add(0L, 100L)$sum
+	t <- total$OBS_VALUE[match(paste(first$REF_AREA, first$TIME_PERIOD), paste(total$REF_AREA, total$TIME_PERIOD))]
+	far <- first$SEX == "_T" & !is.na(t) & abs(all / t - 1) > 0.02
+	if (!is.null(countries)) far <- far & first$REF_AREA %in% countries
+	if (any(far)) {
+		.dw_warn("POP_AGES_DIFFER", fn, sprintf("In %d the single ages do not add up to the total for %s.", first$TIME_PERIOD[1],
+		         paste(sprintf("%s (%+.1f%%)", first$REF_AREA[far], 100 * (all[far] / t[far] - 1)), collapse = ", ")),
+		         "The warehouse publishes ages and totals in two datasets, and one can be older than the other.",
+		         "Check these countries before using figures by age; the figures are returned as published.")
+	}
+	out
+}
+
+.dw_pop_wb <- function(year, indicator, countries, overwrite, fetch_key, v, d) {
 	# Resolve via the frozen API fetches.
 	raw <- dw_api_fetch(
 		api       = "wb",
@@ -151,6 +322,5 @@ dw_pop <- function(year      = NULL,
 	# Stable sort: country, year ascending
 	tidy <- tidy[order(tidy$REF_AREA, tidy$TIME_PERIOD), , drop = FALSE]
 	rownames(tidy) <- NULL
-	.dw_msg("dw_pop", "returned ", nrow(tidy), " rows", v = v)
 	tidy
 }
