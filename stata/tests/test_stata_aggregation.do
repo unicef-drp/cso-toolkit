@@ -589,7 +589,7 @@ quietly save `pin'
 * no frozen copy: stops (459, from dw_api_fetch), and the data stay
 global teamsRawDataCanonical "`d'/nocache"
 global teamsRawData "`d'/nocache"
-capture noisily dw_aggregate_groupings, value(value) ref(`pref')
+capture noisily dw_aggregate_groupings, value(value) popsource(wb) ref(`pref')
 assert _rc == 459
 capture cf _all using `pin'
 assert _rc == 0
@@ -598,7 +598,7 @@ assert _rc == 0
 * named population is not the weight (R1 would be 15 with it)
 global teamsRawDataCanonical "`d'/cache"
 global teamsRawData "`d'/cache"
-dw_aggregate_groupings, value(value) ref(`pref')
+dw_aggregate_groupings, value(value) popsource(wb) ref(`pref')
 assert r(n_groups) == 2 & _N == 5
 quietly levelsof value if REF_AREA == "R1", local(r1)
 assert abs(`r1' - 40/3) < 1e-9
@@ -614,20 +614,20 @@ assert _rc == 0
 restore
 * weight(population) named: the same
 use `pin', clear
-dw_aggregate_groupings, value(value) weight(population) ref(`pref')
+dw_aggregate_groupings, value(value) weight(population) popsource(wb) ref(`pref')
 quietly levelsof value if REF_AREA == "R1", local(r1b)
 assert `r1b' == `r1'
 * a string TIME_PERIOD: the exact year (2020: AAA 100, BBB 100, so R1 = 15)
 use `pin', clear
 drop TIME_PERIOD
 gen str4 TIME_PERIOD = "2020"
-dw_aggregate_groupings, value(value) ref(`pref')
+dw_aggregate_groupings, value(value) popsource(wb) ref(`pref')
 quietly levelsof value if REF_AREA == "R1", local(r1s)
 assert abs(`r1s' - 15) < 1e-9
 * no TIME_PERIOD: each country's latest year (AAA 110, BBB 55)
 use `pin', clear
 drop TIME_PERIOD
-dw_aggregate_groupings, value(value) by(INDICATOR) ref(`pref')
+dw_aggregate_groupings, value(value) by(INDICATOR) popsource(wb) ref(`pref')
 quietly levelsof value if REF_AREA == "R1", local(r1l)
 assert abs(`r1l' - 40/3) < 1e-9
 * ERR-03. dw_aggregate_groupings: a weight variable that is not there stops with 111
@@ -636,6 +636,87 @@ use `pin', clear
 _run "`d'/pop.log" dw_aggregate_groupings, value(value) weight(absent) ref(`pref')
 assert r(rc) == 111
 _log_has "`d'/pop.log" "[cso_toolkit.dw_aggregate_groupings] Weight column 'absent' not in data."
+assert "`r(found)'" == "1"
+* the World Bank's weights are estimates without asking, and the note says so
+use `pin', clear
+replace TIME_PERIOD = 2025
+quietly dw_warnings, clear
+dw_aggregate_groupings, value(value) popsource(wb) ref(`pref')
+quietly dw_warnings, clear
+assert "`r(note1_message)'" == "weight=population; pop_source=wb; pop_type=estimate (default); for 2025 each country has its latest population."
+* ERR-04. dw_aggregate_groupings: a projection of the World Bank's population stops with 198
+use `pin', clear
+_run "`d'/pop.log" dw_aggregate_groupings, value(value) popsource(wb) poptype(projection) ref(`pref')
+assert r(rc) == 198
+_log_has "`d'/pop.log" "The World Bank source has no projections here."
+assert "`r(found)'" == "1"
+* the UN's weights are estimates unless the call asks for a projection (the
+* fixture: estimates to 2023; in 2025 AAA has 140 and BBB 90)
+capture mkdir "`d'/cache/_apis/csv"
+_fixture un_population_total.csv
+copy "`r(path)'" "`d'/cache/_apis/csv/un_population_total.csv", replace
+use `pin', clear
+dw_aggregate_groupings, value(value) ref(`pref')
+quietly levelsof value if REF_AREA == "R1", local(r1u)
+assert abs(`r1u' - 40/3) < 1e-9
+use `pin', clear
+replace TIME_PERIOD = 2025
+dw_aggregate_groupings, value(value) poptype(projection) ref(`pref')
+quietly levelsof value if REF_AREA == "R1", local(r1u)
+assert abs(`r1u' - 320/23) < 1e-9
+use `pin', clear
+quietly expand 2, gen(copy)
+replace TIME_PERIOD = cond(copy, 2025, 2023)
+drop copy
+dw_aggregate_groupings, value(value) by(INDICATOR) poptype(estimate projection) ref(`pref')
+quietly levelsof value if REF_AREA == "R1", local(r1u)
+assert abs(`r1u' - 232/17) < 1e-9
+* without TIME_PERIOD: the latest estimate (AAA 130, BBB 65)
+use `pin', clear
+drop TIME_PERIOD
+dw_aggregate_groupings, value(value) by(INDICATOR) ref(`pref')
+quietly levelsof value if REF_AREA == "R1", local(r1u)
+assert abs(`r1u' - 40/3) < 1e-9
+* a row whose TIME_PERIOD is not a year has no weight, and does not stop
+use `pin', clear
+replace TIME_PERIOD = . if REF_AREA == "AAA"
+dw_aggregate_groupings, value(value) by(INDICATOR) ref(`pref')
+quietly levelsof value if REF_AREA == "R1", local(r1u)
+assert abs(`r1u' - 20) < 1e-9
+* ERR-05. dw_aggregate_groupings: a year that poptype() does not cover stops with 198, and the data stay
+tempfile puse
+local bad1 "2025"
+local msg1 "2025 would be a projection."
+local bad2 "2021"
+local opt2 "poptype(projection)"
+local msg2 "The UN has estimates, not projections, up to 2023"
+local bad3 "2101"
+local opt3 "poptype(estimate projection)"
+local msg3 "The UN has no population for 2101"
+local bad4 "2021"
+local opt4 "poptype(actual)"
+local msg4 "poptype() must be estimate, projection or both."
+local bad5 "2021"
+local opt5 "popsource(who)"
+local msg5 "popsource() must be un or wb."
+forvalues i = 1/5 {
+    use `pin', clear
+    quietly replace TIME_PERIOD = `bad`i''
+    quietly save `puse', replace
+    _run "`d'/pop.log" dw_aggregate_groupings, value(value) `opt`i'' ref(`pref')
+    assert r(rc) == 198
+    _log_has "`d'/pop.log" "`msg`i''"
+    assert "`r(found)'" == "1"
+    capture cf _all using `puse'
+    assert _rc == 0
+}
+_run "`d'/pop.log" dw_aggregate_groupings, value(value) ref(`pref') by(INDICATOR) poptype(projection)
+assert r(rc) == 198
+use `pin', clear
+drop TIME_PERIOD
+_run "`d'/pop.log" dw_aggregate_groupings, value(value) ref(`pref') by(INDICATOR) poptype(projection)
+assert r(rc) == 198
+_log_has "`d'/pop.log" "A projection needs a year."
 assert "`r(found)'" == "1"
 global teamsRawDataCanonical ""
 global teamsRawData ""

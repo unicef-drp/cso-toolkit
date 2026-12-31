@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.24.0
+# Toolkit version: 0.25.0
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -864,7 +864,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.24.0"`.
+#' @return Character. Currently `"0.25.0"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -879,8 +879,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.24.0", d = .dw_d(debug))
-	"0.24.0"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.25.0", d = .dw_d(debug))
+	"0.25.0"
 }
 
 # ============================================================================
@@ -5699,6 +5699,10 @@ dw_current_user <- function() .dw_current_user()
 	NETWORK_NOT_ALLOWED         = list(producer = "stop",    reviewer = "stop",    file = FALSE),
 	PLACES_DIFFER               = list(producer = "warning", reviewer = "warning", file = TRUE),
 	PLACES_NO_RECORD            = list(producer = "note",    reviewer = "note",    file = TRUE),
+	POP_AGES_DIFFER             = list(producer = "warning", reviewer = "warning", file = FALSE),
+	POP_OPTIONS                 = list(producer = "note",    reviewer = "note",    file = FALSE),
+	POP_SCENARIOS_DIFFER          = list(producer = "warning", reviewer = "warning", file = FALSE),
+	POP_SOURCE_DEFAULT          = list(producer = "warning", reviewer = "warning", file = FALSE),
 	PROJECT_RECORD_NOT_UPDATED  = list(producer = "warning", reviewer = "warning", file = TRUE),
 	PROVENANCE_OUTPUT_CHANGED   = list(producer = "warning", reviewer = "warning", file = FALSE),
 	PUBLISH_COPIES_DIFFER       = list(producer = "warning", reviewer = "stop",    file = TRUE),

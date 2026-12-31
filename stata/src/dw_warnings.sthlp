@@ -242,6 +242,26 @@ records describe. They were left as they are.{p_end}
 function of the toolkit wrote it. A note.{p_end}
 
 {phang}
+{cmd:POP_AGES_DIFFER} {hline 2} {helpb dw_pop} found countries whose population
+by single ages does not add up to their total, by more than rounding explains.
+The message says by how much. A warning.{p_end}
+
+{phang}
+{cmd:POP_OPTIONS} {hline 2} The options that {helpb dw_pop}, or the population
+weights of {helpb dw_aggregate_groupings}, used, the ones left at their defaults
+included. A note.{p_end}
+
+{phang}
+{cmd:POP_SCENARIOS_DIFFER} {hline 2} The UN's file with the other scenarios and
+the warehouse, which has the medium one, do not have the same medium projection
+for some countries. The message says by how much. A warning.{p_end}
+
+{phang}
+{cmd:POP_SOURCE_DEFAULT} {hline 2} A call did not name the source of the
+population. It is the UN's from v0.25.0, and was the World Bank's before. A
+warning.{p_end}
+
+{phang}
 {cmd:PROJECT_RECORD_NOT_UPDATED} {hline 2} {cmd:dw_set_collaboration} changed
 the project's setting, but could not update the provenance record of a file. A
 warning.{p_end}

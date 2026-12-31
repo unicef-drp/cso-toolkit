@@ -1,101 +1,86 @@
-*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 2.0 31DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
+*! v2.0: UN population by default, by age and sex, estimates or projections;
+*!       source(wb) has the World Bank's total population, as before
 
-* dw_pop -- country population from the frozen World Bank fetch.
+* dw_pop -- population by country: a denominator for a rate, a weight for an
+* average.
 *
-* Stata sibling of R/Python dw_pop(). Reads the frozen World Bank
-* total-population fetch (dw_api_fetch wb, fetchkey()), keeps the rows with
-* a country code, a year and a number, and replaces the data in memory
-* with REF_AREA, TIME_PERIOD and OBS_VALUE, sorted by country and year:
-* each country's latest year by default, or the years in year().
+* Stata sibling of R/Python dw_pop(). Replaces the data in memory with
+* REF_AREA, TIME_PERIOD, SEX and AGE when asked for, OBS_VALUE in persons and,
+* for the UN, TYPE.
 *
-*   dw_pop [, year(numlist) countries(codes) indicator(SP.POP.TOTL)
-*             fetchkey(wb_population_sp_pop_totl)]
+*   dw_pop [, source(un|wb) type(estimate projection) scenario(medium)
+*             year(numlist) age(ranges) sex(F M _T) countries(codes) overwrite
+*             indicator(SP.POP.TOTL) fetchkey(wb_population_sp_pop_totl)]
 *
-* The columns are found as R and Python find them: iso3c (else iso2c), date
-* (else TIME_PERIOD), value (else OBS_VALUE, else the indicator code). A
-* year or value that is not a number is dropped with its row.
+* The UN figures come from the UNICEF Data Warehouse through dw_api_fetch csv:
+* a producer's session fetches and freezes them, a reviewer's reads the copy.
+* The World Bank's are read from the frozen copy only: fetch them in R or
+* Python. cachekey(), the name of fetchkey() before v0.21.0, stops with a
+* message.
 *
-* Stata reads the frozen copy only. In R and Python a producer session with
-* APIs allowed fetches a missing copy; in Stata a missing copy stops
-* (from dw_api_fetch: 459 in a reviewer session, 198 in a producer one):
-* fetch it in R or Python first. cachekey(), the name of fetchkey() before
-* v0.21.0, stops with a message. Returns r(N).
+* Returns the options used, r(source) to r(countries), r(defaults) with the
+* ones nobody set, the codes of its notes and warnings, and r(N).
 
 cap program drop dw_pop
 program define   dw_pop, rclass
     version 16
-    syntax [, YEAR(numlist integer) COUNTries(string) INDicator(string) FETCHkey(string) CACHEkey(string) ]
+    local n_before = 0$DW_WARN_N
+    syntax [, SOUrce(string) TYPe(string) SCENario(string) YEAR(numlist integer) AGE(string) SEX(string) ///
+        COUNTries(string) INDicator(string) FETCHkey(string) CACHEkey(string) OVERwrite ]
     if `"`cachekey'"' != "" _dw_args renamed dw_pop cachekey() fetchkey()
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
-    if "`indicator'" == "" local indicator "SP.POP.TOTL"
-    if "`fetchkey'" == "" local fetchkey "wb_population_sp_pop_totl"
-    if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_pop] population: indicator=`indicator'`=cond("`year'" == "", " (latest/country)", " year=`year'")'{p_end}"'
+    _dw_pop_get, fn(dw_pop) source(`source') type(`type') scenario(`scenario') year(`year') age(`age') ///
+        sex(`sex') countries(`countries') indicator(`indicator') fetchkey(`fetchkey') `overwrite'
 
-    quietly dw_api_fetch wb, fetchkey(`fetchkey')
-    local vind = strtoname("`indicator'")
-    local ciso ""
-    local cdate ""
-    local cval ""
-    foreach c in iso3c iso2c {
-        capture confirm variable `c', exact
-        if !_rc & "`ciso'" == "" local ciso `c'
-    }
-    foreach c in date TIME_PERIOD {
-        capture confirm variable `c', exact
-        if !_rc & "`cdate'" == "" local cdate `c'
-    }
-    foreach c in value OBS_VALUE `vind' {
-        capture confirm variable `c', exact
-        if !_rc & "`cval'" == "" local cval `c'
-    }
-    if "`ciso'" == "" | "`cdate'" == "" | "`cval'" == "" {
-        quietly ds
-        noi di as error "{phang}[cso_toolkit.dw_pop] Unexpected wbstats response shape: missing one of (iso, date, value) columns.{p_end}"
-        noi di as error `"{phang}  Got columns: `r(varlist)'{p_end}"'
-        noi di as error "{phang}  Fix: fetch it again from R or Python (dw_pop(overwrite = TRUE)), or open the frozen file.{p_end}"
-        error 459
-    }
-
-    quietly {
-        tempvar a t v
-        capture confirm string variable `ciso'
-        if _rc gen strL `a' = string(`ciso')
-        else gen strL `a' = strtrim(`ciso')
-        replace `a' = "" if `a' == "."
-        capture confirm string variable `cdate'
-        if _rc gen double `t' = `cdate'
-        else gen double `t' = real(strtrim(`cdate'))
-        replace `t' = int(`t')
-        capture confirm string variable `cval'
-        if _rc gen double `v' = `cval'
-        else gen double `v' = real(strtrim(`cval'))
-        keep `a' `t' `v'
-        drop if `a' == "" | missing(`t') | missing(`v')
-        rename (`a' `t' `v') (REF_AREA TIME_PERIOD OBS_VALUE)
-        if `"`countries'"' != "" {
-            gen byte __keep = 0
-            foreach c of local countries {
-                replace __keep = 1 if REF_AREA == `"`c'"'
+    * What the call used: each option, and the ones nobody set
+    local unnamed = (`"`source'"' == "")
+    local un = !(`"`source'"' == "wb")
+    local names "source type"
+    if strpos(" `type' ", " projection ") local names "`names' scenario"
+    local names = "`names' year" + cond(`un', " age sex", "") + " countries" + cond(`un', "", " indicator")
+    local d_source    "un"
+    local d_type      "estimate"
+    local d_scenario  "medium"
+    local d_year      = cond(`un', "latest estimate", "latest")
+    local d_age       "all ages"
+    local d_sex       "_T"
+    local d_countries "all"
+    local d_indicator "SP.POP.TOTL"
+    local line ""
+    local defaults ""
+    foreach n of local names {
+        local n_`n' = wordcount(`"``n''"')
+        local show = subinstr(strtrim(stritrim(`"``n''"')), " ", ",", .)
+        if `n_`n'' > 6 {
+            if "`n'" == "year" {
+                local ys : list sort year
+                local show "`: word 1 of `ys'' to `: word `n_year' of `ys'' (`n_year' years)"
             }
-            keep if __keep
-            drop __keep
+            else local show "`n_`n'' values"
         }
-        if "`year'" != "" {
-            gen byte __keep = 0
-            foreach y of local year {
-                replace __keep = 1 if TIME_PERIOD == `y'
-            }
-            keep if __keep
-            drop __keep
+        if `n_`n'' == 0 {
+            local `n' `"`d_`n''"'
+            local show `"`d_`n'' (default)"'
+            local defaults "`defaults' `n'"
         }
-        else {
-            bysort REF_AREA (TIME_PERIOD): keep if _n == _N
-        }
-        sort REF_AREA TIME_PERIOD, stable
-        recast long TIME_PERIOD, force
-        compress REF_AREA
+        local line = cond(`"`line'"' == "", "", `"`line'; "') + `"`n'=`show'"'
+    }
+    _dw_warn POP_OPTIONS, fn(dw_pop) message("`line'.") ///
+        why("The figures depend on these options, the ones left at their defaults included.") ///
+        fix("Nothing to fix. Name an option in the call to choose another value.")
+    if `unnamed' {
+        _dw_warn POP_SOURCE_DEFAULT, fn(dw_pop) message("source() is not given, so the population is the UN's.") ///
+            why("Before v0.25.0 it was the World Bank's, and the two differ for some countries.") ///
+            fix("Pass source(un) to confirm, or source(wb) for the figures of before.")
     }
     if `verbose' noi di as txt "{phang}[cso_toolkit.dw_pop] returned `=_N' rows{p_end}"
+    quietly dw_warnings, from(`n_before')
+    return add
+    foreach n of local names {
+        return local `n' `"``n''"'
+    }
+    return local defaults = strtrim("`defaults'")
     return scalar N = _N
 end

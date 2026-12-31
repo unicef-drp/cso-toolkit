@@ -80,7 +80,7 @@ def cached_state(tmp_path: Path):
 
 
 def test_latest_year_per_country(cached_state):
-    out = dw_pop(verbose=False)
+    out = dw_pop(source="wb", verbose=False)
     assert list(out.columns) == ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"]
     # Three countries with valid rows; bogus XXX has NA OBS_VALUE -> dropped.
     assert len(out) == 3
@@ -89,23 +89,23 @@ def test_latest_year_per_country(cached_state):
 
 
 def test_year_filter(cached_state):
-    out = dw_pop(year=2022, verbose=False)
+    out = dw_pop(source="wb", year=2022, verbose=False)
     assert len(out) == 3
     assert (out["TIME_PERIOD"] == 2022).all()
 
 
 def test_countries_filter(cached_state):
-    out = dw_pop(countries=["BFA", "MLI"], verbose=False)
+    out = dw_pop(source="wb", countries=["BFA", "MLI"], verbose=False)
     assert set(out["REF_AREA"]) == {"BFA", "MLI"}
 
 
 def test_scalar_country_filter(cached_state):
-    out = dw_pop(countries="NER", verbose=False)
+    out = dw_pop(source="wb", countries="NER", verbose=False)
     assert set(out["REF_AREA"]) == {"NER"}
 
 
 def test_sorted_by_ref_area_then_time(cached_state):
-    out = dw_pop(year=[2021, 2022, 2023], verbose=False)
+    out = dw_pop(source="wb", year=[2021, 2022, 2023], verbose=False)
     # 3 countries x 3 years = 9 rows.
     assert len(out) == 9
     assert list(out["REF_AREA"]) == sorted(out["REF_AREA"])
@@ -119,7 +119,7 @@ def test_reviewer_mode_empty_cache_raises(tmp_path):
         dw_mode="reviewer",
     )
     with pytest.raises(PermissionError):
-        dw_pop(fetch_key="never_cached_pop_key", verbose=False)
+        dw_pop(source="wb", fetch_key="never_cached_pop_key", verbose=False)
 
 
 # ---- Lined up with r/tests/testthat/test-dw_pop.R (QA revisit,
@@ -143,7 +143,7 @@ def _cache(tmp_path: Path, text: str) -> None:
 
 def test_rows_by_country_then_year_whatever_the_cache_order(tmp_path):
     _cache(tmp_path, "iso3c,date,value\nMLI,2023,3\nBFA,2022,2\nMLI,2021,4\nBFA,2021,1\n")
-    out = dw_pop(year=[2021, 2022, 2023], verbose=False)
+    out = dw_pop(source="wb", year=[2021, 2022, 2023], verbose=False)
     assert out["REF_AREA"].tolist() == ["BFA", "BFA", "MLI", "MLI"]
     assert out["TIME_PERIOD"].tolist() == [2021, 2022, 2021, 2023]
     assert out["OBS_VALUE"].tolist() == [1.0, 2.0, 4.0, 3.0]
@@ -152,29 +152,29 @@ def test_rows_by_country_then_year_whatever_the_cache_order(tmp_path):
 
 def test_countries_or_years_given_as_an_array_or_series(tmp_path):
     _cache(tmp_path, "iso3c,date,value\nBFA,2022,2\nMLI,2023,3\nNER,2023,5\n")
-    out = dw_pop(countries=pd.Series(["MLI", "NER"]), year=np.array([2023]), verbose=False)
+    out = dw_pop(source="wb", countries=pd.Series(["MLI", "NER"]), year=np.array([2023]), verbose=False)
     assert out["REF_AREA"].tolist() == ["MLI", "NER"]
-    out = dw_pop(countries=np.array(["BFA"]), year=(2022,), verbose=False)
+    out = dw_pop(source="wb", countries=np.array(["BFA"]), year=(2022,), verbose=False)
     assert out["REF_AREA"].tolist() == ["BFA"]
 
 
 def test_a_row_with_a_blank_country_or_a_non_numeric_year_or_value_is_dropped(tmp_path):
     _cache(tmp_path, "iso3c,date,value\nBFA,2023,2\n,2023,999\nMLI,20x3,3\nNER,2023,n/a\n")
-    assert dw_pop(verbose=False)["REF_AREA"].tolist() == ["BFA"]
+    assert dw_pop(source="wb", verbose=False)["REF_AREA"].tolist() == ["BFA"]
 
 
 def test_a_value_column_named_after_the_indicator_and_iso2c_codes_are_read(tmp_path):
     _cache(tmp_path, "iso3c,date,SP.POP.TOTL\nBFA,2023,2\n")
-    assert dw_pop(verbose=False)["OBS_VALUE"].tolist() == [2.0]
+    assert dw_pop(source="wb", verbose=False)["OBS_VALUE"].tolist() == [2.0]
     _cache(tmp_path, "iso2c,date,value\nBF,2023,2\n")
-    assert dw_pop(verbose=False)["REF_AREA"].tolist() == ["BF"]
+    assert dw_pop(source="wb", verbose=False)["REF_AREA"].tolist() == ["BF"]
 
 
 def test_an_unexpected_cache_shape_is_refused_with_the_envelope(tmp_path):
     _cache(tmp_path, "a,b\n1,2\n")
     with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.dw_pop\] Unexpected .*missing one of "
                                            r"\(iso, date, value\) columns") as err:
-        dw_pop(verbose=False)
+        dw_pop(source="wb", verbose=False)
     assert "Got columns: a, b" in str(err.value)
 
 
@@ -186,7 +186,7 @@ def test_overwrite_indicator_and_fetch_key_reach_dw_api_fetch(monkeypatch):
         return pd.DataFrame({"iso3c": ["BFA"], "date": [2023], "SP.DYN.LE00.IN": [61.0]})
 
     monkeypatch.setattr(_pop_module, "dw_api_fetch", fake)
-    out = dw_pop(indicator="SP.DYN.LE00.IN", overwrite=True, fetch_key="k", verbose=False)
+    out = dw_pop(source="wb", indicator="SP.DYN.LE00.IN", overwrite=True, fetch_key="k", verbose=False)
     assert {k: seen[k] for k in ("api", "fetch_key", "overwrite", "indicator")} == \
         {"api": "wb", "fetch_key": "k", "overwrite": True, "indicator": "SP.DYN.LE00.IN"}
     assert out["OBS_VALUE"].tolist() == [61.0]

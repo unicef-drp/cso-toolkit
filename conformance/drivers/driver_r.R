@@ -375,11 +375,53 @@ cases <- list(
 		              countries_aaa_ccc = list(countries = c("AAA", "CCC")),
 		              bbb_2021 = list(countries = "BBB", year = 2021))
 		out <- do.call(rbind, lapply(names(calls), function(k) {
-			x <- as.data.frame(do.call(dw_pop, c(calls[[k]], verbose = FALSE)))
+			x <- as.data.frame(do.call(dw_pop, c(calls[[k]], source = "wb", verbose = FALSE)))
 			if (!nrow(x)) return(NULL)
 			data.frame(call = k, x, stringsAsFactors = FALSE)
 		}))
 		out_csv(out, id)
+	},
+
+	pop_un = function(id) {
+		d <- .cert_fresh(id)
+		dir.create(file.path(d, "_apis", "csv"), recursive = TRUE); dir.create(file.path(d, "_apis", "un_wpp"))
+		for (f in sprintf("un_population_%s.csv", c("total", "total_by_sex", "age_2023", "age_2025"))) file.copy(fx(f), file.path(d, "_apis", "csv", f))
+		file.copy(fx("un_population_scenarios.csv"), file.path(d, "_apis", "un_wpp", "un_population_scenarios.csv"))
+		plain()
+		on.exit({set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL); plain()})
+		set_state(teamsRawDataCanonical = d, teamsRawData = d, dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		both <- c("estimate", "projection")
+		calls <- list(
+			default = list(),
+			projection = list(year = 2025, type = "projection"),
+			series = list(year = 2021:2025, type = both, countries = "AAA"),
+			sex = list(source = "un", year = 2023, sex = c("F", "M", "_T"), countries = c("AAA", "BBB")),
+			age = list(source = "un", year = 2023, age = c("0-4", "15-49", "65+", "100+", "5")),
+			age_projection = list(source = "un", year = c(2023, 2025), type = both, age = "6-11", sex = "F", countries = c("CCC", "BBB")),
+			scenarios = list(source = "un", year = c(2023, 2025), type = both,
+			                 scenario = c("high", "medium", "accelerated_abr_decline_recovery")),
+			scenario_sex = list(source = "un", year = 2024, type = "projection", scenario = "low", sex = c("F", "M"), countries = "AAA"))
+		stops <- list(
+			needs_projection = list(year = 2025), past_projection = list(year = 2022, type = "projection"),
+			no_year = list(type = "projection"), scenario_alone = list(scenario = "medium"),
+			scenario_unknown = list(year = 2025, type = "projection", scenario = "middle"),
+			scenario_age = list(year = 2025, type = "projection", scenario = "high", age = "5"),
+			wb_age = list(source = "wb", age = "5"), wb_projection = list(source = "wb", year = 2025, type = "projection"),
+			un_indicator = list(indicator = "SP.POP.TOTL"), un_year = list(year = 2200), age_wrong = list(age = "5-200"),
+			sex_wrong = list(sex = "X"), type_wrong = list(type = "actual"), source_wrong = list(source = "who"))
+		quiet <- function(e) suppressMessages(suppressWarnings(e))
+		out <- lapply(calls, function(kw) {
+			dw_warnings(clear = TRUE)
+			x <- quiet(do.call(dw_pop, c(kw, verbose = FALSE)))
+			said <- dw_warnings(clear = TRUE); said <- said[startsWith(said$code, "POP_"), , drop = FALSE]
+			list(cells = cells(as.data.frame(x)), codes = I(sort(said$code, method = "radix")), said = I(sort(said$message[said$code != "POP_SOURCE_DEFAULT"], method = "radix")),
+			     defaults = I(attr(x, "dw_pop_options")$defaults))
+		})
+		out$stops <- lapply(stops, function(kw) {
+			e <- tryCatch({quiet(do.call(dw_pop, c(kw, verbose = FALSE))); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		})
+		out_json(out, id)
 	},
 
 	verbosity_options = function(id) {
@@ -592,8 +634,8 @@ cases <- list(
 
 	regions_append = function(id) {
 		d <- .cert_fresh(id)
-		dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
-		file.copy(fx("wb_population_cache.csv"), file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
+		dir.create(file.path(d, "_apis", "csv"), recursive = TRUE)
+		file.copy(fx("un_population_total.csv"), file.path(d, "_apis", "csv", "un_population_total.csv"))
 		# A synthetic region release, frozen where dw_groupings() reads it.
 		release <- function(ref, frame) .cert_region_release(d, ref, frame)
 		release(.cert_ref("c"), data.frame(
@@ -621,10 +663,28 @@ cases <- list(
 		warned <- NULL
 		by_w <- withCallingHandlers(dw_aggregate_groupings(x, value = "value", weight = "w"),
 		                            warning = function(w) {warned <<- conditionMessage(w); invokeRestart("muffleWarning")})
-		# 2021: AAA has 110 and BBB none, so BBB takes its latest year (55 in 2022).
+		# 2021: AAA has 110 and BBB 55. 2025 is a projection, which the call has
+		# to ask for; a series over both asks for both.
 		# Unequal weights, so an unweighted mean (15) would not pass.
+		note <- function() {
+			w <- dw_warnings(clear = TRUE)
+			w$message[w$code == "POP_OPTIONS"]
+		}
+		note()
 		by_pop <- suppressWarnings(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2021L), value = "value"))
+		note_2021 <- note()
+		late <- function(...) regional(suppressWarnings(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2025L), value = "value", ...)))
+		by_2025 <- late(pop_type = "projection"); note_2025 <- note()
+		by_series <- regional(suppressWarnings(dw_aggregate_groupings(
+			rbind(transform(x, TIME_PERIOD = 2023L), transform(x, TIME_PERIOD = 2025L)),
+			value = "value", by = "INDICATOR", pop_type = c("estimate", "projection"))))
+		note_series <- note()
 		out_json(list(
+			population_2025 = by_2025,
+			population_series = by_series,
+			projection_not_asked_for = refused(late()),
+			estimate_not_asked_for = refused(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2021L), value = "value", pop_type = "projection")),
+			notes = list(`2021` = note_2021, `2025` = note_2025, series = note_series),
 			weight_column = regional(by_w),
 			population = regional(by_pop),
 			rows = nrow(by_w),
@@ -2573,8 +2633,8 @@ cases <- list(
 		out$published <- I(c(r$status, r$response_body$endpoint))
 		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
 		out$reviewer_may_call <- !stops(dw_require_no_api())
-		dir.create(file.path(d, "raw/_apis/wb"), recursive = TRUE)
-		file.copy(fx("wb_population_cache.csv"), file.path(d, "raw/_apis/wb/wb_population_sp_pop_totl.csv"))
+		dir.create(file.path(d, "raw/_apis/csv"), recursive = TRUE)
+		file.copy(fx("un_population_total.csv"), file.path(d, "raw/_apis/csv/un_population_total.csv"))
 		set_state(teamsRawDataCanonical = file.path(d, "raw"))
 		pop <- as.data.frame(dw_pop())
 		out$pop <- cells(pop[order(pop$REF_AREA), , drop = FALSE])

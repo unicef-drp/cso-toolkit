@@ -16,7 +16,7 @@ import warnings
 import pandas as pd
 import pytest
 
-from cso_toolkit import _state, dw_aggregate_groupings
+from cso_toolkit import _state, dw_aggregate_groupings, dw_warnings
 from cso_test_helpers import assert_envelope, grouping_ref, region_release_frame, write_region_release
 
 mod = importlib.import_module("cso_toolkit.dw_groupings")
@@ -71,6 +71,7 @@ def seeded(tmp_path):
 
 
 def q(*a, **k):
+    k.setdefault("pop_source", "wb")
     return dw_aggregate_groupings(*a, verbose=False, **k)
 
 
@@ -353,7 +354,7 @@ def test_a_first_fetch_and_the_request_to_deposit_are_shown_and_verbose_false_hi
     _state.configure(dw_mode="producer", dw_frozen_root=str(d / "_frozen"))
     fake_fetch(monkeypatch, region_release_frame(**taxonomy_fixture()))
     capsys.readouterr()
-    dw_aggregate_groupings(national(), value="OBS_VALUE", ref=grouping_ref("c"), verbose=True)
+    dw_aggregate_groupings(national(), value="OBS_VALUE", ref=grouping_ref("c"), verbose=True, pop_source="wb")
     shown = "".join(capsys.readouterr())
     assert "fetching the region release" in shown
     assert "deposit it with country_region.csv.provenance.json" in shown
@@ -394,3 +395,58 @@ def test_no_warning_when_every_country_is_mapped(seeded):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         q(national(), value="OBS_VALUE")
+
+
+def test_the_world_banks_weights_are_estimates_without_asking_and_a_projection_of_them_stops(seeded):
+    seeded()
+    df = national(TIME_PERIOD=2025)
+    dw_warnings(clear=True)
+    q(df, value="OBS_VALUE", pop_source="wb")
+    w = dw_warnings(clear=True)
+    assert list(w.loc[w["code"] == "POP_OPTIONS", "message"]) == [
+        "weight=population; pop_source=wb; pop_type=estimate (default); for 2025 each country has its latest population."]
+    with pytest.raises(ValueError, match="The World Bank source has no projections here"):
+        q(df, value="OBS_VALUE", pop_source="wb", pop_type="projection")
+
+
+def test_the_uns_weights_are_estimates_unless_the_call_asks_for_a_projection_and_other_years_stop(seeded):
+    root = seeded()
+    (root / "_apis" / "csv").mkdir()
+    pd.DataFrame({"REF_AREA": ["BFA", "BFA", "MLI", "MLI"], "INDICATOR": "DM_POP_TOT", "RESIDENCE": "_T", "SEX": "_T",
+                  "AGE": "_T", "TIME_PERIOD": [2023, 2025] * 2, "OBS_VALUE": [10, 10, 30, 10], "UNIT_MULTIPLIER": 3,
+                  "OBS_STATUS": ["PRED", "PR"] * 2}).to_csv(root / "_apis" / "csv" / "un_population_total.csv", index=False)
+
+    def x(*years):
+        return pd.DataFrame({"REF_AREA": ["BFA", "MLI"] * len(years), "INDICATOR": "X",
+                             "TIME_PERIOD": [y for y in years for _ in range(2)], "OBS_VALUE": [1.0, 3.0] * len(years)})
+
+    def wca(data, **k):
+        out = q(data, value="OBS_VALUE", pop_source="un", **k)
+        return sorted(out.loc[out["REF_AREA"] == "WCA", "OBS_VALUE"])
+
+    both = ["estimate", "projection"]
+    bare = x(2025).drop(columns="TIME_PERIOD")
+    assert wca(x(2023)) == pytest.approx([2.5])
+    assert wca(x(2025), pop_type="projection") == pytest.approx([2])
+    assert wca(x(2023, 2025), pop_type=both) == pytest.approx([2, 2.5])
+    # Without TIME_PERIOD: the latest estimate
+    assert wca(bare, by="INDICATOR") == pytest.approx([2.5])
+
+    def stops(text, data, **k):
+        with pytest.raises(ValueError) as e:
+            wca(data, **k)
+        assert text in assert_envelope(e.value, "dw_aggregate_groupings")
+
+    ahead = ("The UN's last estimate is for 2023; 2025 would be a projection.\n"
+             '  Fix: pass pop_type = "projection" to ask for it, or pop_type = [')
+    stops(ahead, x(2025))
+    stops(ahead, x(2023, 2025))
+    stops("The UN has estimates, not projections, up to 2023; the call asks for 2023.\n"
+          '  Fix: pass pop_type = "estimate"', x(2023, 2025), pop_type="projection")
+    stops("The UN has no population for 2101", x(2101), pop_type=both)
+    stops("A projection needs a year.\n  Fix: give the data a TIME_PERIOD", bare, by="INDICATOR", pop_type="projection")
+    stops('`pop_type` must be "estimate", "projection" or both', x(2023), pop_type="actual")
+    with pytest.raises(ValueError, match='`pop_source` must be "un" or "wb"'):
+        q(x(2023), value="OBS_VALUE", pop_source="who")
+    # A row whose TIME_PERIOD is not a year has no weight, and does not stop
+    assert wca(x(2023, None), by="INDICATOR") == pytest.approx([2.5])

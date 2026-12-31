@@ -102,23 +102,23 @@ assert r(N) == 1
 *------------------------------------------------------------------
 * SDMX-like names and iso2c: TIME_PERIOD and OBS_VALUE are found.
 mata: _t_put("`d'/_apis/wb/sdmx_pop.csv", "iso2c,TIME_PERIOD,OBS_VALUE`nl'AA,2019,5`nl'AA,2021,7`nl'BB,2020,9`nl'")
-dw_pop, fetchkey(sdmx_pop)
+dw_pop, source(wb) fetchkey(sdmx_pop)
 assert r(N) == 2 & _N == 2
 assert REF_AREA[1] == "AA" & TIME_PERIOD[1] == 2021 & OBS_VALUE[1] == 7
 * The indicator code as the value column (SP.POP.0014.TO -> SP_POP_0014_TO).
 mata: _t_put("`d'/_apis/wb/kids.csv", "iso3c,date,SP_POP_0014_TO`nl'AAA,2020,11`nl'AAA,2021,12`nl'")
-dw_pop, fetchkey(kids) indicator(SP.POP.0014.TO) year(2020)
+dw_pop, source(wb) fetchkey(kids) indicator(SP.POP.0014.TO) year(2020)
 assert _N == 1 & OBS_VALUE[1] == 11
 quietly ds
 assert "`r(varlist)'" == "REF_AREA TIME_PERIOD OBS_VALUE"
 * ERR-02. dw_pop: a cache without a value column stops with 459, and so does no cache
 * A cache it cannot read: no value column; no cache at all.
 mata: _t_put("`d'/_apis/wb/shape.csv", "iso3c,date,other`nl'AAA,2020,1`nl'")
-_run "`lf'" dw_pop, fetchkey(shape)
+_run "`lf'" dw_pop, source(wb) fetchkey(shape)
 assert r(rc) == 459
 _log_has "`lf'" "[cso_toolkit.dw_pop] Unexpected wbstats response shape"
 assert r(found) == "1"
-_run "`lf'" dw_pop, fetchkey(absent)
+_run "`lf'" dw_pop, source(wb) fetchkey(absent)
 assert r(rc) == 459
 _log_has "`lf'" "Why: no frozen copy at"
 assert r(found) == "1"

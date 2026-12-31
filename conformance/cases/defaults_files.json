@@ -22,7 +22,7 @@
     "deposit/teams/inputs/README.md",
     "download/population.csv.gz",
     "download/population_corrected.csv.gz",
-    "wb_population_cache.csv"
+    "un_population_total.csv"
   ],
   "expect": {
     "root": "/cert/wrk",
@@ -94,13 +94,14 @@
       "names": [
         "REF_AREA",
         "TIME_PERIOD",
-        "OBS_VALUE"
+        "OBS_VALUE",
+        "TYPE"
       ],
-      "types": "t n n",
+      "types": "t n n t",
       "rows": [
-        "AAA|2021|110",
-        "BBB|2022|55",
-        "CCC|2019|70"
+        "AAA|2023|130000|estimate",
+        "BBB|2023|65000|estimate",
+        "CCC|2023|72000|estimate"
       ]
     },
     "record": true,
@@ -129,7 +130,7 @@
     "python",
     "stata"
   ],
-  "notes": "Every call passes only what it works on and where. In the saved file each | is a line end; `used` holds its first four rows, read back. dw_verify_z compares sizes, so two files of one size pass; dw_fetch_inputs takes every file, copies it and leaves a .gitkeep; dw_check_deposit stops on a file that is not deposited; dw_download_files never replaces a file; dw_publish is a dry run for Helix; dw_pop gives each country's latest year.",
+  "notes": "Every call passes only what it works on and where. In the saved file each | is a line end; `used` holds its first four rows, read back. dw_verify_z compares sizes, so two files of one size pass; dw_fetch_inputs takes every file, copies it and leaves a .gitkeep; dw_check_deposit stops on a file that is not deposited; dw_download_files never replaces a file; dw_publish is a dry run for Helix; dw_pop gives the UN's latest estimate, 2023, and no regions.",
   "gaps": {},
   "divergences": {}
 }

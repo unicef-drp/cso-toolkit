@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -781,6 +781,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>note</td>
 <td>A file has no record of who saved it: no function of the toolkit wrote it.</td>
 <td>If you placed it, call <code>dw_sync_places()</code> with <code>by_hand</code> and the place, which writes the record.</td>
+</tr>
+<tr class="even">
+<td><code>POP_AGES_DIFFER</code></td>
+<td>warning</td>
+<td><code>dw_pop</code> found countries whose population by single ages does not add up to their total, by more than rounding explains. The message says by how much, and the figures are returned as published.</td>
+<td>Check these countries before using figures by age.</td>
+</tr>
+<tr class="odd">
+<td><code>POP_OPTIONS</code></td>
+<td>note</td>
+<td>The options that <code>dw_pop</code>, or the population weights of <code>dw_aggregate_groupings</code>, used, the ones left at their defaults included.</td>
+<td>Nothing. Name an option in the call to choose another value.</td>
+</tr>
+<tr class="even">
+<td><code>POP_SCENARIOS_DIFFER</code></td>
+<td>warning</td>
+<td>The UN’s file with the other scenarios and the warehouse, which has the medium one, do not have the same medium projection for some countries, so their scenarios are not comparable. The message says by how much, and the figures are returned as published.</td>
+<td>Compare the scenarios of these countries with care.</td>
+</tr>
+<tr class="odd">
+<td><code>POP_SOURCE_DEFAULT</code></td>
+<td>warning</td>
+<td>A call did not name the source of the population. It is the UN’s from v0.25.0, and was the World Bank’s before.</td>
+<td>Pass <code>un</code> to confirm it, or <code>wb</code> for the figures of before.</td>
 </tr>
 <tr class="even">
 <td><code>PROJECT_RECORD_NOT_UPDATED</code></td>

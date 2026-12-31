@@ -49,7 +49,7 @@ test_that("dw_aggregate_groupings appends regional aggregate rows to country-lev
     OBS_VALUE   = c(0.50, 0.45, 0.60, 0.30, 0.55),
     stringsAsFactors = FALSE
   )
-  out <- dw_aggregate_groupings(national, value = "OBS_VALUE")
+  out <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb")
 
   expect_s3_class(out, "data.frame")
   expect_true(nrow(out) > nrow(national))
@@ -82,7 +82,7 @@ test_that("dw_aggregate_groupings renames Aggregate to caller's value column (#2
     OBS_VALUE   = c(0.50, 0.45, 0.60, 0.30, 0.55),
     stringsAsFactors = FALSE
   )
-  out <- dw_aggregate_groupings(national, value = "OBS_VALUE")
+  out <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb")
 
   # The caller's `value` column must exist on the output and carry the
   # regional aggregate values for the regional rows.
@@ -121,7 +121,7 @@ test_that("dw_aggregate_groupings errors on value-arg collision with metadata co
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_aggregate_groupings(national, value = "Pop_Covered"),
+    dw_aggregate_groupings(national, value = "Pop_Covered", pop_source = "wb"),
     error = identity
   )
   expect_s3_class(err, "error")
@@ -145,7 +145,7 @@ test_that("dw_aggregate_groupings errors when a `by` column is missing (Copilot 
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_aggregate_groupings(no_tp, value = "OBS_VALUE"),
+    dw_aggregate_groupings(no_tp, value = "OBS_VALUE", pop_source = "wb"),
     error = identity
   )
   expect_s3_class(err, "error")
@@ -165,7 +165,7 @@ test_that("dw_aggregate_groupings errors when value column is missing", {
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_aggregate_groupings(bad, value = "OBS_VALUE"),
+    dw_aggregate_groupings(bad, value = "OBS_VALUE", pop_source = "wb"),
     error = identity
   )
   expect_s3_class(err, "error")
@@ -187,7 +187,7 @@ test_that("dw_aggregate_groupings warns when a country code is in no region", {
     stringsAsFactors = FALSE
   )
   expect_warning(
-    out <- dw_aggregate_groupings(national, value = "OBS_VALUE"),
+    out <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb"),
     regexp = "in no group of any grouping"
   )
   # XXX still appears as a country row in the input echo
@@ -208,7 +208,7 @@ test_that("dw_aggregate_groupings accepts a sector-specific weight column", {
     births_under5  = c(1.0e6, 0.9e6, 1.1e6, 0.6e6, 0.5e6),
     stringsAsFactors = FALSE
   )
-  out <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+  out <- dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb",
                     weight = "births_under5")
   region_rows <- out[out$REF_AREA %in% c("WCA", "ESA"), , drop = FALSE]
   expect_equal(nrow(region_rows), 2L)
@@ -256,7 +256,7 @@ test_that("dw_aggregate_groupings reviewer-mode with empty caches raises the env
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_aggregate_groupings(national, value = "OBS_VALUE"),
+    dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb"),
     error = identity
   )
   expect_s3_class(err, "error")
@@ -292,11 +292,11 @@ reg_value <- function(out, area, col = "OBS_VALUE") out[[col]][out$REF_AREA == a
 
 test_that("dw_aggregate_groupings refuses a non-frame, and a region file without recognised columns", {
   reg_setup()
-  err <- expect_error(dw_aggregate_groupings(as.list(reg_national()), value = "OBS_VALUE", verbose = FALSE),
+  err <- expect_error(dw_aggregate_groupings(as.list(reg_national()), value = "OBS_VALUE", pop_source = "wb", verbose = FALSE),
                       "`data` must be a data frame", fixed = TRUE)
   expect_envelope(err, "dw_aggregate_groupings")
   reg_setup(raw = data.frame(code = "BFA", grp = "WCA"))
-  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", verbose = FALSE),
                       "lacks recognised columns", fixed = TRUE)
   expect_envelope(err, "dw_groupings")
   expect_match(conditionMessage(err), "Got: code, grp", fixed = TRUE)
@@ -307,7 +307,7 @@ test_that("rows of the release without a region code are dropped, and their coun
     REF_AREA = c("BFA", "MLI", "NER", "TCD", "SEN"),
     GROUP   = c("WCA", "WCA", "", "ESA", NA),
     stringsAsFactors = FALSE))
-  w <- expect_warning(out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+  w <- expect_warning(out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", verbose = FALSE),
                       "2 country code(s) in no group of any grouping", fixed = TRUE)
   expect_envelope(w, "dw_aggregate_groupings")
   expect_match(conditionMessage(w), "NER, SEN", fixed = TRUE)
@@ -323,7 +323,7 @@ test_that("every grouping is aggregated by default, and a country counts in each
     GROUP   = c("WCA", "WCA", "WCA", "WCA", "ESA", rep("SSA", 5), "INC_LOW", "INC_LOW"),
     GROUPING = c(rep("TEST_REGIONS", 10), "TEST_INCOME", "TEST_INCOME"),
     stringsAsFactors = FALSE))
-  out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
+  out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", verbose = FALSE)
   expect_setequal(setdiff(out$REF_AREA, reg_national()$REF_AREA), c("WCA", "ESA", "SSA", "INC_LOW"))
   expect_identical(nrow(out), 9L)
   expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
@@ -332,11 +332,11 @@ test_that("every grouping is aggregated by default, and a country counts in each
   expect_equal(reg_value(out, "INC_LOW"), (0.60 * 27 + 0.30 * 18) / 45, tolerance = 1e-9)
   # One grouping only
   expect_warning(
-    one <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "TEST_INCOME", verbose = FALSE),
+    one <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", groupings = "TEST_INCOME", verbose = FALSE),
     "3 country code(s) in no group of grouping(s) TEST_INCOME", fixed = TRUE)
   expect_identical(setdiff(one$REF_AREA, reg_national()$REF_AREA), "INC_LOW")
   # A grouping the release does not have
-  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "UNICEF_REP_REG_GLOBAL",
+  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", groupings = "UNICEF_REP_REG_GLOBAL",
                                  verbose = FALSE), "Unknown grouping(s): UNICEF_REP_REG_GLOBAL", fixed = TRUE)
   expect_envelope(err, "dw_groupings")
   expect_match(conditionMessage(err), "TEST_INCOME, TEST_REGIONS", fixed = TRUE)
@@ -348,7 +348,7 @@ test_that("ref reads another frozen release", {
                        root = d, ref = grouping_ref("d"))
   withr::local_options(list(dw.grouping_ref = grouping_ref("a")))
   expect_warning(
-    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("d"), verbose = FALSE),
+    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", ref = grouping_ref("d"), verbose = FALSE),
     "3 country code(s) in no group of any grouping", fixed = TRUE)
   expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "OTHER")
   expect_equal(reg_value(out, "OTHER"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
@@ -358,7 +358,7 @@ test_that("the unmapped-country warning carries the envelope and the count", {
   reg_setup()
   d <- reg_national()
   d$REF_AREA[2] <- "XXX"
-  w <- expect_warning(out <- dw_aggregate_groupings(d, value = "OBS_VALUE", verbose = FALSE),
+  w <- expect_warning(out <- dw_aggregate_groupings(d, value = "OBS_VALUE", pop_source = "wb", verbose = FALSE),
                       "1 country code(s) in no group of any grouping", fixed = TRUE)
   expect_envelope(w, "dw_aggregate_groupings")
   expect_match(conditionMessage(w), "excluded from the group aggregates: XXX", fixed = TRUE)
@@ -368,10 +368,10 @@ test_that("the unmapped-country warning carries the envelope and the count", {
 test_that("country rows come back unchanged, first; no weight or Aggregate column is added", {
   reg_setup()
   national <- reg_national()
-  out <- as.data.frame(dw_aggregate_groupings(national, value = "OBS_VALUE", verbose = FALSE))
+  out <- as.data.frame(dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb", verbose = FALSE))
   expect_identical(out[seq_len(nrow(national)), names(national)], national)
   expect_identical(out$REF_AREA[-seq_len(nrow(national))], c("ESA", "WCA"))
-  expect_false(any(c("Aggregate", "OBS_VALUE.pop") %in% names(out)))
+  expect_false(any(c("Aggregate", ".cso_population") %in% names(out)))
   expect_true(all(names(national) %in% names(out)))
 })
 
@@ -380,7 +380,7 @@ test_that("a year without population takes each country's latest", {
   reg_setup()
   d <- reg_national()
   d$TIME_PERIOD <- 2024
-  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", pop_source = "wb", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
 })
 
@@ -388,7 +388,7 @@ test_that("without TIME_PERIOD the population merges on REF_AREA alone", {
   reg_setup()
   d <- reg_national()
   d$TIME_PERIOD <- NULL
-  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", by = "INDICATOR", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", pop_source = "wb", by = "INDICATOR", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
   expect_identical(nrow(out), 7L)
 })
@@ -397,7 +397,7 @@ test_that("years given as text give the same regional values", {
   reg_setup()
   d <- reg_national()
   d$TIME_PERIOD <- as.character(d$TIME_PERIOD)
-  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", pop_source = "wb", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
 })
 
@@ -406,11 +406,11 @@ test_that("a value column other than OBS_VALUE is weighted by population, not by
   d <- reg_national()
   names(d)[names(d) == "OBS_VALUE"] <- "rate"
   d$OBS_VALUE <- c(1, 1, 1, 1, 1000)   # an unrelated column in the data
-  out <- dw_aggregate_groupings(d, value = "rate", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "rate", pop_source = "wb", verbose = FALSE)
   expect_equal(reg_value(out, "WCA", "rate"), 47.4 / 90, tolerance = 1e-9)
   # And with no OBS_VALUE in the data at all.
   d$OBS_VALUE <- NULL
-  out <- dw_aggregate_groupings(d, value = "rate", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "rate", pop_source = "wb", verbose = FALSE)
   expect_equal(reg_value(out, "WCA", "rate"), 47.4 / 90, tolerance = 1e-9)
   expect_false("OBS_VALUE" %in% names(out))
 })
@@ -429,12 +429,12 @@ test_that("method is passed on to dw_aggregate_data_v2", {
 test_that("groupings and overwrite are validated under dw_aggregate_groupings' own name", {
   reg_setup()
   for (bad in list(character(0), 1L, NA_character_)) {
-    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = bad, verbose = FALSE),
+    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", groupings = bad, verbose = FALSE),
                         "`groupings` must be a character vector of grouping codes", fixed = TRUE)
     expect_envelope(err, "dw_aggregate_groupings")
   }
   for (bad in list(1, "yes", NA, NULL)) {
-    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", overwrite = bad, verbose = FALSE),
+    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", overwrite = bad, verbose = FALSE),
                         "`overwrite` must be TRUE or FALSE", fixed = TRUE)
     expect_envelope(err, "dw_aggregate_groupings")
   }
@@ -455,11 +455,11 @@ test_that("overwrite fetches the release again in producer mode, and only then",
     fetched <<- dest
     TRUE
   }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
-  out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
+  out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", verbose = FALSE)
   expect_identical(calls, 0L)                                      # the frozen copy is read
   expect_true("WCA" %in% out$REF_AREA)
   expect_warning(
-    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", overwrite = TRUE, verbose = FALSE),
+    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", overwrite = TRUE, verbose = FALSE),
     "3 country code(s) in no group of any grouping", fixed = TRUE)
   expect_identical(calls, 1L)
   expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "FETCHED")
@@ -477,11 +477,11 @@ test_that("a first fetch and the request to deposit are shown, and verbose = FAL
     TRUE
   }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   shown <- testthat::capture_messages(
-    dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("c"), verbose = TRUE))
+    dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", ref = grouping_ref("c"), verbose = TRUE))
   expect_true(any(grepl("fetching the region release", shown, fixed = TRUE)))
   expect_true(any(grepl("deposit it with country_region.csv.provenance.json", shown, fixed = TRUE)))
   quiet <- testthat::capture_messages(
-    dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("9"), verbose = FALSE))
+    dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", ref = grouping_ref("9"), verbose = FALSE))
   expect_false(any(grepl("dw_groupings", quiet, fixed = TRUE)))
 })
 
@@ -500,10 +500,10 @@ test_that("the release is fetched without dw_apis_allowed, and never in reviewer
     TRUE
   }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   local_state(dw_mode = "producer", dw_apis_allowed = FALSE, dw_frozen_root = file.path(d, "_frozen"))
-  dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("c"), verbose = FALSE)
+  dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", ref = grouping_ref("c"), verbose = FALSE)
   expect_identical(calls, 1L)
   local_state(dw_mode = "reviewer", dw_apis_allowed = TRUE)
-  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("9"), verbose = FALSE),
+  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", ref = grouping_ref("9"), verbose = FALSE),
                       "Reviewer mode forbids fetching from the network", fixed = TRUE)
   expect_envelope(err, "dw_groupings")
   expect_identical(calls, 1L)
@@ -517,11 +517,61 @@ test_that("a region code in two groupings is refused until one grouping is named
     stringsAsFactors = FALSE
   )
   reg_setup(groupings = shared)
-  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", verbose = FALSE),
                       "1 group code(s) belong to more than one grouping of this release: SHARED", fixed = TRUE)
   expect_envelope(err, "dw_aggregate_groupings")
   expect_warning(
-    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "G_B", verbose = FALSE),
+    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", pop_source = "wb", groupings = "G_B", verbose = FALSE),
     "3 country code(s) in no group of grouping(s) G_B", fixed = TRUE)
   expect_equal(reg_value(out, "SHARED"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
+})
+
+test_that("the World Bank's weights are estimates without asking, and a projection of them stops", {
+  d <- local_tempdir()
+  .dw_aggregate_groupings_seed_caches(d)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE)
+  national <- data.frame(REF_AREA = c("BFA", "MLI"), INDICATOR = "X", TIME_PERIOD = 2025L, OBS_VALUE = c(1, 3))
+  dw_warnings(clear = TRUE)
+  suppressWarnings(dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb", verbose = FALSE))
+  w <- dw_warnings(clear = TRUE)
+  expect_identical(w$message[w$code == "POP_OPTIONS"],
+                   "weight=population; pop_source=wb; pop_type=estimate (default); for 2025 each country has its latest population.")
+  expect_error(suppressWarnings(dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb", pop_type = "projection", verbose = FALSE)),
+               "The World Bank source has no projections here", fixed = TRUE)
+})
+
+test_that("the UN's weights are estimates unless the call asks for a projection, and other years stop", {
+  d <- local_tempdir()
+  .dw_aggregate_groupings_seed_caches(d)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE)
+  dir.create(file.path(d, "_apis", "csv"))
+  write.csv(data.frame(REF_AREA = rep(c("BFA", "MLI"), each = 2), INDICATOR = "DM_POP_TOT", RESIDENCE = "_T", SEX = "_T",
+                       AGE = "_T", TIME_PERIOD = c(2023, 2025), OBS_VALUE = c(10, 10, 30, 10), UNIT_MULTIPLIER = 3,
+                       OBS_STATUS = c("PRED", "PR")),
+            file.path(d, "_apis", "csv", "un_population_total.csv"), row.names = FALSE)
+  x <- function(...) data.frame(REF_AREA = rep(c("BFA", "MLI"), times = ...length()), INDICATOR = "X",
+                                TIME_PERIOD = rep(c(...), each = 2), OBS_VALUE = c(1, 3))
+  q <- function(data, ...) suppressWarnings(dw_aggregate_groupings(data, value = "OBS_VALUE", verbose = FALSE, ...))
+  wca <- function(...) {out <- q(...); out$OBS_VALUE[out$REF_AREA == "WCA"]}
+  both <- c("estimate", "projection")
+
+  expect_equal(wca(x(2023)), 2.5)
+  expect_equal(wca(x(2025), pop_type = "projection"), 2)
+  expect_equal(sort(wca(x(2023, 2025), pop_type = both)), c(2, 2.5))
+  # Without TIME_PERIOD: the latest estimate
+  expect_equal(wca(x(2025)[-3], by = "INDICATOR"), 2.5)
+
+  stops <- function(text, ...) expect_envelope(expect_error(q(...), text, fixed = TRUE), "dw_aggregate_groupings")
+  ahead <- "The UN's last estimate is for 2023; 2025 would be a projection.\n  Fix: pass pop_type = \"projection\" to ask for it, or pop_type = c("
+  stops(ahead, x(2025))
+  stops(ahead, x(2023, 2025))
+  stops("The UN has estimates, not projections, up to 2023; the call asks for 2023.\n  Fix: pass pop_type = \"estimate\"",
+        x(2023, 2025), pop_type = "projection")
+  stops("The UN has no population for 2101", x(2101), pop_type = both)
+  stops("A projection needs a year.\n  Fix: give the data a TIME_PERIOD", x(2025)[-3], by = "INDICATOR", pop_type = "projection")
+  stops("`pop_type` must be \"estimate\", \"projection\" or both", x(2023), pop_type = "actual")
+  stops("`pop_source` must be \"un\" or \"wb\"", x(2023), pop_source = "who")
+  # A row whose TIME_PERIOD is not a year has no weight, and does not stop
+  y <- x(2023, NA)
+  expect_equal(wca(y, by = "INDICATOR"), 2.5)
 })

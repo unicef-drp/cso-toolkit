@@ -187,11 +187,11 @@ test_that("each R file runs, sourced with only zzz.R, dw_io.R and the files in i
     rel, row.names = FALSE, na = "")
   jsonlite::write_json(list(sha256 = digest::digest(file = rel, algo = "sha256")),
                        paste0(rel, ".provenance.json"), auto_unbox = TRUE)
-  # A population cache for dw_pop(), with no network.
-  dir.create(file.path(W, "raw", "_apis", "wb"), recursive = TRUE)
-  utils::write.csv(data.frame(iso3c = c("BFA", "MLI", "NER", "TCD", "SEN"), country = "x", date = 2023,
-                              value = c(22e6, 22e6, 27e6, 18e6, 18e6)),
-                   file.path(W, "raw", "_apis", "wb", "wb_population_sp_pop_totl.csv"), row.names = FALSE)
+  # A frozen UN population for dw_pop(), with no network.
+  dir.create(file.path(W, "raw", "_apis", "csv"), recursive = TRUE)
+  utils::write.csv(data.frame(REF_AREA = c("BFA", "MLI", "NER", "TCD", "SEN"), SEX = "_T", AGE = "_T", TIME_PERIOD = 2023,
+                              OBS_VALUE = c(22e3, 22e3, 27e3, 18e3, 18e3), UNIT_MULTIPLIER = 3, OBS_STATUS = "PRED"),
+                   file.path(W, "raw", "_apis", "csv", "un_population_total.csv"), row.names = FALSE)
   # A data file with a sidecar, a deposited input, a project and a script.
   utils::write.csv(data.frame(REF_AREA = c("BFA", "MLI"), TIME_PERIOD = 2023, INDICATOR = "X",
                               OBS_VALUE = c(1, 2)), file.path(W, "obs.csv"), row.names = FALSE)

@@ -324,8 +324,8 @@ program define case_defaults_files
     global dw_apis_allowed ""
     capture noisily dw_require_no_api
     local rev = _rc == 0
-    _cert_mkdirs "`d'/raw/_apis/wb"
-    copy "$CERT_FIX/wb_population_cache.csv" "`d'/raw/_apis/wb/wb_population_sp_pop_totl.csv"
+    _cert_mkdirs "`d'/raw/_apis/csv"
+    copy "$CERT_FIX/un_population_total.csv" "`d'/raw/_apis/csv/un_population_total.csv"
     global teamsRawDataCanonical "`d'/raw"
     dw_pop
     sort REF_AREA
@@ -2521,13 +2521,23 @@ program define _cert_regions_data
     gen double w = real(word("1 3 2 5", _n))
 end
 
+* The message of the session's POP_OPTIONS note, in r(s); the data stay.
+program define _cert_pop_note, rclass
+    quietly dw_warnings, clear
+    local s ""
+    forvalues i = 1/`=r(n_notes)' {
+        if "`r(note`i'_code)'" == "POP_OPTIONS" local s `"`s'`r(note`i'_message)'"'
+    }
+    return local s `"`s'"'
+end
+
 program define case_regions_append
     local ls = c(linesize)
     set linesize 255
     _cert_fresh regions_append
     local d "`r(d)'"
-    _cert_mkdirs "`d'/_apis/wb"
-    copy "$CERT_FIX/wb_population_cache.csv" "`d'/_apis/wb/wb_population_sp_pop_totl.csv", replace
+    _cert_mkdirs "`d'/_apis/csv"
+    copy "$CERT_FIX/un_population_total.csv" "`d'/_apis/csv/un_population_total.csv", replace
     local c = 40 * "c"
     local b = 40 * "b"
     _cert_release, dir(`d') ref(`c') lines(`"is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name"' `"True,G,R1,AAA,,,"' ///
@@ -2569,11 +2579,38 @@ program define case_regions_append
         capture confirm variable `v', exact
         if _rc local incl 0
     }
-    * 2021: AAA has 110 and BBB none, so BBB takes its latest year (55 in 2022).
-    * The default weight is the cached World Bank population, as in R and Python.
+    * 2025 is a projection, which the call has to ask for; a series over both
+    * asks for both.
+    use `x', clear
+    quietly replace TIME_PERIOD = 2025
+    _cert_refused, id(regions_append_projection) cmd(dw_aggregate_groupings, value(value))
+    local noproj `"`r(s)'"'
+    quietly dw_warnings, clear
+    quietly dw_aggregate_groupings, value(value) poptype(projection)
+    _cert_pop_note
+    local note_2025 `"`r(s)'"'
+    _cert_regional
+    local late `"`r(s)'"'
+    use `x', clear
+    quietly expand 2, gen(copy)
+    quietly replace TIME_PERIOD = cond(copy, 2025, 2023)
+    drop copy
+    quietly dw_warnings, clear
+    quietly dw_aggregate_groupings, value(value) by(INDICATOR) poptype(estimate projection)
+    _cert_pop_note
+    local note_series `"`r(s)'"'
+    _cert_regional
+    local series `"`r(s)'"'
+    * 2021: AAA has 110 and BBB 55. The default weight is the frozen UN
+    * population, as in R and Python.
     use `x', clear
     quietly replace TIME_PERIOD = 2021
+    _cert_refused, id(regions_append_estimate) cmd(dw_aggregate_groupings, value(value) poptype(projection))
+    local noesti `"`r(s)'"'
+    quietly dw_warnings, clear
     quietly dw_aggregate_groupings, value(value)
+    _cert_pop_note
+    local note_2021 `"`r(s)'"'
     _cert_regional
     local pop `"`r(s)'"'
     use `x', clear
@@ -2603,7 +2640,7 @@ program define case_regions_append
     _cert_bool `warn_ddd'
     local warn_ddd `r(s)'
     set linesize `ls'
-    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
+    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population_2025": `late', "population_series": `series', "projection_not_asked_for": `noproj', "estimate_not_asked_for": `noesti', "notes": {"2021": "`note_2021'", "2025": "`note_2025'", "series": "`note_series'"}, "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
 end
 
 * ---- Deposit and staging (v0.16.0) ---------------------------------------
@@ -6226,11 +6263,11 @@ program define case_pop_from_cache
     tempfile all
     local first 1
     foreach call in latest year_2020 years_2019_2022 countries_aaa_ccc bbb_2021 {
-        if "`call'" == "latest" dw_pop
-        if "`call'" == "year_2020" dw_pop, year(2020)
-        if "`call'" == "years_2019_2022" dw_pop, year(2019 2022)
-        if "`call'" == "countries_aaa_ccc" dw_pop, countries(AAA CCC)
-        if "`call'" == "bbb_2021" dw_pop, countries(BBB) year(2021)
+        if "`call'" == "latest" dw_pop, source(wb)
+        if "`call'" == "year_2020" dw_pop, source(wb) year(2020)
+        if "`call'" == "years_2019_2022" dw_pop, source(wb) year(2019 2022)
+        if "`call'" == "countries_aaa_ccc" dw_pop, source(wb) countries(AAA CCC)
+        if "`call'" == "bbb_2021" dw_pop, source(wb) countries(BBB) year(2021)
         quietly gen strL call = "`call'"
         order call
         if !`first' quietly append using `all'
@@ -6239,6 +6276,85 @@ program define case_pop_from_cache
     }
     _cert_unset teamsRawDataCanonical teamsRawData dw_mode dw_apis_allowed
     _cert_export `id'
+end
+
+program define case_pop_un
+    local id pop_un
+    _cert_fresh `id'
+    local d "`r(d)'"
+    _cert_mkdirs "`d'/_apis/csv"
+    _cert_mkdirs "`d'/_apis/un_wpp"
+    foreach f in total total_by_sex age_2023 age_2025 {
+        copy "$CERT_FIX/un_population_`f'.csv" "`d'/_apis/csv/un_population_`f'.csv", replace
+    }
+    copy "$CERT_FIX/un_population_scenarios.csv" "`d'/_apis/un_wpp/un_population_scenarios.csv", replace
+    global teamsRawDataCanonical "`d'"
+    global teamsRawData "`d'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
+    local both type(estimate projection)
+    local c_default        ""
+    local c_projection     "year(2025) type(projection)"
+    local c_series         "year(2021/2025) `both' countries(AAA)"
+    local c_sex            "source(un) year(2023) sex(F M _T) countries(AAA BBB)"
+    local c_age            "source(un) year(2023) age(0-4 15-49 65+ 100+ 5)"
+    local c_age_projection "source(un) year(2023 2025) `both' age(6-11) sex(F) countries(CCC BBB)"
+    local c_scenarios      "source(un) year(2023 2025) `both' scenario(high medium accelerated_abr_decline_recovery)"
+    local c_scenario_sex   "source(un) year(2024) type(projection) scenario(low) sex(F M) countries(AAA)"
+    local body ""
+    foreach k in default projection series sex age age_projection scenarios scenario_sex {
+        quietly dw_warnings, clear
+        quietly dw_pop, `c_`k''
+        local def ""
+        foreach w in `r(defaults)' {
+            local def = `"`def'`=cond(`"`def'"' == "", "", ", ")'"`w'""'
+        }
+        mata: _cert_cells()
+        quietly dw_warnings, clear
+        local codes ""
+        local said ""
+        foreach t in note warning {
+            forvalues i = 1/`=r(n_`t's)' {
+                local c "`r(`t'`i'_code)'"
+                if substr("`c'", 1, 4) != "POP_" continue
+                local codes "`codes' `c'"
+                if "`c'" != "POP_SOURCE_DEFAULT" local said `"`said' `"`r(`t'`i'_message)'"'"'
+            }
+        }
+        local codes : list sort codes
+        local said : list sort said
+        local sj ""
+        foreach w of local said {
+            if `"`sj'"' != "" local sj `"`sj', "'
+            local sj `"`sj'"`w'""'
+        }
+        local cj ""
+        foreach w of local codes {
+            local cj = `"`cj'`=cond(`"`cj'"' == "", "", ", ")'"`w'""'
+        }
+        local body = `"`body'"`k'": {"cells": $CERT_CELLS, "codes": [`cj'], "said": [`sj'], "defaults": [`def']}, "'
+    }
+    local s_needs_projection "year(2025)"
+    local s_past_projection  "year(2022) type(projection)"
+    local s_no_year          "type(projection)"
+    local s_scenario_alone   "scenario(medium)"
+    local s_scenario_unknown "year(2025) type(projection) scenario(middle)"
+    local s_scenario_age     "year(2025) type(projection) scenario(high) age(5)"
+    local s_wb_age           "source(wb) age(5)"
+    local s_wb_projection    "source(wb) year(2025) type(projection)"
+    local s_un_indicator     "indicator(SP.POP.TOTL)"
+    local s_un_year          "year(2200)"
+    local s_age_wrong        "age(5-200)"
+    local s_sex_wrong        "sex(X)"
+    local s_type_wrong       "type(actual)"
+    local s_source_wrong     "source(who)"
+    local st ""
+    foreach k in needs_projection past_projection no_year scenario_alone scenario_unknown scenario_age wb_age wb_projection un_indicator un_year age_wrong sex_wrong type_wrong source_wrong {
+        _cert_refused, id(`id'_`k') cmd(dw_pop, `s_`k'')
+        local st = `"`st'`=cond(`"`st'"' == "", "", ", ")'"`k'": `r(s)'"'
+    }
+    _cert_unset teamsRawDataCanonical teamsRawData dw_mode dw_apis_allowed
+    _cert_json, id(`id') body(`"{`body'"stops": {`st'}}"')
 end
 
 * ---- Publish (dry run) ------------------------------------------------------

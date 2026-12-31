@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -661,7 +661,7 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 </section>
 <section id="the-road-to-v1.0.0" class="level2" data-number="16.4">
 <h2 data-number="16.4" class="anchored" data-anchor-id="the-road-to-v1.0.0"><span class="header-section-number">16.4</span> The road to v1.0.0</h2>
-<p>The toolkit is deliberately still in its <code>0.x</code> line. <code>v1.0.0</code> commits to the public API, so it waits until the contract has been tested outside the repository it grew up in. Issue <a href="https://github.com/unicef-drp/cso-toolkit/issues/447">#447</a> holds the full list of gates and their state. This section gives them as decided on 28 December 2026, with their state at <code>v0.24.0</code>.</p>
+<p>The toolkit is deliberately still in its <code>0.x</code> line. <code>v1.0.0</code> commits to the public API, so it waits until the contract has been tested outside the repository it grew up in. Issue <a href="https://github.com/unicef-drp/cso-toolkit/issues/447">#447</a> holds the full list of gates and their state. This section gives them as decided on 28 December 2026, with their state at <code>v0.25.0</code>.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -696,7 +696,7 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 </tr>
 <tr class="odd">
 <td>A quiet cycle of four weeks</td>
-<td>Starts at <code>v0.24.0</code>, which asks for checks before an update</td>
+<td>Starts at <code>v0.25.0</code>, which asks for checks before an update</td>
 </tr>
 <tr class="even">
 <td>What 1.0 promises is written down, here and in the README</td>
@@ -708,7 +708,7 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 <p><strong>A second repository.</strong> This is the real test. A second, independent repository must be able to adopt the toolkit <em>as published</em>, with an empty <code>local_edits: []</code> in its manifest, rather than carrying local patches. Another sector of DW-Production does not count, because it shares that repository’s vendored copy.</p>
 <p>The condition is exacting on purpose. Much of the <code>0.4.x</code> history is fixes that were <em>first applied as local edits inside DW-Production</em> and only later upstreamed: the <code>v0.4.3</code> <code>dw_use()</code> fixes “landed first on the DW-Production vendored copy as <code>local_edits</code>; this release lets the next <code>cso_toolkit_pull(target_version = "v0.4.3")</code> drop those local edits.” The manifest’s <code>local_edits:</code> field records such divergence so that a later pull skips those files, but every entry in it is a small breach of the vendoring model: it means the published toolkit was not, on its own, sufficient. A clean second adoption is the sign that the contract is stable enough to commit to. The candidates named in the strategy docs are <code>unicef-drp/UNPD-Population</code> and <code>unicef-drp/datalib-dev</code>.</p>
 <p><strong>The publisher mode.</strong> <code>dw_publish()</code> is inside the 1.0 promise, so <code>v1.0.0</code> waited for the session mode that governs it, which came in <code>v0.22.0</code>. It does not wait for live submission (<a href="https://github.com/unicef-drp/cso-toolkit/issues/15">#15</a>). Today, in R, Python and Stata alike, a call that asks for a live submission stops with <code>[cso_toolkit.dw_publish] Live submission not yet implemented</code>. Adding it later turns that refusal into a working call, which breaks nothing.</p>
-<p><strong>The quiet cycle.</strong> For four weeks, in DW-Production and in the second repository, no release needs a migration note. One that does restarts the four weeks. They were to start at <code>v0.21.0</code>; <code>v0.22.0</code>, <code>v0.23.0</code> and <code>v0.24.0</code> have such notes (“Before you update” in <code>NEWS.md</code>), so they start at <code>v0.24.0</code>.</p>
+<p><strong>The quiet cycle.</strong> For four weeks, in DW-Production and in the second repository, no release needs a migration note. One that does restarts the four weeks. They were to start at <code>v0.21.0</code>; <code>v0.22.0</code> to <code>v0.25.0</code> have such notes (“Before you update” in <code>NEWS.md</code>), so they start at <code>v0.25.0</code>.</p>
 <p><strong>The tests line up.</strong> The maintainer added this condition on 5 December 2026: every function has a parity case in each language that has it (or a registered gap), and the QA tests have been revisited so that the three languages’ tests line up. Both parts were met on 6 December 2026: every function in the coverage table had at least one case, and the QA revisit in <code>docs/qa-audit-2026-12-05/</code> ended with the step-4 decisions, merged in #309–#319. <code>v0.16.0</code> reopened the first part: it gave Stata <code>dw_api_fetch</code>, and R and Python <code>dw_require_no_api</code>, and no case checked them there. Cases for the three were added on 20 December 2026, and <code>sh tools/docs-tables</code> now fails while a function has neither a case nor a registered gap, so the condition holds on every commit and must hold on the <code>1.0.0</code> commit (<a href="../chapters/parity.html#in-the-release-checklist">The parity certificate</a>).</p>
 <p>Once <code>v1.0.0</code> is cut, the SemVer contract hardens: breaking changes can no longer ride inside MINOR bumps as they have through the <code>0.4.x</code> line; they require a MAJOR bump and a migration note. Until then, read the migration notes, not just the digits.</p>
 

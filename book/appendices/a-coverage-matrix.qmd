@@ -116,7 +116,7 @@ dw_api_fetch wb, fetchkey(wb_SI.POV.DDAY)
 
 {{< include ../_generated/functions-aggregation.md >}}
 
-`dw_nestweight` ports the World Bank EduAnalyticsToolkit's Stata command `edukit_nestweight`. `dw_pop` wraps `dw_api_fetch()` for the World Bank total-population indicator (`SP.POP.TOTL`); `dw_aggregate_groupings` reads the groups of countries from `dw_groupings()` and appends the aggregate of each group, computed via `dw_aggregate_data_v2()`.
+`dw_nestweight` ports the World Bank EduAnalyticsToolkit's Stata command `edukit_nestweight`. `dw_pop` reads the population of the UN Population Division, or with `source = "wb"` the World Bank's (`SP.POP.TOTL`), through `dw_api_fetch()`; `dw_aggregate_groupings` reads the groups of countries from `dw_groupings()` and appends the aggregate of each group, computed via `dw_aggregate_data_v2()`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -218,8 +218,8 @@ The headline gaps:
 
 ## Summary: how complete is each sibling?
 
-- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.24.0, level with Python. If a behaviour is ambiguous, R defines it.
-- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.24.0, as the three siblings are versioned together.
+- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.25.0, level with Python. If a behaviour is ambiguous, R defines it.
+- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.25.0, as the three siblings are versioned together.
 - **Stata** installs with `net install` (`stata/cso_toolkit.pkg`) or by copying the files. Its tests (`stata/tests/`) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.
 
 When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks "Route via R/Python," plan that crossing explicitly. [Vendoring and updates](../chapters/vendoring-and-updates.qmd) and [Starting a repository](../chapters/40-new-repository.qmd) walk through how to wire a multi-language sector so the crossings are clean.

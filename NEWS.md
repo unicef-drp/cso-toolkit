@@ -6,6 +6,60 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.25.0 (2026-12-31)
+
+Population by age and sex, from the UN. `dw_pop()` now reads the figures of the
+UN Population Division by default, as estimates or projections, and the default
+weights of `dw_aggregate_groupings()` come from them. The World Bank's total
+population stays available by name. The same in R, Python and Stata.
+
+**Before you update**, check these. Each has its entry below:
+
+1. A script that calls `dw_pop()` without naming the source: it now gets the
+   UN's population, in a table with one more column, `TYPE`. Add
+   `source = "wb"` for the figures of before.
+2. Regional averages from `dw_aggregate_groupings()` with the default weights:
+   the weights are now the UN's population, so an average can change a little.
+   Add `pop_source = "wb"` for the averages of before. With the UN's population,
+   data for 2024 or later now stop the call: add `pop_type = "projection"`, or
+   `pop_type = c("estimate", "projection")` when the data also have earlier
+   years.
+3. A call of `dw_pop()` with `indicator` or `fetch_key`: it now stops unless it
+   also has `source = "wb"`.
+4. A repository whose reviewers use `dw_pop()` or the default weights: a
+   producer has to fetch the UN's population once, so that the frozen copy is
+   in the deposit.
+
+### Population
+
+- **`dw_pop()` reads the UN's population by default (#589).** Up to v0.24.0 it
+  had the World Bank's total population only. It now gives the figures of the UN
+  Population Division, World Population Prospects 2024, by sex (`sex`) and by
+  any range of ages (`age = "6-11"`), as estimates or projections.
+  `source = "wb"` gives the World Bank's, as before. The same in R, Python and
+  Stata, and in Stata the UN's figures are fetched too.
+- **A projection has to be asked for**, with `type = "projection"`. A year after
+  the latest estimate stops the call otherwise. The scenario is the medium one,
+  unless `scenario` names one or more of the UN's twelve others; these have
+  totals and figures by sex, not by age.
+- **Every call says which options it used.** The note `POP_OPTIONS` lists them
+  all and marks the ones left at their defaults. A script reads the same values
+  in `attr(x, "dw_pop_options")` (R), `df.attrs["dw_pop_options"]` (Python) and
+  `r(source)` to `r(defaults)` (Stata).
+- **Three new warnings.** `POP_SOURCE_DEFAULT` says that the source is not named
+  and is now the UN. `POP_AGES_DIFFER` names the countries whose single ages do
+  not add up to their total, and by how much; the figures are returned as
+  published. `POP_SCENARIOS_DIFFER` does the same when the UN's file of
+  scenarios and the warehouse have another medium projection.
+- **The default weights of `dw_aggregate_groupings()` are the UN's population.**
+  `pop_source = "wb"` takes the World Bank's. The weights are estimates unless
+  `pop_type` asks for the UN's medium projection, and the call stops when the
+  years of the data and `pop_type` do not match, as in `dw_pop()`. In Stata:
+  `popsource()` and `poptype()`.
+- **Stata: `dw_aggregate_groupings` no longer stops when the World Bank has none
+  of the years in the data.** The merge of the weights ended with error 106. Each
+  country now takes its latest population, as in R and Python.
+
 ## v0.24.0 (2026-12-31)
 
 Old copies on Z:, and zip files among the inputs. A reviewer can replace one

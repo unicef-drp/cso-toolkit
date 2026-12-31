@@ -10,7 +10,7 @@ functions each language has.
 Defined in [`DESCRIPTION`](DESCRIPTION):
 
 - **Name** — `csotoolkit`
-- **Version** — `0.24.0` (`Version` in `DESCRIPTION`;
+- **Version** — `0.25.0` (`Version` in `DESCRIPTION`;
   `dw_toolkit_version()` at run time)
 - **License** — MIT + file [`LICENSE`](LICENSE)
 - **Authors** — Joao Pedro Azevedo (cre, aut); UNICEF Data & Analytics
@@ -85,7 +85,7 @@ r/
 │   ├── dw_provenance.R # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.R    # dw_set_collaboration (cso_project.yml)
 │   ├── dw_api.R        # frozen external API
-│   ├── dw_pop.R        # World Bank population through dw_api_fetch
+│   ├── dw_pop.R        # UN or World Bank population through dw_api_fetch
 │   ├── dw_groupings.R  # the map of groups and member countries
 │   ├── dw_aggregate_groupings.R  # group aggregates; dw_regions (removed: stops)
 │   ├── dw_publish.R    # dw_publish (stub: dry run only)
@@ -165,8 +165,8 @@ message naming `dw_aggregate_groupings()`.
 
 Both exist in R, Python and Stata. Stata's `dw_groupings` reads only
 the frozen release file and never fetches it, and its
-`weight(population)` reads the frozen World Bank population with
-`dw_pop`.
+`weight(population)` takes the UN's population by the rules of `dw_pop`, as
+in R and Python.
 
 ## Mode contract (R side)
 

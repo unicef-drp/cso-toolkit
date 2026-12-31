@@ -50,7 +50,7 @@ cso_state.configure(
 | `cso_toolkit_sync.py`           | `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync`, `cso_toolkit_update` |
 | `aggregate_data.py`             | `dw_aggregate_data`, `dw_aggregate_data_v2`, `dw_generate_agg_footnote`, `dw_apply_time_window` |
 | `dw_nestweight.py`              | `dw_nestweight` |
-| `dw_pop.py`                     | `dw_pop` (World Bank population wrapper) |
+| `dw_pop.py`                     | `dw_pop` (UN or World Bank population) |
 | `generate_markdown_report.py`   | `dw_generate_markdown_report`, `dw_process_all_csv_files` |
 | `create_sector_script.py`       | `dw_create_sector_script`, `create_dw_sector_script` |
 | `profile_helpers.py`            | `dw_profile_create`, `dw_profile_review` |
