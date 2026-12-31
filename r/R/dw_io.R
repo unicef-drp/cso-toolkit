@@ -1232,13 +1232,14 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 		), call. = FALSE)
 	}
 	if (nrow(df) == 0) return(invisible(TRUE))
-	.require("dplyr")
-	dup <- df |>
-		dplyr::group_by(dplyr::across(dplyr::all_of(keys))) |>
-		dplyr::filter(dplyr::n() > 1) |>
-		dplyr::ungroup()
-	n_dup <- nrow(dup)
-	if (n_dup > 0) {
+	.require("vctrs")
+	# Ask first whether any key is repeated, and look for the rows only then:
+	# one group per row takes minutes on a table of millions of rows (#708).
+	key_cols <- as.data.frame(df)[keys]
+	if (vctrs::vec_duplicate_any(key_cols)) {
+		.require("tibble")
+		dup <- tibble::as_tibble(df)[vctrs::vec_duplicate_detect(key_cols), ]
+		n_dup <- nrow(dup)
 		sample_show <- utils::head(dup, 5)
 		.dw_stop("KEYS_NOT_UNIQUE", sprintf(
 			"[cso_toolkit.dw_isid] (%s) %d duplicate row(s) on key (%s).\n First duplicates:\n%s\n Fix: deduplicate before saving (`df <- dplyr::distinct(df, %s, .keep_all = TRUE)`) or extend the key set so the rows become unique.",

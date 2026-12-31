@@ -30,6 +30,7 @@ Imports:
     rlang,
     tibble,
     tidyr,
+    vctrs,
     yaml
 Suggests:
     arrow,
