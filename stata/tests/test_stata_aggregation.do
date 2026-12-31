@@ -589,7 +589,7 @@ quietly save `pin'
 * no frozen copy: stops (459, from dw_api_fetch), and the data stay
 global teamsRawDataCanonical "`d'/nocache"
 global teamsRawData "`d'/nocache"
-capture noisily dw_aggregate_groupings, value(value) ref(`pref')
+capture noisily dw_aggregate_groupings, value(value) popsource(wb) ref(`pref')
 assert _rc == 459
 capture cf _all using `pin'
 assert _rc == 0
@@ -598,7 +598,7 @@ assert _rc == 0
 * named population is not the weight (R1 would be 15 with it)
 global teamsRawDataCanonical "`d'/cache"
 global teamsRawData "`d'/cache"
-dw_aggregate_groupings, value(value) ref(`pref')
+dw_aggregate_groupings, value(value) popsource(wb) ref(`pref')
 assert r(n_groups) == 2 & _N == 5
 quietly levelsof value if REF_AREA == "R1", local(r1)
 assert abs(`r1' - 40/3) < 1e-9
@@ -614,20 +614,20 @@ assert _rc == 0
 restore
 * weight(population) named: the same
 use `pin', clear
-dw_aggregate_groupings, value(value) weight(population) ref(`pref')
+dw_aggregate_groupings, value(value) weight(population) popsource(wb) ref(`pref')
 quietly levelsof value if REF_AREA == "R1", local(r1b)
 assert `r1b' == `r1'
 * a string TIME_PERIOD: the exact year (2020: AAA 100, BBB 100, so R1 = 15)
 use `pin', clear
 drop TIME_PERIOD
 gen str4 TIME_PERIOD = "2020"
-dw_aggregate_groupings, value(value) ref(`pref')
+dw_aggregate_groupings, value(value) popsource(wb) ref(`pref')
 quietly levelsof value if REF_AREA == "R1", local(r1s)
 assert abs(`r1s' - 15) < 1e-9
 * no TIME_PERIOD: each country's latest year (AAA 110, BBB 55)
 use `pin', clear
 drop TIME_PERIOD
-dw_aggregate_groupings, value(value) by(INDICATOR) ref(`pref')
+dw_aggregate_groupings, value(value) by(INDICATOR) popsource(wb) ref(`pref')
 quietly levelsof value if REF_AREA == "R1", local(r1l)
 assert abs(`r1l' - 40/3) < 1e-9
 * ERR-03. dw_aggregate_groupings: a weight variable that is not there stops with 111
