@@ -89,18 +89,57 @@ dw_pop <- function(year      = NULL,
                    source    = "un",
                    age       = NULL,
                    sex       = NULL,
+                   type      = "estimate",
+                   scenario  = "medium",
                    refresh, cache_key) {
 
 	.dw_args_renamed("dw_pop", c(refresh = "overwrite", cache_key = "fetch_key"),
 	                 c(!missing(refresh), !missing(cache_key)))
 	.dw_reviewer_no_overwrite("dw_pop", "a frozen fetch", overwrite)
 	vd <- .dw_vd(verbose, debug)
-	named <- !missing(source)
+	unset <- c(source = missing(source), type = missing(type), scenario = missing(scenario))
 	out <- .dw_pop_get("dw_pop", source, year, age, sex, countries, indicator, fetch_key,
-	                   overwrite, vd$v, vd$d)
-	.dw_pop_says("dw_pop", "source", named, out$used)
-	.dw_msg("dw_pop", "returned ", nrow(out$data), " rows", v = vd$v)
-	out$data
+	                   overwrite, vd$v, vd$d, type, if (missing(scenario)) NULL else scenario)
+	opt <- .dw_pop_options(source, type, scenario, year, age, sex, countries, indicator, unset)
+	.dw_warn("POP_OPTIONS", "dw_pop", paste0(.dw_pop_line(opt), "."),
+	         "The figures depend on these options, the ones left at their defaults included.",
+	         "Nothing to fix. Name an option in the call to choose another value.")
+	if (unset[["source"]]) .dw_pop_unnamed("dw_pop", "source")
+	.dw_msg("dw_pop", "returned ", nrow(out), " rows", v = vd$v)
+	attr(out, "dw_pop_options") <- opt
+	out
+}
+
+# The options of a call, for the note and for a program: each value as it was
+# used, and `defaults`, the names of the ones that nobody set.
+.dw_pop_options <- function(source, type, scenario, year, age, sex, countries, indicator, unset) {
+	un <- source == "un"
+	or <- function(x, default) if (is.null(x)) default else x
+	opt <- list(source = source, type = type)
+	if ("projection" %in% type) opt$scenario <- scenario
+	opt$year <- or(year, if (un) "latest estimate" else "latest")
+	if (un) { opt$age <- or(age, "all ages"); opt$sex <- or(sex, "_T") }
+	opt$countries <- or(countries, "all")
+	if (!un) opt$indicator <- or(indicator, "SP.POP.TOTL")
+	left <- c(names(unset)[unset], c("year", "age", "sex", "countries", "indicator")[
+		c(is.null(year), is.null(age), is.null(sex), is.null(countries), is.null(indicator))])
+	opt$defaults <- intersect(names(opt), left)
+	opt
+}
+
+.dw_pop_line <- function(opt) {
+	one <- function(n) {
+		x <- opt[[n]]
+		if (length(x) > 6L) x <- if (is.numeric(x)) sprintf("%d to %d (%d years)", as.integer(min(x)), as.integer(max(x)), length(x)) else paste(length(x), "values")
+		paste0(n, "=", paste(x, collapse = ","), if (n %in% opt$defaults) " (default)")
+	}
+	paste(vapply(setdiff(names(opt), "defaults"), one, ""), collapse = "; ")
+}
+
+.dw_pop_unnamed <- function(fn, arg) {
+	.dw_warn("POP_SOURCE_DEFAULT", fn, paste0("`", arg, "` is not given, so the population is the UN's."),
+	         "Before v0.25.0 it was the World Bank's, and the two differ for some countries.",
+	         paste0("Pass ", arg, " = \"un\" to confirm, or ", arg, " = \"wb\" for the figures of before."))
 }
 
 # The UN figures as the UNICEF Data Warehouse serves them. The totals of every
@@ -111,11 +150,14 @@ dw_pop <- function(year      = NULL,
 #'
 #' The work of [dw_pop()], without its note and its warning, so that
 #' [dw_aggregate_groupings()] follows the same rules and says so once.
-#' @return A list: `data`, and `used`, one line with every option.
+#' @param strict When `FALSE`, a year that `type` does not cover is left out
+#'   instead of stopping the call.
+#' @return The table.
 #' @keywords internal
 #' @noRd
 .dw_pop_get <- function(fn, source = "un", year = NULL, age = NULL, sex = NULL, countries = NULL,
-                        indicator = NULL, fetch_key = NULL, overwrite = FALSE, v = FALSE, d = FALSE) {
+                        indicator = NULL, fetch_key = NULL, overwrite = FALSE, v = FALSE, d = FALSE,
+                        type = "estimate", scenario = NULL, strict = TRUE) {
 	.cso_require("dplyr", where = fn)
 	bad <- function(...) stop(sprintf("[cso_toolkit.%s] ", fn), ..., call. = FALSE)
 	if (!is.character(source) || length(source) != 1L || !source %in% c("un", "wb")) {
@@ -124,6 +166,20 @@ dw_pop <- function(year      = NULL,
 	if (!is.null(sex) && (!is.character(sex) || !length(sex) || !all(sex %in% c("F", "M", "_T")))) {
 		bad("`sex` must be \"F\", \"M\" or \"_T\", or several of them.\n  Fix: pass, for example, sex = c(\"F\", \"M\").")
 	}
+	if (!is.character(type) || !length(type) || !all(type %in% c("estimate", "projection"))) {
+		bad("`type` must be \"estimate\", \"projection\" or both.\n  Fix: pass, for example, type = \"projection\".")
+	}
+	proj <- "projection" %in% type
+	if (source == "wb" && proj) {
+		bad("The World Bank source has no projections here.\n  Fix: leave `type` out, or pass source = \"un\".")
+	}
+	if (!is.null(scenario)) {
+		if (!proj) bad("`scenario` belongs to a projection, and this call asks for estimates.\n  Fix: pass type = \"projection\" with it, or leave it out.")
+		if (!identical(scenario, "medium")) bad("Only the medium scenario is available so far.\n  Fix: pass scenario = \"medium\", or leave it out.")
+	}
+	if (proj && is.null(year)) {
+		bad("A projection needs a year.\n  Fix: pass, for example, year = 2030.")
+	}
 	if (source == "wb" && (!is.null(age) || !is.null(sex))) {
 		bad("The World Bank source has total population only, without `age` or `sex`.\n  Fix: leave them out, or pass source = \"un\".")
 	}
@@ -131,35 +187,10 @@ dw_pop <- function(year      = NULL,
 		bad("`indicator` and `fetch_key` belong to the World Bank source, and the default source is now the UN.\n  Fix: pass source = \"wb\" with them, or leave them out.")
 	}
 	year <- if (!is.null(year)) as.integer(year)
-	data <- if (source == "wb") {
+	if (source == "wb") {
 		.dw_pop_wb(year, if (is.null(indicator)) "SP.POP.TOTL" else indicator, countries, overwrite,
 		           if (is.null(fetch_key)) "wb_population_sp_pop_totl" else fetch_key, v, d)
-	} else .dw_pop_un(fn, year, .dw_pop_ages(age, bad), sex, countries, overwrite, v, d)
-
-	say <- function(name, x, default) {
-		paste0(name, "=", if (is.null(x)) paste0(default, " (default)") else paste(x, collapse = ","))
-	}
-	span <- if (length(year) > 6L) paste0(min(year, na.rm = TRUE), " to ", max(year, na.rm = TRUE), " (", length(year), " years)") else year
-	used <- c(say("year", span, if (source == "un") "latest estimate" else "latest"),
-	          say("countries", if (length(countries) > 6L) paste(length(countries), "codes") else countries, "all"),
-	          if (source == "un") c(say("age", age, "all ages"), say("sex", sex, "_T")),
-	          if (source == "wb") say("indicator", indicator, "SP.POP.TOTL"))
-	list(data = data, source = source, used = paste(used, collapse = "; "))
-}
-
-# The note with every option, and the warning when nobody chose the source.
-.dw_pop_says <- function(fn, arg, named, used) {
-	un <- grepl("(^|; )age=", used)
-	src <- if (un) "un" else "wb"
-	.dw_warn("POP_OPTIONS", fn, paste0(arg, "=", src, if (!named) " (default)", "; ", used, "."),
-	         "The figures depend on these options, the ones left at their defaults included.",
-	         "Nothing to fix. Name an option in the call to choose another value.")
-	if (!named) {
-		.dw_warn("POP_SOURCE_DEFAULT", fn, paste0("`", arg, "` is not given, so the population is the UN's."),
-		         "Before v0.25.0 it was the World Bank's, and the two differ for some countries.",
-		         paste0("Pass ", arg, " = \"un\" to confirm, or ", arg, " = \"wb\" for the figures of before."))
-	}
-	invisible(NULL)
+	} else .dw_pop_un(fn, year, .dw_pop_ages(age, bad), sex, countries, overwrite, v, d, type, strict)
 }
 
 # `age` as a list of first and last ages: "6-11", "15", "100+", "0-100+".
@@ -202,23 +233,35 @@ dw_pop <- function(year      = NULL,
 	raw[!is.na(raw$TIME_PERIOD) & !is.na(raw$OBS_VALUE), , drop = FALSE]
 }
 
-.dw_pop_un <- function(fn, year, ages, sex, countries, overwrite, v, d) {
+.dw_pop_un <- function(fn, year, ages, sex, countries, overwrite, v, d, type, strict) {
 	get <- function(key, path) .dw_pop_read(fn, key, path, overwrite, v, d)
 	total <- get("un_population_total", "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T._T._T?format=csv")
 	last <- max(total$TIME_PERIOD[total$TYPE == "estimate"])   # the last year that is not a projection
+	span <- range(total$TIME_PERIOD)
+	years <- if (is.null(year)) last else sort(unique(year[!is.na(year)]))
+	covered <- years >= span[1] & years <= span[2] &
+		((years <= last & "estimate" %in% type) | (years > last & "projection" %in% type))
+	if (strict && !all(covered)) {
+		no <- function(...) stop(sprintf("[cso_toolkit.%s] ", fn), ..., call. = FALSE)
+		off <- years[!covered]; list <- paste(off, collapse = ", ")
+		if (any(off < span[1] | off > span[2])) {
+			no("The UN has no population for ", paste(off[off < span[1] | off > span[2]], collapse = ", "),
+			   "; its years are ", span[1], " to ", span[2], ".\n  Fix: pass a year in that range.")
+		}
+		if (any(off > last)) {
+			no("The UN's last estimate is for ", last, "; ", list, " would be a projection.\n  Fix: pass type = \"projection\" to ask for it, or type = c(\"estimate\", \"projection\") for a series with both.")
+		}
+		no("The UN has estimates, not projections, up to ", last, "; the call asks for ", list,
+		   ".\n  Fix: pass type = \"estimate\", or type = c(\"estimate\", \"projection\") for a series with both.")
+	}
+	years <- years[covered]
 	if (is.null(ages)) {
 		x <- total
 		if (!is.null(sex) && any(sex != "_T")) {
 			x <- rbind(x, get("un_population_total_by_sex", "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T.F+M._T?format=csv"))
 		}
-		x <- x[x$TIME_PERIOD %in% (if (is.null(year)) last else year), , drop = FALSE]
+		x <- x[x$TIME_PERIOD %in% years, , drop = FALSE]
 	} else {
-		years <- if (is.null(year)) last else sort(unique(year))
-		off <- setdiff(years, unique(total$TIME_PERIOD))
-		if (length(off)) {
-			stop(sprintf("[cso_toolkit.%s] The UN has no population for %s; its years are %d to %d.\n  Fix: pass a year in that range.",
-			             fn, paste(off, collapse = ", "), min(total$TIME_PERIOD), max(total$TIME_PERIOD)), call. = FALSE)
-		}
 		x <- do.call(rbind, lapply(years, function(y) {
 			.dw_pop_sum(fn, get(sprintf("un_population_age_%d", y), sprintf(
 				"UNPD,%s/.DM_POP_TOT_AGE...?format=csv&startPeriod=%d&endPeriod=%d",

@@ -151,6 +151,8 @@ dw_aggregate_groupings <- function(data,
                                    verbose          = NULL,
                                    debug            = NULL,
                                    ref              = NULL,
+                                   pop_source       = "un",
+                                   pop_type         = "estimate",
                                    refresh_metadata) {
 
 	.dw_args_renamed("dw_aggregate_groupings", c(refresh_metadata = "overwrite"), !missing(refresh_metadata))
@@ -231,20 +233,29 @@ dw_aggregate_groupings <- function(data,
 	# --- 2. Weight column ---------------------------------------------------
 	working <- data
 	if (identical(weight, "population")) {
-		# Pull WB total population.  When `data` has TIME_PERIOD, merge by
+		# Total population, by the rules of dw_pop().  When `data` has TIME_PERIOD, merge by
 		# REF_AREA + TIME_PERIOD; otherwise merge on REF_AREA (using the
 		# latest year per country from dw_pop()).
+		if (!is.character(pop_type) || length(pop_type) != 1L || !pop_type %in% c("estimate", "projection")) {
+			stop("[cso_toolkit.dw_aggregate_groupings] `pop_type` must be \"estimate\" or \"projection\".\n  Fix: pass pop_type = \"projection\" for projected weights in the years after the last estimate.", call. = FALSE)
+		}
+		pop_of <- function(year = NULL, type = "estimate") {
+			.dw_pop_get("dw_aggregate_groupings", pop_source, year, type = type, strict = FALSE, d = d)
+		}
+		late <- NULL
 		if ("TIME_PERIOD" %in% names(working)) {
 			years_needed <- unique(working$TIME_PERIOD)
-			pop_exact <- dw_pop(year = years_needed, verbose = FALSE, debug = d)
-			# For any (country, year) pair where WB has no published
-			# population yet (e.g. very recent sector vintage),
+			pop_exact <- pop_of(suppressWarnings(as.integer(years_needed)),
+			                    if (pop_type == "projection") c("estimate", "projection") else "estimate")
+			# For any (country, year) pair without a published
+			# population (e.g. very recent sector vintage),
 			# paint that country's latest-year value onto each
 			# missing year so the merge on (REF_AREA, TIME_PERIOD)
 			# actually attaches a denominator.  Country-years still
-			# without any WB record at all drop out of the weighted
+			# without any record at all drop out of the weighted
 			# average naturally (NA propagates).
-			latest_per_country <- dw_pop(verbose = FALSE, debug = d)
+			latest_per_country <- pop_of()
+			late <- setdiff(as.integer(years_needed), pop_exact$TIME_PERIOD)
 			latest_per_country$TIME_PERIOD <- NULL
 			names(latest_per_country)[names(latest_per_country) == "OBS_VALUE"] <- "OBS_VALUE_LATEST"
 			missing_keys <- expand.grid(
@@ -273,7 +284,7 @@ dw_aggregate_groupings <- function(data,
 			if (!weight_col %in% names(working)) weight_col <- "OBS_VALUE"
 		}
 		else {
-			pop <- dw_pop(verbose = FALSE, debug = d)
+			pop <- pop_of()
 			working <- merge(working, pop[, c("REF_AREA", "OBS_VALUE")],
 			                 by = "REF_AREA",
 			                 all.x = TRUE, suffixes = c("", ".pop"))
@@ -281,10 +292,21 @@ dw_aggregate_groupings <- function(data,
 			if (!weight_col %in% names(working)) weight_col <- "OBS_VALUE"
 		}
 	}
+	if (identical(weight, "population")) {
+		unset <- c(missing(pop_source), missing(pop_type))
+		.dw_warn("POP_OPTIONS", "dw_aggregate_groupings",
+		         paste0("weight=population; pop_source=", pop_source, if (unset[1]) " (default)",
+		                "; pop_type=", pop_type, if (unset[2]) " (default)",
+		                if (pop_type == "projection") "; scenario=medium (default)",
+		                if (length(late)) paste0("; for ", paste(sort(late), collapse = ","), " each country has its latest population"), "."),
+		         "The averages depend on these weights.",
+		         "Nothing to fix. Name an option in the call to choose another value.")
+		if (unset[1]) .dw_pop_unnamed("dw_aggregate_groupings", "pop_source")
+	}
 	else {
 		if (!weight %in% names(working)) {
 			stop(sprintf(
-				"[cso_toolkit.dw_aggregate_groupings] Weight column '%s' not in data.\n  Available: %s\n  Fix: pass `weight = \"population\"` to fetch WB SP.POP.TOTL, or name an existing column.",
+				"[cso_toolkit.dw_aggregate_groupings] Weight column '%s' not in data.\n  Available: %s\n  Fix: pass `weight = \"population\"` for the population of each country, or name an existing column.",
 				weight, paste(utils::head(names(working), 10), collapse = ", ")
 			), call. = FALSE)
 		}
