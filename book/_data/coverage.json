@@ -119,33 +119,33 @@
       "stata": "Yes; also run by `dw_save` on `idvars()` and by `dw_compare` on each side, as in R and Python (#512)"
     },
     "dw_log_output": {
-      "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "python": "Planned (#462): when a Python user asks for it",
+      "stata": "Planned (#462): when a Stata user asks for it",
       "chapter": "running-the-pipeline"
     },
     "dw_log_compare": {
-      "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "python": "Planned (#462): when a Python user asks for it",
+      "stata": "Planned (#462): when a Stata user asks for it",
       "chapter": "running-the-pipeline"
     },
     "dw_run": {
-      "python": "Planned (#462): after the DW-Production pilot",
+      "python": "Planned (#462): when a Python user asks for it",
       "stata": "Yes: steps are do-files; it does not read the indicator register, and a step cannot log an output or a comparison of its own (`help dw_run`, Differences from R)",
       "chapter": "running-the-pipeline"
     },
     "dw_run_indicators": {
-      "python": "Planned (#462): after the DW-Production pilot",
+      "python": "Planned (#462): when a Python user asks for it",
       "stata": "Yes: the codes in `r(indicators)`, empty for every code",
       "chapter": "running-the-pipeline"
     },
     "dw_run_scope": {
-      "python": "Planned (#462): after the DW-Production pilot",
+      "python": "Planned (#462): when a Python user asks for it",
       "stata": "Yes: in `r(sector)`, `r(domain)` and `r(indicator)`",
       "chapter": "running-the-pipeline"
     },
     "dw_indicator_register": {
-      "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "python": "Planned (#462): when a Python user asks for it",
+      "stata": "Planned (#462): when a Stata user asks for it",
       "chapter": "indicator-register"
     },
     "dw_indicator_register_seed": {

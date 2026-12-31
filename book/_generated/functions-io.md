@@ -6,12 +6,12 @@
 | `dw_use` | Yes | Yes | Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.xlsx` and `.xlsm`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334) |
 | `dw_compare` | Yes | Yes | Yes |
 | `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | Yes: `dw_compare, diagnose` (or `dw_profile_diff` on the same files) returns the profile in `r(diag_*)`; Stata's `dw_compare` returns no frames |
-| `dw_log_output` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
-| `dw_log_compare` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
-| `dw_run` | Yes | Planned (#462): after the DW-Production pilot | Yes: steps are do-files; it does not read the indicator register, and a step cannot log an output or a comparison of its own (`help dw_run`, Differences from R) |
-| `dw_run_indicators` | Yes | Planned (#462): after the DW-Production pilot | Yes: the codes in `r(indicators)`, empty for every code |
-| `dw_run_scope` | Yes | Planned (#462): after the DW-Production pilot | Yes: in `r(sector)`, `r(domain)` and `r(indicator)` |
-| `dw_indicator_register` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
+| `dw_log_output` | Yes | Planned (#462): when a Python user asks for it | Planned (#462): when a Stata user asks for it |
+| `dw_log_compare` | Yes | Planned (#462): when a Python user asks for it | Planned (#462): when a Stata user asks for it |
+| `dw_run` | Yes | Planned (#462): when a Python user asks for it | Yes: steps are do-files; it does not read the indicator register, and a step cannot log an output or a comparison of its own (`help dw_run`, Differences from R) |
+| `dw_run_indicators` | Yes | Planned (#462): when a Python user asks for it | Yes: the codes in `r(indicators)`, empty for every code |
+| `dw_run_scope` | Yes | Planned (#462): when a Python user asks for it | Yes: in `r(sector)`, `r(domain)` and `r(indicator)` |
+| `dw_indicator_register` | Yes | Planned (#462): when a Python user asks for it | Planned (#462): when a Stata user asks for it |
 | `dw_indicator_register_seed` | Yes | Planned (#462): with the register's Python port | Planned (#462): with the register's Stata port |
 | `dw_merge` | Yes | Yes | Yes |
 | `dw_isid` | Yes | Yes | Yes; also run by `dw_save` on `idvars()` and by `dw_compare` on each side, as in R and Python (#512) |

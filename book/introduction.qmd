@@ -83,7 +83,7 @@ This book is written for several audiences at once:
 
 - **Analysts and sector teams** working in R, Python, or Stata who need to read, write, and aggregate warehouse data the CSO way. You will spend most of your time in Part II (using the helpers).
 - **Database managers** (producers) and **reviewers** who operate the producer / reviewer / publisher mode contract day to day. Part I explains the roles and what the provenance sidecars and error envelopes guarantee; Part III shows how the mode is wired into a repository.
-- **Repo adopters** — maintainers of DW-Production and of future deposit-bearing repositories such as UNPD-Population and datalib — who want to vendor the toolkit into their own codebase and keep it in sync. Part III is your section; Part IV is for those who maintain the toolkit itself.
+- **Repo adopters** — maintainers of DW-Production and of other repositories, research projects among them — who want to vendor the toolkit into their own codebase and keep it in sync. Part III is your section; Part IV is for those who maintain the toolkit itself.
 - **LLM and coding-agent developers** — building *assistants* that turn documentation, existing sector-specific helpers, and legacy code into the standard functions this toolkit supports; or *orchestrators* that compose the toolkit's deterministic functions as trusted building blocks. The handbook is written to be precise enough for a machine to follow — see [§ How coding agents should use this handbook](#sec-coding-agents).
 
 You do not need to read the book front to back. Use the part that matches your role and follow the cross-references to adjacent chapters.
