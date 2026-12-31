@@ -324,7 +324,7 @@ A file is published only when the deposit and Z: both have it, with its record. 
 
 `dw_download_raw` and `dw_download_files` do the same for a reviewer's download that equals the deposit's file, and return it in `z` and `z_filled_by`.
 
-### Replacing an old copy on Z: `dw_replace_z()` {#sec-replace-z}
+### Replacing an old copy on Z: with `dw_replace_z()` {#sec-replace-z}
 
 {{< include ../_generated/badges/dw_replace_z.md >}}
 
@@ -363,7 +363,7 @@ The deposit's file and record go to Z:, and the old copy and its record are kept
 | was put there by a reviewer's run and has not changed since | the one in `z_copy` | replaced when it is older |
 | has neither | none | stops with `REVIEW_Z_NO_DATE`, and shows the size, the time and the SHA-256 of both files |
 
-In the last case, compare the two files. If the deposit has the right one, call again with `no_record = TRUE` (Stata: the option `no_record`). That argument does not let a call replace a newer copy. Every other case stops with `REVIEW_Z_NOT_REPLACED`, and so does a file whose original the project keeps on Z:. When Z: has the deposit's file and record already, the status is `same` and nothing is written.
+In the last case, compare the two files. If the deposit has the right one, call again with `no_record = TRUE` (Stata: the option `no_record`). That argument does not let a call replace a newer copy. A copy that is not older stops with `REVIEW_Z_NOT_REPLACED`. So do a deposit's file that has no producer's record or is not the one its record describes, and a file whose original the project keeps on Z:. When Z: has the deposit's file and record already, the status is `same` and nothing is written.
 
 Only a reviewer's session may run it. It does not say that the file was reproduced: `z_copy` has `"review": "not reproduced"`. In Stata it needs version 17 or later, because the old copy is kept.
 
