@@ -637,6 +637,19 @@ _run "`d'/pop.log" dw_aggregate_groupings, value(value) weight(absent) ref(`pref
 assert r(rc) == 111
 _log_has "`d'/pop.log" "[cso_toolkit.dw_aggregate_groupings] Weight column 'absent' not in data."
 assert "`r(found)'" == "1"
+* the World Bank's weights are estimates without asking, and the note says so
+use `pin', clear
+replace TIME_PERIOD = 2025
+quietly dw_warnings, clear
+dw_aggregate_groupings, value(value) popsource(wb) ref(`pref')
+quietly dw_warnings, clear
+assert "`r(note1_message)'" == "weight=population; pop_source=wb; pop_type=estimate (default); for 2025 each country has its latest population."
+* ERR-04. dw_aggregate_groupings: a projection of the World Bank's population stops with 198
+use `pin', clear
+_run "`d'/pop.log" dw_aggregate_groupings, value(value) popsource(wb) poptype(projection) ref(`pref')
+assert r(rc) == 198
+_log_has "`d'/pop.log" "The World Bank source has no projections here."
+assert "`r(found)'" == "1"
 global teamsRawDataCanonical ""
 global teamsRawData ""
 global dw_mode ""

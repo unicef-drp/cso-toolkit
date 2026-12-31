@@ -16,7 +16,7 @@ dw_aggregate_groupings(
   debug = NULL,
   ref = NULL,
   pop_source = "un",
-  pop_type = "estimate",
+  pop_type = "projection",
   refresh_metadata
 )
 }
@@ -62,8 +62,10 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{pop_source}{`"un"` (default) or `"wb"`: whose population
 `weight = "population"` takes.}
 
-\item{pop_type}{`"estimate"` (default), or `"projection"` for the UN's
-medium projection in the years after its latest estimate.}
+\item{pop_type}{What the years after the UN's latest estimate take:
+`"projection"` (default), the UN's medium projection for that year, or
+`"estimate"`, the country's latest estimate.  The World Bank has no
+projections, so with `pop_source = "wb"` it is `"estimate"`.}
 
 \item{refresh_metadata}{Renamed `overwrite` in v0.21.0; a call that uses
 it stops.}
@@ -102,13 +104,13 @@ table.  Pass `groupings` when one grouping is all that is needed.
 When `weight = "population"` (the default), the weights are the total
 population by the rules of [dw_pop()], merged into `data` by
 `REF_AREA` + `TIME_PERIOD`.  They are the UN's by default, and
-`pop_source = "wb"` takes the World Bank's, as up to v0.24.0.  A year
-without a population of its own, such as a year after the UN's latest
-estimate, takes the country's latest one, and the note `POP_OPTIONS`
-names those years.  With `pop_type = "projection"` such a year takes
-the UN's medium projection for that year.  Pass a different string
-(matching a column already present in `data`) to use a sector-specific
-weight instead.
+`pop_source = "wb"` takes the World Bank's, as up to v0.24.0.  The
+years after the UN's latest estimate take its medium projection, and
+the note `POP_OPTIONS` names them.  With `pop_type = "estimate"` they
+take the country's latest estimate instead, and so does any year
+without a population of its own.  Pass a different string (matching a
+column already present in `data`) to use a sector-specific weight
+instead.
 
 `dw_regions()` is the name this function had up to v0.14.0.  It was
 removed in v0.20.0 and now stops with a message naming this

@@ -16,7 +16,7 @@ import warnings
 import pandas as pd
 import pytest
 
-from cso_toolkit import _state, dw_aggregate_groupings
+from cso_toolkit import _state, dw_aggregate_groupings, dw_warnings
 from cso_test_helpers import assert_envelope, grouping_ref, region_release_frame, write_region_release
 
 mod = importlib.import_module("cso_toolkit.dw_groupings")
@@ -395,3 +395,15 @@ def test_no_warning_when_every_country_is_mapped(seeded):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         q(national(), value="OBS_VALUE")
+
+
+def test_the_world_banks_weights_are_estimates_without_asking_and_a_projection_of_them_stops(seeded):
+    seeded()
+    df = national(TIME_PERIOD=2025)
+    dw_warnings(clear=True)
+    q(df, value="OBS_VALUE", pop_source="wb")
+    w = dw_warnings(clear=True)
+    assert list(w.loc[w["code"] == "POP_OPTIONS", "message"]) == [
+        "weight=population; pop_source=wb; pop_type=estimate (default); for 2025 each country has its latest population."]
+    with pytest.raises(ValueError, match="The World Bank source has no projections here"):
+        q(df, value="OBS_VALUE", pop_source="wb", pop_type="projection")

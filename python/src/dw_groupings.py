@@ -712,16 +712,17 @@ def dw_groupings(
 
 
 def _population(working: pd.DataFrame, d: bool, source: str,
-                type: str) -> "tuple[pd.DataFrame, str, List[int]]":
+                type: str) -> "tuple[pd.DataFrame, str, List[int], List[int]]":
     """Merge the population into ``working`` by the rules of :func:`dw_pop`.
 
-    Returns it, the weight column, and the years for which each country has its
-    latest population.
+    Returns it, the weight column, the years for which each country has its
+    latest population, and the years that have a projection.
     """
     def pop_of(year: Any = None, types: Sequence[str] = ("estimate",)) -> pd.DataFrame:
         return _pop_get("dw_aggregate_groupings", source, year, type=list(types), strict=False)
 
     late: List[int] = []
+    ahead: List[int] = []
     w = "__cso_population"
     if "TIME_PERIOD" in working.columns:
         tp = pd.to_numeric(working["TIME_PERIOD"], errors="coerce")
@@ -732,6 +733,8 @@ def _population(working: pd.DataFrame, d: bool, source: str,
         # country's latest year, so the merge still attaches a denominator.
         latest = pop_of()[["REF_AREA", "OBS_VALUE"]]
         late = sorted(set(years) - set(pop_exact["TIME_PERIOD"].astype(int)))
+        if "TYPE" in pop_exact.columns:
+            ahead = sorted(set(pop_exact.loc[pop_exact["TYPE"] == "projection", "TIME_PERIOD"].astype(int)))
         have = set(zip(pop_exact["REF_AREA"], pop_exact["TIME_PERIOD"].astype(int)))
         wanted = [(c, y) for c in _unique(working["REF_AREA"]) for y in years if (c, y) not in have]
         filled = pd.DataFrame(wanted, columns=["REF_AREA", "TIME_PERIOD"]).merge(
@@ -748,7 +751,7 @@ def _population(working: pd.DataFrame, d: bool, source: str,
         working = working.merge(pop, on="REF_AREA", how="left")
     _dbg("dw_aggregate_groupings", d, f"population attached to {int(working[w].notna().sum())} "
                                       f"of {len(working)} rows")
-    return working, w, late
+    return working, w, late, ahead
 
 
 def dw_aggregate_groupings(
@@ -763,7 +766,7 @@ def dw_aggregate_groupings(
     debug: Optional[bool] = None,
     ref: Optional[str] = None,
     pop_source: str = _Default("un"),
-    pop_type: str = _Default("estimate"),
+    pop_type: str = _Default("projection"),
     *,
     refresh_metadata: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
@@ -782,12 +785,11 @@ def dw_aggregate_groupings(
     population by the rules of :func:`dw_pop`, merged by ``REF_AREA`` and
     ``TIME_PERIOD``, or by ``REF_AREA`` alone when ``data`` has no
     ``TIME_PERIOD``.  They are the UN's by default, and ``pop_source="wb"``
-    takes the World Bank's, as up to v0.24.0.  A year without a population of
-    its own, such as a year after the UN's latest estimate, takes the
-    country's latest one, and the note ``POP_OPTIONS`` names those years.
-    With ``pop_type="projection"`` such a year takes the UN's medium
-    projection for that year.  Any other string names a weight column already
-    in ``data``.
+    takes the World Bank's, as up to v0.24.0.  The years after the UN's
+    latest estimate take its medium projection, and the note ``POP_OPTIONS``
+    names them.  With ``pop_type="estimate"`` they take the country's latest
+    estimate instead, and so does any year without a population of its own.
+    Any other string names a weight column already in ``data``.
 
     The release fetch follows the rule of a frozen remote file: reviewer mode
     alone forbids it, and ``dw_apis_allowed`` is not consulted (it still is
@@ -824,8 +826,10 @@ def dw_aggregate_groupings(
         ``"un"`` (default) or ``"wb"``: whose population
         ``weight="population"`` takes.
     pop_type
-        ``"estimate"`` (default), or ``"projection"`` for the UN's medium
-        projection in the years after its latest estimate.
+        What the years after the UN's latest estimate take: ``"projection"``
+        (default), the UN's medium projection for that year, or
+        ``"estimate"``, the country's latest estimate.  The World Bank has no
+        projections, so with ``pop_source="wb"`` it is ``"estimate"``.
     refresh_metadata
         Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
@@ -931,16 +935,20 @@ def dw_aggregate_groupings(
     working = data
     if weight == "population":
         pop_source, pop_type = _named(pop_source), _named(pop_type)
-        source, kind = pop_source or "un", pop_type or "estimate"
+        source = pop_source or "un"
+        # The World Bank source has no projections.
+        kind = pop_type or ("estimate" if source == "wb" else "projection")
         if kind not in ("estimate", "projection"):
             raise ValueError(
-                f'[cso_toolkit.{fn}] `pop_type` must be "estimate" or "projection".\n'
-                '  Fix: pass pop_type = "projection" for projected weights in the years after the last estimate.')
-        working, weight_col, late = _population(working, d, source, kind)
+                f'[cso_toolkit.{fn}] `pop_type` must be "projection" or "estimate".\n'
+                '  Fix: pass pop_type = "estimate" to give the years after the last estimate each country\'s '
+                'latest estimate.')
+        working, weight_col, late, ahead = _population(working, d, source, kind)
         _warn("POP_OPTIONS", fn,
               f"weight=population; pop_source={source}{' (default)' if pop_source is None else ''}; "
               f"pop_type={kind}{' (default)' if pop_type is None else ''}"
-              + ("; scenario=medium (default)" if kind == "projection" else "")
+              + ("; scenario=medium (default); projected years: " + (",".join(map(str, ahead)) or "none")
+                 if kind == "projection" else "")
               + (f"; for {','.join(map(str, late))} each country has its latest population" if late else "") + ".",
               "The averages depend on these weights.",
               "Nothing to fix. Name an option in the call to choose another value.")

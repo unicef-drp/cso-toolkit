@@ -129,7 +129,7 @@ dw_pop, source(wb) countries(BFA MLI NER TCD)
 
 The table has `REF_AREA`, `TIME_PERIOD`, then `SEX` and `AGE` when they are asked for, `OBS_VALUE` in persons, `TYPE` (`estimate` or `projection`) and, when a projection is asked for, `SCENARIO`. It has countries and areas only: the regions that the source also has are left out. With `source = "wb"` it has `REF_AREA`, `TIME_PERIOD` and `OBS_VALUE`.
 
-**A projection is never given by accident.** A year after the latest estimate stops the call, unless `type` has `"projection"`:
+**`dw_pop()` never gives a projection by accident.** A year after the latest estimate stops the call, unless `type` has `"projection"`:
 
 ```text
 [cso_toolkit.dw_pop] The UN's last estimate is for 2023; 2030 would be a projection.
@@ -397,7 +397,7 @@ dw_aggregate_groupings, value(OBS_VALUE) weight(births_under5)
 It runs five steps:
 
 1. **Resolve the map.** It calls `dw_groupings(groupings = groupings, ref = ref)`, with the three derived groups. `groupings = NULL` (the default) keeps every grouping; `overwrite = TRUE` fetches the release again in producer mode; a reviewer session stops. A group code that sits in two groupings of a release is refused until you name one grouping.
-2. **Attach the weight.** With `weight = "population"` (the default), the weight is the total population by the rules of `dw_pop()`, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. It is the UN's, and `pop_source = "wb"` takes the World Bank's, as up to v0.24.0. A year without a population of its own, such as a year after the UN's latest estimate, takes the country's latest one, and the note `POP_OPTIONS` names those years. With `pop_type = "projection"` such a year takes the UN's medium projection for that year. Any other string names a weight column that must already be in `data`.
+2. **Attach the weight.** With `weight = "population"` (the default), the weight is the total population by the rules of `dw_pop()`, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. It is the UN's, and `pop_source = "wb"` takes the World Bank's, as up to v0.24.0. The years after the UN's latest estimate take its medium projection, and the note `POP_OPTIONS` names them. With `pop_type = "estimate"` they take the country's latest estimate instead, and so does any year without a population of its own. Any other string names a weight column that must already be in `data`.
 3. **Join the data to the map.** A country counts once in each group it belongs to. Country codes that are in no group are excluded with a warning that names them, not dropped silently.
 4. **Aggregate per group** with `dw_aggregate_data_v2(by = c("GROUP", by), global = FALSE, validate = FALSE, method = method)`. The aggregator adds no global row of its own; with every grouping, the world rows come from the map (`WORLD_UNICEF`, `UNICEF_REPORTING_REGIONS`). There is no `coverage_threshold`: every group value is returned, so check `Pop_Covered` before you publish one.
 5. **Stack.** The group rows are made to match the input (`GROUP` becomes `REF_AREA`, `Aggregate` becomes your `value` column) and appended to the original rows. Group rows also carry the coverage columns (`Pop_Covered`, `Country_Coverage`, ...), left missing on the country rows.
@@ -405,6 +405,8 @@ It runs five steps:
 ::: {.callout-important}
 ## The default weights changed in v0.25.0
 Up to v0.24.0 the weights were the World Bank's population. They are now the UN's, so a regional average can change a little on the same data. `pop_source = "wb"` (Stata `popsource(wb)`) gives the averages of before. Until a call names the source, the warning `POP_SOURCE_DEFAULT` says so.
+
+Here, unlike in `dw_pop()`, the years after the latest estimate use a projection without being asked: an average for 2024 weighted by the population of 2023 would be further from the truth. The note of the call names those years.
 :::
 
 ### Arguments
@@ -415,7 +417,7 @@ Up to v0.24.0 the weights were the World Bank's population. They are now the UN'
 | Column to aggregate | `value` | `value()` | — |
 | Weight: `"population"` for `dw_pop()`, or a column of `data` | `weight` | `weight()` | `"population"` |
 | Whose population `"population"` is: `"un"` or `"wb"` | `pop_source` | `popsource()` | `"un"` |
-| `"projection"` for the UN's medium projection after its latest estimate | `pop_type` | `poptype()` | `"estimate"` |
+| What the years after the UN's latest estimate take: `"projection"`, its medium projection, or `"estimate"`, the country's latest estimate | `pop_type` | `poptype()` | `"projection"`; with `"wb"`, `"estimate"` |
 | Aggregation method, passed to `dw_aggregate_data_v2()` | `method` | `method()` | `"weighted_mean"` |
 | Grouping codes to aggregate to | `groupings` | `groupings()` | every grouping |
 | Columns kept within each group | `by` | `by()` | `INDICATOR` and `TIME_PERIOD` |

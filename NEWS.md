@@ -42,10 +42,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   published. `POP_SCENARIOS_DIFFER` does the same when the UN's file of
   scenarios and the warehouse have another medium projection.
 - **The default weights of `dw_aggregate_groupings()` are the UN's population.**
-  `pop_source = "wb"` takes the World Bank's, and `pop_type = "projection"` the
-  UN's medium projection for the years after its latest estimate. Without it,
-  such a year takes the country's latest estimate, and the note names it. In
+  `pop_source = "wb"` takes the World Bank's. The years after the UN's latest
+  estimate take its medium projection, and the note names them; with
+  `pop_type = "estimate"` they take the country's latest estimate instead. In
   Stata: `popsource()` and `poptype()`.
+- **Stata: `dw_aggregate_groupings` no longer stops when the World Bank has none
+  of the years in the data.** The merge of the weights ended with error 106. Each
+  country now takes its latest population, as in R and Python.
 
 ## v0.24.0 (2026-12-31)
 

@@ -5195,18 +5195,27 @@ def regions_append(cid: str) -> None:
             by_w = q(x, value="value", weight="w")
         warned = next((str(w.message) for w in caught if "dw_aggregate_groupings" in str(w.message)), None)
         # 2021: AAA has 110 and BBB 55.  2025 is a projection: each country has
-        # its latest estimate, or the projection when the call asks for it.
+        # that, or its latest estimate when the call asks for it.
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
+            def note() -> str:
+                w = m.dw_warnings(clear=True)
+                return "".join(w.loc[w["code"] == "POP_OPTIONS", "message"])
+
+            note()
             late = q(x.assign(TIME_PERIOD=2025), value="value")
-            late_projection = q(x.assign(TIME_PERIOD=2025), value="value", pop_type="projection")
+            notes = {"2025": note()}
+            late_estimate = q(x.assign(TIME_PERIOD=2025), value="value", pop_type="estimate")
+            notes["estimate"] = note()
             by_pop = q(x.assign(TIME_PERIOD=2021), value="value")
+            notes["2021"] = note()
             one = q(x, value="value", weight="w", groupings="G")
         kept = by_w.iloc[:len(x)][list(x.columns)].reset_index(drop=True)
         out_json({
             "weight_column": regional(by_w),
             "population_2025": regional(late),
-            "population_2025_projection": regional(late_projection),
+            "population_2025_estimate": regional(late_estimate),
+            "notes": notes,
             "population": regional(by_pop),
             "rows": len(by_w),
             "country_rows_kept": bool(kept.equals(x)),

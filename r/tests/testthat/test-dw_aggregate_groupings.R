@@ -525,3 +525,17 @@ test_that("a region code in two groupings is refused until one grouping is named
     "3 country code(s) in no group of grouping(s) G_B", fixed = TRUE)
   expect_equal(reg_value(out, "SHARED"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
 })
+
+test_that("the World Bank's weights are estimates without asking, and a projection of them stops", {
+  d <- local_tempdir()
+  .dw_aggregate_groupings_seed_caches(d)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE)
+  national <- data.frame(REF_AREA = c("BFA", "MLI"), INDICATOR = "X", TIME_PERIOD = 2025L, OBS_VALUE = c(1, 3))
+  dw_warnings(clear = TRUE)
+  suppressWarnings(dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb", verbose = FALSE))
+  w <- dw_warnings(clear = TRUE)
+  expect_identical(w$message[w$code == "POP_OPTIONS"],
+                   "weight=population; pop_source=wb; pop_type=estimate (default); for 2025 each country has its latest population.")
+  expect_error(suppressWarnings(dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb", pop_type = "projection", verbose = FALSE)),
+               "The World Bank source has no projections here", fixed = TRUE)
+})

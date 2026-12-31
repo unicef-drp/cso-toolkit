@@ -452,6 +452,9 @@ program define   _dw_pop_wb
         keep `a' `t' `v'
         drop if `a' == "" | missing(`t') | missing(`v')
         rename (`a' `t' `v') (REF_AREA TIME_PERIOD OBS_VALUE)
+        * Before the rows go: compress leaves a strL as it is in a table with
+        * no rows, and a strL cannot be the key of a merge.
+        compress REF_AREA
         if `"`countries'"' != "" {
             gen byte __keep = 0
             foreach c of local countries {
@@ -473,6 +476,5 @@ program define   _dw_pop_wb
         }
         sort REF_AREA TIME_PERIOD, stable
         recast long TIME_PERIOD, force
-        compress REF_AREA
     }
 end

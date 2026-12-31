@@ -5,7 +5,7 @@
 *
 *   dw_aggregate_groupings , value(<var>) [weight(population|<var>)
 *       method(<m>) groupings(<codes>) by(<vars>) ref(<commit>)
-*       popsource(un|wb) poptype(estimate|projection)]
+*       popsource(un|wb) poptype(projection|estimate)]
 *
 * Stata's dw_aggregate_groupings() (r/R/dw_aggregate_groupings.R,
 * python/src/dw_groupings.py). On the country rows in memory (REF_AREA an
@@ -15,9 +15,10 @@
 *   2. with weight(population) (the default), the weight is the UN's
 *      population by the rules of dw_pop, or the World Bank's with
 *      popsource(wb): merged on REF_AREA and TIME_PERIOD when the data have
-*      TIME_PERIOD (a year without a figure takes the country's latest, or
-*      its projection with poptype(projection)), on REF_AREA alone
-*      otherwise; any other weight() names a variable of the data;
+*      TIME_PERIOD (the years after the UN's latest estimate take its medium
+*      projection, or the country's latest estimate with
+*      poptype(estimate)), on REF_AREA alone otherwise; any other weight()
+*      names a variable of the data;
 *   3. each country row is joined to the groups it belongs to; codes in no
 *      group are named in a warning and left out of the aggregates;
 *   4. dw_aggregate_data_v2 aggregates value() by group and by(), with
@@ -85,10 +86,11 @@ program define   dw_aggregate_groupings, rclass
     }
 
     local psource = cond(`"`popsource'"' == "", "un", `"`popsource'"')
-    local ptype = cond(`"`poptype'"' == "", "estimate", `"`poptype'"')
+    * The World Bank source has no projections
+    local ptype = cond(`"`poptype'"' != "", `"`poptype'"', cond(`"`psource'"' == "wb", "estimate", "projection"))
     if `bypop' & !inlist(`"`ptype'"', "estimate", "projection") {
-        noi di as error "{phang}[cso_toolkit.`fn'] poptype() must be estimate or projection.{p_end}"
-        noi di as error "{phang}  Fix: pass poptype(projection) for projected weights in the years after the last estimate.{p_end}"
+        noi di as error "{phang}[cso_toolkit.`fn'] poptype() must be projection or estimate.{p_end}"
+        noi di as error "{phang}  Fix: pass poptype(estimate) to give the years after the last estimate each country's latest estimate.{p_end}"
         error 198
     }
 
@@ -141,6 +143,7 @@ program define   dw_aggregate_groupings, rclass
         tempvar pw px ptp
         tempfile work plt pex
         local years ""
+        local ahead ""
         quietly use `data', clear
         capture confirm variable TIME_PERIOD, exact
         local hastp = (_rc == 0)
@@ -167,6 +170,8 @@ program define   dw_aggregate_groupings, rclass
                 local rc = _rc
                 if !`rc' {
                     quietly {
+                        capture confirm variable TYPE, exact
+                        if !_rc levelsof TIME_PERIOD if TYPE == "projection", local(ahead)
                         keep REF_AREA TIME_PERIOD OBS_VALUE
                         rename (TIME_PERIOD OBS_VALUE) (`ptp' `px')
                         bysort REF_AREA `ptp': keep if _n == 1
@@ -181,8 +186,9 @@ program define   dw_aggregate_groupings, rclass
         local late : list years - had
         local late : list sort late
         local late = subinstr("`late'", " ", ",", .)
+        local ahead = cond("`ahead'" == "", "none", subinstr("`ahead'", " ", ",", .))
         _dw_warn POP_OPTIONS, fn(`fn') ///
-            message("weight=population; pop_source=`psource'`=cond(`"`popsource'"' == "", " (default)", "")'; pop_type=`ptype'`=cond(`"`poptype'"' == "", " (default)", "")'`=cond("`ptype'" == "projection", "; scenario=medium (default)", "")'`=cond("`late'" == "", "", "; for `late' each country has its latest population")'.") ///
+            message("weight=population; pop_source=`psource'`=cond(`"`popsource'"' == "", " (default)", "")'; pop_type=`ptype'`=cond(`"`poptype'"' == "", " (default)", "")'`=cond("`ptype'" == "projection", "; scenario=medium (default); projected years: `ahead'", "")'`=cond("`late'" == "", "", "; for `late' each country has its latest population")'.") ///
             why("The averages depend on these weights.") ///
             fix("Nothing to fix. Name an option in the call to choose another value.")
         if `"`popsource'"' == "" {

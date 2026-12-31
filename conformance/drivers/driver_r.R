@@ -664,13 +664,22 @@ cases <- list(
 		by_w <- withCallingHandlers(dw_aggregate_groupings(x, value = "value", weight = "w"),
 		                            warning = function(w) {warned <<- conditionMessage(w); invokeRestart("muffleWarning")})
 		# 2021: AAA has 110 and BBB 55. 2025 is a projection: each country has
-		# its latest estimate, or the projection when the call asks for it.
+		# that, or its latest estimate when the call asks for it.
 		# Unequal weights, so an unweighted mean (15) would not pass.
+		note <- function() {
+			w <- dw_warnings(clear = TRUE)
+			w$message[w$code == "POP_OPTIONS"]
+		}
+		note()
 		by_pop <- suppressWarnings(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2021L), value = "value"))
+		note_2021 <- note()
 		late <- function(...) regional(suppressWarnings(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2025L), value = "value", ...)))
+		by_2025 <- late(); note_2025 <- note()
+		by_estimate <- late(pop_type = "estimate"); note_estimate <- note()
 		out_json(list(
-			population_2025 = late(),
-			population_2025_projection = late(pop_type = "projection"),
+			population_2025 = by_2025,
+			population_2025_estimate = by_estimate,
+			notes = list(`2021` = note_2021, `2025` = note_2025, estimate = note_estimate),
 			weight_column = regional(by_w),
 			population = regional(by_pop),
 			rows = nrow(by_w),

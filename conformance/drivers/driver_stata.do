@@ -2521,6 +2521,16 @@ program define _cert_regions_data
     gen double w = real(word("1 3 2 5", _n))
 end
 
+* The message of the session's POP_OPTIONS note, in r(s); the data stay.
+program define _cert_pop_note, rclass
+    quietly dw_warnings, clear
+    local s ""
+    forvalues i = 1/`=r(n_notes)' {
+        if "`r(note`i'_code)'" == "POP_OPTIONS" local s `"`s'`r(note`i'_message)'"'
+    }
+    return local s `"`s'"'
+end
+
 program define case_regions_append
     local ls = c(linesize)
     set linesize 255
@@ -2569,13 +2579,16 @@ program define case_regions_append
         capture confirm variable `v', exact
         if _rc local incl 0
     }
-    * 2025 is a projection: each country has its latest estimate, or the
-    * projection when the call asks for it.
+    * 2025 is a projection: each country has that, or its latest estimate
+    * when the call asks for it.
     foreach t in estimate projection {
         use `x', clear
         quietly replace TIME_PERIOD = 2025
-        if "`t'" == "estimate" quietly dw_aggregate_groupings, value(value)
+        quietly dw_warnings, clear
+        if "`t'" == "projection" quietly dw_aggregate_groupings, value(value)
         else quietly dw_aggregate_groupings, value(value) poptype(`t')
+        _cert_pop_note
+        local note_`t' `"`r(s)'"'
         _cert_regional
         local late_`t' `"`r(s)'"'
     }
@@ -2583,7 +2596,10 @@ program define case_regions_append
     * population, as in R and Python.
     use `x', clear
     quietly replace TIME_PERIOD = 2021
+    quietly dw_warnings, clear
     quietly dw_aggregate_groupings, value(value)
+    _cert_pop_note
+    local note_2021 `"`r(s)'"'
     _cert_regional
     local pop `"`r(s)'"'
     use `x', clear
@@ -2613,7 +2629,7 @@ program define case_regions_append
     _cert_bool `warn_ddd'
     local warn_ddd `r(s)'
     set linesize `ls'
-    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population_2025": `late_estimate', "population_2025_projection": `late_projection', "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
+    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population_2025": `late_projection', "population_2025_estimate": `late_estimate', "notes": {"2021": "`note_2021'", "2025": "`note_projection'", "estimate": "`note_estimate'"}, "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
 end
 
 * ---- Deposit and staging (v0.16.0) ---------------------------------------

@@ -132,11 +132,12 @@ become the UN's too. Two arguments choose others:
 | Argument | Values | Default |
 |---|---|---|
 | `pop_source` | `"un"`, `"wb"` | `"un"` |
-| `pop_type` | `"estimate"`, `"projection"` | `"estimate"` |
+| `pop_type` | `"projection"`, `"estimate"` | `"projection"`; with `"wb"`, `"estimate"` |
 
-For data of 2024 or later, the default gives each country its latest estimate,
-and the note names those years. With `pop_type = "projection"` they take the
-medium projection of their own year.
+For data of 2024 or later, the weights are the medium projection of the same
+year, and the note names those years. With `pop_type = "estimate"` they are each
+country's latest estimate. This is the one place where a projection is used
+without being asked for: weights of 2023 would move the newest averages further.
 
 **The figures change.** In 2023, of the 216 countries and areas in both
 sources, 148 agree within 0.1%, 38 differ by more than 1%, and 10 by more than
