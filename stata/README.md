@@ -6,8 +6,8 @@ model, the reviewer no-API gate, config loading, and aggregation with the
 map of country groups. It is a scoped subset of the
 [R](../r/) and [Python](../python/) siblings. Stata reads any API
 frozen copy stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
-`dw_pop` reads the World Bank population a producer fetched with R or
-Python), and has no Parquet or RDS formats.
+`dw_pop` fetches the UN's population, and reads the World Bank's from the
+copy a producer fetched with R or Python), and has no Parquet or RDS formats.
 
 ## Status
 
@@ -232,11 +232,15 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
   the World Bank, SDMX and the rest) are fetched with R or Python, which
   freeze the table that Stata reads. `dw_require_no_api` stops a
   live call of your own outside a producer's session.
-- **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the frozen
-  World Bank population, which `dw_aggregate_groupings` uses as its
-  default weight, and `dw_groupings` reads the frozen release file. A
-  producer fetches both with R or Python; when a file is missing the
-  command stops (error 601).
+- **`dw_groupings` never fetches**, and neither does `dw_pop, source(wb)`.
+  They read the frozen release file and the frozen World Bank population,
+  which a producer fetches with R or Python; when a file is missing the
+  command stops. `dw_pop` does fetch the UN's population, its default source
+  and the default weight of `dw_aggregate_groupings`.
+- **The UN's other scenarios need Java 17 or `gunzip`.** The UN publishes
+  them in one compressed file. Stata unpacks it with its Java (17 or later),
+  or with `gunzip` on a Mac or Linux. Without them, `dw_pop` stops and says
+  to fetch it once in R or Python.
 - **Stata `.parquet` / `.rds` reads are out of scope.** Auto-dispatch
   on the Stata side covers `.dta`, `.csv`, `.tsv` (gzipped too) and
   `.xlsx` only. Pipelines

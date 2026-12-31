@@ -7,6 +7,6 @@
 | `dw_apply_time_window` | Yes | Yes | Yes |
 | `dw_generate_agg_footnote` | Yes | Yes | Yes |
 | `dw_nestweight` | Yes | Yes | Yes |
-| `dw_pop` | Yes | Yes | Yes: reads the cache only (no fetch); a producer fetches it with R or Python |
+| `dw_pop` | Yes | Yes | Yes: fetches the UN's figures; reads the World Bank's from the frozen copy, which a producer fetches with R or Python |
 | `dw_groupings` | Yes | Yes | Yes (reads the frozen release file only; a producer fetches it with R or Python) |
-| `dw_aggregate_groupings` | Yes | Yes | Yes (`weight(population)` reads the cached World Bank population with `dw_pop`) |
+| `dw_aggregate_groupings` | Yes | Yes | Yes (`popsource(wb)` reads the World Bank's population from the frozen copy) |

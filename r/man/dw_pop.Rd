@@ -2,37 +2,43 @@
 % Please edit documentation in R/dw_pop.R
 \name{dw_pop}
 \alias{dw_pop}
-\title{Latest country-level population numbers}
+\title{Population by country, from the UN or the World Bank}
 \usage{
 dw_pop(
   year = NULL,
-  indicator = "SP.POP.TOTL",
+  indicator = NULL,
   countries = NULL,
   overwrite = FALSE,
-  fetch_key = "wb_population_sp_pop_totl",
+  fetch_key = NULL,
   verbose = NULL,
   debug = NULL,
+  source = "un",
+  age = NULL,
+  sex = NULL,
+  type = "estimate",
+  scenario = "medium",
   refresh,
   cache_key
 )
 }
 \arguments{
-\item{year}{Numeric or `NULL`.  Year (or years) to keep.  Default
-`NULL` returns the latest year per country.}
+\item{year}{Numeric or `NULL`.  Year (or years) to return.  Default
+`NULL` is the year of the UN's latest estimate, or each country's latest
+year with `source = "wb"`.  A projection needs a year.}
 
-\item{indicator}{Character.  World Bank indicator code.  Default
-`"SP.POP.TOTL"` (total population).}
+\item{indicator}{Character.  World Bank indicator code, only with
+`source = "wb"`.  Default `"SP.POP.TOTL"` (total population).}
 
-\item{countries}{Character or `NULL`.  ISO3 / M49 country codes to
-keep.  Default `NULL` returns every country in the World Bank
-response.}
+\item{countries}{Character or `NULL`.  ISO3 codes to keep.  Default `NULL`
+returns every country and area.}
 
 \item{overwrite}{Logical.  When `TRUE` and the session is in producer
 mode, force a live fetch and replace the frozen copy.  Default
 `FALSE` (the frozen copy first).}
 
-\item{fetch_key}{Character.  The file name, without its extension, forwarded to
-[dw_api_fetch()].  Default `"wb_population_sp_pop_totl"`.}
+\item{fetch_key}{Character.  Name of the World Bank's frozen file, without
+its extension, only with `source = "wb"`.  Default
+`"wb_population_sp_pop_totl"`.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -42,44 +48,95 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
 
+\item{source}{`"un"` (default) or `"wb"`.}
+
+\item{age}{Character or `NULL`.  One or more age ranges: `"6-11"`, `"65+"`,
+`"5"`.  Single ages from 0 to 100 and over are added up.  Default `NULL`
+is all ages, without a column `AGE`.}
+
+\item{sex}{`"F"`, `"M"`, `"_T"`, or several of them.  Default `NULL` is both
+sexes together, without a column `SEX`.}
+
+\item{type}{`"estimate"` (default), `"projection"`, or both for a series
+that goes from one to the other.}
+
+\item{scenario}{One or more scenarios of a projection.  Default `"medium"`.
+The others are `"high"`, `"low"`, `"constant_fertility"`,
+`"instant_replacement"`, `"zero_migration"`, `"constant_mortality"`,
+`"no_change"`, `"momentum"`, `"instant_replacement_zero_migration"`,
+`"no_fertility_below_18"`, `"accelerated_abr_decline"` and
+`"accelerated_abr_decline_recovery"` (ABR is the adolescent birth rate);
+they have no figures by age.}
+
 \item{refresh, cache_key}{Renamed `overwrite` and `fetch_key` in v0.21.0;
 a call that uses them stops.}
 }
 \value{
-A tibble with columns `REF_AREA`, `TIME_PERIOD`,
-  `OBS_VALUE`.  Sorted by `REF_AREA`, `TIME_PERIOD` (ascending).
+A tibble with `REF_AREA`, `TIME_PERIOD`, `SEX` and `AGE` when they
+  are asked for, `OBS_VALUE` in persons, `TYPE` (`"estimate"` or
+  `"projection"`) and, when a projection is asked for, `SCENARIO`.  With
+  `source = "wb"`: `REF_AREA`, `TIME_PERIOD` and `OBS_VALUE`.  Sorted by
+  country and year.
 }
 \description{
-Convenience wrapper around [dw_api_fetch()] for the World Bank
-total-population indicator (`SP.POP.TOTL`).  Returns a tidy tibble
-suitable for use as a weight column in [dw_aggregate_data_v2()] or for
-merging directly into a country-level dataset.
+The population of each country: a denominator for a rate, or a weight for a
+regional average.  The default source is the UN Population Division, by age
+and sex, as estimates or projections.  `source = "wb"` gives the World
+Bank's total population, the only source up to v0.24.0.
 }
 \details{
-When `year` is `NULL` (the default), only the latest available year
-per country is returned.  When a specific year (or vector of years)
-is supplied, the tibble is filtered to that subset.
+A projection has to be asked for: a year after the latest estimate stops
+unless `type` has `"projection"`.  The scenario is then the medium one,
+unless `scenario` names another.
+
+Every call shows a note, `POP_OPTIONS`, with all the options it used and
+marks the ones left at their defaults.  The same values are in
+`attr(x, "dw_pop_options")` and in [dw_warnings()].  Three warnings can
+follow:
+
+\itemize{
+  \item `POP_SOURCE_DEFAULT`: `source` is not given, so the figures are the
+    UN's and no longer the World Bank's.
+  \item `POP_AGES_DIFFER`: the single ages of a country do not add up to
+    its total.  It says by how much; the figures are returned as published.
+  \item `POP_SCENARIOS_DIFFER`: the UN's file of scenarios and the
+    warehouse do not have the same medium projection for a country.
+}
+
+The UN figures are those of the World Population Prospects 2024.  The
+medium scenario comes from the UNICEF Data Warehouse, and the others from
+the UN Population Division's own file.  Every read goes through
+[dw_api_fetch()]: a producer's session fetches and freezes, a reviewer's
+session reads the frozen copy.  The totals are one file of about 14 MB;
+single ages are one file for each year, of about 25 MB.
 }
 \examples{
-# Read the frozen World Bank population; here the copy is written by
-# hand in a temporary root, and the network is off
+# Read the frozen UN population; here the copy is written by hand in a
+# temporary root, with made-up figures, and the network is off
 root <- tempfile("pop_")
-dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
-write.csv(data.frame(iso3c = c("BFA", "MLI", "BFA"), date = c(2022, 2022, 2023),
-                     value = c(22e6, 22e6, 23e6)),
-          file.path(root, "_apis", "wb", "wb_population_sp_pop_totl.csv"),
+dir.create(file.path(root, "_apis", "csv"), recursive = TRUE)
+write.csv(data.frame(REF_AREA = rep(c("BFA", "MLI"), each = 3), SEX = "_T", AGE = "_T",
+                     TIME_PERIOD = c(2022, 2023, 2030),
+                     OBS_VALUE = c(22000, 23000, 27000, 22500, 23500, 29000),
+                     UNIT_MULTIPLIER = 3, OBS_STATUS = c("A", "A", "PR")),
+          file.path(root, "_apis", "csv", "un_population_total.csv"),
           row.names = FALSE)
 teamsRawData <- root; teamsRawDataCanonical <- root; dw_apis_allowed <- FALSE
 
-# The latest year per country, then one year and one country
-dw_pop(verbose = FALSE)
-dw_pop(year = 2022, countries = "MLI", verbose = FALSE)
+# The latest estimate, then a projection, which has to be asked for
+suppressWarnings(dw_pop(source = "un", verbose = FALSE))
+x <- suppressWarnings(dw_pop(source = "un", year = 2030, type = "projection",
+                             countries = "MLI", verbose = FALSE))
+x
+attr(x, "dw_pop_options")$defaults   # the options that nobody set
 rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
 
 \dontrun{
 # In a producer session with dw_apis_allowed, a missing copy is fetched
-pop <- dw_pop()
-pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
+dw_pop(year = 2023, age = "6-11", sex = c("F", "M"))
+dw_pop(year = 2020:2030, type = c("estimate", "projection"))
+dw_pop(year = 2030, type = "projection", scenario = c("low", "medium", "high"))
+dw_pop(source = "wb")   # as up to v0.24.0
 }
 }
 \seealso{
@@ -87,8 +144,8 @@ pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
   workflow that consumes `dw_pop()` output;
   [dw_api_fetch()] for the frozen copies underneath.
 
-Other demographics: 
-\code{\link{dw_aggregate_groupings}()},
-\code{\link{dw_groupings}()}
+Other demographics:
+\code{\link[=dw_aggregate_groupings]{dw_aggregate_groupings()}},
+\code{\link[=dw_groupings]{dw_groupings()}}
 }
 \concept{demographics}

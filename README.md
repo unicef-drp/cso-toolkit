@@ -329,7 +329,7 @@ A producer calls the live API and freezes the answer under `_apis/<api>/<fetch_k
 a reviewer reads only the frozen copy. Secrets in caller kwargs are
 redacted before they reach the provenance sidecar. Stata reads any
 source's frozen table (`dw_api_fetch`, `dw_use_fetch`, `dw_api_inventory`,
-and `dw_pop` for population) and fetches the `csv` and `github_raw`
+and `dw_pop` for the World Bank's population) and fetches the `csv` and `github_raw`
 sources itself; the others are fetched with R or Python.
 
 | Function | What it does | R | Python | Stata |
@@ -367,7 +367,7 @@ each aggregate.
 | `dw_apply_time_window` | Keep each country's latest observation within an inclusive year window, with exemptions | ✅ | ✅ | ✅ |
 | `dw_generate_agg_footnote` | The standard footnote for an aggregate | ✅ | ✅ | ✅ |
 | `dw_nestweight` | Redistribute survey weights from missing nested observations, so per-stratum totals are preserved | ✅ | ✅ | ✅ |
-| `dw_pop` | The latest population of each country, from the World Bank through `dw_api_fetch()` | ✅ | ✅ | ✅ (reads the frozen copy) |
+| `dw_pop` | The population of each country, by age and sex, as an estimate or a projection: the UN's by default, or the World Bank's | ✅ | ✅ | ✅ (reads the World Bank's from the frozen copy) |
 | `dw_groupings` | The country groups of the Country and Region Metadata release, at a pinned commit | ✅ | ✅ | ✅ (reads the frozen file) |
 | `dw_aggregate_groupings` | Aggregate to every grouping, or the ones named (formerly `dw_regions()`) | ✅ | ✅ | ✅ |
 

@@ -61,6 +61,8 @@ f src/_dw_mirror.ado
 f src/_dw_mode.ado
 f src/_dw_normpath.ado
 f src/_dw_places.ado
+f src/_dw_pop_get.ado
+f src/_dw_pop_wpp.ado
 f src/_dw_preflight.ado
 f src/_dw_publish_check.ado
 f src/_dw_read_keep.ado

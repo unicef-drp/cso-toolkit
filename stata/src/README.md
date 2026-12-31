@@ -211,9 +211,13 @@ the same behaviour, checked by the parity certificate:
   [`dw_use_fetch.sthlp`](dw_use_fetch.sthlp).
   [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
   and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).
-- [`dw_pop.ado`](dw_pop.ado) — population by country and year from the
-  frozen World Bank fetch; a producer freezes the fetch with R or Python.
-  Companion help: [`dw_pop.sthlp`](dw_pop.sthlp).
+- [`dw_pop.ado`](dw_pop.ado) — the population of each country, by age and
+  sex, as an estimate or a projection: the UN's by default, or the World
+  Bank's from the copy a producer froze with R or Python.
+  Companion help: [`dw_pop.sthlp`](dw_pop.sthlp). Internal:
+  [`_dw_pop_get.ado`](_dw_pop_get.ado) (the table, without the note; shared
+  with `dw_aggregate_groupings`) and [`_dw_pop_wpp.ado`](_dw_pop_wpp.ado) (the
+  UN Population Division's own file of scenarios).
 - Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the frozen
   copy's path), [`_dw_api_versions.ado`](_dw_api_versions.ado) (the copies in
   a source's folder, current and earlier) and [`_dw_args.ado`](_dw_args.ado) (an option's old name
@@ -352,8 +356,8 @@ memory, and every command leaves the data as they were on error:
 - [`dw_groupings.ado`](dw_groupings.ado) — the map of groups and member
   countries from the frozen release file, its SHA-256 checked; it never
   fetches. [`dw_aggregate_groupings.ado`](dw_aggregate_groupings.ado) —
-  group rows appended to a country table, weighted by the frozen World
-  Bank population (`weight(population)`, the default, through `dw_pop`)
+  group rows appended to a country table, weighted by the UN's population
+  (`weight(population)`, the default), the World Bank's (`popsource(wb)`)
   or by a variable.
 
 ### Mode-contract helpers (since v0.4.0)

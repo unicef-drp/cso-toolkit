@@ -76,7 +76,7 @@ reference:
   desc: >
     Convenience wrappers for the population denominators and the
     groups of countries that almost every sector pipeline needs.
-    Pull World Bank `SP.POP.TOTL` via `dw_pop()`, read the one map of
+    Get the UN's or the World Bank's population via `dw_pop()`, read the one map of
     groups and member countries (regions, income groups and others) via
     `dw_groupings()`, and append the aggregate of each group to a
     country-level tibble via `dw_aggregate_groupings()`.

@@ -217,8 +217,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 33268,
-      "sha256": "8979d288c3f6510b6976ca6682d00f4a850e19b946dd9a1be39f3046377a471d",
+      "bytes": 33663,
+      "sha256": "d0b4c2a77f607cabdbf669dbc9f47d9ac7e57f6a38d3697b339ebcfbb3070e31",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {
@@ -456,6 +456,36 @@
       "sha256": "510fc4099a9aa37f7ce28181eac7fb40f4e1a19deffc68255d898bb6927fb68c",
       "about": "Observations over a decade: the latest value inside a time window."
     },
+    "un_population_age_2023.csv": {
+      "bytes": 57367,
+      "sha256": "0b61756fd512ecfa0bfc449b686e645ee5db16e16a8f1dec6dbeba6945e68996",
+      "about": "Made-up population by single age and sex in 2023. The ages of BBB add up to 10% more than its total, and those of CCC to 51 persons more, which rounding explains."
+    },
+    "un_population_age_2025.csv": {
+      "bytes": 54928,
+      "sha256": "7a2f86b306671de340e6391f420c2a7a0fbb42912b2c7895a026d92560faebd9",
+      "about": "The same by single age and sex for 2025, a projection."
+    },
+    "un_population_scenarios.csv": {
+      "bytes": 1518,
+      "sha256": "bded5d57495a1b55483c36c986ee994af488413674d2ac1c33a5891ba248bb57",
+      "about": "What dw_pop() keeps of un_population_wpp.csv.gz: the scenarios of countries, as text. The medium one of BBB differs from un_population_total.csv, and CCC's by 2 persons, which rounding explains."
+    },
+    "un_population_total.csv": {
+      "bytes": 880,
+      "sha256": "c011d0045d903407b86824060b8f6496e89293b2a01d62a98bb14d63aa162eaf",
+      "about": "Made-up totals in the layout of the UNICEF Data Warehouse: three countries and a region, estimates for 2021 to 2023 and projections for 2024 and 2025, in thousands."
+    },
+    "un_population_total_by_sex.csv": {
+      "bytes": 1784,
+      "sha256": "8d0cac4e07f1781e5e651766f5ce4b1a0c6973efa335f0f73ebb4ca16c2baa5e",
+      "about": "The same totals for women and men."
+    },
+    "un_population_wpp.csv.gz": {
+      "bytes": 1008,
+      "sha256": "99305ffa06ebdb02bf7c2f5bec6bcc76c30a61ec4762d4c56fd39351a837465d",
+      "about": "A made-up file in the layout of the UN Population Division's file of population by scenario, with a region, a prediction interval and a country that the warehouse does not have."
+    },
     "use_cases/groupings_release.csv": {
       "bytes": 382,
       "sha256": "ca9f39bc0dca8e014439540e28f4bbbb9405773f3ef9f572f345c11d80a88c6b",
@@ -467,9 +497,9 @@
       "about": "Use cases (examples/): made-up national values of two indicators for AAA-FFF between 2014 and 2023. XX_EXAMPLE has one or two years per country: a 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out. XX_OTHER has a later year than XX_EXAMPLE for AAA, CCC and FFF, so a window that ignored the indicator would keep the wrong rows."
     },
     "use_cases/population.csv": {
-      "bytes": 160,
-      "sha256": "6cea2de55bfe8f0b09eea85f9102e5fe66fbb7bfcb59a9e8b1ab894014989f69",
-      "about": "Use cases (examples/): made-up population weights for AAA-FFF in 2022 and 2023, in the cached World Bank layout (iso3c, date, value)."
+      "bytes": 553,
+      "sha256": "8ff30134dce8082bfdd876868dc8cf51edb40368b6839cccddaae5802a4a588b",
+      "about": "Use cases (examples/): made-up population weights for AAA-FFF in 2022 and 2023, in thousands, in the layout of the UNICEF Data Warehouse's UN totals."
     },
     "wb_answer.json": {
       "bytes": 6020,
