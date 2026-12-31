@@ -10,6 +10,7 @@ reviewer session reads the frozen copy only.
 
 from __future__ import annotations
 
+import io
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
@@ -17,7 +18,7 @@ import pandas as pd
 
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
-from .dw_api import dw_api_fetch
+from .dw_api import _http_call, dw_api_fetch
 from .dw_warnings import _warn
 
 
@@ -32,7 +33,7 @@ def dw_pop(
     age: Optional[Union[str, Sequence[str]]] = None,
     sex: Optional[Union[str, Sequence[str]]] = None,
     type: Optional[Union[str, Sequence[str]]] = None,
-    scenario: Optional[str] = None,
+    scenario: Optional[Union[str, Sequence[str]]] = None,
     *,
     refresh: Any = RENAMED_ARG,
     cache_key: Any = RENAMED_ARG,
@@ -185,7 +186,7 @@ def _pop_unnamed(fn: str, arg: str) -> None:
 
 def _pop_get(fn: str, source: str = "un", year: Any = None, age: Any = None, sex: Any = None,
              countries: Any = None, indicator: Optional[str] = None, fetch_key: Optional[str] = None,
-             overwrite: bool = False, type: Any = "estimate", scenario: Optional[str] = None,
+             overwrite: bool = False, type: Any = "estimate", scenario: Any = None,
              strict: bool = True, quiet: bool = True) -> pd.DataFrame:
     """The work of :func:`dw_pop`, without its note and its warning.
 
@@ -211,8 +212,13 @@ def _pop_get(fn: str, source: str = "un", year: Any = None, age: Any = None, sex
         if not proj:
             bad('`scenario` belongs to a projection, and this call asks for estimates.\n  Fix: pass type = '
                 '"projection" with it, or leave it out.')
-        if scenario != "medium":
-            bad('Only the medium scenario is available so far.\n  Fix: pass scenario = "medium", or leave it out.')
+        wrong = [str(s) for s in _as_list(scenario) if s not in _POP_SCENARIOS]
+        if wrong or not _as_list(scenario):
+            bad(f"`scenario` must be one or more of {', '.join(_POP_SCENARIOS)}; got {', '.join(wrong)}.\n"
+                '  Fix: pass, for example, scenario = "high".')
+        if age is not None and any(s != "medium" for s in _as_list(scenario)):
+            bad('Only the medium scenario has figures by age here.\n  Fix: leave `age` out, or pass '
+                'scenario = "medium".')
     if proj and year is None:
         bad("A projection needs a year.\n  Fix: pass, for example, year = 2030.")
     if source == "wb" and (age is not None or sex is not None):
@@ -224,7 +230,8 @@ def _pop_get(fn: str, source: str = "un", year: Any = None, age: Any = None, sex
     if source == "wb":
         return _pop_wb(year, indicator or "SP.POP.TOTL", countries, overwrite,
                        fetch_key or "wb_population_sp_pop_totl")
-    return _pop_un(fn, year, _pop_ages(fn, age), sex, countries, overwrite, types, strict)
+    return _pop_un(fn, year, _pop_ages(fn, age), sex, countries, overwrite, types,
+                   list(dict.fromkeys(_as_list(scenario))) or ["medium"], strict)
 
 
 def _pop_ages(fn: str, age: Any) -> Optional[Dict[str, Tuple[int, int]]]:
@@ -263,8 +270,9 @@ def _pop_read(fn: str, key: str, path: str, overwrite: bool) -> pd.DataFrame:
     # groups that the warehouse also has are longer.
     raw = raw.loc[raw["REF_AREA"].astype("string").str.fullmatch("[A-Z]{3}").fillna(False).astype(bool), need].copy()
     raw["TIME_PERIOD"] = pd.to_numeric(raw["TIME_PERIOD"], errors="coerce")
+    # The source has thousands with three decimals: whole persons.
     raw["OBS_VALUE"] = (pd.to_numeric(raw["OBS_VALUE"], errors="coerce")
-                        * 10.0 ** pd.to_numeric(raw["UNIT_MULTIPLIER"], errors="coerce"))
+                        * 10.0 ** pd.to_numeric(raw["UNIT_MULTIPLIER"], errors="coerce")).round()
     raw["TYPE"] = ["projection" if s == "PR" else "estimate" for s in raw["OBS_STATUS"]]
     raw = raw.dropna(subset=["TIME_PERIOD", "OBS_VALUE"])
     raw["TIME_PERIOD"] = raw["TIME_PERIOD"].astype(int)
@@ -272,7 +280,7 @@ def _pop_read(fn: str, key: str, path: str, overwrite: bool) -> pd.DataFrame:
 
 
 def _pop_un(fn: str, year: Any, ages: Optional[Dict[str, Tuple[int, int]]], sex: Any, countries: Any,
-            overwrite: bool, types: List[str], strict: bool) -> pd.DataFrame:
+            overwrite: bool, types: List[str], scenarios: List[str], strict: bool) -> pd.DataFrame:
     total = _pop_read(fn, "un_population_total",
                       "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T._T._T?format=csv", overwrite)
     last = int(total.loc[total["TYPE"] == "estimate", "TIME_PERIOD"].max())   # the last year not projected
@@ -302,6 +310,10 @@ def _pop_un(fn: str, year: Any, ages: Optional[Dict[str, Tuple[int, int]]], sex:
             x = pd.concat([x, _pop_read(fn, "un_population_total_by_sex",
                                         "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T.F+M._T?format=csv", overwrite)])
         x = x[x["TIME_PERIOD"].isin(covered)]
+        ahead = [y for y in covered if y > last]
+        if ahead and any(s != "medium" for s in scenarios):
+            x = pd.concat([x.assign(SCENARIO=_medium(x)), _pop_other(fn, total, ahead, countries, overwrite)])
+            x = x[x["SCENARIO"].isin(["estimate", *scenarios])]
     else:
         x = pd.concat([_pop_sum(fn, _pop_read(
             fn, f"un_population_age_{y}",
@@ -311,11 +323,95 @@ def _pop_un(fn: str, year: Any, ages: Optional[Dict[str, Tuple[int, int]]], sex:
     if countries is not None:
         x = x[x["REF_AREA"].isin(set(_as_list(countries)))]
     x = x[x["SEX"].isin(sexes)]
-    order = {a: i for i, a in enumerate(ages or {})}
-    x = (x.assign(_at=[order.get(a, 0) for a in x["AGE"]])
+    if "SCENARIO" not in x.columns:
+        x = x.assign(SCENARIO=_medium(x))
+    order = {a: i for i, a in enumerate(ages or scenarios)}
+    x = (x.assign(_at=[order.get(a, 0) for a in x["AGE" if ages else "SCENARIO"]])
          .sort_values(["REF_AREA", "TIME_PERIOD", "SEX", "_at"]).reset_index(drop=True))
     return x[["REF_AREA", "TIME_PERIOD", *(["SEX"] if sex is not None else []),
-              *(["AGE"] if ages is not None else []), "OBS_VALUE", "TYPE"]]
+              *(["AGE"] if ages is not None else []), "OBS_VALUE", "TYPE",
+              *(["SCENARIO"] if "projection" in types else [])]]
+
+
+def _medium(x: pd.DataFrame) -> List[str]:
+    return ["medium" if t == "projection" else "estimate" for t in x["TYPE"]]
+
+
+# The UN's scenarios, by the names that ``scenario`` takes.  The prediction
+# intervals of the same file are not scenarios and are left out.
+_POP_SCENARIOS = {
+    "medium": "Medium",
+    "high": "High",
+    "low": "Low",
+    "constant_fertility": "Constant fertility",
+    "instant_replacement": "Instant replacement",
+    "zero_migration": "Zero migration",
+    "constant_mortality": "Constant mortality",
+    "no_change": "No change",
+    "momentum": "Momentum",
+    "instant_replacement_zero_migration": "Instant replacement zero migration",
+    "no_fertility_below_18": "No fertility below age 18",
+    "accelerated_abr_decline": "Accelerated ABR decline",
+    "accelerated_abr_decline_recovery": "Accelarated ABR decline w/rec.",
+}
+_POP_WPP = "WPP2024_TotalPopulationBySex.csv.gz"
+_POP_WPP_URL = "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/"
+_POP_WPP_COLUMNS = ["ISO3_code", "Variant", "Time", "PopMale", "PopFemale", "PopTotal"]
+
+
+def _pop_wpp_file() -> bytes:
+    return _http_call("get", _POP_WPP_URL + _POP_WPP, timeout=600).content
+
+
+def _pop_wpp_table() -> pd.DataFrame:
+    """The UN Population Division's own file, about 17 MB.
+
+    The warehouse has the medium scenario only.  The figures stay the text that
+    the UN wrote, so that the frozen copy is the same whichever language
+    fetched it.
+    """
+    x = pd.read_csv(io.BytesIO(_pop_wpp_file()), compression="gzip", dtype=str, keep_default_na=False,
+                    usecols=_POP_WPP_COLUMNS, encoding="utf-8-sig")
+    keep = (x["ISO3_code"] != "") & x["Variant"].isin(list(_POP_SCENARIOS.values()))
+    return x.loc[keep, _POP_WPP_COLUMNS].reset_index(drop=True)
+
+
+def _pop_other(fn: str, total: pd.DataFrame, years: List[int], countries: Any, overwrite: bool) -> pd.DataFrame:
+    """The other scenarios, for the countries and areas of the warehouse."""
+    w = pd.DataFrame(dw_api_fetch(api="un_wpp", fetch_key="un_population_scenarios", fetch=_pop_wpp_table,
+                                  request={"file": _POP_WPP}, overwrite=overwrite))
+    lacks = [c for c in _POP_WPP_COLUMNS if c not in w.columns]
+    if lacks:
+        raise RuntimeError(
+            f"[cso_toolkit.{fn}] Unexpected answer from the UN Population Division: missing column(s) "
+            f"{', '.join(lacks)}.\n  Fix: re-run with `overwrite=True` to fetch it again, or open the frozen file.")
+    w = w.assign(Time=pd.to_numeric(w["Time"], errors="coerce"))
+    w = w[w["Time"].isin(years) & w["ISO3_code"].isin(set(total["REF_AREA"]))]
+    if countries is not None:
+        w = w[w["ISO3_code"].isin(set(_as_list(countries)))]
+    w = w.assign(Time=w["Time"].astype(int), **{
+        c: (pd.to_numeric(w[c]) * 1000).round() for c in ("PopMale", "PopFemale", "PopTotal")})
+    here = total.set_index(["REF_AREA", "TIME_PERIOD"])["OBS_VALUE"].to_dict()
+    far: Dict[str, Tuple[int, float, float]] = {}
+    for c, y, v in w.loc[w["Variant"] == "Medium", ["ISO3_code", "Time", "PopTotal"]].itertuples(index=False):
+        t = here.get((c, y))
+        # Both are rounded to one person.  The last year of each country is told.
+        if t is not None and abs(v - t) > 2 and (c not in far or y > far[c][0]):
+            far[c] = (y, v, t)
+    if far:
+        said = "; ".join(f"{c} ({y}: file {v:,.0f}, warehouse {t:,.0f}: {'+' if v > t else '-'}{abs(v - t):,.0f}, "
+                         f"{100 * (v / t - 1):+.1f}%)" for c, (y, v, t) in sorted(far.items()))
+        _warn("POP_SCENARIOS_DIFFER", fn,
+              f"The UN's file of scenarios and the warehouse do not have the same medium projection for {said}.",
+              "The medium scenario comes from the warehouse and the others from the UN's own file, and one can be "
+              "older than the other.",
+              "Compare the scenarios of these countries with care; the figures are returned as published.")
+    w = w[w["Variant"] != "Medium"]
+    name = {b: a for a, b in _POP_SCENARIOS.items()}
+    return pd.concat([pd.DataFrame({
+        "REF_AREA": w["ISO3_code"], "SEX": s, "AGE": "_T", "TIME_PERIOD": w["Time"], "OBS_VALUE": w[c],
+        "TYPE": "projection", "SCENARIO": w["Variant"].map(name)})
+        for s, c in (("_T", "PopTotal"), ("F", "PopFemale"), ("M", "PopMale"))])
 
 
 def _pop_sum(fn: str, x: pd.DataFrame, year: int, ages: Dict[str, Tuple[int, int]], total: pd.DataFrame,

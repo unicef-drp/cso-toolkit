@@ -5701,6 +5701,7 @@ dw_current_user <- function() .dw_current_user()
 	PLACES_NO_RECORD            = list(producer = "note",    reviewer = "note",    file = TRUE),
 	POP_AGES_DIFFER             = list(producer = "warning", reviewer = "warning", file = FALSE),
 	POP_OPTIONS                 = list(producer = "note",    reviewer = "note",    file = FALSE),
+	POP_SCENARIOS_DIFFER          = list(producer = "warning", reviewer = "warning", file = FALSE),
 	POP_SOURCE_DEFAULT          = list(producer = "warning", reviewer = "warning", file = FALSE),
 	PROJECT_RECORD_NOT_UPDATED  = list(producer = "warning", reviewer = "warning", file = TRUE),
 	PROVENANCE_OUTPUT_CHANGED   = list(producer = "warning", reviewer = "warning", file = FALSE),

@@ -175,7 +175,13 @@ dw_pop <- function(year      = NULL,
 	}
 	if (!is.null(scenario)) {
 		if (!proj) bad("`scenario` belongs to a projection, and this call asks for estimates.\n  Fix: pass type = \"projection\" with it, or leave it out.")
-		if (!identical(scenario, "medium")) bad("Only the medium scenario is available so far.\n  Fix: pass scenario = \"medium\", or leave it out.")
+		if (!is.character(scenario) || !length(scenario) || !all(scenario %in% names(.dw_pop_scenarios))) {
+			bad("`scenario` must be one or more of ", paste(names(.dw_pop_scenarios), collapse = ", "), "; got ",
+			    paste(setdiff(scenario, names(.dw_pop_scenarios)), collapse = ", "), ".\n  Fix: pass, for example, scenario = \"high\".")
+		}
+		if (!is.null(age) && any(scenario != "medium")) {
+			bad("Only the medium scenario has figures by age here.\n  Fix: leave `age` out, or pass scenario = \"medium\".")
+		}
 	}
 	if (proj && is.null(year)) {
 		bad("A projection needs a year.\n  Fix: pass, for example, year = 2030.")
@@ -190,7 +196,8 @@ dw_pop <- function(year      = NULL,
 	if (source == "wb") {
 		.dw_pop_wb(year, if (is.null(indicator)) "SP.POP.TOTL" else indicator, countries, overwrite,
 		           if (is.null(fetch_key)) "wb_population_sp_pop_totl" else fetch_key, v, d)
-	} else .dw_pop_un(fn, year, .dw_pop_ages(age, bad), sex, countries, overwrite, v, d, type, strict)
+	} else .dw_pop_un(fn, year, .dw_pop_ages(age, bad), sex, countries, overwrite, v, d, type,
+	                  if (is.null(scenario)) "medium" else unique(scenario), strict)
 }
 
 # `age` as a list of first and last ages: "6-11", "15", "100+", "0-100+".
@@ -228,12 +235,13 @@ dw_pop <- function(year      = NULL,
 	# groups that the warehouse also has are longer.
 	raw <- raw[grepl("^[A-Z]{3}$", raw$REF_AREA), need, drop = FALSE]
 	raw$TIME_PERIOD <- suppressWarnings(as.integer(raw$TIME_PERIOD))
-	raw$OBS_VALUE <- suppressWarnings(as.numeric(raw$OBS_VALUE)) * 10^suppressWarnings(as.numeric(raw$UNIT_MULTIPLIER))
+	# The source has thousands with three decimals: whole persons.
+	raw$OBS_VALUE <- round(suppressWarnings(as.numeric(raw$OBS_VALUE)) * 10^suppressWarnings(as.numeric(raw$UNIT_MULTIPLIER)))
 	raw$TYPE <- ifelse(raw$OBS_STATUS == "PR", "projection", "estimate")
 	raw[!is.na(raw$TIME_PERIOD) & !is.na(raw$OBS_VALUE), , drop = FALSE]
 }
 
-.dw_pop_un <- function(fn, year, ages, sex, countries, overwrite, v, d, type, strict) {
+.dw_pop_un <- function(fn, year, ages, sex, countries, overwrite, v, d, type, scenario, strict) {
 	get <- function(key, path) .dw_pop_read(fn, key, path, overwrite, v, d)
 	total <- get("un_population_total", "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T._T._T?format=csv")
 	last <- max(total$TIME_PERIOD[total$TYPE == "estimate"])   # the last year that is not a projection
@@ -261,18 +269,100 @@ dw_pop <- function(year      = NULL,
 			x <- rbind(x, get("un_population_total_by_sex", "UNICEF,DM_PROJECTIONS/.DM_POP_TOT._T.F+M._T?format=csv"))
 		}
 		x <- x[x$TIME_PERIOD %in% years, , drop = FALSE]
+		x$SCENARIO <- ifelse(x$TYPE == "projection", "medium", "estimate")
+		if (any(scenario != "medium") && any(years > last)) {
+			x <- rbind(x, .dw_pop_other(fn, x, total, years[years > last], countries, overwrite, v, d))
+		}
+		x <- x[x$SCENARIO %in% c("estimate", scenario), , drop = FALSE]
 	} else {
 		x <- do.call(rbind, lapply(years, function(y) {
 			.dw_pop_sum(fn, get(sprintf("un_population_age_%d", y), sprintf(
 				"UNPD,%s/.DM_POP_TOT_AGE...?format=csv&startPeriod=%d&endPeriod=%d",
 				if (y <= last) "UNPD_DEMOGRAPHY" else "UNPD_DM_PROJECTIONS", y, y)), ages, total, countries)
 		}))
+		if (!is.null(x)) x$SCENARIO <- ifelse(x$TYPE == "projection", "medium", "estimate")
 	}
 	if (!is.null(countries)) x <- x[x$REF_AREA %in% countries, , drop = FALSE]
 	x <- x[x$SEX %in% (if (is.null(sex)) "_T" else sex), , drop = FALSE]
-	at <- if (is.null(ages)) rep(1L, nrow(x)) else match(x$AGE, names(ages))
+	at <- if (is.null(ages)) match(x$SCENARIO, scenario, 0L) else match(x$AGE, names(ages))
 	x <- x[order(x$REF_AREA, x$TIME_PERIOD, x$SEX, at, method = "radix"), , drop = FALSE]
-	dplyr::as_tibble(x[c("REF_AREA", "TIME_PERIOD", if (!is.null(sex)) "SEX", if (!is.null(ages)) "AGE", "OBS_VALUE", "TYPE")])
+	dplyr::as_tibble(x[c("REF_AREA", "TIME_PERIOD", if (!is.null(sex)) "SEX", if (!is.null(ages)) "AGE", "OBS_VALUE", "TYPE",
+	                    if ("projection" %in% type) "SCENARIO")])
+}
+
+# The UN's scenarios, by the names that `scenario` takes. The prediction
+# intervals of the same file are not scenarios and are left out.
+.dw_pop_scenarios <- c(
+	medium = "Medium",
+	high = "High",
+	low = "Low",
+	constant_fertility = "Constant fertility",
+	instant_replacement = "Instant replacement",
+	zero_migration = "Zero migration",
+	constant_mortality = "Constant mortality",
+	no_change = "No change",
+	momentum = "Momentum",
+	instant_replacement_zero_migration = "Instant replacement zero migration",
+	no_fertility_below_18 = "No fertility below age 18",
+	accelerated_abr_decline = "Accelerated ABR decline",
+	accelerated_abr_decline_recovery = "Accelarated ABR decline w/rec."
+)
+.dw_pop_wpp <- "WPP2024_TotalPopulationBySex.csv.gz"
+.dw_pop_wpp_url <- "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/"
+
+# The UN Population Division's own file, about 17 MB: the warehouse has the
+# medium scenario only. The figures stay the text that the UN wrote, so that
+# the frozen copy is the same whichever language fetched it.
+.dw_pop_wpp_file <- function() {
+	to <- tempfile(fileext = ".csv.gz")
+	.dw_http_call("GET", paste0(.dw_pop_wpp_url, .dw_pop_wpp), httr::write_disk(to), httr::timeout(600))
+	to
+}
+.dw_pop_wpp_table <- function() {
+	path <- .dw_pop_wpp_file()
+	on.exit(unlink(path), add = TRUE)
+	keep <- c("ISO3_code", "Variant", "Time", "PopMale", "PopFemale", "PopTotal")
+	head <- names(utils::read.csv(path, nrows = 1L, check.names = FALSE, fileEncoding = "UTF-8-BOM"))
+	x <- utils::read.csv(path, colClasses = ifelse(head %in% keep, "character", "NULL"),
+	                     fileEncoding = "UTF-8-BOM", na.strings = character())
+	x <- x[nzchar(x$ISO3_code) & x$Variant %in% .dw_pop_scenarios, keep, drop = FALSE]
+	rownames(x) <- NULL
+	x
+}
+
+# The other scenarios, for the countries and areas of the warehouse.
+.dw_pop_other <- function(fn, like, total, years, countries, overwrite, v, d) {
+	w <- as.data.frame(dw_api_fetch(api = "un_wpp", fetch_key = "un_population_scenarios", fetch = .dw_pop_wpp_table,
+	                                request = list(file = .dw_pop_wpp), overwrite = overwrite, verbose = v, debug = d))
+	need <- c("ISO3_code", "Variant", "Time", "PopMale", "PopFemale", "PopTotal")
+	if (!all(need %in% names(w))) {
+		stop(sprintf("[cso_toolkit.%s] Unexpected answer from the UN Population Division: missing column(s) %s.\n  Fix: re-run with `overwrite = TRUE` to fetch it again, or open the frozen file.",
+		             fn, paste(setdiff(need, names(w)), collapse = ", ")), call. = FALSE)
+	}
+	w <- w[w$Time %in% years & w$ISO3_code %in% total$REF_AREA, , drop = FALSE]
+	if (!is.null(countries)) w <- w[w$ISO3_code %in% countries, , drop = FALSE]
+	persons <- function(x) round(as.numeric(x) * 1000)
+	m <- w[w$Variant == "Medium", , drop = FALSE]
+	m$file <- persons(m$PopTotal)
+	m$here <- total$OBS_VALUE[match(paste(m$ISO3_code, m$Time), paste(total$REF_AREA, total$TIME_PERIOD))]
+	# Both are rounded to one person.
+	m <- m[!is.na(m$here) & abs(m$file - m$here) > 2, , drop = FALSE]
+	m <- m[order(m$ISO3_code, -m$Time, method = "radix"), , drop = FALSE]
+	m <- m[!duplicated(m$ISO3_code), , drop = FALSE]   # the last year of each country
+	if (nrow(m)) {
+		n1 <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
+		.dw_warn("POP_SCENARIOS_DIFFER", fn, sprintf("The UN's file of scenarios and the warehouse do not have the same medium projection for %s.",
+		         paste(sprintf("%s (%d: file %s, warehouse %s: %s%s, %+.1f%%)", m$ISO3_code, as.integer(m$Time), n1(m$file), n1(m$here),
+		                       ifelse(m$file > m$here, "+", "-"), n1(abs(m$file - m$here)), 100 * (m$file / m$here - 1)), collapse = "; ")),
+		         "The medium scenario comes from the warehouse and the others from the UN's own file, and one can be older than the other.",
+		         "Compare the scenarios of these countries with care; the figures are returned as published.")
+	}
+	w <- w[w$Variant != "Medium", , drop = FALSE]
+	do.call(rbind, Map(function(s, col) data.frame(
+		REF_AREA = w$ISO3_code, SEX = rep(s, nrow(w)), AGE = rep("_T", nrow(w)), TIME_PERIOD = as.integer(w$Time),
+		OBS_VALUE = persons(w[[col]]), UNIT_MULTIPLIER = rep(3L, nrow(w)), OBS_STATUS = rep("PR", nrow(w)),
+		TYPE = rep("projection", nrow(w)), SCENARIO = names(.dw_pop_scenarios)[match(w$Variant, .dw_pop_scenarios)]
+	), c("_T", "F", "M"), c("PopTotal", "PopFemale", "PopMale")))[c(names(like))]
 }
 
 # Add single ages up to the ranges asked for, and compare them with the total.

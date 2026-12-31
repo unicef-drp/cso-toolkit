@@ -35,7 +35,16 @@ program define   _dw_pop_get
     }
     if `"`scenario'"' != "" {
         if !`proj' _dw_pop_bad `fn' `"scenario() belongs to a projection, and this call asks for estimates."' `"pass type(projection) with it, or leave it out."'
-        if `"`scenario'"' != "medium" _dw_pop_bad `fn' `"Only the medium scenario is available so far."' `"pass scenario(medium), or leave it out."'
+        local known "medium high low constant_fertility instant_replacement zero_migration constant_mortality no_change momentum instant_replacement_zero_migration no_fertility_below_18 accelerated_abr_decline accelerated_abr_decline_recovery"
+        local wrong : list scenario - known
+        if `"`wrong'"' != "" {
+            local wrong = subinstr(strtrim(`"`wrong'"'), " ", ", ", .)
+            local known = subinstr("`known'", " ", ", ", .)
+            _dw_pop_bad `fn' `"scenario() must be one or more of `known'; got `wrong'."' `"pass, for example, scenario(high)."'
+        }
+        if `"`age'"' != "" & strtrim(`"`scenario'"') != "medium" {
+            _dw_pop_bad `fn' `"Only the medium scenario has figures by age here."' `"leave age() out, or pass scenario(medium)."'
+        }
     }
     if `proj' & "`year'" == "" {
         _dw_pop_bad `fn' `"A projection needs a year."' `"pass, for example, year(2030)."'
@@ -123,6 +132,12 @@ program define   _dw_pop_get
     }
 
     local sexes = cond("`sex'" == "", "_T", "`sex'")
+    local scenario : list uniq scenario
+    if "`scenario'" == "" local scenario "medium"
+    local ahead ""
+    foreach y of local covered {
+        if `y' > `last' local ahead "`ahead' `y'"
+    }
     quietly gen byte _dw_at = 1
     if !`k' {
         local two = subinword("`sexes'", "_T", "", .)
@@ -138,6 +153,19 @@ program define   _dw_pop_get
         }
         quietly keep if _dw_in
         drop _dw_in
+        quietly gen str34 SCENARIO = cond(TYPE == "projection", "medium", "estimate")
+        if "`scenario'" != "medium" & "`ahead'" != "" {
+            quietly save `all', replace
+            _dw_pop_other, fn(`fn') total(`total') years(`ahead') countries(`countries') `again'
+            quietly append using `all'
+        }
+        quietly replace _dw_at = 0
+        local i 0
+        foreach s of local scenario {
+            local ++i
+            quietly replace _dw_at = `i' if SCENARIO == "`s'"
+        }
+        quietly drop if _dw_at == 0 & SCENARIO != "estimate"
     }
     else {
         quietly keep if 0
@@ -176,18 +204,21 @@ program define   _dw_pop_get
             }
         }
         quietly use `all', clear
+        quietly gen str34 SCENARIO = cond(TYPE == "projection", "medium", "estimate")
     }
     quietly {
         _dw_pop_keep REF_AREA `countries'
         _dw_pop_keep SEX `sexes'
         sort REF_AREA TIME_PERIOD SEX _dw_at
-        keep REF_AREA TIME_PERIOD SEX AGE OBS_VALUE TYPE
+        keep REF_AREA TIME_PERIOD SEX AGE OBS_VALUE TYPE SCENARIO
+        if !`proj' drop SCENARIO
         if "`sex'" == "" drop SEX
         if !`k' drop AGE
         order REF_AREA TIME_PERIOD
         capture order SEX, after(TIME_PERIOD)
         capture order AGE, before(OBS_VALUE)
         order OBS_VALUE TYPE, last
+        capture order SCENARIO, last
         compress
         recast long TIME_PERIOD, force
         recast double OBS_VALUE
@@ -247,7 +278,8 @@ program define   _dw_pop_read
             }
         }
         recast double OBS_VALUE
-        replace OBS_VALUE = OBS_VALUE * 10^UNIT_MULTIPLIER
+        * The source has thousands with three decimals: whole persons.
+        replace OBS_VALUE = round(OBS_VALUE * 10^UNIT_MULTIPLIER)
         gen str10 TYPE = cond(OBS_STATUS == "PR", "projection", "estimate")
         drop if missing(TIME_PERIOD) | missing(OBS_VALUE)
         drop UNIT_MULTIPLIER OBS_STATUS
@@ -281,6 +313,92 @@ program define   _dw_pop_differ
     _dw_warn POP_AGES_DIFFER, fn(`fn') message("In `year' the single ages do not add up to the total for `said'.") ///
         why("The warehouse publishes ages and totals in two datasets, and one can be older than the other.") ///
         fix("Check these countries before using figures by age; the figures are returned as published.")
+end
+
+* The other scenarios, for the countries and areas of the warehouse, from the
+* UN Population Division's own file (_dw_pop_wpp).
+cap program drop _dw_pop_other
+program define   _dw_pop_other
+    syntax , FN(string) TOTAL(string) YEARS(numlist) [ COUNTries(string) OVERwrite ]
+    quietly dw_api_fetch un_wpp, fetchkey(un_population_scenarios) fetch(_dw_pop_wpp) ///
+        request(file=WPP2024_TotalPopulationBySex.csv.gz) `overwrite'
+    local need ISO3_code Variant Time PopMale PopFemale PopTotal
+    local lacks ""
+    foreach v of local need {
+        capture confirm variable `v', exact
+        if _rc local lacks = cond("`lacks'" == "", "`v'", "`lacks', `v'")
+    }
+    if "`lacks'" != "" {
+        noi di as error "{phang}[cso_toolkit.`fn'] Unexpected answer from the UN Population Division: missing column(s) `lacks'.{p_end}"
+        noi di as error "{phang}  Fix: re-run with overwrite to fetch it again, or open the frozen file.{p_end}"
+        exit 459
+    }
+    tempfile w
+    quietly {
+        keep `need'
+        capture confirm string variable Time
+        if !_rc destring Time, replace force
+        gen byte _dw_in = 0
+        foreach y of local years {
+            replace _dw_in = 1 if Time == `y'
+        }
+        keep if _dw_in
+        drop _dw_in
+        rename (ISO3_code Time) (REF_AREA TIME_PERIOD)
+        _dw_pop_keep REF_AREA `countries'
+        foreach v in PopMale PopFemale PopTotal {
+            capture confirm string variable `v'
+            if !_rc destring `v', replace force
+            recast double `v'
+            replace `v' = round(`v' * 1000)
+        }
+        merge m:1 REF_AREA TIME_PERIOD using `"`total'"', keep(match) nogenerate keepusing(OBS_VALUE)
+        save `w'
+        * Both are rounded to one person. The last year of each country is told.
+        keep if Variant == "Medium" & abs(PopTotal - OBS_VALUE) > 2
+        bysort REF_AREA (TIME_PERIOD): keep if _n == _N
+    }
+    if _N {
+        local said ""
+        forvalues i = 1/`=_N' {
+            local a = strtrim(string(PopTotal[`i'], "%18.0fc"))
+            local t = strtrim(string(OBS_VALUE[`i'], "%18.0fc"))
+            local d = strtrim(string(abs(PopTotal[`i'] - OBS_VALUE[`i']), "%18.0fc"))
+            local s = cond(PopTotal[`i'] > OBS_VALUE[`i'], "+", "-")
+            local p = strtrim(string(abs(100 * (PopTotal[`i'] / OBS_VALUE[`i'] - 1)), "%9.1f"))
+            local said = cond(`"`said'"' == "", "", `"`said'; "') + "`=REF_AREA[`i']' (`=TIME_PERIOD[`i']': file `a', warehouse `t': `s'`d', `s'`p'%)"
+        }
+        _dw_warn POP_SCENARIOS_DIFFER, fn(`fn') ///
+            message("The UN's file of scenarios and the warehouse do not have the same medium projection for `said'.") ///
+            why("The medium scenario comes from the warehouse and the others from the UN's own file, and one can be older than the other.") ///
+            fix("Compare the scenarios of these countries with care; the figures are returned as published.")
+    }
+    quietly {
+        use `w', clear
+        drop if Variant == "Medium"
+        gen str34 SCENARIO = ""
+        replace SCENARIO = "high" if Variant == "High"
+        replace SCENARIO = "low" if Variant == "Low"
+        replace SCENARIO = "constant_fertility" if Variant == "Constant fertility"
+        replace SCENARIO = "instant_replacement" if Variant == "Instant replacement"
+        replace SCENARIO = "zero_migration" if Variant == "Zero migration"
+        replace SCENARIO = "constant_mortality" if Variant == "Constant mortality"
+        replace SCENARIO = "no_change" if Variant == "No change"
+        replace SCENARIO = "momentum" if Variant == "Momentum"
+        replace SCENARIO = "instant_replacement_zero_migration" if Variant == "Instant replacement zero migration"
+        replace SCENARIO = "no_fertility_below_18" if Variant == "No fertility below age 18"
+        replace SCENARIO = "accelerated_abr_decline" if Variant == "Accelerated ABR decline"
+        replace SCENARIO = "accelerated_abr_decline_recovery" if Variant == "Accelarated ABR decline w/rec."
+        drop if SCENARIO == ""
+        drop OBS_VALUE Variant
+        rename (PopTotal PopFemale PopMale) (OBS_VALUE1 OBS_VALUE2 OBS_VALUE3)
+        gen long _dw_row = _n
+        reshape long OBS_VALUE, i(_dw_row) j(_dw_s)
+        gen str2 SEX = cond(_dw_s == 1, "_T", cond(_dw_s == 2, "F", "M"))
+        gen str2 AGE = "_T"
+        gen str10 TYPE = "projection"
+        drop _dw_s _dw_row
+    }
 end
 
 * The World Bank's total population, from the frozen fetch of R or Python.

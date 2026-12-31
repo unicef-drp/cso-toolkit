@@ -79,6 +79,7 @@ program define   _dw_warn
     local PLACES_NO_RECORD            "note    note    1"
     local POP_AGES_DIFFER             "warning warning 0"
     local POP_OPTIONS                 "note    note    0"
+    local POP_SCENARIOS_DIFFER        "warning warning 0"
     local POP_SOURCE_DEFAULT          "warning warning 0"
     local PROJECT_RECORD_NOT_UPDATED  "warning warning 1"
     local PROVENANCE_OUTPUT_CHANGED   "warning warning 0"

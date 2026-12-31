@@ -70,6 +70,7 @@ _CODES = {
     "PLACES_NO_RECORD": ("note", "note", True),
     "POP_AGES_DIFFER": ("warning", "warning", False),
     "POP_OPTIONS": ("note", "note", False),
+    "POP_SCENARIOS_DIFFER": ("warning", "warning", False),
     "POP_SOURCE_DEFAULT": ("warning", "warning", False),
     "PROJECT_RECORD_NOT_UPDATED": ("warning", "warning", True),
     "PROVENANCE_OUTPUT_CHANGED": ("warning", "warning", False),
