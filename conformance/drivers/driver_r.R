@@ -2251,6 +2251,92 @@ cases <- list(
 	},
 
 	# A reviewer's run looks at Z:, and adds a reproduced file that is not there (#663).
+	replace_z = function(id) {
+		w <- file.path(.cert_fresh(id), "p")
+		plain()
+		on.exit({
+			.cert_publish_unset()
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL)
+			plain()
+		}, add = TRUE)
+		teams <- file.path(w, "teams"); z <- file.path(w, "z"); sand <- file.path(w, "sandbox")
+		side <- function(p) paste0(p, ".provenance.json")
+		put <- function(p, t) writeBin(if (is.raw(t)) t else charToRaw(enc2utf8(t)), p)
+		get <- function(p) readBin(p, "raw", n = file.size(p))
+		body <- function(v) charToRaw(sprintf("id,v\n1,%s\n", v))
+		# A record from the table's words: its kind, "@9" when it describes a file with that value, and its time.
+		record <- function(words, bytes) {
+			words <- strsplit(words, " ", fixed = TRUE)[[1]]
+			kind <- strsplit(words[1], "@", fixed = TRUE)[[1]]
+			if (length(kind) > 1L) bytes <- body(kind[2])
+			sha <- digest::digest(bytes, "sha256", serialize = FALSE)
+			at <- words[2]
+			mark <- function(when) c("  \"z_copy\": {", "    \"copied_by\": \"ben\",", sprintf("    \"copied_at\": \"%s\",", when), sprintf("    \"sha256\": \"%s\"", sha), "  }")
+			own <- c("  \"user\": \"ana\",", if (kind[1] != "nodate") sprintf("  \"written_at\": \"%s\",", if (kind[1] == "fetch") "2026-12-31T23:00:00Z" else at))
+			sum <- sprintf("  \"sha256\": \"%s\"", sha)
+			paste0(paste(c("{", switch(kind[1], mark = mark(at), filled = c(own, paste0(sum, ","), mark("2026-12-31T00:00:00Z")),
+				read = c(own, "  \"record_origin\": \"read\",", sum), fetch = c(own, sprintf("  \"metadata\": {\"fetched_at\": \"%s\"},", at), sum),
+				original = c(own, "  \"places\": {\"repo\": \"manifest only\", \"teams\": \"copy\", \"z\": \"original\"},", sum), c(own, sum)), "}"), collapse = "\n"), "\n")
+		}
+		project <- function(name, tb, tr, zb, zr) {
+			unlink(w, recursive = TRUE)
+			for (p in c(file.path(teams, "raw"), file.path(c(teams, z, sand), "wrk/s1"), file.path(sand, "raw"))) dir.create(p, recursive = TRUE)
+			for (k in list(list(teams, tb, tr), list(z, zb, zr))) {
+				f <- file.path(k[[1]], "wrk/s1", name)
+				if (length(k[[2]])) put(f, k[[2]])
+				if (nzchar(k[[3]])) put(side(f), record(k[[3]], k[[2]]))
+			}
+			set_state(dw_mode = "reviewer", teamsWrkData = file.path(sand, "wrk"), teamsWrkDataCanonical = file.path(teams, "wrk"),
+			          teamsRawData = file.path(sand, "raw"), teamsRawDataCanonical = file.path(teams, "raw"), teamsFolderCanonical = teams,
+			          dwZDrive = z, dw_z_available = TRUE)
+		}
+		# The time in the name of a copy that had no dated record is the file's own.
+		stamp <- function(x) gsub("__(?!20261201T100000Z)[0-9]{8}T[0-9]{6}Z__", "__<time>__", x, perl = TRUE)
+		files <- function(root) stats::setNames(tools::md5sum(list.files(root, recursive = TRUE, all.files = TRUE, full.names = TRUE)), NULL)
+		ask <- function(path, option = "") {
+			was <- files(teams)
+			dw_warnings(clear = TRUE)
+			x <- tryCatch(suppressWarnings(suppressMessages(switch(option, no_record = dw_replace_z(path, no_record = TRUE),
+				dry_run = dw_replace_z(path, dry_run = TRUE), dw_replace_z(path)))), error = function(e) "stopped")
+			if (is.list(x)) x <- paste(ifelse(is.na(unlist(x)), "", unlist(x)), collapse = "|")
+			said <- paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")
+			on_z <- sort(list.files(z, recursive = TRUE, all.files = TRUE), method = "radix")
+			stopifnot(identical(files(teams), was))
+			I(c(stamp(trimws(paste(x, said))), stamp(paste(on_z, collapse = " "))))
+		}
+		value <- function(f) if (file.exists(f)) sub("^1,", "", readLines(f)[2]) else "none"
+		at <- function(root) file.path(root, "wrk/s1/a.csv")
+		steps <- utils::read.csv(fx("replace_z_steps.csv"), colClasses = "character", na.strings = character(0))
+		res <- list()
+		for (i in seq_len(nrow(steps))) {
+			s <- steps[i, ]
+			project("a.csv", if (nzchar(s$teams)) body(s$teams), s$teams_record, if (nzchar(s$z)) body(s$z), s$z_record)
+			if (s$session %in% c("producer", "publisher")) set_state(dw_mode = s$session)
+			if (s$session == "none") set_state(dw_mode = NULL)
+			if (s$session == "z_away") set_state(dw_z_available = FALSE)
+			if (s$session == "no_z") set_state(dwZDrive = NULL, dw_z_available = NULL)
+			path <- switch(s$path, sandbox = at(sand), z = at(z), folder = dirname(at(teams)), outside = file.path(w, "a.csv"), at(teams))
+			res[[s$step]] <- I(c(ask(path, s$option), value(at(z))))
+			if (s$step == "older") {
+				x <- strsplit(`Encoding<-`(rawToChar(get(side(at(z)))), "UTF-8"), "\n", fixed = TRUE)[[1]]
+				x <- sub("^(    \"(copied_at|agent|code_commit|written_with)\": ).*?(,?)$", "\\1<value>\\3", x, perl = TRUE)
+				res$older_record <- I(gsub(paste0("\"", .dw_current_user(), "\""), "\"<user>\"", x, fixed = TRUE))
+				old <- file.path(z, "wrk/s1/_superseded", list.files(file.path(z, "wrk/s1/_superseded")))
+				res$older_kept <- I(c(value(old[1]), jsonlite::read_json(old[2])$written_at))
+				res$again <- ask(path)
+				dw_warnings(clear = TRUE)
+				suppressMessages(dw_save(data.frame(id = 1L, v = 2L), at(sand), isid = "id"))
+				res$reviewed_after <- paste(c("codes:", unique(dw_warnings(clear = TRUE)$code)), collapse = " ")
+			}
+		}
+		books <- lapply(c(a = "as_saved", b = "repackaged", c = "one_cell"), function(x) get(fx(paste0("workbook/", x, ".xlsx"))))
+		project("b.xlsx", books$b, "", books$a, "")
+		book <- file.path(teams, "wrk/s1/b.xlsx")
+		res$packed_again <- ask(book)
+		project("b.xlsx", books$c, "own 2026-12-30T10:00:00Z", books$a, "own 2026-12-01T10:00:00Z")
+		res$one_cell <- ask(book)
+		out_json(res, id)
+	},
 	review_z = function(id) {
 		w <- file.path(.cert_fresh(id), "p")
 		plain()
@@ -4436,6 +4522,80 @@ cases <- list(
 		res$reviewer_manifest <- manifest("sandbox/raw/src/tables/unzip_manifest.json")
 		session("publisher")
 		res$publisher <- unzip()
+		out_json(res, id)
+	},
+
+	# The zip that dw_unzip() extracts, listed as a file that was read. See the
+	# case's notes.
+	unzip_reads = function(id) {
+		d <- .cert_fresh(id)
+		plain()
+		on.exit({
+			dw_warnings(clear = TRUE)
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL, dw_record_reads = NULL, dw_fill_z = NULL)
+			.cert_publish_unset()
+			plain()
+		}, add = TRUE)
+		x <- ".provenance.json"
+		place <- function(from, ...) for (to in c(...)) file.copy(fx(file.path("download", from)), file.path(d, to), overwrite = TRUE)
+		session <- .cert_rr_session(d)
+		unzip <- function(zip = "src/tables.zip", ...) .cert_rr_codes(dw_unzip(zip, ...))
+		use <- function(p) .cert_rr_codes(dw_use(file.path(d, p, "raw/src/tables/data/population.csv")))
+		reads <- function() {
+			t <- .cert_rr_text(file.path(d, "records/src/reads.yml"))
+			I(t[-(1:3)])
+		}
+		section <- function(role) {
+			t <- .cert_rr_text(file.path(d, "records/src", paste0("report_", role, ".md")))
+			I(t[startsWith(t, "| raw/")])
+		}
+		session("producer")
+		place("tables.zip", "teams/raw/src/tables.zip", "z/raw/src/tables.zip")
+		zip <- file.path(d, "teams/raw/src/tables.zip")
+		res <- list(unzip = unzip())
+		r <- jsonlite::fromJSON(paste0(zip, x))
+		res$record <- paste(r$path, r$format, r$record_origin, if (is.null(r$user)) "-", r$dw_mode, substr(r$sha256, 1, 8), r$bytes,
+		                    if (is.null(r$schema)) "-", if (identical(r$read_by, .dw_current_user())) "<user>", r$note, sep = "|")
+		res$record_fields <- .cert_rr_fields(paste0(zip, x))
+		res$same_on_z <- identical(.cert_bytes(paste0(zip, x)), .cert_bytes(file.path(d, paste0("z/raw/src/tables.zip", x))))
+		res$reads <- reads()
+		was <- .cert_bytes(paste0(zip, x))
+		res$again <- unzip()
+		res$again_left_alone <- identical(.cert_bytes(paste0(zip, x)), was)
+		res$use <- use("teams")
+		res$use_reads <- reads()
+		csv <- file.path(d, "teams/raw/src/tables/data/population.csv")
+		.cert_put(csv, "id,v\nx,9\n")
+		res$changed <- use("teams")
+		res$changed_reads <- reads()
+		.cert_put(csv, "id,v\nx,1\n")
+		res$put_back <- use("teams")
+		res$put_back_reads <- reads()
+		res$report <- section("producer")
+		session("reviewer")
+		res$reviewer_use <- use("sandbox")
+		res$reviewer_use_reads <- reads()
+		res$reviewer_unzip <- unzip()
+		res$reviewer_then_use <- use("sandbox")
+		res$reviewer_reads <- reads()
+		res$reviewer_report <- section("reviewer")
+		unlink(file.path(d, "z/raw/src/tables.zip", fsep = "/"))
+		unlink(file.path(d, paste0("z/raw/src/tables.zip", x)))
+		res$not_on_z <- c(unzip(), sub("^.*(z: [^,]*),.*$", "\\1", grep("tables.zip", reads(), value = TRUE)))
+		set_state(dw_fill_z = "all")
+		res$filled <- c(unzip(), sub("^.*(z: [^,]*),.*$", "\\1", grep("tables.zip", reads(), value = TRUE)))
+		res$filled_there <- file.exists(file.path(d, "z/raw/src/tables.zip"))
+		set_state(dw_fill_z = NULL)
+		session("publisher")
+		res$publisher_use <- use("teams")
+		session("producer")
+		place("tables_new.zip", "teams/raw/src/other.zip", "teams/raw/src/off.zip")
+		.cert_put(file.path(d, paste0("teams/raw/src/other.zip", x)), paste0('{"sha256": "', strrep("0", 64), '", "user": "ana"}'))
+		res$other_content <- unzip("src/other.zip")
+		set_state(dw_record_reads = FALSE)
+		res$turned_off <- c(unzip("src/off.zip"), if (file.exists(file.path(d, paste0("teams/raw/src/off.zip", x)))) "record" else "no record")
+		set_state(dw_record_reads = NULL)
+		res$last_reads <- reads()
 		out_json(res, id)
 	},
 

@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 30DEC2026}{...}
+{* *! version 1.1 31DEC2026}{...}
 {viewerjumpto "Syntax" "dw_unzip##syntax"}{...}
 {viewerjumpto "Description" "dw_unzip##description"}{...}
 {viewerjumpto "Options" "dw_unzip##options"}{...}
@@ -85,6 +85,14 @@ of the zip it came from.{p_end}
 When the zip has been replaced since, its SHA-256 is not the manifest's: the
 next call says which files are still of the earlier zip, with the code
 {cmd:UNZIP_FILES_OLD} (see {helpb dw_warnings}).{p_end}
+
+{pstd}
+The zip is a file that was read, so a session with a {bf:$dw_mode} keeps what
+{help dw_use##records:dw_use} keeps: a line in the {bf:reads.yml} of its folder
+and in the section "Files read" of the report, and a record when the zip has
+none. A file of that zip then gets no line of its own. {bf:$dw_record_reads}
+set to 0 turns this off, and {bf:$dw_fill_z} says what a reviewer's call does
+with a zip that Z: lacks.{p_end}
 
 {marker examples}{...}
 {title:Examples}

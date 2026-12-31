@@ -324,8 +324,8 @@ cannot be used, so no review file was written. A warning.{p_end}
 
 {phang}
 {cmd:REVIEW_Z_DIFFERS} {hline 2} A reviewer's run reproduces a file, but Z:
-has a different file or record at its place. Nothing on Z: is replaced. A
-warning.{p_end}
+has a different file or record at its place. Nothing on Z: is replaced; when it
+has the older one, {helpb dw_replace_z} replaces it. A warning.{p_end}
 
 {phang}
 {cmd:REVIEW_Z_FILLED} {hline 2} A reviewer's run reproduces a file that was not
@@ -335,6 +335,21 @@ warning.{p_end}
 {phang}
 {cmd:REVIEW_Z_NOT_FILLED} {hline 2} A reviewer's run reproduces a file that is
 not complete on Z:, and the copy could not be added. A warning.{p_end}
+
+{phang}
+{cmd:REVIEW_Z_NOT_REPLACED} {hline 2} {cmd:dw_replace_z} did not replace a copy on
+Z:: it is not older than the deposit's file, the deposit's file is not one to
+copy, or the copy could not be made. Z: is as it was.{p_end}
+
+{phang}
+{cmd:REVIEW_Z_NO_DATE} {hline 2} {cmd:dw_replace_z} cannot tell how old the copy on
+Z: is. Compare the two files, and call again with {cmd:no_record} if the deposit
+has the right one.{p_end}
+
+{phang}
+{cmd:REVIEW_Z_REPLACED} {hline 2} A reviewer replaced an old copy on Z: with the
+deposit's file and record. The old copy is kept in {bf:_superseded}. A
+note.{p_end}
 
 {phang}
 {cmd:RUN_OUTPUT_EMPTY} {hline 2} {cmd:dw_run}, asked to load outputs, found
@@ -469,9 +484,10 @@ a reviewer's local copy or, in a project that sets {cmd:places}, the producer's
 file in the repository or the copy on Teams. A warning.{p_end}
 
 {phang}
-{cmd:USE_RECORD_NOT_WRITTEN} {hline 2} {cmd:dw_use} read the file, but could
-not write what a read leaves behind: the record of a file that has none, the
-list of the files read, or the report. A warning.{p_end}
+{cmd:USE_RECORD_NOT_WRITTEN} {hline 2} {cmd:dw_use} read the file, or
+{cmd:dw_unzip} extracted the zip, but could not write what a read leaves
+behind: the record of a file that has none, the list of the files read, or the
+report. A warning.{p_end}
 
 {phang}
 {cmd:USE_Z_COPY} {hline 2} The copy on Z: was read, because the deposit does

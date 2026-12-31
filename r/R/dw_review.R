@@ -240,8 +240,9 @@
 #
 # What is added is the deposit's file and record, never the reviewer's own.
 # The mark `z_copy` is added to the record's text on Z: only; the producer's
-# fields keep their bytes. Nothing on Z: is ever replaced, and nothing is
+# fields keep their bytes. The check replaces nothing on Z:, and nothing is
 # written to the deposit. The verdict of the review does not depend on Z:.
+# Only dw_replace_z() replaces a copy on Z:, for the one file it is given (#680).
 
 .dw_z_statuses <- c("same", "filled", "differs", "missing", "no record", "not checked", "no Z:")
 
@@ -306,8 +307,8 @@
 	name <- if (identical(at$folder, "_root")) at$key else paste(at$folder, at$key, sep = "/")
 	differs <- function(what) {
 		.dw_warn("REVIEW_Z_DIFFERS", fn, path = at$z, message = sprintf("%s: %s.", name, what),
-			why = "Z: is the mirror of the deposit, and a review replaces nothing there.",
-			fix = "ask the producer which one is right; saving the file again with overwrite writes both places.")
+			why = "Z: is the mirror of the deposit, and a review replaces nothing there by itself.",
+			fix = "ask the producer which one is right; saving the file again with overwrite writes both places. If the deposit has the newer one, dw_replace_z() replaces the copy on Z:.")
 		out("differs")
 	}
 	if (!file.exists(at$teams)) return(out("not checked"))
@@ -371,6 +372,189 @@
 		why = paste0(because, "; a file is published only when the deposit and Z: both have it and its record."),
 		fix = "check that Z: can be written to and call again, or ask the producer to save the file again.")
 	out(lacks())
+}
+
+#' Replace an old copy on Z: with the deposit's file
+#'
+#' For a reviewer, when the producer saved a new version of a file and could
+#' not reach Z:, so that Z: still has the old one. Replaces the copy of the one
+#' file that the call names, and its record, with those of the deposit
+#' (Teams). A review replaces nothing on Z: by itself; this call is the only
+#' way, and it never takes a folder.
+#'
+#' The old copy and its record are kept beside it, in `_superseded`. The new
+#' record on Z: is the producer's, with the block `z_copy`, which says who
+#' replaced the copy, when and why, and where the old one is. Nothing is
+#' written to the deposit.
+#'
+#' @section When it replaces:
+#' The deposit's file must have the producer's record, be the one that this
+#' record describes, and be newer than the copy on Z:. The dates are those
+#' that the toolkit wrote, never those of the files, which copying can change:
+#'
+#' - the date in the producer's record on Z:, when that record describes the
+#'   copy;
+#' - else the date in the mark `z_copy`, when a reviewer's run put the copy
+#'   there and it has not changed since;
+#' - else there is no date. The call stops (`REVIEW_Z_NO_DATE`) and shows the
+#'   size, the time and the SHA-256 of both files. Compare them, and call
+#'   again with `no_record = TRUE` if the deposit has the right one.
+#'
+#' Any other case stops with `REVIEW_Z_NOT_REPLACED` and leaves Z: as it was,
+#' also with `no_record = TRUE`. So does a file whose original is kept on Z:.
+#'
+#' @param path Character. One file, by its path in the sandbox, on Teams or on
+#'   Z:.
+#' @param ... Not used. Only `path` is read by position.
+#' @param no_record Logical. `TRUE` replaces a copy that has neither a record
+#'   nor a mark to compare dates with. It does not let a call replace a copy
+#'   that is newer. Default `FALSE`.
+#' @param dry_run Logical. `TRUE` only says what would be done. Default `FALSE`.
+#' @param verbose Logical or `NULL`. Show high-level progress and result
+#'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
+#'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].
+#' @param debug Logical or `NULL`. Show internal troubleshooting detail
+#'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
+#'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#'
+#' @return Invisibly, a list: `file` (the path below the deposit's folder),
+#'   `status` (`same`, when Z: has the deposit's file and record already, or
+#'   `replaced`), `reason` (why it was replaced), `deposit_at` and `z_at` (the
+#'   two dates compared) and `kept_as` (the old copy, from the file's folder).
+#'   What does not apply is `NA`.
+#'
+#' @examples
+#' # A deposit and Z:, in temporary folders. Z: has the older version.
+#' teams <- tempfile("teams_"); z <- tempfile("z_")
+#' put <- function(root, v, at) {
+#'   f <- file.path(root, "wrk/ed/a.csv")
+#'   dir.create(dirname(f), recursive = TRUE)
+#'   writeLines(c("id,v", paste0("1,", v)), f)
+#'   writeLines(sprintf('{"user": "ana", "written_at": "%s", "sha256": "%s"}', at,
+#'     digest::digest(file = f, algo = "sha256")), paste0(f, ".provenance.json"))
+#' }
+#' put(teams, 2, "2026-12-30T10:00:00Z")
+#' put(z, 1, "2026-12-01T10:00:00Z")
+#' dw_mode <- "reviewer"; teamsFolderCanonical <- teams; dwZDrive <- z; dw_z_available <- TRUE
+#' teamsWrkDataCanonical <- file.path(teams, "wrk")
+#'
+#' x <- dw_replace_z(file.path(teams, "wrk/ed/a.csv"), verbose = FALSE)
+#' x$status
+#' readLines(file.path(z, "wrk/ed/a.csv"))
+#' rm(dw_mode, teamsFolderCanonical, dwZDrive, dw_z_available, teamsWrkDataCanonical)
+#' @seealso [dw_save()] and [dw_use()], whose `fill_z` adds a file that Z:
+#'   lacks; [dw_sync_places()] for a producer.
+#' @family io
+#' @export
+dw_replace_z <- function(path, ..., no_record = FALSE, dry_run = FALSE, verbose = NULL, debug = NULL) {
+	fn <- "dw_replace_z"
+	.dw_dots_named(fn, substitute(list(...)), "no_record = TRUE")
+	if (...length()) stop(sprintf("[cso_toolkit.%s] Unknown argument: %s.\n Fix: use no_record or dry_run.", fn, paste(...names(), collapse = ", ")), call. = FALSE)
+	v <- .dw_vd(verbose, debug)$v
+	plain <- function(what, why, fix) stop(sprintf("[cso_toolkit.%s] %s\n Why: %s\n Fix: %s", fn, what, why, fix), call. = FALSE)
+	if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
+		plain("`path` must be one file.", "a copy on Z: is replaced for one file at a time.", "pass the path of the file, such as file.path(teamsWrkData, \"ed/a.csv\").")
+	}
+	mode <- .dw_mode(fn)
+	if (!identical(mode, "reviewer")) .dw_stop("WRITE_NOT_ALLOWED", sprintf(
+		"[cso_toolkit.%s] Only a reviewer's session does this, and %s.\n Why: a producer's save writes both places, and a publisher writes no data.\n Fix: as the producer, save the file again with overwrite; else run this in a reviewer's session.",
+		fn, if (is.na(mode)) "this session has no dw_mode" else sprintf("this one is a %s's", mode)))
+
+	at <- .dw_two_places(path)
+	if (is.na(at$teams)) plain(sprintf("%s has no place in the deposit.", path), "the copy on Z: is replaced with the deposit's file.", "give a file of the raw or the working data, by its path in the sandbox, on Teams or on Z:.")
+	if (identical(at$z_state, "none")) plain("The profile names no Z:.", "there is no copy to replace.", "set dwZDrive in the profile, and load it again.")
+	if (dir.exists(at$teams) || dir.exists(path)) plain(sprintf("%s is a folder.", path), "a copy on Z: is replaced for one file at a time, so that each is looked at.", "name the file.")
+	if (!at$deposit || !identical(at$z_state, "here") || is.na(at$z)) .dw_stop("SAVE_PLACE_NOT_REACHED", sprintf(
+		"[cso_toolkit.%s] %s cannot be reached, so nothing was replaced.\n Why: the file on Teams and the copy on Z: are compared first.\n Fix: %s, and load the profile again.",
+		fn, if (at$deposit) "Z:" else "The Teams folder", if (at$deposit) "connect Z:" else "check that the Teams folder is synchronised on this computer"), path = path)
+	name <- .dw_rel_under(at$teams, .dw_str1(.try_get("teamsFolderCanonical")))
+	ext <- ".provenance.json"
+	side <- function(p) paste0(p, ext)
+	if (!file.exists(at$teams)) .dw_stop_not_found(sprintf(
+		"[cso_toolkit.%s] The deposit does not have %s.\n Looked in:\n %s\n Fix: check the name, and that the Teams folder is synchronised on this computer.", fn, name, at$teams), path = path)
+	# What Z: lacks is added, not replaced.
+	lacks <- function(what, fix) .dw_stop_not_found(sprintf(
+		"[cso_toolkit.%s] Z: %s, so there is no old copy to replace.\n Looked in:\n %s\n Fix: %s", fn, sprintf(what, name), at$z, fix), path = path)
+	if (!file.exists(at$z)) {
+		if (file.exists(side(at$z))) lacks("has a record of %s but not the file", "ask the producer to save the file again with overwrite, which writes both places.")
+		lacks("does not have %s", "read the file with dw_use(path, fill_z = \"all\"), which adds it to Z: with its record.")
+	}
+
+	no <- function(what, why, fix) .dw_stop("REVIEW_Z_NOT_REPLACED", sprintf(
+		"[cso_toolkit.%s] The copy of %s on Z: was not replaced: %s.\n Why: %s\n Fix: %s", fn, name, what, why, fix), path = at$z)
+	ask <- "ask the producer to save the file again with overwrite, which writes both places."
+	sha <- tolower(.dw_sha256_file(at$teams))
+	z_sha <- tolower(.dw_sha256_file(at$z))
+	rec <- .dw_read_record(at$teams)
+	dep_at <- .dw_record_time(rec)
+	out <- function(status, reason = NA_character_, z_at = NA_character_, kept_as = NA_character_) list(
+		file = name, status = status, reason = reason, deposit_at = dep_at, z_at = z_at, kept_as = kept_as)
+	raw <- function(p) if (file.exists(p)) readBin(p, "raw", n = file.size(p))
+	same_file <- identical(sha, z_sha) || (.dw_is_workbook(at$z) && .dw_same_record(at$teams, at$z))
+	if (same_file && file.exists(side(at$teams)) && !file.exists(side(at$z))) {
+		lacks("has the same %s and lacks only its record", "read the file with dw_use(path, fill_z = \"all\"), which adds the record.")
+	}
+	if (same_file && (identical(raw(side(at$teams)), raw(side(at$z))) || .dw_same_record(side(at$teams), side(at$z)))) {
+		.dw_msg(fn, "Z: already has the deposit's ", name, " and its record.", v = v)
+		return(invisible(out("same")))
+	}
+
+	# The deposit's file: the producer's, the one its record describes, dated.
+	if (is.null(rec)) no("the deposit has no record of who saved the file there", "without the producer's record nothing says that the deposit's file is the right one.", ask)
+	home <- unlist(rec$places)
+	home <- names(home)[home == "original"]
+	if (!length(home)) home <- .dw_where(at$teams, fn = fn)$home
+	if (identical(home, "z")) no("the project keeps the original of this file on Z:", "the deposit has the copy, so the file on Z: is the one that counts.", ask)
+	if (!.dw_fits_record(at$teams, rec, sha) %in% c("yes", "same content")) no("the deposit's file is not the one its record describes", "somebody changed it after it was saved, or it was saved without a checksum.", ask)
+	t <- .dw_parse_iso(dep_at)
+	if (is.na(t)) no("the deposit's record does not say when the file was saved", "nothing shows that the deposit's file is the newer one.", ask)
+
+	# How old the copy on Z: is.
+	z_rec <- .dw_read_record(at$z)
+	mark <- .dw_read_record(at$z, made_by_read = TRUE)$z_copy
+	z_at <- if (.dw_fits_record(at$z, z_rec, z_sha) %in% c("yes", "same content")) .dw_record_time(z_rec) else NA_character_
+	reason <- "older than the deposit's file"
+	if (is.na(.dw_parse_iso(z_at))) {
+		z_at <- if (is.list(mark) && identical(tolower(.dw_str1(mark$sha256)), z_sha)) .dw_str1(mark$copied_at) else NA_character_
+		reason <- "a reviewer's copy, older than the deposit's file"
+	}
+	if (is.na(.dw_parse_iso(z_at))) {
+		z_at <- NA_character_
+		reason <- "no record to compare with; the reviewer compared the files"
+		if (!isTRUE(no_record)) {
+			says <- function(p, sha) sprintf("%s bytes, changed %s, SHA-256 %s", format(file.size(p), scientific = FALSE), .dw_iso(file.mtime(p)), sha)
+			.dw_stop("REVIEW_Z_NO_DATE", sprintf(
+				"[cso_toolkit.%s] The copy of %s on Z: has no record that says how old it is, so it was not replaced.\n Teams: %s, saved %s.\n Z: %s.\n Why: the copy on Z: may be the newer one, and copying can change the time of a file.\n Fix: compare the two files; if the deposit has the right one, call again with no_record = TRUE.",
+				fn, name, says(at$teams, sha), dep_at, says(at$z, z_sha)), path = at$z)
+		}
+	} else if (t <= .dw_parse_iso(z_at)) no(sprintf("it is not older than the deposit's file (Z: %s, Teams %s)", z_at, dep_at),
+		"only an old copy is replaced; the deposit may be the one that is behind.", "ask the producer which one is right; saving the file again with overwrite writes both places.")
+
+	if (isTRUE(dry_run)) {
+		.dw_msg(fn, "the copy of ", name, " on Z: would be replaced (", reason, "). Nothing was written (dry_run).", v = v)
+		return(invisible(out("replaced", reason, z_at)))
+	}
+	cannot <- function(path, why) stop(why, call. = FALSE)
+	why <- tryCatch({
+		.dw_keep_folder(at$z, fail = cannot)
+		kept <- .dw_keep_copy(at$z, ext = .dw_download_ext(name), fail = cannot)
+		kept_as <- paste0(.DW_KEPT_DIR, "/", basename(kept$kept))
+		block <- c(.dw_z_mark(fn, name, sha, reason, "not reproduced", NA_character_),
+		           list(replaced_sha256 = z_sha, replaced_at = z_at, kept_as = kept_as))
+		new <- .dw_json_add(enc2utf8(`Encoding<-`(rawToChar(raw(side(at$teams))), "UTF-8")), "z_copy", block)
+		if (is.null(new)) stop("the deposit's record of the file could not be read", call. = FALSE)
+		tmp <- tempfile("dw_z_", fileext = ".json")
+		on.exit(unlink(tmp), add = TRUE)
+		writeBin(charToRaw(enc2utf8(new)), tmp)
+		if (!.dw_put_copy(at$teams, at$z, sha, TRUE, rec = tmp)) stop("the copy could not be made", call. = FALSE)
+		NULL
+	}, error = conditionMessage)
+	if (!is.null(why)) no(why, "Z: is as it was; a copy that was kept stays in _superseded.", "check that Z: can be written to and that no program has the file open, then call again.")
+	.dw_warn("REVIEW_Z_REPLACED", fn, path = at$z,
+		message = sprintf("The copy of %s on Z: was replaced with the deposit's file and record.", name),
+		why = sprintf("%s.", reason),
+		fix = sprintf("nothing; the old copy is kept as %s, and the record on Z: says who replaced it.", kept_as))
+	invisible(out("replaced", reason, z_at, kept_as))
 }
 
 #' The project's folder for records: the profile's `dw_records_dir`
@@ -708,8 +892,10 @@
 # confirm it, so a reviewer's read of one that is not complete on Z: only says
 # so there; with `dw_fill_z` "all" it is added to Z:, and the mark says "not
 # reproduced". What the toolkit reads for itself is listed only when it is not
-# complete on Z:. The same in Python (dw_review.py) and Stata (_dw_review.ado);
-# parity cases review_z and read_records.
+# complete on Z:. A zip that dw_unzip() extracts is listed as a file that was
+# read; a file of that zip is then left out, so that one input has one line. The
+# same in Python (dw_review.py) and Stata (_dw_review.ado); parity cases
+# review_z, read_records and unzip_reads.
 
 #' The entries of `reads.yml`, by path below the deposit's root
 #' @keywords internal
@@ -797,6 +983,36 @@
 	writeLines(enc2utf8(lines), con, sep = "\n", useBytes = TRUE)
 }
 
+#' The name of a file in `reads.yml`: its path below the deposit's root
+#' @keywords internal
+#' @noRd
+.dw_reads_key <- function(teams) {
+	key <- .dw_rel_under(teams, .dw_str1(.try_get("teamsFolderCanonical")))
+	if (is.na(key)) .dw_place_name(teams) else key
+}
+
+#' Whether `reads.yml` has the zip that a file was extracted from
+#'
+#' Then the file needs no line of its own. The zip has to be listed for the same
+#' role, with the content the file's record names. A file that was read and not
+#' extracted by that role keeps its line, since nothing else names it.
+#' @param rec The record of the file, which is the file it describes.
+#' @param teams The file's path in the deposit, or `NA`.
+#' @param mode The role.
+#' @keywords internal
+#' @noRd
+.dw_reads_by_zip <- function(rec, teams, mode) {
+	meta <- if (is.list(rec$metadata)) rec$metadata else list()
+	zip <- .dw_str1(meta$zip); sha <- tolower(.dw_str1(meta$zip_sha256)); member <- .dw_str1(meta$zip_member)
+	if (anyNA(c(teams, zip, sha, member)) || !endsWith(teams, paste0("/", member)) || !exists("dw_records_dir", envir = .GlobalEnv)) return(FALSE)
+	# The zip is beside the folder its files are in.
+	zip <- file.path(dirname(substr(teams, 1L, nchar(teams) - nchar(member) - 1L)), basename(zip))
+	dir <- .dw_quiet(.dw_records_dir("dw_use", "list of the files read"))
+	if (is.null(dir)) return(FALSE)
+	e <- .dw_reads_read(file.path(dir, .dw_two_places(zip)$folder, "reads.yml"))[[.dw_reads_key(zip)]]
+	!is.null(e) && identical(e$sha256, sha) && !is.na(e[[mode]])
+}
+
 #' List a file that was read, and look at Z: for it
 #'
 #' Says nothing of a file outside the deposit. What Z: has is not looked at
@@ -806,13 +1022,15 @@
 #' @param path The file read, or the one just written.
 #' @param fill `.dw_fill_z()`.
 #' @param dir The folder for records; `NULL` looks it up.
-#' @param read What `dw_use()` found (`mode`, `sha`, `state`, and `failed()` to
-#'   warn with); `NULL` for a read of the toolkit's own and for a save.
+#' @param read What `dw_use()` or `dw_unzip()` found (`mode`, `sha`, `state`,
+#'   `by_zip`, for a file whose zip is listed, and `failed()` to warn with);
+#'   `NULL` for a read of the toolkit's own and for a save.
 #' @param z_found `"same"` or `"differs"`, when the read compared the copy on Z:
 #'   with the deposit's file; `NA` when it did not, and the entry says `there`.
+#' @param fn The function that read the file, for the messages.
 #' @keywords internal
 #' @noRd
-.dw_reads_note <- function(path, fill, dir = NULL, read = NULL, z_found = NA_character_) {
+.dw_reads_note <- function(path, fill, dir = NULL, read = NULL, z_found = NA_character_, fn = "dw_use") {
 	tryCatch({
 		at <- .dw_two_places(path)
 		seen <- !is.na(at$z) && identical(at$z_state, "here")
@@ -828,28 +1046,32 @@
 		z <- list(status = if (!seen) NA_character_ else if (!file.exists(at$z)) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "there",
 		          filled_by = NA_character_)
 		lacks <- function() z$status %in% c("missing", "no record", "differs", "filled")
-		if (!own && lacks() && identical(fill, "all")) z <- .dw_z_check("dw_use", at$teams, "not reproduced", NA_character_, fill)
+		if (!own && lacks() && identical(fill, "all")) z <- .dw_z_check(fn, at$teams, "not reproduced", NA_character_, fill)
 		if (identical(z$status, "there") && !is.na(z_found)) z$status <- z_found
 		if (!exists("dw_records_dir", envir = .GlobalEnv)) return(invisible(NULL))
 		if (is.null(dir)) {
 			# A folder that cannot be used is said only when there is a file to list.
-			look <- function() .dw_records_dir("dw_use", "list of the files only read")
+			look <- function() .dw_records_dir(fn, "list of the files only read")
 			dir <- if (own || !lacks()) .dw_quiet(look()) else look()
 		}
 		if (is.null(dir)) return(invisible(NULL))
 		file <- file.path(dir, at$folder, "reads.yml")
 		files <- .dw_reads_read(file)
-		key <- .dw_rel_under(at$teams, .dw_str1(.try_get("teamsFolderCanonical")))
-		if (is.na(key)) key <- .dw_place_name(at$teams)
+		key <- .dw_reads_key(at$teams)
 		e <- files[[key]]
 		if (is.null(e)) e <- .dw_reads_entry()
 		if (!is.null(read)) {
 			# Another content: who read the one before says nothing of this one.
 			if (!identical(e$sha256, read$sha)) e <- utils::modifyList(.dw_reads_entry(), e[c("status", "filled_by")])
-			e$sha256 <- read$sha
-			e$record <- read$state
-			who <- .dw_current_user()
-			if (is.na(e[[read$mode]]) || !startsWith(e[[read$mode]], paste0(who, ", "))) e[[read$mode]] <- paste0(who, ", ", .dw_now_iso())
+			if (isTRUE(read$by_zip)) {
+				e[[read$mode]] <- NA_character_
+				if (all(is.na(unlist(e[.dw_reads_roles])))) e[c("sha256", "record")] <- NA_character_
+			} else {
+				e$sha256 <- read$sha
+				e$record <- read$state
+				who <- .dw_current_user()
+				if (is.na(e[[read$mode]]) || !startsWith(e[[read$mode]], paste0(who, ", "))) e[[read$mode]] <- paste0(who, ", ", .dw_now_iso())
+			}
 		}
 		if (own || !(z$status %in% c("same", "there") && identical(e$status, "filled"))) e[c("status", "filled_by")] <- if (own) NA_character_ else z
 		# Without a reader, an entry is there only for what Z: lacks.
@@ -863,7 +1085,7 @@
 		invisible(z)
 	}, error = function(e) {
 		if (!is.null(read)) return(invisible(read$failed("The list of the files read, or the report, with a line", e)))
-		.dw_warn("REVIEW_CHECK_FAILED", "dw_use", path = path,
+		.dw_warn("REVIEW_CHECK_FAILED", fn, path = path,
 			message = sprintf("The list of the files only read could not be brought up to date with %s: %s. The file itself was read.", basename(path), conditionMessage(e)),
 			why = "Z: or the folder for records could not be read or written.",
 			fix = "check the folder dw_records_dir names, then read the file again.")

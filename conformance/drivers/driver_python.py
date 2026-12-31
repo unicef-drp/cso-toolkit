@@ -1938,6 +1938,113 @@ def publish_report(cid: str) -> None:
               "report": ["> - **Checked by:** (who and when)" if x.startswith("> - **Checked by:**") else x for x in lines]}, cid)
 
 
+def replace_z(cid: str) -> None:
+    """A reviewer replaces one old copy on Z: with the deposit's file (#680)."""
+    import contextlib
+    import io
+    from cso_toolkit.dw_project import _current_user
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    names = (*_PUBLISH_KEYS, "teamsRawData", "teamsRawDataCanonical")
+    was = {k: getattr(state, k) for k in names}
+    teams, z, sand = w / "teams", w / "z", w / "sandbox"
+
+    def side(p: Path) -> Path:
+        return Path(f"{p}.provenance.json")
+
+    def body(v: str) -> bytes:
+        return f"id,v\n1,{v}\n".encode()
+
+    def record(words: str, content: bytes) -> bytes:
+        """A record from the table's words: its kind, "@9" when it describes a file with that value, and its time."""
+        kind, at = words.split(" ")
+        kind, _, of = kind.partition("@")
+        sha = hashlib.sha256(body(of) if of else content).hexdigest()
+
+        def mark(when: str) -> list:
+            return ['  "z_copy": {', '    "copied_by": "ben",', f'    "copied_at": "{when}",', f'    "sha256": "{sha}"', "  }"]
+        own = ['  "user": "ana",'] + ([] if kind == "nodate" else [f'  "written_at": "{"2026-12-31T23:00:00Z" if kind == "fetch" else at}",'])
+        last = f'  "sha256": "{sha}"'
+        lines = {"mark": mark(at), "filled": [*own, last + ",", *mark("2026-12-31T00:00:00Z")],
+                 "read": [*own, '  "record_origin": "read",', last],
+                 "fetch": [*own, f'  "metadata": {{"fetched_at": "{at}"}},', last],
+                 "original": [*own, '  "places": {"repo": "manifest only", "teams": "copy", "z": "original"},', last]}.get(kind, [*own, last])
+        return "\n".join(["{", *lines, "}", ""]).encode()
+
+    def project(name: str, tb: Optional[bytes], tr: str, zb: Optional[bytes], zr: str) -> None:
+        shutil.rmtree(w, ignore_errors=True)
+        for p in (teams / "raw", teams / "wrk/s1", z / "wrk/s1", sand / "wrk/s1", sand / "raw"):
+            p.mkdir(parents=True)
+        for root, content, words in ((teams, tb, tr), (z, zb, zr)):
+            f = root / "wrk/s1" / name
+            if content is not None:
+                f.write_bytes(content)
+            if words:
+                side(f).write_bytes(record(words, content or b""))
+        state.configure(dw_mode="reviewer", teamsWrkData=str(sand / "wrk"), teamsWrkDataCanonical=str(teams / "wrk"),
+                        teamsRawData=str(sand / "raw"), teamsRawDataCanonical=str(teams / "raw"), teamsFolderCanonical=str(teams),
+                        dwZDrive=str(z), dw_z_available=True, dw_records_dir=None)
+
+    def stamp(x: str) -> str:
+        """The time in the name of a copy that had no dated record is the file's own."""
+        return re.sub(r"__(?!20261201T100000Z)[0-9]{8}T[0-9]{6}Z__", "__<time>__", x)
+
+    def files(root: Path) -> dict:
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+    def ask(path: Path, option: str = "") -> list:
+        before = files(teams)
+        m.dw_warnings(clear=True)
+        kw = {option: True} if option else {}
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                x = "|".join(v or "" for v in m.dw_replace_z(path, **kw).values())
+        except Exception:  # noqa: BLE001
+            x = "stopped"
+        said = " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+        assert files(teams) == before
+        return [stamp(f"{x} {said}".strip()), stamp(" ".join(sorted(files(z))))]
+
+    def value(f: Path) -> str:
+        return f.read_text().split("\n")[1][2:] if f.exists() else "none"
+
+    def at(root: Path) -> Path:
+        return root / "wrk/s1/a.csv"
+
+    res: dict = {}
+    try:
+        for s in csv.DictReader(Path(fx("replace_z_steps.csv")).open(encoding="utf-8")):
+            project("a.csv", body(s["teams"]) if s["teams"] else None, s["teams_record"], body(s["z"]) if s["z"] else None, s["z_record"])
+            if s["session"] in ("producer", "publisher", "none"):
+                state.configure(dw_mode=None if s["session"] == "none" else s["session"])
+            if s["session"] == "z_away":
+                state.configure(dw_z_available=False)
+            if s["session"] == "no_z":
+                state.configure(dwZDrive=None, dw_z_available=None)
+            path = {"sandbox": at(sand), "z": at(z), "folder": at(teams).parent, "outside": w / "a.csv"}.get(s["path"], at(teams))
+            res[s["step"]] = [*ask(path, s["option"]), value(at(z))]
+            if s["step"] == "older":
+                lines = side(at(z)).read_bytes().decode("utf-8").rstrip("\n").split("\n")
+                res["older_record"] = [re.sub(r'^(    "(copied_at|agent|code_commit|written_with)": ).*?(,?)$', r"\1<value>\3", x)
+                                       .replace(f'"{_current_user()}"', '"<user>"') for x in lines]
+                old = sorted((z / "wrk/s1/_superseded").iterdir())
+                res["older_kept"] = [value(old[0]), json.loads(old[1].read_text())["written_at"]]
+                res["again"] = ask(path)
+                m.dw_warnings(clear=True)
+                m.dw_save(pd.DataFrame({"id": [1], "v": [2]}), str(at(sand)), isid=["id"])
+                res["reviewed_after"] = " ".join(["codes:", *m.dw_warnings(clear=True)["code"].unique()])
+        books = {x: Path(fx(f"workbook/{x}.xlsx")).read_bytes() for x in ("as_saved", "repackaged", "one_cell")}
+        book = teams / "wrk/s1/b.xlsx"
+        project("b.xlsx", books["repackaged"], "", books["as_saved"], "")
+        res["packed_again"] = ask(book)
+        project("b.xlsx", books["one_cell"], "own 2026-12-30T10:00:00Z", books["as_saved"], "own 2026-12-01T10:00:00Z")
+        res["one_cell"] = ask(book)
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
 _REVIEW_Z_STEPS = ("same", "file_missing", "record_missing", "no_record_anywhere", "file_differs", "record_differs",
                    "record_without_file", "same_rows", "not_reproduced", "told_none", "session_none", "unknown_word",
                    "z_away", "no_z", "deposit_changed")
@@ -3684,6 +3791,88 @@ def unzip(cid: str) -> None:
         plain()
 
 
+def unzip_reads(cid: str) -> None:
+    """The zip that dw_unzip() extracts, listed as a file that was read: see the case's notes."""
+    from cso_toolkit.dw_project import _current_user
+    d = _fresh(cid).resolve()
+    plain()
+    x = ".provenance.json"
+    session = _rr_session(d)
+
+    def place(name: str, *to: str) -> None:
+        for t in to:
+            shutil.copy(fx(f"download/{name}"), d / t)
+
+    def extract(zip: str = "src/tables.zip") -> str:
+        return _rr_codes(lambda: m.dw_unzip(zip))
+
+    def use(p: str) -> str:
+        return _rr_codes(lambda: m.dw_use(str(d / p / "raw/src/tables/data/population.csv")))
+
+    def reads() -> list:
+        return _rr_text(d / "records/src/reads.yml")[3:]
+
+    def on_z() -> list:
+        return [re.sub("^.*(z: [^,]*),.*$", r"\1", t) for t in reads() if "tables.zip" in t]
+
+    def section(role: str) -> list:
+        return [t for t in _rr_text(d / f"records/src/report_{role}.md") if t.startswith("| raw/")]
+
+    zip_, csv = d / "teams/raw/src/tables.zip", d / "teams/raw/src/tables/data/population.csv"
+    side, z_zip = Path(f"{zip_}{x}"), d / "z/raw/src/tables.zip"
+    try:
+        session("producer")
+        place("tables.zip", "teams/raw/src/tables.zip", "z/raw/src/tables.zip")
+        res: dict = {"unzip": extract()}
+        r = json.loads(side.read_text(encoding="utf-8"))
+        res["record"] = _rr_row(r["path"], r["format"], r["record_origin"], r["user"], r["dw_mode"], r["sha256"][:8], r["bytes"], r["schema"],
+                                "<user>" if r["read_by"] == _current_user() else None, r["note"])
+        res["record_fields"] = _rr_fields(side)
+        res["same_on_z"] = side.read_bytes() == Path(f"{z_zip}{x}").read_bytes()
+        res["reads"] = reads()
+        was = side.read_bytes()
+        res["again"] = extract()
+        res["again_left_alone"] = side.read_bytes() == was
+        res["use"] = use("teams")
+        res["use_reads"] = reads()
+        csv.write_bytes(b"id,v\nx,9\n")
+        res["changed"] = use("teams")
+        res["changed_reads"] = reads()
+        csv.write_bytes(b"id,v\nx,1\n")
+        res["put_back"] = use("teams")
+        res["put_back_reads"] = reads()
+        res["report"] = section("producer")
+        session("reviewer")
+        res["reviewer_use"] = use("sandbox")
+        res["reviewer_use_reads"] = reads()
+        res["reviewer_unzip"] = extract()
+        res["reviewer_then_use"] = use("sandbox")
+        res["reviewer_reads"] = reads()
+        res["reviewer_report"] = section("reviewer")
+        z_zip.unlink()
+        Path(f"{z_zip}{x}").unlink()
+        res["not_on_z"] = [extract(), *on_z()]
+        state.configure(dw_fill_z="all")
+        res["filled"] = [extract(), *on_z()]
+        res["filled_there"] = z_zip.exists()
+        state.configure(dw_fill_z=None)
+        session("publisher")
+        res["publisher_use"] = use("teams")
+        session("producer")
+        place("tables_new.zip", "teams/raw/src/other.zip", "teams/raw/src/off.zip")
+        (d / f"teams/raw/src/other.zip{x}").write_bytes(('{"sha256": "' + "0" * 64 + '", "user": "ana"}').encode())
+        res["other_content"] = extract("src/other.zip")
+        state.configure(dw_record_reads=False)
+        res["turned_off"] = [extract("src/off.zip"), "record" if (d / f"teams/raw/src/off.zip{x}").exists() else "no record"]
+        state.configure(dw_record_reads=None)
+        res["last_reads"] = reads()
+        out_json(res, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(**{k: None for k in (*_PUBLISH_KEYS, "teamsFolder", "teamsRawData", "teamsRawDataCanonical", "dw_record_reads", "dw_fill_z")})
+        plain()
+
+
 def publish_fetch_age(cid: str) -> None:
     """The age of the frozen fetches behind a file to publish (#603): see the case's notes."""
     w = _fresh(cid).resolve()
@@ -5264,6 +5453,7 @@ CASES = {
     "same_content": same_content,
     "read_records": read_records,
     "unzip": unzip,
+    "unzip_reads": unzip_reads,
     "publish_fetch_age": publish_fetch_age,
     "fetch_text_copy": fetch_text_copy,
     "stage_lifecycle": stage_lifecycle,
@@ -5283,6 +5473,7 @@ CASES = {
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,
+    "replace_z": replace_z,
     "review_z": review_z,
     "download_kept": download_kept,
     "download_raw": download_raw,

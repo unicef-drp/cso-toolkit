@@ -273,3 +273,85 @@ def test_a_file_only_read_is_listed_or_added_with_fill_z_all_and_a_read_never_st
     _state.configure(dw_records_dir=str(p.dir / "records"))
     assert use() == []
     assert not p.z.exists()
+
+
+# dw_replace_z(), #680. The parity case replace_z compares the answers of the
+# three languages for each situation; here, what a user reads and what follows.
+def old_on_z(p):
+    """The producer saved a new version while Z: was away: Z: has the old one."""
+    r = json.loads(side(p.z).read_text(encoding="utf-8"))
+    p.z.write_bytes(b"ISO3,V\nAAA,9\n")
+    r.update(written_at="2026-12-01T10:00:00Z", sha256=hashlib.sha256(p.z.read_bytes()).hexdigest())
+    side(p.z).write_text(json.dumps(r), encoding="utf-8")
+
+
+def publish(p):
+    _state.configure(dw_mode="publisher")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return m.dw_publish(str(p.teams), "IND", "2026", "s1", verbose=False)
+    finally:
+        _state.configure(dw_mode="reviewer")
+
+
+def test_dw_replace_z_keeps_the_old_copy_and_a_review_and_dw_publish_then_agree(p, capsys):
+    old_on_z(p)
+    assert p.review()[0] == ["REVIEW_Z_DIFFERS"]
+    with pytest.raises(Exception, match="different versions"):
+        publish(p)
+    was = p.z.read_bytes(), side(p.z).read_bytes()
+    deposit = tree(p.root)
+    # The words of the plan, and nothing written.
+    m.dw_replace_z(p.mine, dry_run=True, verbose=True)
+    out = capsys.readouterr()
+    assert "would be replaced (older than the deposit's file). Nothing was written" in out.out + out.err
+    assert (p.z.read_bytes(), side(p.z).read_bytes()) == was
+    x = m.dw_replace_z(p.mine, verbose=False)
+    assert x["status"] == "replaced"
+    assert p.z.read_bytes() == p.teams.read_bytes()
+    kept = p.z.parent / x["kept_as"]
+    assert (kept.read_bytes(), side(kept).read_bytes()) == was
+    assert tree(p.root) == deposit
+    mark = json.loads(side(p.z).read_text(encoding="utf-8"))["z_copy"]
+    assert list(mark) == ["what", "reason", "copied_by", "copied_at", "dw_mode", "agent", "copied_from", "file", "sha256",
+                          "review", "reviewed_sha256", "code_commit", "run", "method", "written_with", "replaced_sha256",
+                          "replaced_at", "kept_as"]
+    assert {k: mark[k] for k in ("copied_by", "review", "method", "kept_as")} == {
+        "copied_by": "bob", "review": "not reproduced", "method": "dw_replace_z", "kept_as": x["kept_as"]}
+    assert p.review()[:2] == ([], {"status": "filled", "filled_by": "bob"})
+    publish(p)
+
+
+@pytest.mark.parametrize("what", ["keep", "make"])
+def test_a_copy_that_dw_replace_z_cannot_keep_or_make_leaves_z_as_it_was(p, what):
+    old_on_z(p)
+    was = p.z.read_bytes(), side(p.z).read_bytes()
+    # A file where the folder of kept copies goes; a folder where the copy is made.
+    if what == "keep":
+        (p.z.parent / "_superseded").write_text("x", encoding="utf-8")
+    else:
+        Path(f"{p.z}.tmp").mkdir()
+    with pytest.raises(Exception, match=r"(?s)was not replaced.*\n Why: .*\n Fix: check that Z: can be written to"):
+        m.dw_replace_z(p.teams, verbose=False)
+    assert (p.z.read_bytes(), side(p.z).read_bytes()) == was
+
+
+def test_what_dw_replace_z_refuses_says_what_is_wrong_and_what_to_do(p):
+    old_on_z(p)
+    side(p.z).unlink()
+    says = (r"(?s)no record that says how old it is.*Teams: \d+ bytes, changed .*, SHA-256 [0-9a-f]{64}, saved "
+            r".*Z: \d+ bytes, changed .*no_record=True")
+    with pytest.raises(ValueError, match=says):
+        m.dw_replace_z(p.teams)
+    with pytest.raises(TypeError):
+        m.dw_replace_z(p.teams, True)
+    with pytest.raises(TypeError):
+        m.dw_replace_z(p.teams, norecord=True)
+    for path, words in (("", "one file"), (p.teams.parent, "is a folder"), (p.dir / "x.csv", "no place in the deposit")):
+        with pytest.raises(ValueError, match=words):
+            m.dw_replace_z(path)
+    _state.configure(dw_mode="producer")
+    with pytest.raises(PermissionError, match="Only a reviewer's session does this, and this one is a producer's"):
+        m.dw_replace_z(p.teams, no_record=True)
+    assert not (p.z.parent / "_superseded").exists()

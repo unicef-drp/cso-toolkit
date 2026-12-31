@@ -2,7 +2,8 @@
 
 The parity case ``unzip`` compares the three languages; here is the rest: the
 names that are refused, the zip formats, a file placed by hand, a zip whose
-record is of another content, a copy that fails, and what stops the call.
+record is of another content, a copy that fails, what stops the call, and what
+it leaves in reads.yml (parity case ``unzip_reads`` has the main path).
 Mirrors: r/tests/testthat/test-dw_unzip.R, stata/tests/test_dw_unzip.do.
 """
 
@@ -13,6 +14,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 import cso_toolkit as m
 from cso_test_helpers import fixture_path
@@ -126,3 +128,49 @@ def test_arguments_that_cannot_be_used_and_a_session_not_configured_stop_the_cal
     with pytest.raises(Exception, match="session is not configured"):
         m.dw_unzip("src/zip64.zip")
     assert not (top / "teams/raw/src/zip64").exists()
+
+
+def reads(top: Path) -> dict:
+    """The files listed below the folder for records."""
+    return {k: v for f in (top / "records").rglob("reads.yml") for k, v in yaml.safe_load(f.read_text(encoding="utf-8"))["files"].items()}
+
+
+def test_a_zip_at_the_top_of_the_raw_data_folder_is_listed_and_a_file_of_it_is_not(zips):
+    top = zips("zip64.zip")
+    _state.configure(dw_records_dir=str(top / "records"))
+    (top / "teams/raw/src/zip64.zip").rename(top / "teams/raw/zip64.zip")
+    m.dw_use(m.dw_unzip("zip64.zip")["path"].iloc[0])
+    assert list(reads(top)) == ["raw/zip64.zip"]
+    # Nor does it leave an empty folder.
+    assert [p.name for p in (top / "records").iterdir()] == ["_root"]
+
+
+def test_a_file_whose_zip_is_listed_with_another_content_keeps_its_line(zips):
+    top = zips("zip64.zip")
+    _state.configure(dw_records_dir=str(top / "records"))
+    got = m.dw_unzip("src/zip64.zip")
+    f = top / "records/src/reads.yml"
+    f.write_text(f.read_text(encoding="utf-8").replace(reads(top)["raw/src/zip64.zip"]["sha256"], "0" * 64), encoding="utf-8")
+    m.dw_use(got["path"].iloc[0])
+    assert sorted(reads(top)) == ["raw/src/zip64.zip", "raw/src/zip64/good.csv"]
+
+
+def test_a_list_that_cannot_be_written_is_a_warning_and_the_files_are_extracted(zips):
+    top = zips("zip64.zip")
+    _state.configure(dw_records_dir=str(top / "records"))
+    (top / "records").write_text("a file where the folder should be", encoding="utf-8")
+    with pytest.warns(UserWarning) as told:
+        got = m.dw_unzip("src/zip64.zip")
+    assert list(got["status"]) == ["new"]
+    assert all("USE_RECORD_NOT_WRITTEN" in str(w.message) for w in told)
+
+
+def test_a_setting_that_cannot_be_used_stops_the_call_before_anything_is_saved(zips):
+    top = zips("zip64.zip")
+    _state.configure(dw_records_dir=str(top / "records"), dw_record_reads="yes")
+    with pytest.raises(ValueError, match=r"\[cso_toolkit.dw_unzip\] `dw_record_reads` must be"):
+        m.dw_unzip("src/zip64.zip")
+    _state.configure(dw_record_reads=None, dw_fill_z="some")
+    with pytest.raises(ValueError, match=r"\[cso_toolkit.dw_unzip\] Unknown dw_fill_z"):
+        m.dw_unzip("src/zip64.zip")
+    assert not (top / "teams/raw/src/zip64").exists() and not (top / "records").exists()

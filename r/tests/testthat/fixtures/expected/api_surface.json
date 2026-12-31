@@ -469,6 +469,14 @@
     "dw_regions": [
       "..."
     ],
+    "dw_replace_z": [
+      "path",
+      "...",
+      "no_record = FALSE",
+      "dry_run = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_require_no_api": [
       "context = NULL"
     ],
@@ -1006,6 +1014,14 @@
       "debug=None",
       "**kwargs"
     ],
+    "dw_replace_z": [
+      "path",
+      "*",
+      "no_record=False",
+      "dry_run=False",
+      "verbose=None",
+      "debug=None"
+    ],
     "dw_require_no_api": [
       "context=None"
     ],
@@ -1161,6 +1177,7 @@
     "dw_provenance_diff": "syntax , CURrent(string) [ PREVious(string) INPutskey(string) noWARN ]",
     "dw_provenance_read": "syntax anything(name=path id=\"path\") [, INPutskey(string) SAVing(string) REPLACE]",
     "dw_publish": "syntax [anything(name=path id=\"path\")] [, INDicator(string asis) VINTage(string asis) SECtor(string asis) ENDpoint(string) LIVE ACKnowledge(string) ]",
+    "dw_replace_z": "syntax anything(name=path id=\"path\") [, NO_record DRYrun VERBOSE NOVERBOSE DEBUG]",
     "dw_require_no_api": "syntax , [ CONtext(string) ]",
     "dw_resolve_path": "syntax , [KINd(string) Path(string) Name(string) SECtor(string) VIntage(string)]",
     "dw_root": "syntax [anything(name=kind)]",

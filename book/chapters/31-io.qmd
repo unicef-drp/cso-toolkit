@@ -318,11 +318,54 @@ A file is published only when the deposit and Z: both have it, with its record. 
 
 **A file that is not on Z: is added.** What is copied is the deposit's file and its record, never the reviewer's own. The copy is written under a temporary name, its checksum is compared, and only then does it get its name. The record on Z: gets one more block, `z_copy`, which says who added the copy, when and why ([Appendix B](../appendices/b-provenance-schema.qmd#sec-z-copy)); the producer's fields stay as they were. When only the record is missing, only the record is added. The call shows `REVIEW_Z_FILLED`.
 
-**Nothing on Z: is replaced.** When Z: has another file or another record, the call warns with `REVIEW_Z_DIFFERS`, and the producer settles which one is right. `dw_publish` stops on such a file until that is done. A copy that cannot be made, because Z: cannot be written to or because the deposited file is no longer the one its record describes, warns with `REVIEW_Z_NOT_FILLED`. In every case the save stands, the verdict of the review stays the same, and nothing is written to the deposit.
+**A review replaces nothing on Z:.** When Z: has another file or another record, the call warns with `REVIEW_Z_DIFFERS`, and the producer settles which one is right. When Z: has the older one, a reviewer can [replace it](#sec-replace-z). `dw_publish` stops on such a file until that is done. A copy that cannot be made, because Z: cannot be written to or because the deposited file is no longer the one its record describes, warns with `REVIEW_Z_NOT_FILLED`. In every case the save stands, the verdict of the review stays the same, and nothing is written to the deposit.
 
 `fill_z` (Stata: `fillz()`) decides what a run may add, and the profile's `dw_fill_z` sets it for the session. The default, `"reproduced"`, adds the files the run reproduces. `"none"` adds nothing and still reports what Z: has: use it in tests, and in a run that must leave no trace. `"all"` also adds [the files a run only reads](#sec-only-read). Another word stops the call.
 
 `dw_download_raw` and `dw_download_files` do the same for a reviewer's download that equals the deposit's file, and return it in `z` and `z_filled_by`.
+
+### Replacing an old copy on Z: with `dw_replace_z()` {#sec-replace-z}
+
+{{< include ../_generated/badges/dw_replace_z.md >}}
+
+From v0.24.0. A producer without access to Z: saves a new version of a file. Teams then has the new version and Z: still has the old one, and `dw_publish` stops with `PUBLISH_COPIES_DIFFER`. The producer can save the file again when Z: is connected. If that is not possible, a reviewer replaces the copy, one file at a time:
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+f <- file.path(teamsWrkDataCanonical, "ed/a.csv")
+dw_replace_z(f, dry_run = TRUE)   # what it would do
+dw_replace_z(f)
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+f = f"{teamsWrkDataCanonical}/ed/a.csv"
+dw_replace_z(f, dry_run=True)   # what it would do
+dw_replace_z(f)
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+local f "$teamsWrkDataCanonical/ed/a.csv"
+dw_replace_z "`f'", dryrun      // what it would do
+dw_replace_z "`f'"
+```
+:::
+
+The deposit's file and record go to Z:, and the old copy and its record are kept beside them, in `_superseded`. The record on Z: gets the block `z_copy`, which says who replaced the copy, when and why ([Appendix B](../appendices/b-provenance-schema.qmd#sec-z-copy)). The note `REVIEW_Z_REPLACED` says that it was done. Nothing is written to the deposit.
+
+**Only an old copy is replaced.** The deposit's file must have the producer's record, be the file that this record describes, and be newer than the copy on Z:. The function compares the dates that the toolkit wrote, not the dates of the files, because copying can change those:
+
+| The copy on Z: | Its date | What happens |
+|---|---|---|
+| has a producer's record that describes it | the one in that record | replaced when it is older |
+| was put there by a reviewer's run and has not changed since | the one in `z_copy` | replaced when it is older |
+| has neither | none | stops with `REVIEW_Z_NO_DATE`, and shows the size, the time and the SHA-256 of both files |
+
+In the last case, compare the two files. If the deposit has the right one, call again with `no_record = TRUE` (Stata: the option `no_record`). That argument does not let a call replace a newer copy. A copy that is not older stops with `REVIEW_Z_NOT_REPLACED`. So do a deposit's file that has no producer's record or is not the one its record describes, and a file whose original the project keeps on Z:. When Z: has the deposit's file and record already, the status is `same` and nothing is written.
+
+Only a reviewer's session may run it. It does not say that the file was reproduced: `z_copy` has `"review": "not reproduced"`. In Stata it needs version 17 or later, because the old copy is kept.
 
 ### Files a run only reads {#sec-only-read}
 
@@ -337,7 +380,7 @@ Many files in a deposit were placed there by hand and have no record. So in a se
 | What | Where | When |
 |---|---|---|
 | a record | a producer: `<file>.provenance.json` beside the file, and on Z: when the copy there is the same file; a reviewer or a publisher: `<dw_records_dir>/<folder>/read/<file>.json` | the file has no record |
-| an entry in `reads.yml` | `<dw_records_dir>/<folder>/` | every file read |
+| an entry in `reads.yml` | `<dw_records_dir>/<folder>/` | every file read, but one [from a zip](#sec-read-zip) that is listed |
 | the section "Files read" | the folder's [report](#sec-role-reports) for the session's mode, which is written when it is not there | every file read |
 
 **The record says what was read, not who saved it.** It has the file's SHA-256, size and date, its rows and columns, and who read it, when and with what. Its `record_origin` is `"read"`, and `user` and `written_at` are null. It therefore does not count as the producer's record: `dw_publish` still stops with `PUBLISH_RECORD_MISSING` until the producer saves the file, and `dw_api_fetch` still warns that a frozen copy has no record. [Appendix B](../appendices/b-provenance-schema.qmd#sec-read-record) lists the fields. A record that is there is never changed by a read; `dw_save`, a download or a fetch writes its own in its place.
@@ -351,7 +394,16 @@ The path is the one below the deposit's root. `z` is `missing` or `no record` wh
 
 When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. An Excel workbook is judged by the [checksum of its content](../appendices/b-provenance-schema.qmd#sec-content-sha256) (from v0.23.0), because SharePoint changes the file on upload and not its content. Nothing is said of other Office files, or of a workbook whose record has no such checksum. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
 
-Nothing is kept for a file outside the deposit, for what the toolkit reads for itself, or in a session with no `dw_mode`. The SHA-256 is calculated once in a session for each file, so the first read of a large file takes longer. `record = FALSE` (Stata: `norecord`) turns this off for a call, and `dw_record_reads` in the profile for the session. Parity case `read_records` checks all of this.
+Nothing is kept for a file outside the deposit, for what the toolkit reads for itself, or in a session with no `dw_mode`. The SHA-256 is calculated once in a session for each file, so the first read of a large file takes longer. `record = FALSE` (Stata: `norecord`) turns this off for a call, and `dw_record_reads` in the profile for the session, `dw_unzip` included. Parity cases `read_records` and `unzip_reads` check all of this.
+
+#### A zip and the files extracted from it {#sec-read-zip}
+
+A zip that [`dw_unzip`](#sec-unzip) extracts counts as a file that was read (from v0.24.0). It gets a line in `reads.yml`, and a record when it has none. The files extracted from it are then not listed one by one: each has a record that names its zip, and the zip is the input.
+
+A file from a zip keeps a line of its own in two cases:
+
+- somebody changed it after it was extracted, and `record` then says `differs`;
+- the zip is not listed for the session's role with the content that the file's record names. This happens, for example, when a reviewer reads the deposit's file and did not call `dw_unzip`.
 
 ### The producer's and the reviewer's report {#sec-role-reports}
 
@@ -801,6 +853,8 @@ dw_use, filename("`first'")
 **Nothing is saved from a zip that cannot be trusted.** Every file is extracted to a temporary folder first, and its checksum is compared with the zip's. A damaged zip, one with a password, or a name that would save a file outside the folder stops the call.
 
 **By mode.** A producer's files go to the deposit, and to Z: when it is available. A reviewer's go to the sandbox, and `same_as_deposit` says whether the deposit has the same file. A publisher extracts nothing. Parity case `unzip` checks these rules.
+
+**The zip is listed as an input.** It goes into `reads.yml` and the section "Files read" of the report, and [the files extracted from it do not](#sec-read-zip).
 
 ## Comparing and joining
 

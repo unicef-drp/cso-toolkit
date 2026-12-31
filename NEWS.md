@@ -6,6 +6,77 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.24.0 (2026-12-31)
+
+Old copies on Z:, and zip files among the inputs. A reviewer can replace one
+old copy on Z: with the deposit's file, where before only the producer could.
+The list of the files a run read now names the zip that `dw_unzip()` extracted.
+Both are the same in R, Python and Stata. In R, `dw_isid()` is much faster on
+large tables.
+
+**Before you update**, check these. Each has its entry below:
+
+1. A repository that lists its R packages by hand, in a setup script, a lock
+   file or a CI step: add `vctrs`. `dplyr` already installs it.
+2. Code that reads `reads.yml`: a file taken from a zip by `dw_unzip()` has no
+   line of its own any more, unless it was changed afterwards. The zip has one.
+3. A script that lists or counts the files of a folder with zips: a producer's
+   `dw_unzip()` now writes `<zip>.provenance.json` beside a zip that has no
+   record.
+
+### Records
+
+- **`dw_replace_z()` replaces an old copy on Z: (#680).** A producer without Z:
+  saves a new version of a file, so Z: still has the old one, and
+  `dw_publish()` stops. A reviewer can now replace that copy with the deposit's
+  file and record, one file at a time. The copy must be older by the dates in
+  the records; when it has no record, the call stops and shows both files, and
+  goes on only with `no_record = TRUE`. The old copy is kept in `_superseded`,
+  and the record on Z: says who replaced it, when and why. Three new codes:
+  `REVIEW_Z_REPLACED`, `REVIEW_Z_NOT_REPLACED` and `REVIEW_Z_NO_DATE`. The same
+  in R, Python and Stata.
+- **The zip that `dw_unzip()` extracts is listed as an input (#717).**
+  `reads.yml` and the section "Files read" of the report had a line for every
+  file taken from a zip, and none for the zip itself. Now they have one line,
+  for the zip. A file from it keeps a line of its own when somebody changed it
+  afterwards, and when the session's role read it without calling `dw_unzip()`.
+  A line that an earlier read left goes away with that role's next read.
+- **A zip without a record gets one.** As `dw_use()` does for any other file, a
+  producer's `dw_unzip()` writes `<zip>.provenance.json` beside the zip, and a
+  reviewer's writes in the folder for records. The record says that a read made
+  it, so it does not count as the producer's. `dw_record_reads` turns the line
+  and the record off, and `dw_fill_z` applies to the zip as to any file read.
+  The same in R, Python and Stata.
+- **Stata: a read that lists nothing no longer leaves an empty folder** in the
+  folder for records. R and Python never did.
+
+### Speed
+
+- **`dw_isid()` in R is much faster on large tables (#708).** It now asks first
+  whether any key is repeated, and looks for the rows only then:
+  200,000 rows with six keys take a few hundredths of a second instead of one,
+  and 2 million rows about a tenth. `dw_save(isid = )` makes the same check. The
+  result and the message are as before. The function now needs the package
+  `vctrs`, which `dplyr` installs. Python and Stata are unchanged.
+
+### Handbook
+
+- **Chapter 52 showed the collection registry's comments as headings.**
+  Since 12 July the chapter has included the vendored
+  `config/collections.yml` as plain text, so each of its `#` comment
+  lines was rendered as a heading, numbered 22 to 42 on the page. The
+  registry is now shown as a YAML block inside a callout, and the
+  chapter's own headings run 21.1 to 21.6.
+- **Chapter 52's collection table names each module's survey design
+  variables.** Three columns, Strata, Cluster (PSU) and Weight (type), give
+  the variable names for every HLT and IPUMS module, and say "from
+  household" where a module has none of its own. They are not in the
+  registry: they were read from the headers of every HLT and IPUMS module
+  file in the archive's inventory of 20 December, and from the values in
+  every HLT file and every IPUMS v04 file. A paragraph under the table
+  lists where a variable is missing or empty, where the PSU differs from
+  the cluster, and which weights are not normalised.
+
 ## v0.23.0 (2026-12-31)
 
 Files in the repository first. A project can now say where the original of

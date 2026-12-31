@@ -164,7 +164,8 @@ saved the file. Such a record does not count as the producer's:
 {phang2}- {bf:A line in} {it:dw_records_dir}/{it:folder}/{bf:reads.yml}, and in
 the section "Files read" of that folder's report for the session's mode, which
 is written when it is not there. Neither says that the file was reproduced or
-compared.{p_end}
+compared. A file that {helpb dw_unzip} extracted gets no line when its zip is
+listed for the same role.{p_end}
 
 {pstd}
 When the file is not the one its record describes, the read warns with

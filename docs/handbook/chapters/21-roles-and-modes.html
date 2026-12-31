@@ -582,7 +582,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>The deposit folders are numbered by lifecycle stage under one root, <code>060.DW-MASTER/01_dw_prep</code>: <code>011_rawdata</code> holds upstream pulls, including the frozen API fetches in <code>_apis/</code>, and <code>013_wrkdata</code> holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 <p>From v0.23.0 a project can keep a producer’s originals in the repository, in folders Git ignores, with copies on Teams and Z: (<a href="../chapters/31-io.html#sec-places">Where a file lives</a>). The other two roles then work as in the table.</p>
-<p>Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads look in the deposit first, then on Z:, and only then in the sandbox, and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer’s: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit’s file and record there, with a mark that says who did it (<a href="../chapters/31-io.html#sec-review-z">The copy on Z:</a>). And the publisher consumes only blessed outputs from <code>013_wrkdata</code>, never raw or staging paths.</p>
+<p>Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads look in the deposit first, then on Z:, and only then in the sandbox, and an attempted canonical write fails. Outside the sandbox and the folder for records, a reviewer’s session writes only to Z:, and only the deposit’s own files: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit’s file and record there, with a mark that says who did it (<a href="../chapters/31-io.html#sec-review-z">The copy on Z:</a>). When Z: has an old version of a file, a reviewer can replace it with the deposit’s, one file at a time (<a href="../chapters/31-io.html#sec-replace-z"><code>dw_replace_z</code></a>). And the publisher consumes only blessed outputs from <code>013_wrkdata</code>, never raw or staging paths.</p>
 <section id="what-each-role-must-not-do" class="level3" data-number="3.2.1">
 <h3 data-number="3.2.1" class="anchored" data-anchor-id="what-each-role-must-not-do"><span class="header-section-number">3.2.1</span> What each role must not do</h3>
 <p>The same boundaries, seen from the other side:</p>
@@ -604,7 +604,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><strong>REVIEWER</strong></td>
-<td>write to canonical paths; replace anything on Z:; call external APIs; modify frozen copies in the deposit</td>
+<td>write to canonical paths; replace anything on Z: but an old copy, with <code>dw_replace_z</code>; call external APIs; modify frozen copies in the deposit</td>
 </tr>
 <tr class="odd">
 <td><strong>PUBLISHER</strong></td>
@@ -851,6 +851,12 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <td>read the sidecars as lineage evidence</td>
 </tr>
 <tr class="even">
+<td><code>dw_replace_z</code></td>
+<td>refused: <code>dw_save</code> writes both places</td>
+<td>replaces one old copy on Z: with the deposit’s file and record, and keeps the old one</td>
+<td>refused</td>
+</tr>
+<tr class="odd">
 <td><code>dw_publish</code></td>
 <td>dry run only; what would stop a publisher is a warning</td>
 <td>refused</td>
@@ -904,7 +910,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <tr class="even">
 <td><code>PUBLISH_COPIES_DIFFER</code></td>
 <td>the two places hold different versions of the file or of its record</td>
-<td>the producer</td>
+<td>the producer; when Z: has the older one, a reviewer too, with <a href="../chapters/31-io.html#sec-replace-z"><code>dw_replace_z</code></a></td>
 </tr>
 <tr class="odd">
 <td><code>PUBLISH_RECORD_DIFFERS</code></td>

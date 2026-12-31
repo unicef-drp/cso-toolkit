@@ -7,7 +7,7 @@ d compare releases and runs (dw_compare, dw_profile_diff, dw_provenance_read,
 d dw_provenance_diff), resolve and test paths (dw_root,
 d dw_resolve_path, dw_is_canonical, dw_verify_z), fetch and check inputs
 d kept in the canonical deposit (dw_fetch_inputs, dw_check_deposit,
-d dw_stage), download original source files into the raw data folder
+d dw_stage, dw_replace_z), download original source files into the raw data folder
 d (dw_download_raw, dw_download_files, dw_unzip), keep the places of a file
 d in step (dw_sync_places, dw_commit_manifests), check keys and join
 d (dw_isid, dw_merge), and set up a session
@@ -29,7 +29,7 @@ d dw_process_all_csv_files) and audit do-files for raw IO and network
 d commands (dw_test_scripts). Run any part of a pipeline from its run plan,
 d with a verdict (dw_run, dw_run_indicators, dw_run_scope).
 d
-d Version: 0.23.0
+d Version: 0.24.0
 d Distribution-Date: 20261231
 d License: MIT
 d
@@ -167,6 +167,8 @@ f src/dw_provenance_read.ado
 f src/dw_provenance_read.sthlp
 f src/dw_publish.ado
 f src/dw_publish.sthlp
+f src/dw_replace_z.ado
+f src/dw_replace_z.sthlp
 f src/dw_require_no_api.ado
 f src/dw_require_no_api.sthlp
 f src/dw_resolve_path.ado

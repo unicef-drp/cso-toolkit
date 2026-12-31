@@ -893,7 +893,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="sec-z-copy" class="level3" data-number="B.4.3">
 <h3 data-number="B.4.3" class="anchored" data-anchor-id="sec-z-copy"><span class="header-section-number">B.4.3</span> The <code>z_copy</code> object</h3>
-<p>From v0.22.0. Only a record on Z: can have it: a reviewer’s run found the deposit’s file, or only its record, missing on Z: and <a href="../chapters/31-io.html#sec-review-z">added it</a>. The rest of the record is the producer’s, byte for byte, so the two records still count as the same. From v0.23.0 the block <a href="#sec-places-record"><code>places</code></a> is left out of the comparison too.</p>
+<p>From v0.22.0. Only a record on Z: can have it: a reviewer’s run found the deposit’s file, or only its record, missing on Z: and <a href="../chapters/31-io.html#sec-review-z">added it</a>, or a reviewer <a href="../chapters/31-io.html#sec-replace-z">replaced an old copy</a> there. The rest of the record is the producer’s, byte for byte, so the two records still count as the same. From v0.23.0 the block <a href="#sec-places-record"><code>places</code></a> is left out of the comparison too.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -911,7 +911,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>reason</code></td>
 <td>string</td>
-<td><code>not found on Z:</code>, or <code>record not found on Z:</code> when the file was there</td>
+<td><code>not found on Z:</code>, or <code>record not found on Z:</code> when the file was there. For a copy that <code>dw_replace_z</code> replaced: <code>older than the deposit's file</code>; <code>a reviewer's copy, older than the deposit's file</code>; or <code>no record to compare with; the reviewer compared the files</code></td>
 </tr>
 <tr class="odd">
 <td><code>copied_by</code></td>
@@ -951,11 +951,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>review</code></td>
 <td>string</td>
-<td>what the check found: <code>same</code> or <code>same rows</code>; <code>not reproduced</code> for <a href="../chapters/31-io.html#sec-only-read">a file that the run only read</a></td>
+<td>what the check found: <code>same</code> or <code>same rows</code>; <code>not reproduced</code> for <a href="../chapters/31-io.html#sec-only-read">a file that the run only read</a>, and for a copy that was replaced</td>
 </tr>
 <tr class="odd">
 <td><code>reviewed_sha256</code></td>
-<td>string</td>
+<td>string or null</td>
 <td>the checksum of the reviewer’s own file</td>
 </tr>
 <tr class="even">
@@ -971,12 +971,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>method</code></td>
 <td>string</td>
-<td>the function that made the check: <code>dw_save</code> or <code>dw_download_raw</code></td>
+<td>the function that made the check or read the file, such as <code>dw_save</code>, <code>dw_download_raw</code>, <code>dw_use</code> or <code>dw_unzip</code>; <code>dw_replace_z</code> for a copy that was replaced</td>
 </tr>
 <tr class="odd">
 <td><code>written_with</code></td>
 <td>object</td>
 <td>the language, its version and the toolkit’s</td>
+</tr>
+<tr class="even">
+<td><code>replaced_sha256</code></td>
+<td>string</td>
+<td>the checksum of the old copy; this field and the next two are there only when a copy was replaced</td>
+</tr>
+<tr class="odd">
+<td><code>replaced_at</code></td>
+<td>string or null</td>
+<td>the date of the old copy that was compared, from its record or its mark</td>
+</tr>
+<tr class="even">
+<td><code>kept_as</code></td>
+<td>string</td>
+<td>where the old copy is, from the file’s folder</td>
 </tr>
 </tbody>
 </table>
@@ -1076,7 +1091,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="sec-read-record" class="level3" data-number="B.4.6">
 <h3 data-number="B.4.6" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.6</span> A record that a read made</h3>
-<p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>. It says what was read, and nothing of who saved the file.</p>
+<p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>, and from v0.24.0 <code>dw_unzip()</code> does for a zip. It says what was read, and nothing of who saved the file.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1124,7 +1139,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>schema</code></td>
 <td>object or null</td>
-<td><code>rows</code>, <code>cols</code> and <code>columns</code>; for a workbook those of the first sheet, with <code>sheet: 1</code>. Null when the read passed options to the reader</td>
+<td><code>rows</code>, <code>cols</code> and <code>columns</code>; for a workbook those of the first sheet, with <code>sheet: 1</code>. Null when the read passed options to the reader, and for a zip</td>
 </tr>
 <tr class="odd">
 <td><code>read_at</code>, <code>read_by</code></td>
@@ -1139,7 +1154,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>note</code></td>
 <td>string</td>
-<td>the same in words</td>
+<td>the same in words, with the function that read the file</td>
 </tr>
 </tbody>
 </table>

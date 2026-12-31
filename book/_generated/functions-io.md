@@ -16,6 +16,7 @@
 | `dw_merge` | Yes | Yes | Yes |
 | `dw_isid` | Yes | Yes | Yes; also run by `dw_save` on `idvars()` and by `dw_compare` on each side, as in R and Python (#512) |
 | `dw_verify_z` | Yes | Yes | Yes; `dw_use` also checks the Z: copy on canonical reads |
+| `dw_replace_z` | Yes | Yes | Yes: the result in `r()`; replacing a file needs Stata 17 or later (Java) |
 | `dw_stage` | Yes | Yes | Yes: `dw_stage "path"` stages into the sandbox in reviewer mode; its `.staged.json` sidecar verifies in R and Python too |
 | `dw_fetch_inputs` | Yes | Yes | Yes: the manifest in `r()` and, with `frame()`, a frame; `r(inputs)` feeds `dw_save, inputs()` |
 | `dw_check_deposit` | Yes | Yes | Yes: the report in `r()` and, with `frame()`, a frame |

@@ -592,6 +592,14 @@ ul.task-list li input[type="checkbox"] {
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
 <tr class="odd">
+<td><code>dw_replace_z</code></td>
+<td>Replace an old copy on Z: with the deposit’s file</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td><a href="../chapters/31-io.html">The IO contract</a></td>
+</tr>
+<tr class="even">
 <td><code>dw_stage</code></td>
 <td>Stage a canonical input into the reviewer sandbox with hash-guard</td>
 <td>✓</td>
@@ -599,7 +607,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_fetch_inputs</code></td>
 <td>Fetch pipeline inputs from the canonical deposit, then verify them</td>
 <td>✓</td>
@@ -607,7 +615,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_check_deposit</code></td>
 <td>Check that local input files are deposited on Teams or Z:</td>
 <td>✓</td>
@@ -615,7 +623,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_download_raw</code></td>
 <td>Download an original source file into the raw data folder</td>
 <td>✓</td>
@@ -623,7 +631,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_download_files</code></td>
 <td>Download a list of source files, and keep a manifest of the download</td>
 <td>✓</td>
@@ -631,7 +639,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_unzip</code></td>
 <td>Extract a zip file of the raw data folder, with a record of each file</td>
 <td>✓</td>
@@ -639,7 +647,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_sync_places</code></td>
 <td>Bring the places of a file or a folder in step</td>
 <td>✓</td>
@@ -647,7 +655,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_commit_manifests</code></td>
 <td>Commit the manifests of the data files, and nothing else</td>
 <td>✓</td>
@@ -655,7 +663,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_provenance_read</code></td>
 <td>Read the provenance sidecar of an output</td>
 <td>✓</td>
@@ -663,7 +671,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_provenance_diff</code></td>
 <td>Compare the provenance of two runs of the same output</td>
 <td>✓</td>
@@ -671,7 +679,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_collaboration</code></td>
 <td>Resolve the collaboration model of the current project</td>
 <td>✓</td>
@@ -679,7 +687,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_set_collaboration</code></td>
 <td>Set the project’s collaboration model (cso_project.yml)</td>
 <td>✓</td>
@@ -687,7 +695,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_current_user</code></td>
 <td>The name the toolkit records for you</td>
 <td>✓</td>
@@ -695,7 +703,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_root</code></td>
 <td>Resolve the mode-aware repo / canonical root for a vendored kind</td>
 <td>✓</td>
@@ -703,7 +711,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_resolve_path</code></td>
 <td>Resolve a logical DW path to a filesystem path</td>
 <td>✓</td>
@@ -711,7 +719,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_is_canonical</code></td>
 <td>Test whether a path lives under a canonical deposit root</td>
 <td>✓</td>
@@ -719,7 +727,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_mkdir</code></td>
 <td>Create nested folders under an existing parent</td>
 <td>✓</td>
@@ -727,7 +735,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_warnings</code></td>
 <td>The warnings and notes of this session, as a table</td>
 <td>✓</td>
@@ -735,7 +743,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/32-external-api.html">The external-API contract</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_verbosity</code></td>
 <td>Set toolkit verbosity for the session</td>
 <td>✓</td>
@@ -743,7 +751,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_toolkit_version</code></td>
 <td>Toolkit version that this <code>dw_io.R</code> was vendored from</td>
 <td>✓</td>
@@ -751,7 +759,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_default_unicef_allowlist</code></td>
 <td>Standard URL-allowlist patterns for UNICEF-owned reference data</td>
 <td>✓</td>
@@ -759,7 +767,7 @@ ul.task-list li input[type="checkbox"] {
 <td>✓</td>
 <td><a href="../chapters/31-io.html">The IO contract</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_map_drive</code></td>
 <td>Map the network drive from the user config (Windows)</td>
 <td>✓</td>

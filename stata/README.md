@@ -12,7 +12,7 @@ Python), and has no Parquet or RDS formats.
 ## Status
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
-- **Current release** — `v0.23.0`.
+- **Current release** — `v0.24.0`.
 - **Public commands** — the 53 `.ado` files in [`src/`](src/) whose
   names do not start with `_`, each with a `.sthlp` help file.
   [`src/README.md`](src/README.md) describes each one.
@@ -26,7 +26,7 @@ Python), and has no Parquet or RDS formats.
     `dw_collaboration`, `dw_set_collaboration`.
   - Provenance and the deposit: `dw_provenance_read`,
     `dw_provenance_diff`, `dw_profile_diff`, `dw_fetch_inputs`,
-    `dw_check_deposit`, `dw_stage`.
+    `dw_check_deposit`, `dw_stage`, `dw_replace_z`.
   - Data in the repository first: `dw_sync_places`, `dw_commit_manifests`.
   - Frozen API fetches and publishing: `dw_api_inventory`, `dw_api_fetch`, `dw_use_fetch`,
     `dw_default_unicef_allowlist`,
