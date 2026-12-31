@@ -254,11 +254,16 @@ dw_pop <- function(year      = NULL,
 	}))
 	all <- add(0L, 100L)$sum
 	t <- total$OBS_VALUE[match(paste(first$REF_AREA, first$TIME_PERIOD), paste(total$REF_AREA, total$TIME_PERIOD))]
-	far <- first$SEX == "_T" & !is.na(t) & abs(all / t - 1) > 0.02
+	# Each of the 101 ages and the total is rounded to one person, so rounding
+	# alone explains up to 51. More than that is a real difference.
+	far <- first$SEX == "_T" & !is.na(t) & abs(all - t) > 51
 	if (!is.null(countries)) far <- far & first$REF_AREA %in% countries
 	if (any(far)) {
+		n1 <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
 		.dw_warn("POP_AGES_DIFFER", fn, sprintf("In %d the single ages do not add up to the total for %s.", first$TIME_PERIOD[1],
-		         paste(sprintf("%s (%+.1f%%)", first$REF_AREA[far], 100 * (all[far] / t[far] - 1)), collapse = ", ")),
+		         paste(sprintf("%s (ages %s, total %s: %s%s, %+.1f%%)", first$REF_AREA[far], n1(all[far]), n1(t[far]),
+		                       ifelse(all[far] > t[far], "+", "-"), n1(abs(all[far] - t[far])),
+		                       100 * (all[far] / t[far] - 1)), collapse = "; ")),
 		         "The warehouse publishes ages and totals in two datasets, and one can be older than the other.",
 		         "Check these countries before using figures by age; the figures are returned as published.")
 	}
