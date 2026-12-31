@@ -99,7 +99,7 @@ The boundary is sharp, and keeping it sharp is what lets many repositories share
 
 **In your repository, never in the toolkit**, anything sector- or repository-specific: your profile script and sector code; your `user_config.yml` (the mode, the paths); sector data, indicator lists and pipeline conductors; anything that refers to a particular sector's domain.
 
-This division is why new repositories (UNPD-Population, datalib, future deposit-bearing ones) inherit the floor instead of reinventing it. It is also why a drift problem the project hit early, four regional-metadata CSVs read independently by five sectors with no shared vintage record, does not recur once everyone vendors the same helpers and pins them in one manifest.
+This division is why new repositories inherit the floor instead of reinventing it. It is also why a drift problem the project hit early, four regional-metadata CSVs read independently by five sectors with no shared vintage record, does not recur once everyone vendors the same helpers and pins them in one manifest.
 
 ## One folder per language {#one-folder-per-language}
 

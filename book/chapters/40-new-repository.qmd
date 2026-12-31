@@ -251,7 +251,7 @@ The generated `README.md` ("Quick start") and `CONTRIBUTING.md` ("Joining the pr
 
 An existing repository cannot simply be scaffolded over: the functions refuse to replace a file that differs, and its code already reads and writes data its own way. Adoption is a sequence of steps instead. Each step below says what to do and links to the chapter with the detail.
 
-The running example is a deposit-bearing pipeline, call it `unicef-drp/UNPD-Population`, one of the DW-Production-style repositories that publish curated data to the shared Teams and Z: warehouse. Every step is repository-neutral: substitute your own owner, repository and sector codes. A research repository follows the same steps, with outputs in `output/` instead of the deposit.
+The running example is an invented pipeline that deposits data, call it `unicef-drp/population-example`, one of the DW-Production-style repositories that publish curated data to the shared Teams and Z: warehouse. Every step is repository-neutral: substitute your own owner, repository and sector codes. A research repository follows the same steps, with outputs in `output/` instead of the deposit.
 
 By the end, the pipeline writes to the canonical deposit only in producer mode, isolates reviewer runs in a sandbox, and proves on every push that no script bypasses the IO and API contracts.
 

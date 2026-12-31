@@ -308,7 +308,7 @@ The same register, reference and `date` give the same bytes.
 ## Prefilling the register {#prefilling-the-register}
 
 ::: {.callout-note}
-`dw_indicator_register_seed()` (above) already seeds the deep dives from one reference. Coming in the next step of #462: a seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata's RDM records), and `dw_indicator_seed()` writes the masters and deep dives from it. Every field the schema lists is written, as `~` where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only `key: ~` lines, and leaves comments, layout and the teams' values as they were.
+`dw_indicator_register_seed()` (above) seeds the deep dives from one reference. The proposal in #462 went further, and has no date: a seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata's RDM records), and the toolkit writes the masters and deep dives from it. Every field the schema lists is written, as `~` where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only `key: ~` lines, and leaves comments, layout and the teams' values as they were.
 :::
 
 ## Checking the register {#checking-the-register}

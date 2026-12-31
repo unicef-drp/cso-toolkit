@@ -16,6 +16,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   releases that carried the breaking changes, and Appendix A and the README say
   that Stata's `dw_pop` fetches the UN's population. The plan for 1.0 is up to
   date. No function changes.
+- **The second repository for 1.0 is chosen:** a separate research repository.
+  Chapter 44 says what is left before that gate is met. The handbook and two
+  documents no longer name two repositories that will not adopt the toolkit.
+- **The roadmap is up to date.** The README and chapter 44 say which gates are
+  still open and the earliest date for `v1.0.0`, 28 January 2027. The Python
+  and Stata versions of the run and the register come when a user of that
+  language asks for them.
+
+### Templates
+
+- **The checklist for a deposit has no list of old issues any more.** Section 2
+  of `templates/dbm_submission_template.md` listed issues of 2026 from private
+  repositories. It now has blank lines to fill in, and says to report a
+  security problem to the repository's owner instead of writing it there.
 
 ## v0.25.0 (2026-12-31)
 

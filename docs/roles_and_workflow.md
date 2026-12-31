@@ -197,7 +197,7 @@ With `dw_mode` set to `publisher` (since v0.22.0), `dw_publish()` checks that th
 1. **Read from `060.DW-MASTER/01_dw_prep/013_wrkdata/dw_<sector>.csv`** — only after PRODUCER has promoted.
 2. **Pre-publication gates**:
    - Compare report from PRODUCER's run shows no unaccounted-for drift
-   - All P0 issues from the upstream cluster (UNPD-Population, etc.) are either resolved or explicitly accepted with sector-lead sign-off
+   - All P0 issues in the code and sources upstream of the deposit are either resolved or explicitly accepted with sector-lead sign-off
    - `dw_verify_z(path)` shows Teams == Z: byte-equal
    - The deposit's `.provenance.json` chain links back to original API fetches
 3. **Publication targets** (each has its own validation + transport):
