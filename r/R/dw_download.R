@@ -954,6 +954,14 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 #' next call says which files are still of the earlier zip, with the code
 #' `UNZIP_FILES_OLD`.
 #'
+#' @section What the call records of the zip:
+#' The zip is a file that was read, so a session with a `dw_mode` keeps what
+#' [dw_use()] keeps: a line in the `reads.yml` of its folder and in the section
+#' "Files read" of the report, and a record when the zip has none. A file of
+#' that zip then gets no line of its own. `dw_record_reads` set to `FALSE`
+#' turns this off, and `dw_fill_z` says what a reviewer's call does with a zip
+#' that Z: lacks.
+#'
 #' @param path Character. The zip: a path from `teamsRawData`, or a full path
 #'   inside the raw data folder or the deposit's.
 #' @param files Character or `NULL`. The files to extract, by their names in the
@@ -1008,6 +1016,8 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 	}
 	.dw_not_publisher(fn, "extracts nothing")
 	.dw_reviewer_no_overwrite(fn, "an extracted file", overwrite)
+	record <- .dw_record_reads(fn = fn)
+	fill_z <- .dw_fill_z(fn)
 	raw_root <- .try_get("teamsRawData")
 	if (!one(raw_root)) {
 		.dw_download_stop(fn, "The project profile is not loaded: `teamsRawData` is not set, so nothing was extracted.",
@@ -1054,7 +1064,8 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 	zip_sha <- .dw_sha_once(zip)
 	# What is known of the zip. A record of another content says nothing of this one.
 	rec <- .dw_read_record(zip)
-	if (!is.null(rec) && !is.na(.dw_str1(rec$sha256)) && !identical(tolower(.dw_str1(rec$sha256)), zip_sha)) {
+	changed <- !is.null(rec) && !is.na(.dw_str1(rec$sha256)) && !identical(tolower(.dw_str1(rec$sha256)), zip_sha)
+	if (changed) {
 		.dw_warn("USE_FILE_CHANGED", fn, path = zip,
 			message = sprintf("%s is not the file its record describes: the SHA-256 differs. Its files were extracted.", name),
 			why = "the zip was changed after its record was written.",
@@ -1263,6 +1274,8 @@ dw_unzip <- function(path, files = NULL, overwrite = FALSE, verbose = NULL, debu
 			why = "the zip was replaced since they were extracted, and this call did not extract them again.",
 			fix = "call again with these files, or with none named, and overwrite = TRUE; or stop reading them if the zip no longer has them.")
 	}
+	# The zip is a file that was read, as one that dw_use() reads.
+	.dw_read_keep(zip, NULL, NULL, plain = FALSE, fill = fill_z, record = record, warned = changed, fn = fn)
 	n <- table(factor(status, c("new", "same", "replaced")))
 	.dw_msg(fn, name, ": ", paste(n[n > 0], names(n)[n > 0], collapse = ", "), ", in ", dir, v = v)
 

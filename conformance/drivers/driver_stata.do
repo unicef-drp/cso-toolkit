@@ -5462,6 +5462,133 @@ program define case_unzip
     _cert_json, id(`id') body(`"{`body'}"')
 end
 
+* The zip that dw_unzip extracts, listed as a file that was read: see the notes
+* of the case unzip_reads. _cert_ur_reads: the entries of reads.yml, and what it
+* says of the zip on Z:.
+mata:
+string scalar _cert_ur_lines(string scalar f, string scalar start, real scalar skip)
+{
+    string colvector L
+    string scalar s, t, q
+    real scalar i
+    q = char(34)
+    if (strpos(_cert_bytes(f), char(13))) _error(3498, "a carriage return in " + f)
+    L = cat(f)
+    s = ""
+    for (i = skip + 1; i <= rows(L); i++) {
+        if (start != "") if (substr(L[i], 1, strlen(start)) != start) continue
+        t = subinstr(L[i], st_global("CERT_ME"), "<user>")
+        t = ustrregexra(t, "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "<time>")
+        t = ustrregexra(t, q + "([0-9a-f]{8})[0-9a-f]{56}" + q, q + "$1" + q)
+        s = s + (s == "" ? "" : ", ") + _cert_rz_q(t)
+    }
+    return(s)
+}
+string scalar _cert_ur_z(string scalar f)
+{
+    string colvector L
+    real scalar i
+    L = cat(f)
+    for (i = 1; i <= rows(L); i++) if (strpos(L[i], "tables.zip")) if (ustrregexm(L[i], "(z: [^,]*),")) return(_cert_rz_q(ustrregexs(1)))
+    return(_cert_rz_q("?"))
+}
+end
+program define _cert_ur_reads, rclass
+    args d
+    mata: st_local("s", _cert_ur_lines("`d'/records/src/reads.yml", "", 3))
+    mata: st_local("z", _cert_ur_z("`d'/records/src/reads.yml"))
+    return local s `"`s'"'
+    return local z `"`z'"'
+end
+program define _cert_ur_use, rclass
+    args f
+    _cert_rr_run dw_use, filename("`f'/raw/src/tables/data/population.csv")
+    return local codes "`r(codes)'"
+end
+program define case_unzip_reads
+    local id unzip_reads
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _dw_current_user me, session
+    global CERT_ME `"`me'"'
+    local srec "$dw_records_dir"
+    local x ".provenance.json"
+    local zip "`d'/teams/raw/src/tables.zip"
+    local z_zip "`d'/z/raw/src/tables.zip"
+    local csv "`d'/teams/raw/src/tables/data/population.csv"
+    _cert_rr_session "`d'" producer
+    quietly copy "$CERT_FIX/download/tables.zip" "`zip'"
+    quietly copy "$CERT_FIX/download/tables.zip" "`z_zip'"
+    _cert_rr_run dw_unzip "src/tables.zip"
+    local body `""unzip": "`r(codes)'""'
+    _cert_rr_values "`zip'`x'" "path format record_origin user dw_mode sha256 bytes schema read_by note"
+    mata: st_local("f", _cert_rr_fields("`zip'`x'"))
+    mata: st_local("same", _cert_bytes("`zip'`x'") == _cert_bytes("`z_zip'`x'") ? "true" : "false")
+    local body `"`body', "record": "`r(s)'", "record_fields": [`f'], "same_on_z": `same'"'
+    _cert_ur_reads "`d'"
+    local body `"`body', "reads": [`r(s)']"'
+    mata: _cert_rr_was = _cert_bytes("`zip'`x'")
+    _cert_rr_run dw_unzip "src/tables.zip"
+    mata: st_local("same", _cert_bytes("`zip'`x'") == _cert_rr_was ? "true" : "false")
+    local body `"`body', "again": "`r(codes)'", "again_left_alone": `same'"'
+    foreach step in use changed put_back {
+        if "`step'" == "changed" _cert_rf_put "`csv'" "id,v;x,9"
+        if "`step'" == "put_back" _cert_rf_put "`csv'" "id,v;x,1"
+        _cert_ur_use "`d'/teams"
+        local codes "`r(codes)'"
+        _cert_ur_reads "`d'"
+        local body `"`body', "`step'": "`codes'", "`step'_reads": [`r(s)']"'
+    }
+    mata: st_local("s", _cert_ur_lines("`d'/records/src/report_producer.md", "| raw/", 0))
+    local body `"`body', "report": [`s']"'
+    _cert_rr_session "`d'" reviewer
+    _cert_ur_use "`d'/sandbox"
+    local codes "`r(codes)'"
+    _cert_ur_reads "`d'"
+    local body `"`body', "reviewer_use": "`codes'", "reviewer_use_reads": [`r(s)']"'
+    _cert_rr_run dw_unzip "src/tables.zip"
+    local body `"`body', "reviewer_unzip": "`r(codes)'""'
+    _cert_ur_use "`d'/sandbox"
+    local codes "`r(codes)'"
+    _cert_ur_reads "`d'"
+    local body `"`body', "reviewer_then_use": "`codes'", "reviewer_reads": [`r(s)']"'
+    mata: st_local("s", _cert_ur_lines("`d'/records/src/report_reviewer.md", "| raw/", 0))
+    local body `"`body', "reviewer_report": [`s']"'
+    erase "`z_zip'"
+    erase "`z_zip'`x'"
+    foreach step in not_on_z filled {
+        if "`step'" == "filled" global dw_fill_z "all"
+        _cert_rr_run dw_unzip "src/tables.zip"
+        local codes "`r(codes)'"
+        _cert_ur_reads "`d'"
+        local body `"`body', "`step'": ["`codes'", `r(z)']"'
+    }
+    mata: st_local("there", fileexists("`z_zip'") ? "true" : "false")
+    local body `"`body', "filled_there": `there'"'
+    _cert_unset dw_fill_z
+    _cert_rr_session "`d'" publisher
+    _cert_ur_use "`d'/teams"
+    local body `"`body', "publisher_use": "`r(codes)'""'
+    _cert_rr_session "`d'" producer
+    quietly copy "$CERT_FIX/download/tables_new.zip" "`d'/teams/raw/src/other.zip"
+    quietly copy "$CERT_FIX/download/tables_new.zip" "`d'/teams/raw/src/off.zip"
+    local other `"{"sha256": "`=64 * "0"'", "user": "ana"}"'
+    mata: _cert_put("`d'/teams/raw/src/other.zip`x'", st_local("other"))
+    _cert_rr_run dw_unzip "src/other.zip"
+    local body `"`body', "other_content": "`r(codes)'""'
+    global dw_record_reads "0"
+    _cert_rr_run dw_unzip "src/off.zip"
+    mata: st_local("there", fileexists("`d'/teams/raw/src/off.zip`x'") ? "record" : "no record")
+    local body `"`body', "turned_off": ["`r(codes)'", "`there'"]"'
+    _cert_unset dw_record_reads
+    _cert_ur_reads "`d'"
+    local body `"`body', "last_reads": [`r(s)']"'
+    _cert_unset dw_mode dw_apis_allowed teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical dwZDrive dw_z_available CERT_ME
+    global dw_records_dir "`srec'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
 * The age of the frozen fetches behind a file to publish (#603): see the case's notes.
 program define case_publish_fetch_age
     local id publish_fetch_age

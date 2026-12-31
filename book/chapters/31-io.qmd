@@ -337,7 +337,7 @@ Many files in a deposit were placed there by hand and have no record. So in a se
 | What | Where | When |
 |---|---|---|
 | a record | a producer: `<file>.provenance.json` beside the file, and on Z: when the copy there is the same file; a reviewer or a publisher: `<dw_records_dir>/<folder>/read/<file>.json` | the file has no record |
-| an entry in `reads.yml` | `<dw_records_dir>/<folder>/` | every file read |
+| an entry in `reads.yml` | `<dw_records_dir>/<folder>/` | every file read, but one [from a zip](#sec-read-zip) that is listed |
 | the section "Files read" | the folder's [report](#sec-role-reports) for the session's mode, which is written when it is not there | every file read |
 
 **The record says what was read, not who saved it.** It has the file's SHA-256, size and date, its rows and columns, and who read it, when and with what. Its `record_origin` is `"read"`, and `user` and `written_at` are null. It therefore does not count as the producer's record: `dw_publish` still stops with `PUBLISH_RECORD_MISSING` until the producer saves the file, and `dw_api_fetch` still warns that a frozen copy has no record. [Appendix B](../appendices/b-provenance-schema.qmd#sec-read-record) lists the fields. A record that is there is never changed by a read; `dw_save`, a download or a fetch writes its own in its place.
@@ -351,7 +351,16 @@ The path is the one below the deposit's root. `z` is `missing` or `no record` wh
 
 When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. An Excel workbook is judged by the [checksum of its content](../appendices/b-provenance-schema.qmd#sec-content-sha256) (from v0.23.0), because SharePoint changes the file on upload and not its content. Nothing is said of other Office files, or of a workbook whose record has no such checksum. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
 
-Nothing is kept for a file outside the deposit, for what the toolkit reads for itself, or in a session with no `dw_mode`. The SHA-256 is calculated once in a session for each file, so the first read of a large file takes longer. `record = FALSE` (Stata: `norecord`) turns this off for a call, and `dw_record_reads` in the profile for the session. Parity case `read_records` checks all of this.
+Nothing is kept for a file outside the deposit, for what the toolkit reads for itself, or in a session with no `dw_mode`. The SHA-256 is calculated once in a session for each file, so the first read of a large file takes longer. `record = FALSE` (Stata: `norecord`) turns this off for a call, and `dw_record_reads` in the profile for the session, `dw_unzip` included. Parity cases `read_records` and `unzip_reads` check all of this.
+
+#### A zip and the files extracted from it {#sec-read-zip}
+
+A zip that [`dw_unzip`](#sec-unzip) extracts counts as a file that was read (after v0.23.0). It gets a line in `reads.yml`, and a record when it has none. The files extracted from it are then not listed one by one: each has a record that names its zip, and the zip is the input.
+
+A file from a zip keeps a line of its own in two cases:
+
+- somebody changed it after it was extracted, and `record` then says `differs`;
+- the zip is not listed for the session's role with the content that the file's record names. This happens, for example, when a reviewer reads the deposit's file and did not call `dw_unzip`.
 
 ### The producer's and the reviewer's report {#sec-role-reports}
 
@@ -801,6 +810,8 @@ dw_use, filename("`first'")
 **Nothing is saved from a zip that cannot be trusted.** Every file is extracted to a temporary folder first, and its checksum is compared with the zip's. A damaged zip, one with a password, or a name that would save a file outside the folder stops the call.
 
 **By mode.** A producer's files go to the deposit, and to Z: when it is available. A reviewer's go to the sandbox, and `same_as_deposit` says whether the deposit has the same file. A publisher extracts nothing. Parity case `unzip` checks these rules.
+
+**The zip is listed as an input.** It goes into `reads.yml` and the section "Files read" of the report, and [the files extracted from it do not](#sec-read-zip).
 
 ## Comparing and joining
 

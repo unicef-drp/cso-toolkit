@@ -56,8 +56,8 @@ from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, not_publisher, reviewer_no_overwrite
 from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
 from .dw_io import (_content_sha256, _dw_path_is_under_z, _fill_z, _dw_remote_mirrors, _is_allowlisted_url, _is_workbook,
-                    _normalize, _place_name, _places_made, _places_say, _rel_under, _resolve_for_read, _run_fetch, _run_input,
-                    _save_at, _save_not_in_git, _sha256_file, _sha_once, _swap_root, _text_places, _use_at, _written_with, dw_is_canonical,
+                    _normalize, _place_name, _places_made, _places_say, _read_keep, _record_reads,
+                    _rel_under, _resolve_for_read, _run_fetch, _run_input, _save_at, _save_not_in_git, _sha256_file, _sha_once, _swap_root, _text_places, _use_at, _written_with, dw_is_canonical,
                     dw_toolkit_version)
 from .dw_project import _base_key, _base_set, _current_user, _git_info, _now_iso, _where
 from .dw_warnings import _made_by_read, _record_of, _stop, _warn
@@ -1003,6 +1003,13 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
     the next call says which files are still of the earlier zip, with the code
     ``UNZIP_FILES_OLD``.
 
+    The zip is a file that was read, so a session with a ``dw_mode`` keeps what
+    :func:`dw_use` keeps: a line in the ``reads.yml`` of its folder and in the
+    section "Files read" of the report, and a record when the zip has none. A
+    file of that zip then gets no line of its own. ``dw_record_reads`` set to
+    ``False`` turns this off, and ``dw_fill_z`` says what a reviewer's call
+    does with a zip that Z: lacks.
+
     Parameters
     ----------
     path
@@ -1075,6 +1082,7 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
                                    "pass overwrite=True only after finding out what changed."))
     not_publisher(fn, "extracts nothing")
     reviewer_no_overwrite(fn, "an extracted file", overwrite)
+    record, fill_z = _record_reads(fn=fn), _fill_z(fn)
 
     def root(name: str) -> Optional[str]:
         x = _state._get(name)
@@ -1118,7 +1126,8 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
     zip_sha = _sha_once(zip_)
     # What is known of the zip. A record of another content says nothing of this one.
     rec = _record_of(zip_)
-    if _text(rec.get("sha256")) and str(rec["sha256"]).lower() != zip_sha:
+    changed = bool(_text(rec.get("sha256"))) and str(rec["sha256"]).lower() != zip_sha
+    if changed:
         _warn("USE_FILE_CHANGED", fn, path=zip_,
               message=f"{name} is not the file its record describes: the SHA-256 differs. Its files were extracted.",
               why="the zip was changed after its record was written.",
@@ -1347,6 +1356,8 @@ def dw_unzip(path: str, files: Optional[Iterable[str]] = None, overwrite: bool =
               why="the zip was replaced since they were extracted, and this call did not extract them again.",
               fix="call again with these files, or with none named, and overwrite=True; or stop reading them if the zip "
                   "no longer has them.")
+    # The zip is a file that was read, as one that dw_use() reads.
+    _read_keep(zip_, None, None, False, fill_z, record, warned=changed, fn=fn)
     counts = [(s, sum(x == s for x in status.values())) for s in ("new", "same", "replaced")]
     _say(fn, v, name, ": ", ", ".join(f"{n} {s}" for s, n in counts if n), ", in ", folder)
 

@@ -853,8 +853,10 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
 # confirm it, so a reviewer's read of one that is not complete on Z: only says
 # so there; with ``dw_fill_z`` "all" it is added to Z:, and the mark says "not
 # reproduced". What the toolkit reads for itself is listed only when it is not
-# complete on Z:. The same in R (dw_review.R) and Stata (_dw_review.ado);
-# parity cases review_z and read_records.
+# complete on Z:. A zip that dw_unzip() extracts is listed as a file that was
+# read; a file of that zip is then left out, so that one input has one line. The
+# same in R (dw_review.R) and Stata (_dw_review.ado); parity cases review_z,
+# read_records and unzip_reads.
 
 _READS = ("missing", "no record", "differs", "filled")
 _ROLES = ("producer", "reviewer", "publisher")
@@ -933,21 +935,58 @@ def _reads_report(base: str, folder: str, files: Dict[str, Dict[str, Optional[st
         file.write_bytes(new.encode("utf-8"))
 
 
+def _reads_key(teams: str) -> str:
+    """The name of a file in ``reads.yml``: its path below the deposit's root."""
+    from .dw_io import _place_name, _rel_under
+    return str(_rel_under(teams, _state._get("teamsFolderCanonical")) or _place_name(teams))
+
+
+def _reads_by_zip(rec: Any, teams: Optional[str], mode: str) -> bool:
+    """Whether ``reads.yml`` has the zip that a file was extracted from.
+
+    Then the file needs no line of its own.  The zip has to be listed for the
+    same role, with the content the file's record names.  A file that was read
+    and not extracted by that role keeps its line, since nothing else names it.
+    ``rec`` is the record of the file, which is the file it describes.
+    """
+    from .dw_io import _two_places
+
+    meta = rec.get("metadata") if isinstance(rec, dict) else None
+    if not isinstance(meta, dict) or teams is None or _state._get("dw_records_dir") in (None, ""):
+        return False
+    zip_, sha, member = (_str(meta.get(k)) for k in ("zip", "zip_sha256", "zip_member"))
+    teams = str(teams).replace("\\", "/")
+    if not zip_ or not sha or not member or not teams.endswith(f"/{member}"):
+        return False
+    # The zip is beside the folder its files are in.
+    beside = os.path.dirname(teams[: -len(member) - 1])
+    zip_ = f"{beside}/{zip_.rsplit('/', 1)[-1]}"
+    with _quiet():
+        dir_ = _dir("dw_use", "list of the files read")
+    if dir_ is None:
+        return False
+    e = _reads_read(f"{str(dir_).rstrip('/')}/{_two_places(zip_)['folder']}/reads.yml").get(_reads_key(zip_))
+    return e is not None and e["sha256"] == sha.lower() and e[mode] is not None
+
+
 def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
-                read: Optional[Dict[str, Any]] = None, z_found: Optional[str] = None) -> Optional[Dict[str, Optional[str]]]:
+                read: Optional[Dict[str, Any]] = None, z_found: Optional[str] = None,
+                fn: str = "dw_use") -> Optional[Dict[str, Optional[str]]]:
     """List a file that was read, and look at Z: for it.
 
     Says nothing of a file outside the deposit.  What Z: has is not looked at
     when Z: is not connected, nor for a file that a reviewer's run writes
     itself (the sandbox has it, and not as a staged copy).  Never stops: the
     file can be read whatever this finds.  ``dir_`` is the folder for records;
-    ``None`` looks it up.  ``read`` is what ``dw_use()`` found (``mode``,
-    ``sha``, ``state``, and ``failed()`` to warn with); ``None`` for a read of
-    the toolkit's own and for a save.  ``z_found`` is ``"same"`` or
-    ``"differs"`` when the read compared the copy on Z: with the deposit's
-    file; ``None`` when it did not, and the entry says ``there``.
+    ``None`` looks it up.  ``read`` is what ``dw_use()`` or ``dw_unzip()``
+    found (``mode``, ``sha``, ``state``, ``by_zip``, for a file whose zip is
+    listed, and ``failed()`` to warn with); ``None`` for a read of the
+    toolkit's own and for a save.  ``z_found`` is ``"same"`` or ``"differs"``
+    when the read compared the copy on Z: with the deposit's file; ``None`` when
+    it did not, and the entry says ``there``.  ``fn`` is the function that read
+    the file, for the messages.
     """
-    from .dw_io import _place_name, _rel_under, _swap_root, _two_places
+    from .dw_io import _rel_under, _swap_root, _two_places
 
     try:
         at = _two_places(str(path))
@@ -969,7 +1008,7 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
         elif seen and os.path.exists(teams + _SIDE) and not os.path.exists(z_path + _SIDE):
             z["status"] = "no record"
         if not own and z["status"] in _READS and fill == "all":
-            z = _z_check("dw_use", teams, "not reproduced", None, fill)
+            z = _z_check(fn, teams, "not reproduced", None, fill)
         if z["status"] == "there" and z_found is not None:
             z["status"] = z_found
         if _state._get("dw_records_dir") in (None, ""):
@@ -977,21 +1016,26 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
         if dir_ is None:
             # A folder that cannot be used is said only when there is a file to list.
             with _quiet() if own or z["status"] not in _READS else contextlib.nullcontext():
-                dir_ = _dir("dw_use", "list of the files only read")
+                dir_ = _dir(fn, "list of the files only read")
         if dir_ is None:
             return None
         file = f"{str(dir_).rstrip('/')}/{at['folder']}/reads.yml"
         files = _reads_read(file)
-        key = str(_rel_under(teams, _state._get("teamsFolderCanonical")) or _place_name(teams))
+        key = _reads_key(teams)
         e = files.get(key) or _reads_entry()
         if read is not None:
             # Another content: who read the one before says nothing of this one.
             if e["sha256"] != read["sha"]:
                 e = {**_reads_entry(), "status": e["status"], "filled_by": e["filled_by"]}
-            e["sha256"], e["record"] = read["sha"], read["state"]
-            who = _current_user()
-            if not (e[read["mode"]] or "").startswith(f"{who}, "):
-                e[read["mode"]] = f"{who}, {_now_iso()}"
+            if read.get("by_zip"):
+                e[read["mode"]] = None
+                if all(e[r] is None for r in _ROLES):
+                    e["sha256"] = e["record"] = None
+            else:
+                e["sha256"], e["record"] = read["sha"], read["state"]
+                who = _current_user()
+                if not (e[read["mode"]] or "").startswith(f"{who}, "):
+                    e[read["mode"]] = f"{who}, {_now_iso()}"
         if own:
             e["status"] = e["filled_by"] = None
         elif not (z["status"] in ("same", "there") and e["status"] == "filled"):
@@ -1014,7 +1058,7 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
         if read is not None:
             read["failed"]("The list of the files read, or the report, with a line", exc)
             return None
-        _warn("REVIEW_CHECK_FAILED", "dw_use", path=str(path),
+        _warn("REVIEW_CHECK_FAILED", fn, path=str(path),
               message=f"The list of the files only read could not be brought up to date with {os.path.basename(str(path))}: "
                       f"{exc}. The file itself was read.",
               why="Z: or the folder for records could not be read or written.",

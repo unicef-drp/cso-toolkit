@@ -3684,6 +3684,88 @@ def unzip(cid: str) -> None:
         plain()
 
 
+def unzip_reads(cid: str) -> None:
+    """The zip that dw_unzip() extracts, listed as a file that was read: see the case's notes."""
+    from cso_toolkit.dw_project import _current_user
+    d = _fresh(cid).resolve()
+    plain()
+    x = ".provenance.json"
+    session = _rr_session(d)
+
+    def place(name: str, *to: str) -> None:
+        for t in to:
+            shutil.copy(fx(f"download/{name}"), d / t)
+
+    def extract(zip: str = "src/tables.zip") -> str:
+        return _rr_codes(lambda: m.dw_unzip(zip))
+
+    def use(p: str) -> str:
+        return _rr_codes(lambda: m.dw_use(str(d / p / "raw/src/tables/data/population.csv")))
+
+    def reads() -> list:
+        return _rr_text(d / "records/src/reads.yml")[3:]
+
+    def on_z() -> list:
+        return [re.sub("^.*(z: [^,]*),.*$", r"\1", t) for t in reads() if "tables.zip" in t]
+
+    def section(role: str) -> list:
+        return [t for t in _rr_text(d / f"records/src/report_{role}.md") if t.startswith("| raw/")]
+
+    zip_, csv = d / "teams/raw/src/tables.zip", d / "teams/raw/src/tables/data/population.csv"
+    side, z_zip = Path(f"{zip_}{x}"), d / "z/raw/src/tables.zip"
+    try:
+        session("producer")
+        place("tables.zip", "teams/raw/src/tables.zip", "z/raw/src/tables.zip")
+        res: dict = {"unzip": extract()}
+        r = json.loads(side.read_text(encoding="utf-8"))
+        res["record"] = _rr_row(r["path"], r["format"], r["record_origin"], r["user"], r["dw_mode"], r["sha256"][:8], r["bytes"], r["schema"],
+                                "<user>" if r["read_by"] == _current_user() else None, r["note"])
+        res["record_fields"] = _rr_fields(side)
+        res["same_on_z"] = side.read_bytes() == Path(f"{z_zip}{x}").read_bytes()
+        res["reads"] = reads()
+        was = side.read_bytes()
+        res["again"] = extract()
+        res["again_left_alone"] = side.read_bytes() == was
+        res["use"] = use("teams")
+        res["use_reads"] = reads()
+        csv.write_bytes(b"id,v\nx,9\n")
+        res["changed"] = use("teams")
+        res["changed_reads"] = reads()
+        csv.write_bytes(b"id,v\nx,1\n")
+        res["put_back"] = use("teams")
+        res["put_back_reads"] = reads()
+        res["report"] = section("producer")
+        session("reviewer")
+        res["reviewer_use"] = use("sandbox")
+        res["reviewer_use_reads"] = reads()
+        res["reviewer_unzip"] = extract()
+        res["reviewer_then_use"] = use("sandbox")
+        res["reviewer_reads"] = reads()
+        res["reviewer_report"] = section("reviewer")
+        z_zip.unlink()
+        Path(f"{z_zip}{x}").unlink()
+        res["not_on_z"] = [extract(), *on_z()]
+        state.configure(dw_fill_z="all")
+        res["filled"] = [extract(), *on_z()]
+        res["filled_there"] = z_zip.exists()
+        state.configure(dw_fill_z=None)
+        session("publisher")
+        res["publisher_use"] = use("teams")
+        session("producer")
+        place("tables_new.zip", "teams/raw/src/other.zip", "teams/raw/src/off.zip")
+        (d / f"teams/raw/src/other.zip{x}").write_bytes(('{"sha256": "' + "0" * 64 + '", "user": "ana"}').encode())
+        res["other_content"] = extract("src/other.zip")
+        state.configure(dw_record_reads=False)
+        res["turned_off"] = [extract("src/off.zip"), "record" if (d / f"teams/raw/src/off.zip{x}").exists() else "no record"]
+        state.configure(dw_record_reads=None)
+        res["last_reads"] = reads()
+        out_json(res, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(**{k: None for k in (*_PUBLISH_KEYS, "teamsFolder", "teamsRawData", "teamsRawDataCanonical", "dw_record_reads", "dw_fill_z")})
+        plain()
+
+
 def publish_fetch_age(cid: str) -> None:
     """The age of the frozen fetches behind a file to publish (#603): see the case's notes."""
     w = _fresh(cid).resolve()
@@ -5264,6 +5346,7 @@ CASES = {
     "same_content": same_content,
     "read_records": read_records,
     "unzip": unzip,
+    "unzip_reads": unzip_reads,
     "publish_fetch_age": publish_fetch_age,
     "fetch_text_copy": fetch_text_copy,
     "stage_lifecycle": stage_lifecycle,

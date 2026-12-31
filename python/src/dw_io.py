@@ -2889,7 +2889,8 @@ def dw_use(
     * A line in ``<dw_records_dir>/<folder>/reads.yml``, and in the section
       "Files read" of that folder's report for the session's mode, which is
       written when it is not there.  Neither says that the file was
-      reproduced or compared.
+      reproduced or compared.  A file that :func:`dw_unzip` extracted gets no
+      line when its zip is listed for the same role.
 
     When the file is not the one its record describes, the read warns with
     the code ``USE_FILE_CHANGED``.  SharePoint changes Office files on
@@ -3181,10 +3182,10 @@ def _run_input(path: Union[str, Path], fn: str = "dw_use") -> None:
 
 # What a read leaves behind: a record of a file that has none, a line in the
 # folder's reads.yml and the section "Files read" of its report (dw_review.py).
-# The same in R (dw_io.R) and Stata (_dw_read_keep.ado); parity case
-# read_records.
+# A zip that dw_unzip() extracts is read too. The same in R (dw_io.R) and Stata
+# (_dw_read_keep.ado); parity cases read_records and unzip_reads.
 
-def _record_reads(value: Optional[bool] = None) -> bool:
+def _record_reads(value: Optional[bool] = None, fn: str = "dw_use") -> bool:
     """Whether reads leave a record: ``record``, or the session's
     ``dw_record_reads``, or ``True``."""
     x = _state._get("dw_record_reads") if value is None else value
@@ -3193,7 +3194,7 @@ def _record_reads(value: Optional[bool] = None) -> bool:
     if isinstance(x, bool):
         return x
     raise ValueError(
-        f"[cso_toolkit.dw_use] `{'dw_record_reads' if value is None else 'record'}` must be True or False.\n"
+        f"[cso_toolkit.{fn}] `{'dw_record_reads' if value is None else 'record'}` must be True or False.\n"
         "  Why: it says whether a read leaves a record of a file that has none.\n"
         "  Fix: use True (the default) or False.")
 
@@ -3217,7 +3218,7 @@ def _file_columns(path: str, fmt: str) -> Optional[List[str]]:
     return None
 
 
-def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]], plain: bool) -> str:
+def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fn: str = "dw_use") -> str:
     """The text of the record that a read makes.
 
     Who saved the file, and when, is not known, so those fields are empty.
@@ -3234,38 +3235,40 @@ def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]]
                 schema["sheet"] = 1
     return json.dumps({
         "path": _place_name(path), "format": fmt, "record_origin": "read", "written_at": None, "user": None,
-        "dw_mode": _state._mode("dw_use"), "sha256": sha,
+        "dw_mode": _state._mode(fn), "sha256": sha,
         **({"content_sha256": _content_sha256(path)} if _is_workbook(path) else {}), "bytes": os.path.getsize(path),
         "file_modified_at": _stage_mtime_iso(path), "schema": schema, "read_at": _now_iso(), "read_by": _current_user(),
         "read_with": _written_with(),
-        "note": "Made by dw_use() for a file that had no record: who saved the file, when and from what is not known.",
+        "note": f"Made by {fn}() for a file that had no record: who saved the file, when and from what is not known.",
     }, indent=2, ensure_ascii=False) + "\n"
 
 
 def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool, warned: bool = False,
-               z_found: Optional[str] = None) -> None:
+               z_found: Optional[str] = None, fn: str = "dw_use") -> None:
     """Keep what a read of a file of the deposit says about it.
 
     Never stops: the data were read.  In a session without a mode, nothing.
     ``warned``: the read said already that the file is not the recorded one.
-    ``z_found``: what the read found on Z: (``_reads_note``).
+    ``z_found``: what the read found on Z: (``_reads_note``).  ``fn``: the
+    function that read the file: ``dw_use``, or ``dw_unzip`` for a zip.
     """
     from . import dw_review
     from .dw_publish import _OFFICE
 
-    mode = _state._mode("dw_use")
+    mode = _state._mode(fn)
     if mode is None:
         return
     if _UNLISTED or not record:
         if mode == "reviewer":
-            dw_review._reads_note(path, fill, z_found=z_found)
+            dw_review._reads_note(path, fill, z_found=z_found, fn=fn)
         return
 
     def failed(what: str, exc: Exception) -> None:
-        _warn("USE_RECORD_NOT_WRITTEN", "dw_use", path=path,
+        _warn("USE_RECORD_NOT_WRITTEN", fn, path=path,
               message=f"{what} of {os.path.basename(path)} could not be written: {exc}. The file itself was read.",
               why="a folder that cannot be written to, or another program that holds the file.",
-              fix="check the folder, then read the file again; or pass record=False.")
+              fix="check the folder, then read the file again; or pass record=False." if fn == "dw_use"
+              else "check the folder, then call again; or set dw_record_reads to False.")
 
     def put(file: str, text: str) -> None:
         os.makedirs(os.path.dirname(file), exist_ok=True)
@@ -3274,7 +3277,7 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
     def side(p: Any) -> str:
         return f"{p}.provenance.json"
 
-    state, sha = "none", None
+    state, sha, by_zip = "none", None, False
     try:
         path = _full_path(path)
         sha = _sha_once(path)
@@ -3284,7 +3287,7 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
         own: Optional[str] = None       # where a reviewer's or a publisher's record goes
         if found is None and here and mode != "producer":
             with _quiet():
-                folder = dw_review._dir("dw_use", "record of the read")
+                folder = dw_review._dir(fn, "record of the read")
             if folder is not None:
                 own = f"{str(folder).rstrip('/')}/{at['folder']}/read/{at['key']}.json"
                 if os.path.isfile(own):
@@ -3301,14 +3304,16 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
             if checked and _fits_record(path, rec, sha) == "no" and said not in _sha256_eol_variants(path):
                 state = "differs"
                 if not warned:
-                    _warn("USE_FILE_CHANGED", "dw_use", path=path,
+                    _warn("USE_FILE_CHANGED", fn, path=path,
                           message=f"{os.path.basename(path)} is not the file its record describes: the SHA-256 differs. The data were read.",
                           why="the file was changed after its record was written.",
                           fix=(f"find out who changed it; if the new file is the right one, delete the record an earlier read made ({found}) "
                                "and read it again." if by_read else "find out who changed it; the producer can save it again."))
+            if state == "found":
+                by_zip = dw_review._reads_by_zip(rec, at["teams"], mode)
         elif mode == "producer" and here and (_rel_under(path, at["teams"]) == "" or
                                               (_in_repo(path) is not None and _sha_once(at["teams"]) == sha)):
-            text = _read_record_text(path, sha, x, cols, plain)
+            text = _read_record_text(path, sha, x, cols, plain, fn)
             put(side(at["teams"]), text)
             # In a project that sets `places`, the repository has the record too.
             home = _use_home(at["teams"])
@@ -3320,12 +3325,12 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
                     and os.path.getsize(z) == os.path.getsize(path) and _sha256_file(z).lower() == sha):
                 put(side(z), text)
         elif own is not None:
-            put(own, _read_record_text(path, sha, x, cols, plain))
+            put(own, _read_record_text(path, sha, x, cols, plain, fn))
             state = "read"
     except Exception as exc:  # noqa: BLE001 - see the docstring
         failed("The record", exc)
     dw_review._reads_note(path, fill if mode == "reviewer" else "none",
-                          read={"mode": mode, "sha": sha, "state": state, "failed": failed}, z_found=z_found)
+                          read={"mode": mode, "sha": sha, "state": state, "failed": failed, "by_zip": by_zip}, z_found=z_found, fn=fn)
 
 
 def _age_days(at: Any) -> Optional[int]:
