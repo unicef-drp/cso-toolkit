@@ -833,6 +833,18 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <td>refused</td>
 </tr>
 <tr class="odd">
+<td><code>dw_sync_places</code></td>
+<td>brings the repository, Teams and Z: in step, in a project that sets <code>places</code></td>
+<td>refused</td>
+<td>refused</td>
+</tr>
+<tr class="even">
+<td><code>dw_commit_manifests</code></td>
+<td>commits the records of the data files, in the same projects</td>
+<td>refused</td>
+<td>refused</td>
+</tr>
+<tr class="odd">
 <td><code>dw_provenance_read</code> / <code>dw_provenance_diff</code></td>
 <td>check each run against the previous one</td>
 <td>confirm a reproduction is byte-identical</td>
@@ -860,16 +872,12 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <li>the deposit (Teams) has the file and its record, <code>&lt;file&gt;.provenance.json</code>;</li>
 <li>Z: has both too;</li>
 <li>the two copies are the same: the files byte for byte, or, from v0.23.0, two Excel files with the same content; the records apart from <code>z_copy</code>, the mark of a copy that a review added to Z:;</li>
-<li>the record is the file’s own: it holds the file’s SHA-256. A file that was changed after it was saved fails here, also when both places have the same changed file.</li>
+<li>the record is the file’s own: it holds the file’s SHA-256. A file that was changed after it was saved fails here, also when both places have the same changed file;</li>
+<li>in a project that sets <a href="../chapters/31-io.html#sec-places"><code>places</code></a> (from v0.23.0), the branch you publish from has the file’s manifest, committed, and it says the same as the deposit’s record. A manifest that <code>.gitignore</code> leaves out is not asked for: the report says “kept out of Git”.</li>
 </ul>
-<p>SharePoint changes an Office file (Excel, Word, PowerPoint) when it is uploaded, with no change to its data, so its SHA-256 is no longer the one in the record. From v0.23.0 the record of an Excel workbook also has a <a href="../appendices/b-provenance-schema.html#sec-content-sha256">checksum of its content</a>, which the upload does not change. With it, all four rules hold for a workbook: one that SharePoint repackaged passes, and one with another number in a cell stops. For Word and PowerPoint files, the older format <code>.xls</code> and records written before v0.23.0, the last rule is left out: the report lists the file, and nothing stops. The first three rules still hold there. A CSV has none of these exceptions, so publish a CSV when you can.</p>
+<p>SharePoint changes an Office file (Excel, Word, PowerPoint) when it is uploaded, with no change to its data, so its SHA-256 is no longer the one in the record. From v0.23.0 the record of an Excel workbook also has a <a href="../appendices/b-provenance-schema.html#sec-content-sha256">checksum of its content</a>, which the upload does not change. With it, the first four rules hold for a workbook: one that SharePoint repackaged passes, and one with another number in a cell stops. For Word and PowerPoint files, the older format <code>.xls</code> and records written before v0.23.0, the fourth rule is left out: the report lists the file, and nothing stops. The first three rules still hold there. A CSV has none of these exceptions, so publish a CSV when you can.</p>
 <p>The script that made the file is not run again: the reviewer did that. Nothing is copied or repaired either. A publisher who finds something missing sends it back to the person the message names.</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 33%">
-<col style="width: 33%">
-<col style="width: 33%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Code</th>
@@ -880,7 +888,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <tbody>
 <tr class="odd">
 <td><code>PUBLISH_NOT_CHECKED</code></td>
-<td>the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, or the file has no place there</td>
+<td>the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, the file has no place there, or git does not answer in a project that sets <code>places</code></td>
 <td>whoever publishes, by connecting the folder or the drive; the producer, when the file has no place</td>
 </tr>
 <tr class="even">
@@ -902,6 +910,16 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <td><code>PUBLISH_RECORD_DIFFERS</code></td>
 <td>the file is not the one its record describes: the record has another SHA-256</td>
 <td>the producer</td>
+</tr>
+<tr class="even">
+<td><code>PUBLISH_MANIFEST_MISSING</code></td>
+<td>this branch has no manifest of the file, or it is not committed</td>
+<td>the producer, with <a href="../chapters/31-io.html#sec-commit-manifests"><code>dw_commit_manifests</code></a> and a push; or whoever publishes, by pulling the branch</td>
+</tr>
+<tr class="odd">
+<td><code>PUBLISH_MANIFEST_DIFFERS</code></td>
+<td>the manifest in this branch describes another version than the deposit has</td>
+<td>the same</td>
 </tr>
 <tr class="even">
 <td><code>FETCH_OLD</code></td>
@@ -937,7 +955,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
   &lt;folder&gt;/
     publish/&lt;file&gt;.json        the check of one file: what was found, by whom, when
     report_publisher.md        written again from all of these after each check</code></pre>
-<p>The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people. The producer and the reviewer have <a href="../chapters/31-io.html#sec-role-reports">a report each</a>, kept by <code>dw_save</code>.</p>
+<p>The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, what stops it with who can settle it, and, in a project that sets <code>places</code>, the state of each manifest with its branch and commit. Both can be committed; they hold no local path, but they name people. The producer and the reviewer have <a href="../chapters/31-io.html#sec-role-reports">a report each</a>, kept by <code>dw_save</code>.</p>
 </section>
 <section id="what-does-not-work-yet" class="level3" data-number="3.6.4">
 <h3 data-number="3.6.4" class="anchored" data-anchor-id="what-does-not-work-yet"><span class="header-section-number">3.6.4</span> What does not work yet</h3>
