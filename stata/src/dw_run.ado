@@ -421,7 +421,15 @@ program define _dw_run_main, rclass
     *------------------------------------------------------------------
     * The verdict, the record of the run, and what is returned
     *------------------------------------------------------------------
+    * The manifests that wait for a commit are said among the notes.
+    _dw_manifest waiting
+    local more = `"`r(text)'"' != ""
+    if `more' {
+        local ++NN
+        local note`NN' `"`r(text)'"'
+    }
     mata: _dwrun_verdict()
+    if `more' local --NN
     if `"`run_dir'"' != "" {
         quietly _dw_run_list summary `"`run_dir'"'
         foreach w in fetch input {

@@ -189,6 +189,13 @@
       "debug = NULL",
       "refresh"
     ],
+    "dw_commit_manifests": [
+      "message = NULL",
+      "...",
+      "dry_run = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_compare": [
       "current",
       "reference",
@@ -538,6 +545,15 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_sync_places": [
+      "path",
+      "...",
+      "by_hand = NULL",
+      "takeover = FALSE",
+      "dry_run = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_test_scripts": [
       "path",
       "pattern = \"\\\\.R$\"",
@@ -779,6 +795,13 @@
       "reload=False",
       "*",
       "refresh=<renamed>"
+    ],
+    "dw_commit_manifests": [
+      "message=None",
+      "*",
+      "dry_run=False",
+      "verbose=None",
+      "debug=None"
     ],
     "dw_compare": [
       "current",
@@ -1027,6 +1050,15 @@
       "path",
       "overwrite=False"
     ],
+    "dw_sync_places": [
+      "path",
+      "*",
+      "by_hand=None",
+      "takeover=False",
+      "dry_run=False",
+      "verbose=None",
+      "debug=None"
+    ],
     "dw_test_scripts": [
       "path",
       "pattern='\\\\.py$'",
@@ -1103,6 +1135,7 @@
     "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]",
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
     "dw_collaboration": "syntax , [ ROOT(string) RELOAD REFRESH ]",
+    "dw_commit_manifests": "syntax [, Message(string asis) DRYrun VERBOSE NOVERBOSE DEBUG]",
     "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-5) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) noREFResh REFSource(string) ]",
     "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
     "dw_current_user": "syntax",
@@ -1137,6 +1170,7 @@
     "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) METAFile(string) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover ORIGinal(string) OVERwrite FORCE noREView FILLZ(string) ]",
     "dw_set_collaboration": "syntax anything(name=model id=\"model\") [, ROOT(string) MEMbers(string) NOBASEline ]",
     "dw_stage": "syntax anything(name=path id=\"path\") [, OVERwrite]",
+    "dw_sync_places": "syntax anything(name=path id=\"path\") [, BYhand(string) TAKEover DRYrun VERBOSE NOVERBOSE DEBUG]",
     "dw_test_scripts": "syntax anything(name=path id=\"path\") [, PATtern(string) noRECursive IGNOREFiles(string asis) IGNOREDirs(string asis) CUSTOMrules(string asis) ERRORonviolation CLEAR]",
     "dw_toolkit_version": "syntax",
     "dw_unzip": "syntax anything(name=zip id=\"the zip\") [, FILES(string asis) OVERWRITE ]",

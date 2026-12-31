@@ -190,7 +190,69 @@ This is for producers. A reviewer and a publisher read the deposit, and a review
 - `dw_unzip` reads the zip by the rule of `dw_use`, so a zip that is only on Teams is brought here first. The folder of the zip has one home, for all its files, and when Git would track one of them nothing is saved.
 - A web address read with `dw_use` follows the setting when `dw_frozen_root` is inside the raw or the working data. Elsewhere, such as the repository's `_frozen/`, the frozen copy is committed as before. A copy that Teams did not get the first time is made at the next read. A reviewer and a publisher read the deposit's copy, since Git has only its record.
 
-Parity cases `places_save`, `places_use`, `places_fetch`, `places_again`, `places_where` and `places_base` check the rules in the three languages.
+#### Keeping the places in step: `dw_sync_places()` {#sec-sync-places}
+
+{{< include ../_generated/badges/dw_sync_places.md >}}
+
+`dw_save` keeps the three places together one file at a time. Three things leave them apart: a file saved while Z: was not connected, a deposit from before the project set `places`, and a file that somebody put in a folder by hand. `dw_sync_places(path)` settles these for a folder or one file. `path` can be in the repository, on Teams or on Z:.
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+dw_sync_places(file.path(teamsWrkData, "ed"), dry_run = TRUE)   # what it would do
+dw_sync_places(file.path(teamsWrkData, "ed"))
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+dw_sync_places(f"{teamsWrkData}/ed", dry_run=True)   # what it would do
+dw_sync_places(f"{teamsWrkData}/ed")
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_sync_places "$teamsWrkData/ed", dryrun      // what it would do
+dw_sync_places "$teamsWrkData/ed"
+```
+:::
+
+It makes the copies that are missing, the repository's included, compares each with the original by SHA-256, and brings the record into every place. A second call changes nothing. Each file gets a status:
+
+| Status | What it means | What was done |
+|---|---|---|
+| `same` | every place has the file | its record was brought up to date where needed |
+| `copied` | a place lacked it | the copy was made |
+| `differs` | two places have different files | nothing; `PLACES_DIFFER` lists it |
+| `changed` | the file is not the one its record describes | nothing; `PLACES_DIFFER` lists it |
+| `deleted` | somebody deleted it from the deposit since this clone last read or saved it | nothing; name the file itself to put it back |
+| `only here` | only the repository has it, although its folder keeps its files on Teams or Z: | nothing; `PLACES_DIFFER` lists it. Save it with `dw_save`, or name the file with `by_hand = "repo"` |
+| `replaced` | it differed, and the call said which one is right | the others were replaced, and kept in `_superseded` |
+| `failed` | a copy could not be made | the call stops at the end, with `SAVE_COPY_FAILED` |
+
+**A file placed by hand.** Some files are edited by people, such as a small table of targets on Teams. No function wrote them, so they have no record, and `dw_publish` stops on them. The producer says where the file was placed, and that writes the record, with `record_origin: "by hand"`:
+
+```r
+dw_sync_places(file.path(teamsRawData, "ed/targets.csv"), by_hand = "teams")
+```
+
+For one file, `by_hand` also settles a difference: the file of that place replaces the others. It stops with `FILE_DIFFERS` when that would replace a file of the deposit that this clone never read. `takeover` lets it through, and the record keeps that.
+
+Only a producer's session may run it.
+
+#### Committing the manifests: `dw_commit_manifests()` {#sec-commit-manifests}
+
+{{< include ../_generated/badges/dw_commit_manifests.md >}}
+
+In such a project Git has no data, but it has the record of each file: its manifest. `dw_commit_manifests()` commits the manifests that are new or changed, and nothing else. What you had staged stays staged, a call that fails leaves the index as it was, and it never pushes. It stops while a merge is not finished. `dry_run` lists them.
+
+At the end of a run, `dw_run` says how many manifests wait for a commit. A manifest whose file Teams does not have is left out with `MANIFEST_NOT_FINISHED`: run `dw_sync_places` first. A manifest that `.gitignore` leaves out is not committed either, which is how the records of unpublished outputs stay out of a public repository.
+
+The others then use the manifests:
+
+- `dw_publish` stops when the branch has no committed manifest of the file, or one of another version ([What is checked](21-roles-and-modes.qmd#sec-publish-check)).
+- `dw_use`, in a reviewer's or a publisher's session, and a reviewer's `dw_save` warn with `REVIEW_MANIFEST_DIFFERS` when the deposit has another version than the branch describes.
+
+Parity cases `places_save`, `places_use`, `places_fetch`, `places_again`, `places_sync`, `places_commit`, `places_publish`, `places_where` and `places_base` check the rules in the three languages.
 
 ### The reviewer's check {#the-reviewers-check}
 

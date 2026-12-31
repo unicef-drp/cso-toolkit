@@ -20,7 +20,8 @@
 *   _dw_git tracks using <file> , root(<folder of the repository>)
 *       r(tracks) = 1 when Git would track the file: it does already, or no
 *       rule ignores it. 0 also outside a repository, and when git or -shell-
-*       cannot run.
+*       cannot run. r(ignored) tells these apart: 1, 0, or . when git does not
+*       answer.
 *   _dw_git ignores using <list> , root(<folder of the repository>) n(<files>)
 *       r(ignores) = 1 when a rule ignores every file of a list, one path on
 *       each line: one question for all the files of a zip.
@@ -92,6 +93,7 @@ program define _dw_git, rclass
             else if `"`l'"' == "true" local inside 1
         }
         return scalar tracks = `inside' & !`ignored'
+        return scalar ignored = cond(`inside', `ignored', .)
         exit
     }
     if "`what'" == "ignores" {
@@ -111,7 +113,7 @@ program define _dw_git, rclass
         local s = subinstr(`"`sidecar'"', "\", "/", .)
         local s = substr(`"`s'"', strrpos(`"`s'"', "/") + 1, .)
         local files `""`base'" "`s'""'
-        local c `"`env'`g' ls-files --error-unmatch -- `files' >`null' 2>&1 && `g' diff --quiet HEAD -- `files'"'
+        local c `"`env'`g' --literal-pathspecs ls-files --error-unmatch -- `files' >`null' 2>&1 && `g' --literal-pathspecs diff --quiet HEAD -- `files'"'
         quietly _dw_shell, cmd(`c')
         return scalar settled = (r(ok) == 1)
         exit

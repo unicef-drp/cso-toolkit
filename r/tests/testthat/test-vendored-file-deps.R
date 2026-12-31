@@ -77,6 +77,22 @@
   "dw_map_drive.R" = quote(dw_map_drive(letter = "y", unc = "\\\\host\\share", dryrun = TRUE,
                                         verbose = FALSE)),
   "dw_mkdir.R" = quote(dw_mkdir(W, "made", verbose = FALSE)),
+  # A file placed by hand on Teams, in a project that sets `places`.
+  "dw_places.R" = quote({
+    d <- file.path(W, "places")
+    for (x in c("a", "teams/raw/s", "teams/wrk")) dir.create(file.path(d, x), recursive = TRUE)
+    writeLines(c("schema: cso_project/1", "places:", "  default: repo", "  repo_raw: 01/raw", "  repo_wrk: 01/wrk"),
+               file.path(d, "a", "cso_project.yml"))
+    writeLines("a,1", file.path(d, "teams/raw/s/t.csv"))
+    g <- list(dw_mode = "producer", rootFolder = file.path(d, "a"), projectFolder = file.path(d, "a"),
+              teamsRawData = file.path(d, "teams/raw"), teamsRawDataCanonical = file.path(d, "teams/raw"),
+              teamsWrkData = file.path(d, "teams/wrk"), teamsWrkDataCanonical = file.path(d, "teams/wrk"))
+    was <- mget(names(g), envir = globalenv(), ifnotfound = list(NULL))
+    list2env(g, envir = globalenv())
+    r <- dw_sync_places(file.path(d, "teams/raw/s"), by_hand = "teams", verbose = FALSE)
+    for (n in names(g)) if (is.null(was[[n]])) rm(list = n, envir = globalenv()) else assign(n, was[[n]], envir = globalenv())
+    stopifnot(identical(r$record, "by hand"), file.exists(file.path(d, "a/01/raw/s/t.csv.provenance.json")))
+  }),
   "dw_nestweight.R" = quote(dw_nestweight(x, value = "value", by = "Region_Code", weight = "weight",
                                           verbose = FALSE)),
   "dw_pop.R" = quote(dw_pop(verbose = FALSE)),

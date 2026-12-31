@@ -1,0 +1,70 @@
+{
+  "id": "places_commit",
+  "title": "dw_commit_manifests() commits the records of the data files, and nothing else",
+  "surface": [
+    "dw_commit_manifests"
+  ],
+  "surface_detail": "by a producer whose cso_project.yml sets places",
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "nothing_yet": "||work|nothing",
+    "plan": "01/raw/src/été 1.csv.provenance.json, 01/wrk/ed/t.csv.provenance.json||work|nothing",
+    "plan_last": [
+      "start",
+      ".gitignore, cso_project.yml",
+      "notes.txt"
+    ],
+    "first": "01/raw/src/été 1.csv.provenance.json, 01/wrk/ed/t.csv.provenance.json||work|committed",
+    "first_last": [
+      "Provenance manifests: 2 file(s) in raw/src, wrk/ed",
+      "01/raw/src/été 1.csv.provenance.json, 01/wrk/ed/t.csv.provenance.json",
+      "notes.txt"
+    ],
+    "again": "||work|nothing",
+    "own_message": "01/wrk/ed/t.csv.provenance.json||work|committed",
+    "own_message_last": [
+      "The second round: \"v = 2\"",
+      "01/wrk/ed/t.csv.provenance.json",
+      "notes.txt"
+    ],
+    "not_finished": "01/wrk/ed/w.csv.provenance.json|01/wrk/ed/u.csv.provenance.json|work|committed MANIFEST_NOT_FINISHED",
+    "refused": "stopped MANIFEST_NOT_COMMITTED",
+    "refused_last": [
+      "Provenance manifests: 1 file(s) in wrk/ed",
+      "01/wrk/ed/w.csv.provenance.json",
+      "notes.txt"
+    ],
+    "refused_changed": "stopped MANIFEST_NOT_COMMITTED",
+    "refused_changed_last": [
+      "Provenance manifests: 1 file(s) in wrk/ed",
+      "01/wrk/ed/w.csv.provenance.json",
+      "notes.txt"
+    ],
+    "merging": "stopped MANIFEST_NOT_COMMITTED",
+    "merging_last": [
+      "Provenance manifests: 1 file(s) in wrk/ed",
+      "01/wrk/ed/w.csv.provenance.json",
+      "notes.txt"
+    ],
+    "read_and_taken_out": "01/wrk/ed/t.csv.provenance.json, 01/wrk/ed/u.csv.provenance.json||work|nothing",
+    "no_branch": "stopped MANIFEST_NOT_COMMITTED",
+    "kept_out": "||work|nothing",
+    "subfolder": "01/wrk/sub/s.csv.provenance.json||work|committed",
+    "subfolder_last": [
+      "Provenance manifests: 1 file(s) in wrk/sub",
+      "p/01/wrk/sub/s.csv.provenance.json",
+      ""
+    ],
+    "reviewer": "stopped WRITE_NOT_ALLOWED",
+    "no_places": "stopped"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Each answer of a call has the records, those left out, the branch and whether the last commit is the one it made, then the codes; or stopped and the codes. The answers that end in _last have the last commit's subject, its files and what is staged. notes.txt is staged from the start and stays staged. not_finished: the record of u.csv says that its copy on Teams failed. refused: a hook of the repository refuses the commit, and nothing more is staged than before. kept_out: .gitignore leaves out the records of the working data, as in a public repository. subfolder: the project is a folder of a larger repository. refused_changed: a changed record that Git has already is not staged either. merging: a merge is not finished. read_and_taken_out: neither the record that a read left nor one that somebody is taking out of Git is listed.",
+  "gaps": {},
+  "divergences": {}
+}

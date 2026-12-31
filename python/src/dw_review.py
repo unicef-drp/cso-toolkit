@@ -825,6 +825,9 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
             # progress; what does not is said always.
             if rec["status"] not in ("same", "same rows", "not deposited") or _state._vd()[0]:
                 print(f"[cso_toolkit.dw_save] {_line(rec)}")
+            from .dw_io import _two_places
+            from .dw_places import _manifest_look
+            _manifest_look("dw_save", _two_places(str(path))["teams"])
             rec["z"] = (_z_check("dw_save", path, rec["status"], rec["reviewed"]["sha256"], fill_z)
                         if rec["status"] in ("same", "same rows") else {"status": "not checked", "filled_by": None})
             dir_ = _dir()

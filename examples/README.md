@@ -1,8 +1,8 @@
 # Worked examples
 
-Eight everyday tasks, each done from start to finish with the toolkit. Each
+Nine everyday tasks, each done from start to finish with the toolkit. Each
 folder holds the same script in R (`r.R`), Python (`python.py`) and, for
-A, C, E and H, Stata (`stata.do`), and `expected.csv`: what every version must
+A, C, E, H and I, Stata (`stata.do`), and `expected.csv`: what every version must
 find, one `step` and `value` per row.
 
 | Folder | Task | Languages |
@@ -15,6 +15,7 @@ find, one `step` and `value` per row.
 | `f-keep-the-toolkit-current` | Check, preview and apply an update of the vendored toolkit | R, Python |
 | `g-describe-and-publish` | Reports, the API cache list, the allowlist, a dry-run publication | R, Python |
 | `h-download-source-files` | Download the files a source publishes, checked and recorded; a corrected file; a reviewer's check | R, Python, Stata |
+| `i-keep-files-in-the-repository` | Keep the original of each file in the repository, bring the copies in step, commit the records | R, Python, Stata |
 
 Every script runs offline: it works in a temporary folder and reads small
 made-up files from `conformance/fixtures/`. Run them from the repository
@@ -26,8 +27,8 @@ python examples/a-produce-an-indicator/python.py
 ```
 
 and in Stata, from the same folder, `do examples/a-produce-an-indicator/stata.do`.
-`f-keep-the-toolkit-current` also needs git and the release tags
-(`git fetch --tags`).
+`i-keep-files-in-the-repository` also needs git, and
+`f-keep-the-toolkit-current` git and the release tags (`git fetch --tags`).
 
 The test suites run every script and compare its results with
 `expected.csv` (`python/tests/test_use_cases.py`,

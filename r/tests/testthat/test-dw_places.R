@@ -1,0 +1,228 @@
+# dw_sync_places() and dw_commit_manifests() (v0.23.0), and what a reviewer, a
+# publisher and dw_run() make of the manifests. The parity cases places_sync,
+# places_commit and places_publish have the common ground.
+
+.sync_clone <- function(..., .frame = parent.frame()) {
+  d <- .fetch_clone(..., .frame = .frame)
+  a <- file.path(d, "a")
+  for (x in list(c("user.name", "test"), c("user.email", "test@example.org"), c("commit.gpgsign", "false"))) test_git(a, "config", x[1], x[2])
+  test_git(a, "add", "-A"); test_git(a, "commit", "-q", "-m", "start")
+  d
+}
+.put <- function(f, v = 1) { dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE); writeBin(charToRaw(sprintf("id,v\n1,%s\n", v)), f) }
+.rec <- function(f) jsonlite::read_json(paste0(f, ".provenance.json"))
+.sync <- function(...) suppressMessages(dw_sync_places(..., verbose = FALSE))
+.codes <- function() dw_warnings()$code
+.save <- function(v, f, ...) suppressMessages(dw_save(data.frame(id = 1, v = v), f, force = TRUE, verbose = FALSE, ...))
+
+test_that("a file saved without Z: gets its copy and its records later, once", {
+  d <- .sync_clone()
+  f <- file.path(d, "teams/wrk/ed/t.csv")
+  local({ local_state(dwZDrive = file.path(d, "gone"), dw_z_available = FALSE); suppressWarnings(.save(1, f)) })
+  dw_warnings(clear = TRUE)
+  dir.create(file.path(d, "z/wrk"), recursive = TRUE, showWarnings = FALSE)
+  plan <- .sync(file.path(d, "teams/wrk/ed"), dry_run = TRUE)
+  expect_identical(plan$made, "z"); expect_false(file.exists(file.path(d, "z/wrk/ed/t.csv")))
+  x <- .sync(file.path(d, "teams/wrk/ed"))
+  expect_identical(c(x$file, x$status, x$made), c("wrk/ed/t.csv", "copied", "z"))
+  recs <- lapply(file.path(d, c("a/01/wrk", "teams/wrk", "z/wrk"), "ed/t.csv"), .rec)
+  expect_identical(unlist(recs[[1]]$places), c(repo = "original", teams = "copy", z = "copy"))
+  expect_identical(recs[[1]], recs[[2]]); expect_identical(recs[[1]], recs[[3]])
+  y <- .sync(file.path(d, "a/01/wrk/ed"))
+  expect_identical(c(y$status, y$record, y$made), c("same", "same", ""))
+})
+
+test_that("a difference is listed, not settled, unless one file and its place are named", {
+  d <- .sync_clone()
+  f <- file.path(d, "teams/wrk/ed/t.csv")
+  .save(1, f)
+  .put(file.path(d, "z/wrk/ed/t.csv"), 9)
+  x <- suppressWarnings(.sync(file.path(d, "teams/wrk/ed")))
+  expect_identical(x$status, "differs")
+  expect_true("PLACES_DIFFER" %in% .codes())
+  expect_identical(readLines(file.path(d, "z/wrk/ed/t.csv"))[2], "1,9")
+  y <- .sync(f, by_hand = "teams")
+  expect_identical(c(y$status, y$record, y$made), c("replaced", "same", "z"))
+  expect_identical(readLines(file.path(d, "z/wrk/ed/t.csv"))[2], readLines(f)[2])
+  expect_length(list.files(file.path(d, "z/wrk/ed/_superseded"), "csv$"), 1)
+})
+
+test_that("a file placed by hand on Teams gets a record that says so", {
+  d <- .sync_clone()
+  f <- file.path(d, "teams/raw/ed/targets.csv")
+  .put(f)
+  x <- .sync(dirname(f))
+  expect_identical(c(x$status, x$record), c("copied", "none"))
+  expect_true("PLACES_NO_RECORD" %in% .codes())
+  y <- .sync(dirname(f), by_hand = "teams")
+  expect_identical(c(y$status, y$record), c("same", "by hand"))
+  r <- .rec(file.path(d, "a/01/raw/ed/targets.csv"))
+  expect_identical(r$record_origin, "by hand"); expect_identical(r$metadata$placed_in, "teams")
+  expect_identical(r$sha256, .dw_sha256_file(f)); expect_identical(r$path, "raw/ed/targets.csv")
+  # The new version: only here is the deposit's file newer than the last look.
+  .put(f, 2)
+  z <- .sync(f, by_hand = "teams")
+  expect_identical(z$status, "replaced")
+  expect_identical(.rec(file.path(d, "z/raw/ed/targets.csv"))$sha256, .dw_sha256_file(f))
+})
+
+test_that("a file of the repository does not replace a deposit's file nobody read here", {
+  d <- .sync_clone()
+  .put(file.path(d, "teams/raw/ed/t.csv"), 1); mine <- file.path(d, "a/01/raw/ed/t.csv"); .put(mine, 2)
+  expect_error(.sync(mine, by_hand = "repo"), "takeover")
+  expect_identical(readLines(file.path(d, "teams/raw/ed/t.csv"))[2], "1,1")
+  .sync(mine, by_hand = "repo", takeover = TRUE)
+  expect_identical(readLines(file.path(d, "teams/raw/ed/t.csv"))[2], "1,2")
+  expect_identical(unlist(.rec(mine)$takeover$overrode), "never_read")
+})
+
+test_that("a file deleted from the deposit comes back only by its name", {
+  d <- .sync_clone()
+  f <- file.path(d, "teams/wrk/ed/t.csv"); .save(1, f)
+  file.remove(f, paste0(f, ".provenance.json"))
+  expect_identical(suppressWarnings(.sync(dirname(f)))$status, "deleted")
+  expect_false(file.exists(f))
+  expect_identical(.sync(f)$status, "copied")
+  expect_true(file.exists(f)); expect_true(file.exists(paste0(f, ".provenance.json")))
+})
+
+test_that("a file changed after its record is left alone", {
+  d <- .sync_clone()
+  f <- file.path(d, "teams/raw/ed/t.csv"); .put(f)
+  .sync(f, by_hand = "teams")
+  for (p in c("a/01/raw", "teams/raw", "z/raw")) .put(file.path(d, p, "ed/t.csv"), 7)
+  x <- suppressWarnings(.sync(dirname(f)))
+  expect_identical(c(x$status, x$record), c("changed", "not checked"))
+  expect_true("PLACES_DIFFER" %in% .codes())
+})
+
+test_that("a folder kept on Teams keeps its data out of the repository", {
+  d <- .sync_clone()
+  cat("  wrk/big: teams\n", file = file.path(d, "a/cso_project.yml"), append = TRUE)
+  f <- file.path(d, "teams/wrk/big/t.csv"); .put(f)
+  x <- .sync(dirname(f), by_hand = "teams")
+  expect_identical(x$made, "z")
+  expect_false(file.exists(file.path(d, "a/01/wrk/big/t.csv")))
+  expect_identical(unlist(.rec(file.path(d, "a/01/wrk/big/t.csv"))$places), c(repo = "manifest only", teams = "original", z = "copy"))
+})
+
+test_that("only a producer synchronises and commits, and only where `places` is set", {
+  d <- .sync_clone()
+  local({ local_state(dw_mode = "reviewer")
+    expect_error(dw_sync_places(file.path(d, "teams/wrk")), "Only a producer")
+    expect_error(dw_commit_manifests(), "Only a producer") })
+  expect_error(dw_sync_places(d), "not in the raw or the working data")
+  expect_error(dw_sync_places(file.path(d, "teams/wrk/nowhere")), class = "cso_toolkit_not_found")
+  expect_error(dw_sync_places(file.path(d, "teams/wrk"), "teams"), "by position|by name|named")
+  expect_error(dw_sync_places(file.path(d, "teams/wrk"), by_hand = "home"), "repo")
+  .sync_clone(places = FALSE)
+  expect_error(dw_commit_manifests(), "does not set `places`")
+})
+
+test_that("a commit has the manifests and nothing else", {
+  d <- .sync_clone(); a <- file.path(d, "a")
+  .save(1, file.path(d, "teams/wrk/ed/t.csv"))
+  .put(file.path(d, "teams/raw/ed/\u00e9t\u00e9 1.csv")); .sync(file.path(d, "teams/raw/ed"), by_hand = "teams")
+  writeLines("x", file.path(a, "notes.txt")); test_git(a, "add", "notes.txt")
+  expect_match(.dw_manifests_waiting(), "^2 manifest")
+  plan <- dw_commit_manifests(dry_run = TRUE, verbose = FALSE)
+  expect_length(plan$files, 2); expect_true(is.na(plan$commit))
+  x <- dw_commit_manifests(verbose = FALSE)
+  expect_identical(x$files, plan$files)
+  expect_identical(test_git(a, "log", "-1", "--format=%H"), x$commit)
+  expect_match(test_git(a, "log", "-1", "--format=%s"), "Provenance manifests: 2 file\\(s\\) in raw/ed, wrk/ed")
+  expect_length(test_git(a, "show", "--format=", "--name-only", "HEAD"), 2)
+  expect_identical(test_git(a, "diff", "--cached", "--name-only"), "notes.txt")
+  expect_null(.dw_manifests_waiting())
+  expect_length(dw_commit_manifests(verbose = FALSE)$files, 0)
+})
+
+test_that("a commit that fails leaves the index as it was", {
+  d <- .sync_clone(); a <- file.path(d, "a")
+  .save(1, file.path(d, "teams/wrk/ed/t.csv"))
+  dir.create(file.path(a, ".git/hooks"), showWarnings = FALSE)
+  writeBin(charToRaw("#!/bin/sh\necho not today\nexit 1\n"), file.path(a, ".git/hooks/pre-commit"))
+  Sys.chmod(file.path(a, ".git/hooks/pre-commit"), "755")
+  expect_error(dw_commit_manifests(verbose = FALSE), "not today")
+  expect_length(test_git(a, "diff", "--cached", "--name-only"), 0)
+  file.remove(file.path(a, ".git/hooks/pre-commit"))
+  test_git(a, "checkout", "-q", "--detach")
+  expect_error(dw_commit_manifests(verbose = FALSE), "not on a branch")
+})
+
+test_that("a manifest that .gitignore leaves out, or that is not finished, is not committed", {
+  d <- .sync_clone(); a <- file.path(d, "a")
+  .save(1, file.path(d, "teams/wrk/ed/t.csv")); .save(1, file.path(d, "teams/wrk/ed/u.csv"))
+  r <- file.path(a, "01/wrk/ed/u.csv.provenance.json")
+  writeLines(sub("\"teams\": \"copy\"", "\"teams\": \"pending\"", readLines(r)), r)
+  x <- suppressWarnings(dw_commit_manifests(verbose = FALSE))
+  expect_identical(x$files, "01/wrk/ed/t.csv.provenance.json"); expect_identical(x$left_out, "01/wrk/ed/u.csv.provenance.json")
+  expect_true("MANIFEST_NOT_FINISHED" %in% .codes())
+  cat("01/wrk/**/*.provenance.json\n", file = file.path(a, ".gitignore"), append = TRUE)
+  expect_length(dw_commit_manifests(verbose = FALSE)$files, 0)
+})
+
+test_that("the manifest's state is what a publisher and a reviewer need", {
+  d <- .sync_clone(); a <- file.path(d, "a")
+  f <- file.path(d, "teams/wrk/ed/t.csv"); .save(1, f)
+  expect_identical(.dw_manifest_state(f)$status, "not committed")
+  dw_commit_manifests(verbose = FALSE)
+  s <- .dw_manifest_state(f)
+  expect_identical(s$status, "same"); expect_match(s$commit, "^[0-9a-f]{40}$")
+  mine <- paste0(file.path(a, "01/wrk/ed/t.csv"), ".provenance.json"); was <- readLines(mine)
+  writeLines(sub("\"sha256\": \"[0-9a-f]{8}", "\"sha256\": \"00000000", was), mine)
+  expect_identical(.dw_manifest_state(f)$status, "differs")
+  local({ local_state(dw_mode = "reviewer"); dw_warnings(clear = TRUE)
+    suppressWarnings(suppressMessages(dw_use(f, verbose = FALSE))); expect_true("REVIEW_MANIFEST_DIFFERS" %in% .codes()) })
+  file.remove(mine)
+  expect_identical(.dw_manifest_state(f)$status, "missing")
+  cat("01/wrk/**/*.provenance.json\n", file = file.path(a, ".gitignore"), append = TRUE)
+  test_git(a, "rm", "-q", "--cached", "01/wrk/ed/t.csv.provenance.json")
+  expect_identical(.dw_manifest_state(f)$status, "kept out of Git")
+})
+
+test_that("what a file placed by hand settles, and what it does not", {
+  d <- .sync_clone()
+  f <- file.path(d, "teams/raw/ed/t.csv"); .put(f)
+  writeLines("{\"user\": \"somebody\"}", paste0(f, ".provenance.json"))
+  # A record without a checksum may be of another file.
+  expect_identical(.sync(dirname(f))$record, "updated")
+  .sync(f, by_hand = "teams")
+  expect_identical(.rec(f)$record_origin, "by hand")
+  file.remove(f, paste0(f, ".provenance.json"))
+  expect_identical(suppressWarnings(.sync(dirname(f), by_hand = "repo"))$status, "deleted")
+  expect_false(file.exists(f))
+})
+
+test_that("a file that cannot be read is one failed file, and the folder goes on", {
+  d <- .sync_clone()
+  .put(file.path(d, "teams/raw/ed/a.csv")); .put(file.path(d, "teams/raw/ed/b.csv"))
+  read <- .dw_base_key
+  local_mocked_bindings(.dw_base_key = function(path, ...) if (endsWith(path, "/a.csv")) stop("[cso_toolkit.places] ", path, " cannot be read.") else read(path, ...))
+  expect_error(.sync(file.path(d, "teams/raw/ed"), by_hand = "teams"), "cannot be read")
+  expect_true(file.exists(file.path(d, "z/raw/ed/b.csv")))
+  expect_true("SAVE_COPY_FAILED" %in% .codes())
+})
+
+test_that("the letter case of a path or of cso_project.yml changes no record", {
+  skip_on_os(c("linux", "solaris", "mac"))
+  d <- .sync_clone(); a <- file.path(d, "a")
+  .save(1, file.path(d, "teams/wrk/ed/t.csv"))
+  x <- .sync(file.path(d, "teams/wrk/ED"))
+  expect_identical(c(x$file, x$record), c("wrk/ed/t.csv", "same"))
+  yml <- file.path(a, "cso_project.yml")
+  writeLines(sub("repo_wrk: 01/wrk", "repo_wrk: 01/WRK", readLines(yml)), yml)
+  dw_commit_manifests(verbose = FALSE)
+  expect_match(test_git(a, "log", "-1", "--format=%s"), "in wrk/ed$")
+})
+
+test_that("a run says nothing when git does not answer, and a first commit is asked for", {
+  d <- .sync_clone(); a <- file.path(d, "a")
+  .save(1, file.path(d, "teams/wrk/ed/t.csv")); dw_warnings(clear = TRUE)
+  test_git(a, "checkout", "-q", "--orphan", "new")
+  expect_error(dw_commit_manifests(verbose = FALSE), "no commit yet")
+  dw_warnings(clear = TRUE)
+  file.rename(file.path(a, ".git"), file.path(a, ".git_away")); writeLines("gitdir: nowhere", file.path(a, ".git"))
+  expect_null(.dw_manifests_waiting()); expect_length(.codes(), 0)
+  expect_identical(.dw_manifest_state(file.path(d, "teams/wrk/ed/t.csv"))$status, "not known")
+})

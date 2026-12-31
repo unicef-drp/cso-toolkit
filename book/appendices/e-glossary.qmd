@@ -96,6 +96,10 @@ The folder-naming grammar datalib encodes, after the International Household Sur
 
 The table `dw_fetch_inputs()` returns, one row per input with its path, SHA-256 and origin. Stored in an output's sidecar as `metadata.inputs`, it lets two runs be compared. See [The IO contract](../chapters/31-io.qmd) and [Appendix B](b-provenance-schema.qmd).
 
+## Manifest (of a data file)
+
+The `.provenance.json` record of a data file, as the repository keeps it. In a project that sets `places`, Git has the manifests and not the data, and `dw_commit_manifests()` commits them. See [Committing the manifests](../chapters/31-io.qmd#sec-commit-manifests). Contrast *Input manifest*.
+
 ## IO contract
 
 The capability family that gives every read and write one shape: `dw_save()` and `dw_use()` choose the format from the extension, route paths by mode, check uniqueness, write sidecars, mirror canonical writes and check canonical reads. See [The IO contract](../chapters/31-io.qmd) and [Appendix D](d-function-reference.qmd).

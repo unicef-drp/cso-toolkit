@@ -82,6 +82,23 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   keep their files, and the ones they replace, in the same three places. An
   overwrite of a fetch stops before the API is called when a colleague's copy
   was never read here.
+- **`dw_sync_places()` brings the three places in step (#680)**, for a file or a
+  folder: files saved while Z: was not connected, a deposit from before the
+  setting, and files placed by hand. It makes the missing copies, checks them
+  and brings the record into every place. A file that differs is listed and left
+  alone. `by_hand` says where the producer placed a file and writes its record.
+- **`dw_commit_manifests()` commits the records and nothing else.** It never
+  pushes, and leaves staged work as it is. `dw_run()` says at its end how many
+  wait for a commit.
+- **The publisher's check looks at Git as well.** In a project that sets
+  `places` it stops when the branch has no committed manifest of the file
+  (`PUBLISH_MANIFEST_MISSING`) or one of another version
+  (`PUBLISH_MANIFEST_DIFFERS`). A reviewer is warned of the second
+  (`REVIEW_MANIFEST_DIFFERS`).
+- **A ninth worked example**, "Keep the files in the repository", shows the
+  whole route in R, Python and Stata (`examples/i-keep-files-in-the-repository`).
+- Other new codes: `MANIFEST_NOT_COMMITTED`, `MANIFEST_NOT_FINISHED`,
+  `PLACES_DIFFER` and `PLACES_NO_RECORD`.
 - The switch of a private repository in the official-statistics `.gitignore`
   has a third line: the earlier files kept in `_superseded` stay out of Git.
 
@@ -98,6 +115,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **A World Bank record says which countries were asked for** when the call
   does not: `country` is `countries_only`, the default. Records written before
   have no `country`, and a call that does not name it still reads them.
+- **An argument given several times matches a record from before v0.21.0.**
+  `params = list(indicator = "A", indicator = "B")` was kept there as
+  `indicator` and `indicator.1`, so the same call stopped with
+  `FETCH_REQUEST_DIFFERS`. The values are now compared in order, in R and
+  Python. Stata has no such argument.
 
 ### Downloads
 

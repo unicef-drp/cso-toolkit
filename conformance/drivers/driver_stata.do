@@ -4635,6 +4635,471 @@ program define case_places_again
     _cert_json, id(`id') body(`"{`body'}"')
 end
 
+* For places_sync, places_commit and places_publish: a project whose data Git
+* ignores, a small file, and the codes of a call.
+program define _cert_pg_start
+    args clone files ignored
+    mata: _cert_put("`clone'/.gitignore", subinstr("`ignored'", "|", char(10)))
+    quietly _dw_shell, cmd(cd "`clone'" && git symbolic-ref HEAD refs/heads/work && git config user.name test && git config user.email test@example.org && git config commit.gpgsign false && git config core.autocrlf false && git add `files' && git commit -q -m start)
+    if r(ok) != 1 error 498
+end
+program define _cert_pg_put
+    args f v
+    _dw_files mkdir "`=substr("`f'", 1, strrpos("`f'", "/") - 1)'"
+    mata: _cert_put(st_local("f"), "id,v" + char(10) + "1,`v'" + char(10))
+end
+program define _cert_pg_codes
+    args key v
+    quietly dw_warnings, clear
+    local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    if "`key'" == "." exit
+    mata: st_local("j", _cert_pg_q(strtrim(st_local("v") + " " + st_local("codes"))))
+    global CERT_PS `"$CERT_PS"`key'": `j', "'
+end
+program define _cert_pg_sync
+    gettoken key 0 : 0
+    gettoken root 0 : 0
+    global rootFolder "`root'"
+    quietly dw_warnings, clear
+    capture noisily dw_sync_places `0'
+    local v "stopped"
+    if !_rc {
+        local v = cond(r(n) == 0, "none", "")
+        forvalues i = 1/`r(n)' {
+            local v "`v'`=cond(`i' == 1, "", "; ")'`r(file`i')'|`r(status`i')'|`r(record`i')'|`r(made`i')'|`r(bytes`i')'"
+        }
+    }
+    _cert_pg_codes `key' `"`v'"'
+end
+program define _cert_pg_commit
+    gettoken key 0 : 0
+    gettoken root 0 : 0
+    global rootFolder "`root'"
+    quietly dw_warnings, clear
+    capture noisily dw_commit_manifests `0'
+    local v "stopped"
+    if !_rc {
+        local v ""
+        local w ""
+        forvalues i = 1/`r(n)' {
+            local v "`v'`=cond(`i' == 1, "", ", ")'`r(file`i')'"
+        }
+        forvalues i = 1/`r(n_left)' {
+            local w "`w'`=cond(`i' == 1, "", ", ")'`r(left`i')'"
+        }
+        local v "`v'|`w'|`r(branch)'"
+        local commit "`r(commit)'"
+        quietly _dw_shell, cmd(git -C "`root'" rev-parse HEAD)
+        local v "`v'|`=cond("`commit'" == "", "nothing", cond("`commit'" == "`r(out1)'", "committed", "another commit"))'"
+    }
+    _cert_pg_codes `key' `"`v'"'
+end
+program define _cert_pg_last
+    args key root
+    local s ""
+    local i 0
+    foreach c in "log -1 --format=%s" "show --format= --name-only HEAD" "diff --cached --name-only" {
+        local ++i
+        quietly _dw_shell, cmd(git -C "`root'" -c core.quotePath=false `c')
+        mata: st_local("j", _cert_pg_joined())
+        local s `"`s'`=cond(`i' == 1, "", ", ")'`j'"'
+    }
+    global CERT_PS `"$CERT_PS"`key'": [`s'], "'
+end
+mata:
+string scalar _cert_pg_q(string scalar s)
+{
+    return(char(34) + subinstr(subinstr(s, char(92), char(92) + char(92)), char(34), char(92) + char(34)) + char(34))
+}
+string scalar _cert_pg_joined()
+{
+    string scalar s, x
+    real scalar i
+    s = ""
+    for (i = 1; i <= st_numscalar("r(n)"); i++) {
+        x = st_global("r(out" + strofreal(i) + ")")
+        if (x != "") s = s + (s == "" ? "" : ", ") + x
+    }
+    return(_cert_pg_q(s))
+}
+end
+
+program define case_places_sync
+    local id places_sync
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    local sv "$dw_verbose"
+    preserve
+    _cert_rr_session "`d'" producer
+    global dw_verbose "0"
+    _cert_ps_clones "`d'"
+    local ignore "01/**|!01/**/|!01/**/*.provenance.json|.dw_base/|"
+    foreach k in a b {
+        _cert_pg_start "`d'/`k'" "cso_project.yml .gitignore" "`ignore'"
+    }
+    global CERT_PS ""
+    local ed "teams/wrk/ed"
+    local t "`d'/`ed'/t.csv"
+    global dw_z_available "0"
+    _cert_ps_save . "`d'" a 1 "`ed'" t.csv ""
+    _cert_pg_sync no_z "`d'/a" "`d'/`ed'"
+    global dw_z_available "1"
+    _cert_pg_sync late_plan "`d'/a" "`d'/`ed'", dryrun
+    _cert_ps_show late_plan_z "`d'/z/wrk/ed/t.csv"
+    _cert_pg_sync late "`d'/a" "`d'/`ed'"
+    _cert_ps_show late_z "`d'/z/wrk/ed/t.csv"
+    _cert_ps_show late_repo "`d'/a/01/wrk/ed/t.csv"
+    _cert_pg_sync late_again "`d'/a" "`d'/a/01/wrk/ed"
+    _cert_pg_put "`d'/z/wrk/ed/t.csv" 9
+    _cert_pg_sync differs "`d'/a" "`d'/z/wrk/ed"
+    _cert_pg_sync differs_folder_by_hand "`d'/a" "`d'/`ed'", byhand(teams)
+    _cert_ps_show differs_z "`d'/z/wrk/ed/t.csv"
+    _cert_pg_sync settled "`d'/a" "`t'", byhand(teams)
+    _cert_ps_show settled_z "`d'/z/wrk/ed/t.csv"
+    local kept : dir "`d'/z/wrk/ed/_superseded" files "t__*.csv"
+    global CERT_PS `"$CERT_PS"settled_kept": `: word count `kept'', "'
+    local src "`d'/teams/raw/src"
+    _cert_pg_put "`src'/h.csv" 1
+    _cert_pg_sync no_record "`d'/a" "`src'"
+    _cert_ps_show no_record_repo "`d'/a/01/raw/src/h.csv"
+    _cert_pg_sync by_hand "`d'/a" "`src'", byhand(teams)
+    _cert_ps_show by_hand_repo "`d'/a/01/raw/src/h.csv"
+    local r "`d'/a/01/raw/src/h.csv.provenance.json"
+    mata: _cert_pg_names("`r'")
+    global CERT_PS `"$CERT_PS"by_hand_names": "`names'", "'
+    quietly _dw_json using "`r'", keys(format record_origin dw_mode sha256 metadata.placed_in metadata.bytes)
+    global CERT_PS `"$CERT_PS"by_hand_says": "`r(v1)'|`r(v2)'|`r(v3)'|`r(v4)'|`inner'|`r(v5)'|`r(v6)'", "'
+    mata: st_local("s", _cert_wholefile("`r'") == _cert_wholefile("`src'/h.csv.provenance.json") & _cert_wholefile("`r'") == _cert_wholefile("`d'/z/raw/src/h.csv.provenance.json") ? "true" : "false")
+    global CERT_PS `"$CERT_PS"by_hand_same": `s', "'
+    _cert_pg_put "`src'/h.csv" 2
+    _cert_pg_sync new_version "`d'/a" "`src'/h.csv", byhand(teams)
+    _cert_ps_show new_version_z "`d'/z/raw/src/h.csv"
+    _cert_pg_sync other_clone "`d'/b" "`src'"
+    _cert_ps_show other_clone_repo "`d'/b/01/raw/src/h.csv"
+    _cert_pg_put "`src'/k.csv" 1
+    _cert_pg_sync not_there "`d'/a" "`src'/k.csv", byhand(repo)
+    _cert_pg_put "`d'/b/01/raw/src/k.csv" 2
+    _cert_pg_sync never_read "`d'/b" "`d'/b/01/raw/src/k.csv", byhand(repo)
+    _cert_ps_show never_read_teams "`src'/k.csv"
+    _cert_pg_sync takeover "`d'/b" "`d'/b/01/raw/src/k.csv", byhand(repo) takeover
+    _cert_ps_show takeover_teams "`src'/k.csv"
+    erase "`t'"
+    erase "`t'.provenance.json"
+    _cert_pg_sync deleted "`d'/a" "`d'/`ed'"
+    _cert_pg_sync deleted_named "`d'/a" "`t'"
+    _cert_ps_show deleted_named_teams "`t'"
+    foreach p in a/01 teams z {
+        _cert_pg_put "`d'/`p'/raw/src/h.csv" 7
+    }
+    _cert_pg_sync changed "`d'/a" "`src'/h.csv"
+    _cert_pg_sync changed_by_hand "`d'/a" "`src'/h.csv", byhand(teams)
+    _cert_pg_put "`d'/teams/raw/nt/big.csv" 1
+    _cert_pg_sync teams_home "`d'/a" "`d'/teams/raw/nt", byhand(teams)
+    _cert_ps_show teams_home_repo "`d'/a/01/raw/nt/big.csv"
+    _cert_ps_show teams_home_z "`d'/z/raw/nt/big.csv"
+    _cert_pg_put "`d'/z/wrk/one/z.csv" 1
+    _cert_pg_sync only_on_z "`d'/a" "`d'/z/wrk/one"
+    local o "`d'/teams/wrk/old/o.csv"
+    _cert_pg_put "`o'" 1
+    quietly _dw_sha256 using "`o'"
+    local sha = lower("`r(sha256)'")
+    mata: _cert_put("`o'.provenance.json", subinstr(subinstr("{|  'path': 'C:/elsewhere/o.csv',|  'sha256': '`sha'',|  'note': 'café'|}|", "'", char(34)), "|", char(13) + char(10)))
+    _cert_pg_sync old_record "`d'/a" "`d'/teams/wrk/old"
+    _cert_ps_show old_record_repo "`d'/a/01/wrk/old/o.csv"
+    mata: _cert_pg_text("`d'/a/01/wrk/old/o.csv.provenance.json", "`sha'")
+    global CERT_PS `"$CERT_PS"old_record_text": [`text'], "'
+    * A macro cannot hold the name of a file Office has open: Mata writes it.
+    _cert_mkdirs "`d'/teams/raw/some"
+    mata: _cert_put("`d'/teams/raw/some/~" + char(36) + "a.csv", "id,v" + char(10))
+    foreach f in ".hidden.csv" "b.csv.tmp" "_superseded/c.csv" "sub/été 1.csv" "Real.csv" {
+        _cert_pg_put "`d'/teams/raw/some/`f'" 1
+    }
+    _cert_pg_sync which_files "`d'/a" "`d'/teams/raw/some", dryrun
+    _cert_mkdirs "`d'/teams/raw/empty"
+    _cert_pg_sync empty "`d'/a" "`d'/teams/raw/empty"
+    _cert_mkdirs "`d'/teams/raw/book"
+    local b "`d'/teams/raw/book"
+    quietly copy "$CERT_FIX/workbook/as_saved.xlsx" "`b'/b.xlsx"
+    _cert_pg_sync . "`d'/a" "`b'", byhand(teams)
+    quietly copy "$CERT_FIX/workbook/repackaged.xlsx" "`b'/b.xlsx", replace
+    _cert_pg_sync packed_again "`d'/a" "`b'"
+    quietly copy "$CERT_FIX/workbook/one_cell.xlsx" "`b'/b.xlsx", replace
+    _cert_pg_sync one_cell "`d'/a" "`b'"
+    _cert_pg_sync teams_home_colleague "`d'/b" "`d'/teams/raw/nt"
+    mata: st_local("s", (fileexists("`d'/a/.dw_base/raw/nt/big.csv.sha256") ? "TRUE" : "FALSE") + " " + (fileexists("`d'/b/.dw_base/raw/nt/big.csv.sha256") ? "TRUE" : "FALSE"))
+    global CERT_PS `"$CERT_PS"base_a_b": "`s'", "'
+    _cert_pg_put "`d'/a/01/raw/nt/c.csv" 1
+    _cert_pg_sync only_here "`d'/a" "`d'/teams/raw/nt"
+    _cert_pg_sync only_here_named "`d'/a" "`d'/teams/raw/nt/c.csv"
+    local m "`d'/`ed'/m.csv"
+    _cert_ps_save . "`d'" a 1 "`ed'" m.csv ""
+    _cert_pg_put "`m'" 5
+    _cert_pg_sync takeover_saved "`d'/a" "`d'/a/01/wrk/ed/m.csv", byhand(repo) takeover
+    _cert_ps_show takeover_saved_teams "`m'"
+    mata: _cert_put("`m'.provenance.json", "{}" + char(10))
+    _cert_pg_sync empty_record "`d'/a" "`m'"
+    _cert_ps_show empty_record_teams "`m'"
+    _cert_ps_save . "`d'" a 1 "`ed'" y.csv z
+    global dw_z_available "0"
+    _cert_pg_sync z_home_away "`d'/a" "`d'/`ed'/y.csv", byhand(teams)
+    global dw_z_available "1"
+    mata: _cert_put("`d'/a/.gitignore", ".dw_base/" + char(10))
+    _cert_pg_put "`d'/teams/raw/git/g.csv" 1
+    _cert_pg_sync in_git "`d'/a" "`d'/teams/raw/git"
+    _cert_ps_show in_git_repo "`d'/a/01/raw/git/g.csv"
+    _cert_pg_sync not_found "`d'/a" "`d'/teams/wrk/nowhere"
+    _cert_pg_sync elsewhere "`d'/a" "`d'/records"
+    _cert_pg_sync bad_by_hand "`d'/a" "`src'", byhand(home)
+    global dw_mode "reviewer"
+    _cert_pg_sync reviewer "`d'/a" "`src'"
+    global dw_mode "producer"
+    global teamsRawDataCanonical "`d'/gone/raw"
+    _cert_pg_sync no_teams "`d'/a" "`d'/a/01/raw/src"
+    _cert_pg_end `id' "`srec'" "`sroot'" "`sv'"
+    restore
+end
+program define _cert_pg_end
+    args id srec sroot sv
+    local body = substr(`"$CERT_PS"', 1, strlen(`"$CERT_PS"') - 2)
+    _cert_unset CERT_PS
+    quietly dw_warnings, clear
+    global rootFolder "`sroot'"
+    global dw_records_dir "`srec'"
+    global dw_verbose "`sv'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+mata:
+/* The names in a record, and those of its metadata, in the file's order. */
+void _cert_pg_names(string scalar f)
+{
+    string colvector L
+    string scalar a, b, q
+    real scalar i
+    q = char(34)
+    L = cat(f)
+    a = b = ""
+    for (i = 1; i <= rows(L); i++) {
+        if (ustrregexm(L[i], "^  " + q + "([a-z0-9_]+)" + q)) a = a + (a == "" ? "" : ", ") + ustrregexs(1)
+        else if (ustrregexm(L[i], "^    " + q + "([a-z0-9_]+)" + q) & strpos(a, "metadata")) b = b + (b == "" ? "" : ", ") + ustrregexs(1)
+    }
+    st_local("names", a)
+    st_local("inner", b)
+}
+void _cert_pg_text(string scalar f, string scalar sha)
+{
+    string colvector L
+    string scalar s
+    real scalar i
+    L = cat(f)
+    s = ""
+    for (i = 1; i <= rows(L); i++) s = s + (i == 1 ? "" : ", ") + _cert_pg_q(subinstr(L[i], sha, "<sha>"))
+    st_local("text", s)
+}
+end
+
+program define case_places_commit
+    local id places_commit
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    local sv "$dw_verbose"
+    preserve
+    _cert_rr_session "`d'" producer
+    global dw_verbose "0"
+    _cert_ps_clones "`d'"
+    local ignore "01/**|!01/**/|!01/**/*.provenance.json|.dw_base/|"
+    foreach k in a b {
+        _cert_pg_start "`d'/`k'" "cso_project.yml .gitignore" "`ignore'"
+    }
+    global CERT_PS ""
+    local ed "teams/wrk/ed"
+    _cert_pg_commit nothing_yet "`d'/a"
+    _cert_ps_save . "`d'" a 1 "`ed'" t.csv ""
+    _cert_pg_put "`d'/teams/raw/src/été 1.csv" 1
+    _cert_pg_sync . "`d'/a" "`d'/teams/raw/src", byhand(teams)
+    mata: _cert_put("`d'/a/notes.txt", "x" + char(10))
+    quietly _dw_shell, cmd(git -C "`d'/a" add notes.txt)
+    _cert_pg_commit plan "`d'/a", dryrun
+    _cert_pg_last plan_last "`d'/a"
+    _cert_pg_commit first "`d'/a"
+    _cert_pg_last first_last "`d'/a"
+    _cert_pg_commit again "`d'/a"
+    _cert_ps_save . "`d'" a 2 "`ed'" t.csv ""
+    quietly _dw_shell, cmd(git -C "`d'/a" add 01/wrk/ed/t.csv.provenance.json)
+    _cert_pg_commit own_message "`d'/a", message(`"The second round: "v = 2""')
+    _cert_pg_last own_message_last "`d'/a"
+    _cert_ps_save . "`d'" a 1 "`ed'" u.csv ""
+    _cert_ps_save . "`d'" a 1 "`ed'" w.csv ""
+    local u "`d'/a/01/wrk/ed/u.csv.provenance.json"
+    mata: _cert_put("`u'", subinstr(_cert_wholefile("`u'"), char(34) + "teams" + char(34) + ": " + char(34) + "copy", char(34) + "teams" + char(34) + ": " + char(34) + "failed"))
+    _cert_pg_commit not_finished "`d'/a"
+    mata: _cert_put("`u'", subinstr(_cert_wholefile("`u'"), char(34) + "teams" + char(34) + ": " + char(34) + "failed", char(34) + "teams" + char(34) + ": " + char(34) + "copy"))
+    _cert_mkdirs "`d'/a/.git/hooks"
+    mata: _cert_put("`d'/a/.git/hooks/pre-commit", "#!/bin/sh" + char(10) + "exit 1" + char(10))
+    if c(os) != "Windows" quietly _dw_shell, cmd(chmod 755 "`d'/a/.git/hooks/pre-commit")
+    _cert_pg_commit refused "`d'/a"
+    _cert_pg_last refused_last "`d'/a"
+    _cert_ps_save . "`d'" a 5 "`ed'" t.csv ""
+    _cert_pg_commit refused_changed "`d'/a"
+    _cert_pg_last refused_changed_last "`d'/a"
+    erase "`d'/a/.git/hooks/pre-commit"
+    quietly _dw_shell, cmd(git -C "`d'/a" rev-parse HEAD)
+    mata: _cert_put("`d'/a/.git/MERGE_HEAD", "`r(out1)'" + char(10))
+    _cert_pg_commit merging "`d'/a"
+    _cert_pg_last merging_last "`d'/a"
+    erase "`d'/a/.git/MERGE_HEAD"
+    mata: _cert_put("`d'/a/01/wrk/ed/r.csv.provenance.json", subinstr("{'record_origin': 'read'}", "'", char(34)) + char(10))
+    quietly _dw_shell, cmd(git -C "`d'/a" rm -q --cached 01/wrk/ed/w.csv.provenance.json)
+    _cert_pg_commit read_and_taken_out "`d'/a", dryrun
+    quietly _dw_shell, cmd(git -C "`d'/a" reset -q -- 01/wrk/ed/w.csv.provenance.json)
+    erase "`d'/a/01/wrk/ed/r.csv.provenance.json"
+    quietly _dw_shell, cmd(git -C "`d'/a" checkout -q -- 01/wrk/ed/t.csv.provenance.json)
+    quietly _dw_shell, cmd(git -C "`d'/a" checkout -q --detach)
+    _cert_pg_commit no_branch "`d'/a"
+    quietly _dw_shell, cmd(git -C "`d'/a" checkout -q work)
+    mata: _cert_put("`d'/a/.gitignore", subinstr("`ignore'01/wrk/**/*.provenance.json|", "|", char(10)))
+    _cert_pg_commit kept_out "`d'/a"
+    _cert_mkdirs "`d'/s/p"
+    quietly _dw_shell, cmd(git -C "`d'/s" init -q)
+    quietly copy "`d'/a/cso_project.yml" "`d'/s/p/cso_project.yml"
+    _cert_pg_start "`d'/s" ".gitignore" "p/01/**|!p/01/**/|!p/01/**/*.provenance.json|.dw_base/|"
+    _cert_ps_save . "`d'" s/p 1 "teams/wrk/sub" s.csv ""
+    _cert_pg_commit subfolder "`d'/s/p"
+    _cert_pg_last subfolder_last "`d'/s"
+    global dw_mode "reviewer"
+    _cert_pg_commit reviewer "`d'/a"
+    global dw_mode "producer"
+    mata: _cert_put("`d'/a/cso_project.yml", "schema: cso_project/1" + char(10))
+    _cert_pg_commit no_places "`d'/a"
+    _cert_pg_end `id' "`srec'" "`sroot'" "`sv'"
+    restore
+end
+
+program define _cert_pg_publish
+    args key d clone mode
+    _cert_rr_session "`d'" `mode'
+    global rootFolder "`d'/`clone'"
+    quietly dw_warnings, clear
+    capture noisily dw_publish "`d'/teams/wrk/ed/t.csv", indicator(ED_X) vintage(2026-12) sector(ed)
+    local v = cond(_rc, "stopped", "decision: `r(decision)'")
+    _cert_pg_codes `key' "`v'"
+    capture confirm file "`d'/records/ed/publish/t.csv.json"
+    if !_rc & "`mode'" == "publisher" {
+        quietly _dw_json using "`d'/records/ed/publish/t.csv.json", keys(manifest.status manifest.branch manifest.commit)
+        local s "`r(v1)'"
+        local b "`r(v2)'"
+        local c "`r(v3)'"
+        quietly _dw_shell, cmd(git -C "`d'/`clone'" rev-parse HEAD)
+        local head "`r(out1)'"
+        global CERT_PS `"$CERT_PS"`key'_record": "`=cond("`s'" == "", "none", "`s'|`b'|" + cond("`c'" == "`head'", "this commit", "`c'"))'", "'
+        mata: _cert_pg_line("`d'/records/ed/report_publisher.md", substr("`head'", 1, 8))
+        global CERT_PS `"$CERT_PS"`key'_report": "`line'", "'
+    }
+    _cert_rr_session "`d'" producer
+end
+mata:
+void _cert_pg_line(string scalar f, string scalar head)
+{
+    string colvector L
+    real scalar i
+    L = cat(f)
+    st_local("line", "none")
+    for (i = 1; i <= rows(L) - 2; i++) if (L[i] == "## Manifests in Git") st_local("line", subinstr(L[i + 2], head, "<commit>"))
+}
+end
+program define _cert_pg_read
+    args key d clone mode
+    _cert_rr_session "`d'" `mode'
+    global rootFolder "`d'/`clone'"
+    quietly dw_warnings, clear
+    capture noisily dw_use, filename("t.csv") path("`d'/teams/wrk/ed")
+    local v = cond(_rc, "stopped", strofreal(v[1]))
+    _cert_pg_codes `key' "`v'"
+    _cert_rr_session "`d'" producer
+end
+program define _cert_pg_review
+    args key d clone
+    _cert_rr_session "`d'" reviewer
+    _cert_mkdirs "`d'/sandbox/wrk/ed"
+    global rootFolder "`d'/`clone'"
+    clear
+    quietly set obs 1
+    quietly gen id = 1
+    quietly gen v = 2
+    quietly dw_warnings, clear
+    capture noisily dw_save, filename("t.csv") path("`d'/sandbox/wrk/ed") idvars(id) overwrite
+    local v = cond(_rc, "stopped", "saved")
+    _cert_pg_codes `key' "`v'"
+    _cert_rr_session "`d'" producer
+end
+program define case_places_publish
+    local id places_publish
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local srec "$dw_records_dir"
+    local sroot "$rootFolder"
+    local sv "$dw_verbose"
+    preserve
+    _cert_rr_session "`d'" producer
+    global dw_verbose "0"
+    _cert_ps_clones "`d'"
+    local ignore "01/**|!01/**/|!01/**/*.provenance.json|.dw_base/|"
+    foreach k in a b {
+        _cert_pg_start "`d'/`k'" "cso_project.yml .gitignore" "`ignore'"
+    }
+    global CERT_PS ""
+    _cert_ps_save . "`d'" a 1 "teams/wrk/ed" t.csv ""
+    _cert_pg_publish not_committed_producer "`d'" a producer
+    _cert_pg_publish not_committed "`d'" a publisher
+    _cert_pg_commit . "`d'/a"
+    _cert_pg_publish committed_producer "`d'" a producer
+    _cert_pg_publish committed "`d'" a publisher
+    _cert_pg_publish other_branch "`d'" b publisher
+    _cert_ps_save . "`d'" b 2 "teams/wrk/ed" t.csv takeover
+    _cert_pg_publish newer_deposit "`d'" a publisher
+    _cert_pg_read read_reviewer "`d'" a reviewer
+    _cert_pg_read read_publisher "`d'" a publisher
+    _cert_pg_read read_producer "`d'" a producer
+    _cert_pg_read read_reviewer_b "`d'" b reviewer
+    local r "`d'/a/01/wrk/ed/t.csv.provenance.json"
+    mata: _cert_put("`r'", ustrregexra(_cert_wholefile("`r'"), char(34) + "user" + char(34) + ": " + char(34) + "[^" + char(34) + "]*" + char(34), char(34) + "user" + char(34) + ": " + char(34) + "another" + char(34)))
+    _cert_pg_review review "`d'" a
+    _cert_pg_review review_b "`d'" b
+    mata: _cert_put("`d'/b/.gitignore", subinstr("`ignore'01/wrk/**/*.provenance.json|", "|", char(10)))
+    _cert_pg_publish kept_out "`d'" b publisher
+    _cert_ps_save . "`d'" a 3 "teams/wrk/ed" t.csv takeover
+    _cert_pg_publish kept_out_old "`d'" b publisher
+    _cert_pg_read kept_out_read "`d'" b reviewer
+    * git's own folder is away, so git does not answer.
+    local mv = cond(c(os) == "Windows", "attrib -h .git && ren .git .git_away", "mv .git .git_away")
+    quietly _dw_shell, cmd(cd "`d'/b" && `mv')
+    mata: _cert_put("`d'/b/.git", "gitdir: nowhere" + char(10))
+    _cert_rr_session "`d'" publisher
+    global rootFolder "`d'/b"
+    quietly dw_warnings, clear
+    capture noisily dw_publish "`d'/teams/wrk/ed/t.csv", indicator(ED_X) vintage(2026-12) sector(ed)
+    _cert_pg_codes no_git "`=cond(_rc, "stopped", "decision: `r(decision)'")'"
+    _cert_rr_session "`d'" producer
+    erase "`d'/b/.git"
+    local mv = cond(c(os) == "Windows", "ren .git_away .git", "mv .git_away .git")
+    quietly _dw_shell, cmd(cd "`d'/b" && `mv')
+    mata: _cert_put("`d'/b/cso_project.yml", "schema: cso_project/1" + char(10))
+    _cert_pg_publish no_places "`d'" b publisher
+    _cert_pg_end `id' "`srec'" "`sroot'" "`sv'"
+    restore
+end
+
 * A path in any of the three places is the same file: see the notes of the case
 * places_where.
 program define _cert_where, rclass

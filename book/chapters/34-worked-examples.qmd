@@ -1,6 +1,6 @@
 # Worked examples
 
-The chapters before this one take the helpers one at a time. This one shows how they combine: eight everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
+The chapters before this one take the helpers one at a time. This one shows how they combine: nine everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
 
 The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so every version must reach the same results. A Stata twin reports some of the steps, and each step it reports must match. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
 
@@ -74,3 +74,11 @@ A source publishes its files at web addresses, and the project keeps them as pub
 In the scripts the site is a folder of made-up files, read through `file://` addresses, so nothing is fetched from the network. The Stata version needs Stata 17 or later. [Input and output](31-io.qmd) describes the three functions.
 
 {{< include ../_generated/use-cases/h-download-source-files.md >}}
+
+## I. Keep the files in the repository {#sec-uc-i}
+
+A project can keep the original of each data file in the repository, where Git ignores it, with copies on Teams and Z:. The block `places` in `cso_project.yml` says so. A producer placed a small table on Teams by hand: `dw_sync_places()` copies it to the other places and writes its record, after a dry run that only says what would be done. The producer reads the table with `dw_use()` and saves an indicator with `dw_save()`, which goes to the three places in one call. The copy on Z: goes missing, and a second synchronisation puts it back. Last, `dw_commit_manifests()` commits the records, and none of the data.
+
+The scripts need git. The Stata version does not read a record back or ask Git what it tracks, which R and Python do. [Input and output](31-io.qmd) describes where a project keeps its files.
+
+{{< include ../_generated/use-cases/i-keep-files-in-the-repository.md >}}

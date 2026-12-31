@@ -3,7 +3,7 @@
 * Each folder examples/<letter>-<name>/ holds one task done end to end with
 * the toolkit, in R, Python and, where the functions exist, Stata
 * (stata.do), with the result every version must give (expected.csv: two
-* columns, step and value). Stata has use cases A, C, E and H; it reports the
+* columns, step and value). Stata has use cases A, C, E, H and I; it reports the
 * steps its commands cover, and each must match expected.csv. H needs Stata
 * 17 or later (the download commands use Java): Stata 16 does not run it.
 * QA plan,
@@ -52,7 +52,7 @@ foreach case of local cases {
     display as result "PASS: use case `case' (" _N " steps)"
     local ++ran
 }
-assert `ran' == cond(c(stata_version) < 17, 3, 4)
+assert `ran' == cond(c(stata_version) < 17, 4, 5)
 
 display as result "PASS: the Stata use cases give the expected results."
 

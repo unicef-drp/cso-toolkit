@@ -217,6 +217,29 @@ test_that("records from before v0.21.0 are compared when they can be", {
   expect_message(dw_api_fetch("csv", "k", url = "v"), class = "FETCH_REQUEST_NOT_COMPARED")
 })
 
+test_that("an argument given several times is the same request as in an old record", {
+  r <- frozen_roots()
+  d <- file.path(r$sandbox, "_apis", "uis"); dir.create(d, recursive = TRUE)
+  put <- function(meta) {
+    writeLines("a\n1", file.path(d, "k.csv"))
+    # jsonlite makes the repeated names unique, as in the records of that time.
+    writeLines(jsonlite::toJSON(list(user = "Ana", written_with = list(language = "R"), metadata = meta), auto_unbox = TRUE),
+               file.path(d, "k.csv.provenance.json"))
+  }
+  ask <- function(...) dw_api_fetch("uis", "k", params = list(...))
+  put(list(fetch_args = list(params = list(indicator = "A", indicator = "B", indicator = "C", start = 2000))))
+  expect_match(readLines(file.path(d, "k.csv.provenance.json")), "indicator.2", all = FALSE, fixed = TRUE)
+  expect_no_error(ask(indicator = "A", indicator = "B", indicator = "C", start = 2000))
+  expect_no_error(ask(indicator = c("A", "B", "C"), start = 2000))
+  expect_error(ask(indicator = "A", indicator = "C", indicator = "B", start = 2000), "frozen A, B, C, asked A, C, B")
+  expect_error(ask(indicator = "A", indicator = "B", start = 2000), "frozen A, B, C, asked A, B")
+  # A name of the call's own, and a record that has the request, are taken as written.
+  put(list(fetch_args = list(params = list(x = "A", x.1 = "B"))))
+  expect_no_error(ask(x = "A", x.1 = "B"))
+  put(list(request = list(params.x = "A", params.x.1 = "B")))
+  expect_error(ask(x = "A", x = "B"), class = "FETCH_REQUEST_DIFFERS")
+})
+
 test_that("ext refuses a format one language alone reads, and another format for text", {
   frozen_roots()
   for (e in c("rds", ".RDS", "pkl")) expect_error(dw_api_fetch("csv", "k", ext = e), "is not used for a frozen fetch", fixed = TRUE)

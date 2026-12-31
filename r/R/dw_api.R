@@ -392,6 +392,25 @@
 	out
 }
 
+#' The values of an argument that a call gave several times, in an old record
+#'
+#' Before v0.21.0 `list(indicator = "A", indicator = "B")` reached the record
+#' as `indicator` and `indicator.1`, the names JSON made unique. The request
+#' has one name with its values in order, so they are put together again. A
+#' name that the call itself gives (`indicator.1`) stays apart.
+#' @keywords internal
+#' @noRd
+.dw_join_repeats <- function(frozen, asked) {
+	for (k in intersect(names(frozen), names(asked))) {
+		i <- 1L
+		while ((n <- paste0(k, ".", i)) %in% names(frozen) && !n %in% names(asked)) {
+			frozen[[k]] <- c(frozen[[k]], frozen[[n]]); frozen[[n]] <- NULL
+			i <- i + 1L
+		}
+	}
+	frozen
+}
+
 #' Are two values of a request the same?
 #' @param old The record is from before v0.21.0, when R wrote numbers with four
 #'   decimals: two numbers that agree so far are the same.
@@ -471,6 +490,7 @@
 	}
 	asked <- .dw_fetch_request(api, args, text)
 	old <- is.null(rec$metadata$request)
+	if (old) frozen <- .dw_join_repeats(frozen, asked)
 
 	# An option of a library is compared only with one of the same language.
 	other <- function(x) names(x)[grepl("^[a-z?]+:", names(x)) & !startsWith(names(x), "r:")]

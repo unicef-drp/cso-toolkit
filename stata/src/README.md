@@ -160,6 +160,13 @@ the same behaviour, checked by the parity certificate:
   a folder beside it, with a record of each file and a list of all
   (`unzip_manifest.json`). Stata 17 or later (Java). Companion help:
   [`dw_unzip.sthlp`](dw_unzip.sthlp).
+- [`dw_sync_places.ado`](dw_sync_places.ado) — in a project that sets `places`,
+  brings the repository, Teams and Z: in step for a file or a folder.
+  [`dw_commit_manifests.ado`](dw_commit_manifests.ado) — commits the records of
+  the data files, and nothing else. Internal:
+  [`_dw_manifest.ado`](_dw_manifest.ado). Companion help:
+  [`dw_sync_places.sthlp`](dw_sync_places.sthlp),
+  [`dw_commit_manifests.sthlp`](dw_commit_manifests.sthlp).
 - Internal: [`_dw_download.ado`](_dw_download.ado) (one download, returned
   without stopping, so that a list goes on with its other files).
 

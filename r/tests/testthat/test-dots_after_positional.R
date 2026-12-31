@@ -14,9 +14,10 @@ optional_ahead_of_dots <- function(f) {
 }
 
 test_that("no exported function has an optional argument ahead of `...`", {
-  # `path = NULL` is the one exception: it is read by position, and is
-  # optional only because `name` can stand in for it.
-  allowed <- list(dw_save = "path", dw_use = "path")
+  # Two exceptions, each read by position. `path = NULL` is optional only
+  # because `name` can stand in for it. The message of a commit comes first,
+  # as in Python, and has a default; no other argument is ahead of `...`.
+  allowed <- list(dw_save = "path", dw_use = "path", dw_commit_manifests = "message")
   ns <- asNamespace("csotoolkit")
   checked <- 0L
   for (nm in getNamespaceExports(ns)) {
@@ -39,6 +40,8 @@ test_that("`...` follows the arguments read by position", {
   expect_identical(before(dw_log_compare), c("current", "reference", "by"))
   expect_identical(before(dw_publish), c("path", "indicator", "vintage", "sector"))
   expect_identical(before(dw_api_fetch), c("api", "fetch_key"))
+  expect_identical(before(dw_sync_places), "path")
+  expect_identical(before(dw_commit_manifests), "message")
 })
 
 test_that("`na` reaches the writer of a .csv", {

@@ -27,6 +27,7 @@ Python), and has no Parquet or RDS formats.
   - Provenance and the deposit: `dw_provenance_read`,
     `dw_provenance_diff`, `dw_profile_diff`, `dw_fetch_inputs`,
     `dw_check_deposit`, `dw_stage`.
+  - Data in the repository first: `dw_sync_places`, `dw_commit_manifests`.
   - Frozen API fetches and publishing: `dw_api_inventory`, `dw_api_fetch`, `dw_use_fetch`,
     `dw_default_unicef_allowlist`,
     `dw_publish` (dry run).
