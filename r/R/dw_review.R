@@ -315,11 +315,13 @@
 	has <- file.exists(at$z); has_side <- file.exists(side(at$z)); dep_side <- file.exists(side(at$teams))
 	sha <- NA_character_
 	if (has) {
-		if (!identical(file.size(at$teams), file.size(at$z))) return(differs("Z: has a different file"))
+		# SharePoint changes the size of an Excel file on upload, and not its content.
+		workbook <- .dw_is_workbook(at$z)
+		if (!identical(file.size(at$teams), file.size(at$z)) && !workbook) return(differs("Z: has a different file"))
 		if (big) return(out("not checked"))
 		sha <- hash(at$teams); other <- hash(at$z)
 		if (is.na(sha) || is.na(other)) return(out("not checked"))
-		if (!identical(sha, other)) return(differs("Z: has a different file"))
+		if (!identical(sha, other) && !(workbook && .dw_same_record(at$teams, at$z))) return(differs("Z: has a different file"))
 		if (has_side) {
 			z_rec <- read(side(at$z))
 			by <- .dw_str1(z_rec$z_copy$copied_by)
@@ -340,9 +342,9 @@
 		if (is.na(sha)) sha <- hash(at$teams)
 		if (is.na(sha)) stop("the deposit's file could not be read", call. = FALSE)
 		rec <- if (dep_side) text(side(at$teams)) else "{\n}\n"
-		said <- if (dep_side) .dw_str1(read(side(at$teams))$sha256) else NA_character_
+		fits <- if (dep_side) .dw_fits_record(at$teams, read(side(at$teams)), sha) else "not known"
 		# The review may have trusted the record: the copy is of the file itself.
-		if ((!is.na(said) && !identical(tolower(said), sha)) || (identical(review, "same") && !identical(tolower(reviewed_sha), sha))) {
+		if (fits == "no" || (identical(review, "same") && !identical(tolower(reviewed_sha), sha))) {
 			stop("the deposit's file is not the one its record describes", call. = FALSE)
 		}
 		rel <- .dw_rel_under(at$teams, .dw_str1(.try_get("teamsFolderCanonical")))
@@ -677,6 +679,7 @@
 			if (rec$status %in% c("same", "same rows", "not deposited")) .dw_msg("dw_save", line, v = v)
 			else if (exists(".dw_log_lines", mode = "function")) .dw_log_lines("dw_save", line)
 			else .dw_msg("dw_save", line, v = TRUE)
+			if (exists(".dw_manifest_look", mode = "function")) .dw_manifest_look("dw_save", .dw_two_places(path)$teams)
 			rec$z <- if (rec$status %in% c("same", "same rows")) .dw_z_check("dw_save", path, rec$status, rec$reviewed$sha256, fill_z)
 			         else list(status = "not checked", filled_by = NA_character_)
 			dir <- .dw_records_dir()
@@ -805,9 +808,11 @@
 #' @param dir The folder for records; `NULL` looks it up.
 #' @param read What `dw_use()` found (`mode`, `sha`, `state`, and `failed()` to
 #'   warn with); `NULL` for a read of the toolkit's own and for a save.
+#' @param z_found `"same"` or `"differs"`, when the read compared the copy on Z:
+#'   with the deposit's file; `NA` when it did not, and the entry says `there`.
 #' @keywords internal
 #' @noRd
-.dw_reads_note <- function(path, fill, dir = NULL, read = NULL) {
+.dw_reads_note <- function(path, fill, dir = NULL, read = NULL, z_found = NA_character_) {
 	tryCatch({
 		at <- .dw_two_places(path)
 		seen <- !is.na(at$z) && identical(at$z_state, "here")
@@ -820,10 +825,11 @@
 			if (!is.na(mine) && file.exists(mine) && !file.exists(paste0(mine, ".staged.json"))) own <- TRUE
 		}
 		side <- function(p) file.exists(paste0(p, ".provenance.json"))
-		z <- list(status = if (!seen) NA_character_ else if (!file.exists(at$z)) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "same",
+		z <- list(status = if (!seen) NA_character_ else if (!file.exists(at$z)) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "there",
 		          filled_by = NA_character_)
 		lacks <- function() z$status %in% c("missing", "no record", "differs", "filled")
 		if (!own && lacks() && identical(fill, "all")) z <- .dw_z_check("dw_use", at$teams, "not reproduced", NA_character_, fill)
+		if (identical(z$status, "there") && !is.na(z_found)) z$status <- z_found
 		if (!exists("dw_records_dir", envir = .GlobalEnv)) return(invisible(NULL))
 		if (is.null(dir)) {
 			# A folder that cannot be used is said only when there is a file to list.
@@ -845,7 +851,7 @@
 			who <- .dw_current_user()
 			if (is.na(e[[read$mode]]) || !startsWith(e[[read$mode]], paste0(who, ", "))) e[[read$mode]] <- paste0(who, ", ", .dw_now_iso())
 		}
-		if (own || !(identical(z$status, "same") && identical(e$status, "filled"))) e[c("status", "filled_by")] <- if (own) NA_character_ else z
+		if (own || !(z$status %in% c("same", "there") && identical(e$status, "filled"))) e[c("status", "filled_by")] <- if (own) NA_character_ else z
 		# Without a reader, an entry is there only for what Z: lacks.
 		keep <- !all(is.na(unlist(e[.dw_reads_roles]))) || (!own && e$status %in% c("missing", "no record", "differs", "filled"))
 		files[[key]] <- if (keep) e

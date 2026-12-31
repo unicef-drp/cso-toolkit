@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -706,7 +712,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 ├── decisions.md                     decisions and the record of AI use
 └── .claude/settings.json            the plugin; no edits to 00_functions/</code></pre>
 <p>The canonical raw data, frozen API fetches and promoted work data live in the deposit (Teams <code>060.DW-MASTER/01_dw_prep/011_rawdata</code> and <code>013_wrkdata</code>). The profile’s <code>teamsRawData</code> and <code>teamsWrkData</code> point there in producer mode and to the sandbox in reviewer mode (<a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>).</p>
-<p>The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by <code>dw_create_sector_script()</code> reads <code>01_dw_prep/011_rawdata/&lt;sector&gt;/</code> and writes <code>01_dw_prep/013_wrkdata/&lt;sector&gt;/</code> relative to the repository. <code>01_dw_prep/012_codes/README.md</code> shows the call that scaffolds a sector’s driver against the project’s own profile. The contents of these folders never reach git: <code>.gitignore</code> ignores <code>013_wrkdata/</code> outright, like every output folder, and keeps only the READMEs, sidecars and manifests of <code>011_rawdata/</code>. <code>013_wrkdata/</code> has no tracked file at all, so it appears with the first run.</p>
+<p>The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by <code>dw_create_sector_script()</code> reads <code>01_dw_prep/011_rawdata/&lt;sector&gt;/</code> and writes <code>01_dw_prep/013_wrkdata/&lt;sector&gt;/</code> relative to the repository. <code>01_dw_prep/012_codes/README.md</code> shows the call that scaffolds a sector’s driver against the project’s own profile. The contents of these folders never reach git: <code>.gitignore</code> ignores <code>013_wrkdata/</code> outright, like every output folder, and keeps only the READMEs, sidecars and manifests of <code>011_rawdata/</code>. <code>013_wrkdata/</code> has no tracked file at all, so it appears with the first run. In a private repository you can choose to commit its sidecars, and only those, as soon as they are saved (<a href="../chapters/checks-and-ci.html">Checks and CI</a>).</p>
 <p>After publication, the release pull request commits <code>releases/&lt;vintage&gt;/</code>: an <code>output_manifest.csv</code> (<code>file</code>, <code>sha256</code>, <code>bytes</code>, <code>deposited_at</code>, <code>deposit_path</code>) and copies of the deposited files’ sidecars. Never before the publication date: those hashes describe embargoed figures.</p>
 </section>
 <section id="set-for-the-kind" class="level3" data-number="9.3.3">
@@ -715,7 +721,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><strong><code>tools/check.R</code>.</strong> An official-statistics repository gets <code>OUTPUT_DIRS = "output outputs results wrk 013_wrkdata"</code> (the embargo: nothing tracked there), <code>011_rawdata</code> added to <code>DATA_DIRS</code>, and <code>AUDIT_PATHS = "01_dw_prep/012_codes"</code>. The contract audit is <code>AUDIT_MODE = "advisory"</code> in a research project, where it reports raw reads such as <code>haven::read_dta()</code> without failing the checks, and <code>"blocking"</code> in official statistics, where any of them fails. What each setting does is in <a href="../chapters/checks-and-ci.html">Checks and CI</a>.</li>
 <li><strong><code>tests/testthat.R</code>.</strong> Which folder of function files the tests source: <code>R/functions/</code> in a research project, none in official statistics.</li>
-<li><strong><code>cso_project.yml</code>.</strong> The model, today’s date as <code>collaboration_since</code>, and the members.</li>
+<li><strong><code>cso_project.yml</code>.</strong> The model, today’s date as <code>collaboration_since</code>, and the members. It also has a commented <code>places</code> block, which says <a href="../chapters/31-io.html#sec-places">where the original of each data file is kept</a>, from v0.23.0.</li>
 </ul>
 </section>
 <section id="the-profile" class="level3" data-number="9.3.4">
@@ -767,7 +773,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="decide-what-to-adopt" class="level3" data-number="9.7.1">
 <h3 data-number="9.7.1" class="anchored" data-anchor-id="decide-what-to-adopt"><span class="header-section-number">9.7.1</span> 1. Decide what to adopt</h3>
 <p>Before copying anything, settle two questions.</p>
-<p><strong>Which helpers does the pipeline need?</strong> The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (<code>dw_save()</code>, <code>dw_use()</code>, <code>dw_compare()</code>) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (<code>dw_api_fetch()</code>, <code>dw_api_inventory()</code>). Vendor only what the code calls; the manifest’s <code>vendored:</code> list says what you took.</p>
+<p><strong>Which helpers does the pipeline need?</strong> The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (<code>dw_save()</code>, <code>dw_use()</code>, <code>dw_compare()</code>) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (<code>dw_api_fetch()</code>, <code>dw_use_fetch()</code>, <code>dw_api_inventory()</code>). Vendor only what the code calls; the manifest’s <code>vendored:</code> list says what you took.</p>
 <p><strong>Which languages?</strong> The three implementations do not cover the same functions. The coverage line under each function in this handbook says where it exists, and the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a> has them all. Check the functions your pipeline would use now, before the migration starts. In particular, if the Stata code needs a remote source and the API wrapper is not available there, keep the fetching in R or Python, let it frozen copy the source in the deposit, and have the Stata code read the frozen copy with <code>dw_use</code>.</p>
 </section>
 <section id="vendor-and-pin" class="level3" data-number="9.7.2">
@@ -779,7 +785,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="wire-the-profile" class="level3" data-number="9.7.3">
 <h3 data-number="9.7.3" class="anchored" data-anchor-id="wire-the-profile"><span class="header-section-number">9.7.3</span> 3. Wire the profile</h3>
 <p>This is the load-bearing step. Which folder a <code>dw_save()</code> lands in, and whether an API fetch is allowed, both follow from <code>dw_mode</code> and the globals the profile derives from it.</p>
-<p>The profile must hard-fail when <code>dw_mode</code> is missing or is anything other than <code>producer</code> or <code>reviewer</code>. Defaulting to either side is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session’s mode unmistakable.</p>
+<p>The profile must hard-fail when <code>dw_mode</code> is missing or is anything other than <code>producer</code>, <code>reviewer</code> or <code>publisher</code>. Any default is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session’s mode unmistakable.</p>
 <p>You can take the generated <code>profile_&lt;project&gt;.R</code> from the scratch scaffold, generate one with <code>dw_profile_create()</code>, or keep your own and audit it with <code>dw_profile_review()</code>. In a pipeline with a conductor script, shadow the path globals once at the top of the conductor rather than editing every sector script. All of this is in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
 <section id="move-raw-io-to-dw_use-and-dw_save" class="level3" data-number="9.7.4">

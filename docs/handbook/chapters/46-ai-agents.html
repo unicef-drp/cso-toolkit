@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -579,7 +585,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="what-an-agent-may-do" class="level2" data-number="15.2">
 <h2 data-number="15.2" class="anchored" data-anchor-id="what-an-agent-may-do"><span class="header-section-number">15.2</span> What an agent may do</h2>
-<p>The toolkit’s two modes (<a href="../chapters/21-roles-and-modes.html">roles and modes</a>) apply to agents with one change of default.</p>
+<p>The toolkit’s three modes (<a href="../chapters/21-roles-and-modes.html">roles and modes</a>) apply to agents with one change of default.</p>
 <ul>
 <li><strong>An agent session runs as <code>reviewer</code></strong> unless a person deliberately sets <code>producer</code> for it. A reviewer re-runs, compares and writes to its sandbox. It cannot write canonical outputs or call live APIs: the reviewer-mode guard refuses both. Most agent work is of that kind: reproducing an output, finding why a number moved, writing tests, refactoring code whose outputs must not change.</li>
 <li><strong>Producer work is a person’s decision, made per session.</strong> When an agent is to write outputs, the person running the session sets <code>producer</code> and stays responsible for what is written.</li>

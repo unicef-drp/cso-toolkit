@@ -251,7 +251,7 @@ dw_api_inventory("wb")    # what's frozen for the World Bank source?
 #### Python {.unnumbered .unlisted}
 
 ```python
-dw_api_inventory("wb")    # DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at
+dw_api_inventory("wb")    # DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days / path
 ```
 
 #### Stata {.unnumbered .unlisted}
@@ -386,7 +386,7 @@ An upstream-changed condition (the sandbox still matches its own archive, but th
 
 ### Z: mirror integrity (`dw_verify_z`)
 
-On any read that resolves to a canonical file while Z: is available (producer or reviewer mode), `dw_use()` compares the Teams and Z: copies (by file size by default; `verify_z = "sha256"` for a deep check). A mismatch emits a **warning** and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass `verify_z = FALSE` to skip the check, or `verify_z = "sha256"` when you need certainty. (Stata's `dw_use` runs the same non-blocking check inline; there, `verify_z(sha256)` compares `datasignature`, and only for `.dta` files.)
+On any read that resolves to a canonical file while Z: is available, in every mode, `dw_use()` compares the Teams and Z: copies (by file size by default; `verify_z = "sha256"` for a deep check). A mismatch emits a **warning** and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass `verify_z = FALSE` to skip the check, or `verify_z = "sha256"` when you need certainty. (Stata's `dw_use` runs the same non-blocking check inline; there, `verify_z(sha256)` compares `datasignature`, and only for `.dta` files.)
 
 ### Input-deposit integrity (`dw_fetch_inputs`, `dw_check_deposit`)
 
@@ -431,7 +431,7 @@ The toolkit is **vendored**, not installed over the network: consumers copy the 
 `cso_toolkit_check()` reads the local manifest and compares the pinned version with two references (v0.10.0):
 
 - **The latest upstream tag** (producer mode only; it calls the GitHub API). A newer tag is informational: with `quiet = FALSE` a note, `SYNC_NEWER_RELEASE`, names the versions and the exact `cso_toolkit_diff()` / `cso_toolkit_sync()` commands, but nothing is raised.
-- **A target version** (the `target_version` argument, or the manifest's `target_version:` key). The comparison is offline and runs in both modes. Being behind the target raises a **warning** in envelope shape, even with `quiet` on:
+- **A target version** (the `target_version` argument, or the manifest's `target_version:` key). The comparison is offline and runs in every mode. Being behind the target raises a **warning** in envelope shape, even with `quiet` on:
 
 ```text
 [cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).

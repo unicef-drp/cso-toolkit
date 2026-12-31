@@ -138,16 +138,28 @@ stops with `FETCH_REQUEST_DIFFERS`.
 Use `dw_api_fetch()` with the same api and key: it reads the frozen copy, and
 in a reviewer session it never calls the API.
 
+## `dw_use_fetch(api, fetch_key, ..., script = NULL)`
+
+Reads a saved fetch and never calls the API, in every mode (from v0.23.0). For a
+script that only uses a fetch that another one makes. The search, the checks and
+the warnings are those of `dw_api_fetch()`. When there is no copy it stops with
+`FILE_NOT_FOUND` and names `script`. It is the way to read the copies of
+`json_get` and `http`: `dw_use()` returns them in another form.
+
+```r
+dw_use_fetch("wb", "wb_lp", indicator = "SE.LPV.PRIM", script = "01_fetch.R")
+```
+
 ## `dw_api_inventory(api = NULL, history = FALSE)`
 
 Lists every frozen API fetch, optionally filtered to one `api`. Reads the
 provenance sidecars and returns a data frame with `api`, `fetch_key`, `ext`,
-`size_bytes`, `mtime`, `fetched_at`, `age_days`. Useful for the Database Manager to
-see how old each copy is. `history = TRUE` also lists the earlier copies, with
+`size_bytes`, `mtime`, `fetched_at`, `age_days`, `path`. Useful for the Database
+Manager to see how old each copy is. `history = TRUE` also lists the earlier copies, with
 `fetched_by`, `sha256` and `current`:
 
 ```r
-dw_api_inventory("wb")
+dw_api_inventory("wb")[, 1:7]
 #   api  fetch_key                     ext  size_bytes  mtime               fetched_at            age_days
 # 1 wb   wb_learning_poverty_primary   csv  142136      2026-05-23 16:42    2026-05-23T16:42:31Z       221
 ```

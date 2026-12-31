@@ -47,7 +47,8 @@ bytes each result came from always do.**
     `data/provenance/S/datalib-edu/KEN/2022/hh.dta.provenance.json`.
 - One exception, in official-statistics repos: the sidecars of *outputs*
   wait for publication. Input sidecars are tracked as above; output sidecars
-  enter git only in the release record, after the figures are published
+  enter git only in the release record, after the figures are published,
+  unless the repository is private and chooses otherwise
   ([below](#the-embargo-rule)).
 
 ## Research projects and official statistics
@@ -86,6 +87,21 @@ Outputs go to the deposit through `dw_save()`, which is where reviewers
 read them. The staging habit and CI still matter: a file written outside
 these folders is not covered, so a pipeline writes its local outputs into
 one of them or straight to the deposit.
+
+**A private repository can commit the sidecars of its work data at once.**
+Everybody who can read a private repository works on the figures, so the
+sidecars tell them nothing new, and a reviewer can check the deposit against
+the commit. This is a choice, and it is off in the template. To turn it on:
+
+1. In `.gitignore`, block 1, take the `# ` off the three lines for
+   `013_wrkdata`. The data stay ignored; only `*.provenance.json` comes back,
+   and not those of the earlier files kept in `_superseded`.
+2. In `tools/check.R`, set `OUTPUT_ALLOW = "*.provenance.json"`.
+
+A public repository leaves both as they are and commits its sidecars with the
+release record. If a private repository is to be made public later, its history
+still has every sidecar: wait until all the vintages in it are published, or
+start the public repository from a clean history.
 
 The folder rules use `x/**`, not `x/`, so that later blocks can still
 re-include files below a folder with one of these names: input sidecars
@@ -193,7 +209,7 @@ the `.gitkeep` lines above are what let git track them.
 
 | Block | Patterns | Why |
 |---|---|---|
-| Data and cache formats, anywhere | `*.sav *.dta *.rds *.RData *.rda *.parquet *.feather *.sas7bdat *.zip *.7z *.gz *.tar *.h5 *.duckdb *.sqlite *.db` | A stray `save()` or download in a code folder should not become a commit. |
+| Data and cache formats, anywhere | `*.sav *.dta *.rds *.RData *.rda *.parquet *.feather *.sas7bdat *.zip *.7z *.gz *.tar *.h5 *.duckdb *.sqlite *.db`, `.dw_base/` | A stray `save()` or download in a code folder should not become a commit. `.dw_base/` is what one clone last read or saved (from v0.23.0, in a project that sets `places`), so it is never shared. |
 | Secrets and personal config | `.env`, `.env.*` (but `!.env.example`), `*.pem`, `*.key`, `*.p12`, `*.pfx`, `.netrc`, `user_config.yml`, `.Renviron`, `.claude/settings.local.json`, `CLAUDE.local.md` | Credentials, per-machine paths and personal AI-agent settings (the shared `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json` stay tracked). A placeholder template may be tracked under its own name or with an explicit `!` line after the block (official-stats keeps `!_config_template/user_config.yml` in its own *Tracked configuration* block). Do **not** ignore `.Rprofile`: renv writes its activation line there. |
 | Language noise: R | `.Rhistory .RData .Ruserdata .Rproj.user/ renv/library/ renv/local/ renv/staging/ renv/python/` | Session state and the renv library (the lockfile `renv.lock` is tracked). |
 | Language noise: Python | `__pycache__/ *.py[cod] .venv/ venv/ .ipynb_checkpoints/ .pytest_cache/ *.egg-info/ build/ dist/` | Build and environment output. |
@@ -281,7 +297,7 @@ whatever happens to history.
   [`tools/check.R`](../templates/tools/check.R), run by the pre-push hook)
   is the backstop that catches what both miss. In an official-statistics
   repo, set its `OUTPUT_DIRS` so it also fails on a tracked pre-release
-  output.
+  output (`OUTPUT_ALLOW` names the files it lets through).
 
 ## Adopting a template in an existing repo
 

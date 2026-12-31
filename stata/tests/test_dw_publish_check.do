@@ -99,7 +99,7 @@ program define _stopped
 end
 
 *------------------------------------------------------------------
-* PUB-01. a file in both places with its record is ready
+* DET-01. a file in both places with its record is ready
 *------------------------------------------------------------------
 _project 1
 global dw_mode "publisher"
@@ -135,7 +135,7 @@ foreach s in teams z {
 di as result "PUB-01 PASS"
 
 *------------------------------------------------------------------
-* PUB-02. only a publisher submits, and the submission is not there yet
+* DET-02. only a publisher submits, and the submission is not there yet
 *------------------------------------------------------------------
 global teamsWrkData "$D/teams/wrk"
 global dw_mode "producer"
@@ -149,7 +149,7 @@ assert _rc == 498
 di as result "PUB-02 PASS"
 
 *------------------------------------------------------------------
-* PUB-03. what is missing or different stops a publisher
+* ERR-01. what is missing or different stops a publisher
 *------------------------------------------------------------------
 _project 2
 erase "$Z"
@@ -180,7 +180,7 @@ _line - PUBLISH_FILE_MISSING: s1/sub a/x.csv is not on Z:. Who can settle it: a 
 di as result "PUB-03 PASS"
 
 *------------------------------------------------------------------
-* PUB-04. the mark of a copy that a review added is not a difference
+* META-01. the mark of a copy that a review added is not a difference
 *------------------------------------------------------------------
 _project 8
 mata: t = _t_get(st_global("Z") + ".provenance.json")
@@ -193,7 +193,7 @@ _stopped PUBLISH_COPIES_DIFFER "different records of s1/sub a/x.csv"
 di as result "PUB-04 PASS"
 
 *------------------------------------------------------------------
-* PUB-05. no Z: in the profile; one that is named and not there; no place
+* ERR-02. no Z: in the profile; one that is named and not there; no place
 *------------------------------------------------------------------
 _project 9
 global dwZDrive ""
@@ -218,7 +218,7 @@ assert "`r(report)'" == "" & "`r(decision)'" == "ready"
 di as result "PUB-05 PASS"
 
 *------------------------------------------------------------------
-* PUB-06. the review of this version, and a record that is not of its file
+* ERR-03. the review of this version, and a record that is not of its file
 *------------------------------------------------------------------
 _project 10
 global dw_mode "reviewer"
@@ -240,7 +240,7 @@ _line ## Records that do not describe their file
 di as result "PUB-06 PASS"
 
 *------------------------------------------------------------------
-* PUB-07. a publisher writes no data and reaches no network
+* ERR-04. a publisher writes no data and reaches no network
 *------------------------------------------------------------------
 _project 11
 global dw_mode "publisher"
@@ -272,7 +272,7 @@ assert _rc == 459
 di as result "PUB-07 PASS"
 
 *------------------------------------------------------------------
-* PUB-08. an unknown mode stops each command that asks for the mode
+* ERR-05. an unknown mode stops each command that asks for the mode
 *------------------------------------------------------------------
 global dw_mode "reviewr"
 capture dw_use, filename("$X")

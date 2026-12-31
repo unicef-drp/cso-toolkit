@@ -88,6 +88,40 @@ literal path with an envelope-shaped provenance warning. If all four
 miss, the helper aborts with the "contact the sector producer"
 envelope (Stata error 601).{p_end}
 
+{marker places}{...}
+{title:Places}
+
+{pstd}
+From cso-toolkit 0.23.0, in a project whose {bf:cso_project.yml} sets
+{bf:places}, a producer reads the file of the repository. {cmd:path()} and
+{cmd:filename()} name the file: the same path in the repository, on Teams or on
+Z: means the same file. First the read compares it with the deposit's file and
+with the one last read or saved here:{p_end}
+
+{phang}
+o  The deposit's file is new or has changed: it is copied into the repository
+and read. An earlier one is kept in {bf:_superseded} beside it, and the read
+says so ({bf:USE_COPY_UPDATED}). Keeping it needs Stata 17 or later; Stata 16
+stops instead.{p_end}
+
+{phang}
+o  The file here was changed by another program: it is read, with the warning
+{bf:USE_LOCAL_CHANGED}.{p_end}
+
+{phang}
+o  Both have changed, or the deposit has a different file that was never read
+here: the read stops ({bf:FILE_DIFFERS}).{p_end}
+
+{phang}
+o  Teams cannot be reached, or does not have the file: the one here is read,
+with the warning {bf:USE_LOCAL_COPY}. When neither has it, the copy on Z: is
+read ({bf:USE_Z_COPY}).{p_end}
+
+{pstd}
+A file whose original is kept on Teams or on Z: is read there. A reviewer and a
+publisher read the deposit, as in other projects. {cmd:nofallback_canonical}
+reads the path as it is given. Without {bf:places} nothing changes.{p_end}
+
 {marker z_integrity}{...}
 {title:Z: drive integrity check}
 
@@ -134,8 +168,9 @@ compared.{p_end}
 
 {pstd}
 When the file is not the one its record describes, the read warns with
-{bf:USE_FILE_CHANGED}; for an Excel file only the data signature is compared,
-since SharePoint changes Office files on upload. What cannot be written warns
+{bf:USE_FILE_CHANGED}; SharePoint changes Office files on upload, so an Excel
+workbook is judged by the checksum of its content in the record
+({bf:content_sha256}), and nothing is said of a workbook whose record has none. What cannot be written warns
 with {bf:USE_RECORD_NOT_WRITTEN}, and the data are read all the same. The
 option {cmd:norecord}, or {bf:$dw_record_reads} set to 0, turns the records
 off.{p_end}
@@ -249,7 +284,8 @@ Subset columns (Stata .dta only):{p_end}
 {cmd:r(resolved)} -- final path actually read{break}
 {cmd:r(resolution)} -- which branch the resolver picked
 ({bf:literal}, {bf:teams_canonical}, {bf:z_mirror},
-{bf:local_fallback}){break}
+{bf:local_fallback}, or {bf:repository} in a project that sets
+{bf:places}){break}
 {cmd:r(sidecar)} -- expected sibling sidecar path (whether or not it
 exists){break}
 {cmd:r(prov_datasignature)} -- datasignature recorded in the sidecar

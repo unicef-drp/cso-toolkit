@@ -217,8 +217,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 31231,
-      "sha256": "946ca77a5e4f6af5a6e3a4e37e50e8796e402c59fc7afc98a2fcfd89265ecbed",
+      "bytes": 32865,
+      "sha256": "62d57bba5d91e051c742f82c04e9db399bb232f76063ff08693244efd8b95b6b",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {
@@ -396,6 +396,21 @@
       "sha256": "f58ef0bb3bbac7587c433f7fe0e70c0676dca73de39ac46ff3dd5182a8c96ac4",
       "about": "Five areas in two regions plus one without a region, one value missing: population coverage below one, so the coverage threshold bites, and the mean, weighted mean, sum and total differ (options table)."
     },
+    "places_decisions.csv": {
+      "bytes": 915,
+      "sha256": "230c41cae38f9680d64b7a850c386d70dae7a4bfe2adb179d1862d32ae90ce8b",
+      "about": "21 situations: what the base, the local file and the deposit hold, and what a read and a save do."
+    },
+    "places_paths.csv": {
+      "bytes": 542,
+      "sha256": "b020456ded0b2eecce8e6ad6f7c9f82325f126f9b36e8d4e7989fcbdca991b5f",
+      "about": "16 paths of a file in the repository, on Teams, on Z: and elsewhere."
+    },
+    "places_settings.txt": {
+      "bytes": 3806,
+      "sha256": "3e621fb278ec76758c51d7886500e54982fcc34edb1a174254aa146d87d29cc8",
+      "about": "27 project files, each after a line === name: the block places, good and bad."
+    },
     "report_input.csv": {
       "bytes": 194,
       "sha256": "c95fa1aceb98b038fef55e4ac37cb0cb1381cd828e95ab8e3399cc62a4c7664f",
@@ -465,6 +480,31 @@
       "bytes": 61,
       "sha256": "4f97dce9a13893e6dad69e0d63933129c08c361f8c3af68f7d3d5de22fff17a9",
       "about": "A text column s and a number column n with cells of whitespace only: unquoted spaces, quoted spaces, a tab, a no-break space and an ideographic space in s, quoted spaces in n. Each reads as missing, and n stays a number column (#320)."
+    },
+    "workbook/as_saved.xlsx": {
+      "bytes": 5390,
+      "sha256": "c6f94a01b4f46e75687fe30e8a85066df1ad3f47c68780f52c9c26a1275ca500",
+      "about": "A made-up workbook of two sheets, as saved: the content's checksum (issue 679)."
+    },
+    "workbook/one_cell.xlsx": {
+      "bytes": 5392,
+      "sha256": "aa7490943e02f22b2f882e590c1add5cea352cfa7f36512e3d7db211ee152a9e",
+      "about": "as_saved.xlsx with another number in one cell."
+    },
+    "workbook/part_outside.xlsx": {
+      "bytes": 5516,
+      "sha256": "4e9cda22776f0232cf5dc2cef0837e7826bdce8b45f1733ecd3d5ceb2321238e",
+      "about": "as_saved.xlsx with one more part, a line of text, whose name would save it outside the folder it is unpacked in."
+    },
+    "workbook/part_twice.xlsx": {
+      "bytes": 5498,
+      "sha256": "d465617d3e022c1654cf0d423ad9f159bfc49c145831daff82b3795d68f6c135",
+      "about": "as_saved.xlsx with one more part, a line of text, whose name differs from another only in case."
+    },
+    "workbook/repackaged.xlsx": {
+      "bytes": 19754,
+      "sha256": "ccd396d0f9a9a841ecc3935f5ededafdebf0785d2342036cb73f8cf27d44fd97",
+      "about": "as_saved.xlsx changed as SharePoint changes a file on upload: more parts, other lists of parts, the same sheets."
     }
   }
 }

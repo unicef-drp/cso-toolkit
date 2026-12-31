@@ -1,0 +1,241 @@
+=== abs
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: C:/data
+  repo_wrk: 01/wrk
+members:
+  - a
+=== backslash
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01\raw
+  repo_wrk: 01\wrk
+members:
+  - a
+=== bad_default
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: local
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+members:
+  - a
+=== bad_home
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/nt: sharepoint
+members:
+  - a
+=== case_home
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/nt: Teams
+members:
+  - a
+=== dup
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/nt: teams
+  raw/nt: z
+members:
+  - a
+=== dup_case
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/nt: teams
+  raw/NT: z
+members:
+  - a
+=== dup_default
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  default: teams
+members:
+  - a
+=== empty
+schema: cso_project/1
+collaboration: single-producer
+places:
+members:
+  - a
+=== list
+schema: cso_project/1
+collaboration: single-producer
+places:
+  - default
+members:
+  - a
+=== nested
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/raw/wrk
+members:
+  - a
+=== no_default
+schema: cso_project/1
+collaboration: single-producer
+places:
+  repo_raw: a
+  repo_wrk: b
+members:
+  - a
+=== no_value
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/nt:
+members:
+  - a
+=== no_wrk
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: a
+members:
+  - a
+=== none
+schema: cso_project/1
+collaboration: single-producer
+members:
+  - a
+=== not_folder
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  surveys: teams
+members:
+  - a
+=== null_comment
+schema: cso_project/1
+collaboration: single-producer
+places:
+  # default: repo
+members:
+  - a
+=== ok
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/nt: teams
+  raw/nt/small: repo
+  wrk/ED: z
+members:
+  - a
+=== only_raw
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/: teams
+members:
+  - a
+=== prefix_only
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/raw2
+members:
+  - a
+=== quoted
+schema: cso_project/1
+collaboration: single-producer
+places:
+  "default": 'teams'   # why
+  repo_raw: "01 dw/raw"
+  repo_wrk: ./01 dw/wrk/
+  "raw/nt/": z
+members:
+  - a
+=== root
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: .
+  repo_wrk: 01/wrk
+members:
+  - a
+=== same
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/RAW
+members:
+  - a
+=== scalar
+schema: cso_project/1
+collaboration: single-producer
+places: repo
+=== up
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: ../raw
+  repo_wrk: 01/wrk
+members:
+  - a
+=== updir_folder
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/../x: teams
+members:
+  - a
+=== utf8
+schema: cso_project/1
+collaboration: single-producer
+places:
+  default: repo
+  repo_raw: 01/raw
+  repo_wrk: 01/wrk
+  raw/educação: teams
+members:
+  - a

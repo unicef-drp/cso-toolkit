@@ -2058,7 +2058,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	vv <- .dw_run_verdicts(ctx$steps)
 	rows <- if (sel$type == "indicator") .dw_run_fresh_rows(p, sel, ctx$steps, v) else NULL
 	warns <- .dw_run_warn_counts(rx)
-	.dw_run_say_verdict(vv, b$notes, warns)
+	.dw_run_say_verdict(vv, c(b$notes, if (exists(".dw_manifests_waiting", mode = "function")) .dw_manifests_waiting()), warns)
 	recs <- lapply(stats::setNames(vv$nodes$node, vv$nodes$node), .dw_run_state_read)
 	# One sector ran: the project profile's run summary, as the project
 	# conductor writes it, from its globals set to this run's records.

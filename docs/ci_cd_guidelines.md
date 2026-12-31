@@ -95,7 +95,7 @@ GitHub Actions template that runs the same check.
 
 | Check | `tools/check.R` | Workflow | What it does |
 |---|---|---|---|
-| Repository hygiene: tracked data | `tracked-data` | [`ci-hygiene.yml`](../templates/workflows/ci-hygiene.yml) | Fails when a file inside `data/`, `inputs/`, `_apis/` or `_frozen/` is tracked other than `README.md`, `.gitkeep`, `*.provenance.json` or `input_manifest.*`; when a data format (`.dta`, `.rds`, `.parquet`, …) is tracked anywhere; when a secret file (`.env`, `*.pem`, `*.key`, `user_config.yml`, `.Renviron`) is tracked; and, in an official-statistics repo (`OUTPUT_DIRS` set), when anything is tracked in an embargoed output folder (`releases/` excepted). `tests/` (fixtures) and `_config_template/` are exempt by default (`ALLOW_PATHS`). |
+| Repository hygiene: tracked data | `tracked-data` | [`ci-hygiene.yml`](../templates/workflows/ci-hygiene.yml) | Fails when a file inside `data/`, `inputs/`, `_apis/` or `_frozen/` is tracked other than `README.md`, `.gitkeep`, `*.provenance.json` or `input_manifest.*`; when a data format (`.dta`, `.rds`, `.parquet`, …) is tracked anywhere; when a secret file (`.env`, `*.pem`, `*.key`, `user_config.yml`, `.Renviron`) is tracked; and, in an official-statistics repo (`OUTPUT_DIRS` set), when anything is tracked in an embargoed output folder (`releases/` and the files named in `OUTPUT_ALLOW` excepted). `tests/` (fixtures) and `_config_template/` are exempt by default (`ALLOW_PATHS`). |
 | Repository hygiene: large files | `large-files` | `ci-hygiene.yml` | Fails on any tracked file over 50 MB (`MAX_FILE_MB`). GitHub warns at 50 MB and rejects at 100 MB. |
 | Secret scan | `secret-scan` | `ci-hygiene.yml` | Runs [gitleaks](https://github.com/gitleaks/gitleaks) over the full history with findings redacted. Locally it runs when `gitleaks` is on the PATH and is skipped (`[SKIP]`) otherwise; in CI the workflow installs the pinned binary and a missing one fails. (The gitleaks GitHub Action needs a licence key on organisation repos; the binary does not.) GitHub's own secret scanning and push protection are worth turning on too where available: free on public repos, part of GitHub Secret Protection on private ones. |
 | Provenance sidecar validation | `sidecars` | `ci-hygiene.yml` | Every tracked `*.provenance.json` parses, and has the core keys `path`, `format`, `written_at`, `dw_mode` and a 64-hex `sha256`. Stata sidecars (`format: dw_save.provenance/1`) need `datasignature` instead of `sha256`; API-fetch sidecars need `url`, `fetched_at`, `dw_mode`, `sha256` ([Appendix B](https://unicef-drp.github.io/cso-toolkit/handbook/appendices/b-provenance-schema.html)). **Hashes are not re-computed here**, because the data are not in the repo; they are verified in reviewer mode (`dw_provenance_read()`, `dw_check_deposit()`, `dw_provenance_diff()`). |
@@ -154,7 +154,7 @@ Rscript --no-init-file tools/check.R --only lint     # an opt-in check
   `.Renviron` and the library path it sets. `check.R` activates the
   project's renv library itself.
 - Configure the checks at the top of `tools/check.R` (`CHECKS`,
-  `DATA_DIRS`, `OUTPUT_DIRS`, `ALLOW_PATHS`, `MAX_FILE_MB`, `TOOLKIT_DIR`,
+  `DATA_DIRS`, `OUTPUT_DIRS`, `OUTPUT_ALLOW`, `ALLOW_PATHS`, `MAX_FILE_MB`, `TOOLKIT_DIR`,
   `AUDIT_PATHS`, …); an environment variable of the same name overrides a
   value for one run. An official-statistics repo sets
   `OUTPUT_DIRS = "output outputs results wrk 013_wrkdata"`, so a tracked

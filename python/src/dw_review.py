@@ -368,7 +368,7 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: Optional[str], fill:
     Returns ``status`` (one of ``_Z_STATUSES``) and ``filled_by``, who put the
     copy there, or ``None``.  Never raises for a copy that fails.
     """
-    from .dw_io import _json_add, _rel_under, _same_record, _two_places
+    from .dw_io import _fits_record, _is_workbook, _json_add, _rel_under, _same_record, _two_places
 
     def out(status: str, by: Optional[str] = None) -> Dict[str, Optional[str]]:
         return {"status": status, "filled_by": by}
@@ -410,14 +410,16 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: Optional[str], fill:
     has, has_side, dep_side = os.path.exists(z), os.path.exists(z + _SIDE), os.path.exists(teams + _SIDE)
     sha: Optional[str] = None
     if has:
-        if not os.path.isfile(z) or os.path.getsize(teams) != os.path.getsize(z):
+        # SharePoint changes the size of an Excel file on upload, and not its content.
+        workbook = _is_workbook(z)
+        if not os.path.isfile(z) or (os.path.getsize(teams) != os.path.getsize(z) and not workbook):
             return differs("Z: has a different file")
         if big:
             return out("not checked")
         sha, other = digest(teams), digest(z)
         if sha is None or other is None:
             return out("not checked")
-        if sha != other:
+        if sha != other and not (workbook and _same_record(teams, z)):
             return differs("Z: has a different file")
         if has_side:
             z_rec = _side(z, made_by_read=True) or {}
@@ -444,9 +446,9 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: Optional[str], fill:
         if sha is None:
             raise _NotFilled("the deposit's file could not be read")
         rec = raw(teams + _SIDE) if dep_side else b"{\n}\n"
-        said = _str((_side(teams, made_by_read=True) or {}).get("sha256"))
+        fits = _fits_record(teams, _side(teams, made_by_read=True) or {}, sha)
         # The review may have trusted the record: the copy is of the file itself.
-        if (said is not None and said.lower() != sha) or (review == "same" and str(reviewed_sha).lower() != sha):
+        if fits == "no" or (review == "same" and str(reviewed_sha).lower() != sha):
             raise _NotFilled("the deposit's file is not the one its record describes")
         rel = _rel_under(teams, _state._get("teamsFolderCanonical"))
         mark_ = _z_mark(fn, rel, sha, "record not found on Z:" if has else "not found on Z:", review, reviewed_sha)
@@ -823,6 +825,9 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
             # progress; what does not is said always.
             if rec["status"] not in ("same", "same rows", "not deposited") or _state._vd()[0]:
                 print(f"[cso_toolkit.dw_save] {_line(rec)}")
+            from .dw_io import _two_places
+            from .dw_places import _manifest_look
+            _manifest_look("dw_save", _two_places(str(path))["teams"])
             rec["z"] = (_z_check("dw_save", path, rec["status"], rec["reviewed"]["sha256"], fill_z)
                         if rec["status"] in ("same", "same rows") else {"status": "not checked", "filled_by": None})
             dir_ = _dir()
@@ -929,7 +934,7 @@ def _reads_report(base: str, folder: str, files: Dict[str, Dict[str, Optional[st
 
 
 def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
-                read: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Optional[str]]]:
+                read: Optional[Dict[str, Any]] = None, z_found: Optional[str] = None) -> Optional[Dict[str, Optional[str]]]:
     """List a file that was read, and look at Z: for it.
 
     Says nothing of a file outside the deposit.  What Z: has is not looked at
@@ -938,7 +943,9 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
     file can be read whatever this finds.  ``dir_`` is the folder for records;
     ``None`` looks it up.  ``read`` is what ``dw_use()`` found (``mode``,
     ``sha``, ``state``, and ``failed()`` to warn with); ``None`` for a read of
-    the toolkit's own and for a save.
+    the toolkit's own and for a save.  ``z_found`` is ``"same"`` or
+    ``"differs"`` when the read compared the copy on Z: with the deposit's
+    file; ``None`` when it did not, and the entry says ``there``.
     """
     from .dw_io import _place_name, _rel_under, _swap_root, _two_places
 
@@ -956,13 +963,15 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
             mine = _swap_root(teams, canon, local)
             if mine is not None and os.path.isfile(mine) and not os.path.isfile(f"{mine}.staged.json"):
                 own = True
-        z: Dict[str, Optional[str]] = {"status": "same" if seen else None, "filled_by": None}
+        z: Dict[str, Optional[str]] = {"status": "there" if seen else None, "filled_by": None}
         if seen and not os.path.exists(z_path):
             z["status"] = "missing"
         elif seen and os.path.exists(teams + _SIDE) and not os.path.exists(z_path + _SIDE):
             z["status"] = "no record"
         if not own and z["status"] in _READS and fill == "all":
             z = _z_check("dw_use", teams, "not reproduced", None, fill)
+        if z["status"] == "there" and z_found is not None:
+            z["status"] = z_found
         if _state._get("dw_records_dir") in (None, ""):
             return None
         if dir_ is None:
@@ -985,7 +994,7 @@ def _reads_note(path: Any, fill: str, dir_: Optional[str] = None,
                 e[read["mode"]] = f"{who}, {_now_iso()}"
         if own:
             e["status"] = e["filled_by"] = None
-        elif not (z["status"] == "same" and e["status"] == "filled"):
+        elif not (z["status"] in ("same", "there") and e["status"] == "filled"):
             e["status"], e["filled_by"] = z["status"], z["filled_by"]
         # Without a reader, an entry is there only for what Z: lacks.
         if any(e[r] is not None for r in _ROLES) or (not own and e["status"] in _READS):

@@ -1,0 +1,40 @@
+{
+  "id": "places_where",
+  "title": "A path in the repository, on Teams or on Z: is the same file, with the same home, in every language",
+  "surface": [],
+  "surface_detail": "the internal function that names a file: R .dw_where(), Python _where(), Stata _dw_where",
+  "kind": "json",
+  "fixtures": [
+    "places_paths.csv"
+  ],
+  "expect": {
+    "_no_places": "as today",
+    "_no_places_original": "stop",
+    "_no_root": "stop",
+    "_root_below": "wrk/ed/a.csv|repo|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|/z/wrk/ed/a.csv",
+    "accent": "raw/educação/b.csv|repo|/repo/01/raw/educação/b.csv|/teams/raw/educação/b.csv|/z/raw/educação/b.csv",
+    "backslash": "wrk/ed/a.csv|repo|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|/z/wrk/ed/a.csv",
+    "deposit_other": "as today",
+    "near_name": "as today",
+    "no_z": "wrk/ed/a.csv|repo|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|",
+    "no_z_z_path": "wrk/ed/a.csv|z|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|",
+    "original_teams": "wrk/ed/a.csv|teams|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|/z/wrk/ed/a.csv",
+    "original_z": "wrk/ed/a.csv|z|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|/z/wrk/ed/a.csv",
+    "other_case": "raw/NT/b.xlsx|teams|/repo/01/raw/NT/b.xlsx|/teams/raw/NT/b.xlsx|/z/raw/NT/b.xlsx",
+    "repo_other": "as today",
+    "repo_path": "wrk/ed/a.csv|repo|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|/z/wrk/ed/a.csv",
+    "run_folder": "as today",
+    "teams_home": "raw/nt/x/b.xlsx|teams|/repo/01/raw/nt/x/b.xlsx|/teams/raw/nt/x/b.xlsx|/z/raw/nt/x/b.xlsx",
+    "teams_path": "wrk/ed/a.csv|repo|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|/z/wrk/ed/a.csv",
+    "the_folder": "as today",
+    "z_path": "wrk/ed/a.csv|z|/repo/01/wrk/ed/a.csv|/teams/wrk/ed/a.csv|/z/wrk/ed/a.csv"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The project sets places: default repo, raw/nt on teams. Each line of places_paths.csv gives a path, the argument original and whether Z: is connected; the answer is the file's project name, its home, and its paths in the repository, on Teams and on Z: (empty: not connected). as today: the file is in none of the project's data folders, such as a run's own folder. The lines that start with _: a project without the block, the argument original in such a project, a session without rootFolder, and rootFolder below the repository's root.",
+  "gaps": {},
+  "divergences": {}
+}

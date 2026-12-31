@@ -133,6 +133,7 @@ as well.
 | [`dw_map_drive.R`](dw_map_drive.R) | — |
 | [`dw_mkdir.R`](dw_mkdir.R) | — |
 | [`dw_nestweight.R`](dw_nestweight.R) | — |
+| [`dw_places.R`](dw_places.R) | — |
 | [`dw_pop.R`](dw_pop.R) | `dw_api.R` |
 | [`dw_project.R`](dw_project.R) | — |
 | [`dw_provenance.R`](dw_provenance.R) | — |

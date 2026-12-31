@@ -58,7 +58,7 @@
       "# Files of ed that were read, and who first read this content in each role.",
       "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"raw/ed/a.csv\": {z: \"same\", filled_by: null, record: \"read\", sha256: \"e8ec12fb\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
+      "  \"raw/ed/a.csv\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"e8ec12fb\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
       "  \"raw/ed/b.csv\": {z: \"missing\", filled_by: null, record: \"read\", sha256: \"deb11ddc\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
       "  \"raw/ed/e.csv\": {z: \"missing\", filled_by: null, record: \"differs\", sha256: \"e3f1da76\", producer: \"<user>, <time>\", reviewer: null, publisher: null}"
     ],
@@ -107,7 +107,7 @@
       "# Files of ed that were read, and who first read this content in each role.",
       "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"raw/ed/a.csv\": {z: \"same\", filled_by: null, record: \"read\", sha256: \"e8ec12fb\", producer: \"<user>, <time>\", reviewer: \"<user>, <time>\", publisher: \"<user>, <time>\"}",
+      "  \"raw/ed/a.csv\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"e8ec12fb\", producer: \"<user>, <time>\", reviewer: \"<user>, <time>\", publisher: \"<user>, <time>\"}",
       "  \"raw/ed/b.csv\": {z: \"missing\", filled_by: null, record: \"read\", sha256: \"deb11ddc\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
       "  \"raw/ed/c.csv\": {z: \"missing\", filled_by: null, record: \"read\", sha256: \"2edddfc9\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       "  \"raw/ed/e.csv\": {z: \"missing\", filled_by: null, record: \"differs\", sha256: \"e3f1da76\", producer: \"<user>, <time>\", reviewer: null, publisher: null}"
@@ -139,6 +139,10 @@
     "then_saved_record": [
       true,
       true
+    ],
+    "then_z_differs": [
+      "USE_COPIES_DIFFER",
+      "differs"
     ]
   },
   "languages": [
@@ -146,7 +150,7 @@
     "python",
     "stata"
   ],
-  "notes": "Every call uses the defaults, except some_columns, which gives cols. A call gives its codes (sorted, each once; ok is no code). A record is its values in the order of the driver's list, with - for null, the first 8 characters of the SHA-256, and the user, the version and the times replaced. A producer reads a.csv, which is the same on Z:, so both places get the same record; b.csv, which is not on Z:, with one of its columns: the record has the names of both; e.csv, whose record has another SHA-256, which is said and stays as it was; and o.csv, which is outside the deposit and leaves nothing. g.csv is read with dw_record_reads off, and h.csv with no folder for records: it gets its record and no list. A reviewer's read writes no record in the deposit: it goes to the folder for records. a.csv is then read as a reviewer and as the publisher, and dw_publish stops: a record that a read made is not the producer's. At the end the producer reads s.csv and saves it, and the record is dw_save's again.",
+  "notes": "Every call uses the defaults, except some_columns, which gives cols. A call gives its codes (sorted, each once; ok is no code). A record is its values in the order of the driver's list, with - for null, the first 8 characters of the SHA-256, and the user, the version and the times replaced. A producer reads a.csv, which is the same on Z:, so both places get the same record; b.csv, which is not on Z:, with one of its columns: the record has the names of both; e.csv, whose record has another SHA-256, which is said and stays as it was; and o.csv, which is outside the deposit and leaves nothing. g.csv is read with dw_record_reads off, and h.csv with no folder for records: it gets its record and no list. A reviewer's read writes no record in the deposit: it goes to the folder for records. a.csv is then read as a reviewer and as the publisher, and dw_publish stops: a record that a read made is not the producer's. At the end the producer reads s.csv and saves it, and the record is dw_save's again. In reads.yml, z is there when Z: has the file and nothing compared it, and differs when the read found another size (then_z_differs).",
   "gaps": {},
   "divergences": {}
 }

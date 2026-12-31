@@ -106,7 +106,17 @@ the same behaviour, checked by the parity certificate:
   an unknown one stops), [`_dw_places.ado`](_dw_places.ado) (where a file's
   copies are on Teams and on Z:), [`_dw_mirror.ado`](_dw_mirror.ado) (copies
   a producer's file and its record there), [`_dw_same_record.ado`](_dw_same_record.ado)
-  (two records compared without the mark of a copy to Z:) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
+  (two records compared without the mark of a copy to Z:, and two Excel files
+  by their content), [`_dw_content_sha256.ado`](_dw_content_sha256.ado) (the
+  checksum of a workbook without its packaging),
+  [`_dw_fits_record.ado`](_dw_fits_record.ado) (is a file the one of its
+  record), [`_dw_homes.ado`](_dw_homes.ado) (the block `places` of
+  `cso_project.yml`), [`_dw_where.ado`](_dw_where.ado) (a file's name and
+  its path in the repository, on Teams and on Z:), [`_dw_base.ado`](_dw_base.ado)
+  (what this copy of the repository last read or saved),
+  [`_dw_save_places.ado`](_dw_save_places.ado) (a save in the file's home and
+  its copies), [`_dw_use_places.ado`](_dw_use_places.ado) (which file a read
+  takes there) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
   [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
   file against the deposit, with the review file
@@ -150,6 +160,13 @@ the same behaviour, checked by the parity certificate:
   a folder beside it, with a record of each file and a list of all
   (`unzip_manifest.json`). Stata 17 or later (Java). Companion help:
   [`dw_unzip.sthlp`](dw_unzip.sthlp).
+- [`dw_sync_places.ado`](dw_sync_places.ado) — in a project that sets `places`,
+  brings the repository, Teams and Z: in step for a file or a folder.
+  [`dw_commit_manifests.ado`](dw_commit_manifests.ado) — commits the records of
+  the data files, and nothing else. Internal:
+  [`_dw_manifest.ado`](_dw_manifest.ado). Companion help:
+  [`dw_sync_places.sthlp`](dw_sync_places.sthlp),
+  [`dw_commit_manifests.sthlp`](dw_commit_manifests.sthlp).
 - Internal: [`_dw_download.ado`](_dw_download.ado) (one download, returned
   without stopping, so that a list goes on with its other files).
 
@@ -183,8 +200,11 @@ the same behaviour, checked by the parity certificate:
   [`dw_publish.sthlp`](dw_publish.sthlp).
 - [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per frozen copy
   (api, fetch key, extension, size, time, `fetched_at` from the sidecar, age
-  in days).
+  in days, path).
   Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+- [`dw_use_fetch.ado`](dw_use_fetch.ado) — reads a saved fetch and never calls
+  the API; it runs `dw_api_fetch`. Companion help:
+  [`dw_use_fetch.sthlp`](dw_use_fetch.sthlp).
   [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
   and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).
 - [`dw_pop.ado`](dw_pop.ado) — population by country and year from the

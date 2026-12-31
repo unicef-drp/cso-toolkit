@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -567,7 +573,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="research-projects-and-official-statistics" class="level3" data-number="14.1.1">
 <h3 data-number="14.1.1" class="anchored" data-anchor-id="research-projects-and-official-statistics"><span class="header-section-number">14.1.1</span> Research projects and official statistics</h3>
 <p>The two templates differ in where results live. In a research project git is the canonical store for results: the small tables and figures a reader checks the paper against are tracked, each with its sidecar.</p>
-<p>In an official-statistics repository (a DW sector pipeline, an SDMX or data.unicef.org publication pipeline, a survey-processing repository) the canonical store is the deposit, then SDMX and data.unicef.org, and <strong>pre-release figures are embargoed</strong>. Access to the repository is not authorization to release what is in it, and git history keeps whatever was committed. So <code>official-stats.gitignore</code> ignores output folders outright (<code>**/output/**</code>, <code>**/outputs/**</code>, <code>**/results/**</code>, <code>**/wrk/**</code>, and <code>**/013_wrkdata/**</code>, the work-data stage of the deposit layout), sidecars included, and a small pre-release CSV cannot be committed by accident. The raw-data stage, <code>**/011_rawdata/**</code>, keeps only its READMEs, sidecars and manifests, like <code>inputs/</code>.</p>
+<p>In an official-statistics repository (a DW sector pipeline, an SDMX or data.unicef.org publication pipeline, a survey-processing repository) the canonical store is the deposit, then SDMX and data.unicef.org, and <strong>pre-release figures are embargoed</strong>. Access to the repository is not authorization to release what is in it, and git history keeps whatever was committed. So <code>official-stats.gitignore</code> ignores output folders outright (<code>**/output/**</code>, <code>**/outputs/**</code>, <code>**/results/**</code>, <code>**/wrk/**</code>, and <code>**/013_wrkdata/**</code>, the work-data stage of the deposit layout), sidecars included, and a small pre-release CSV cannot be committed by accident. A private repository can choose to commit the sidecars of its work data as soon as they are saved, because everybody who can read it works on the figures: take the comment marks off three lines of its <code>.gitignore</code> and set <code>OUTPUT_ALLOW</code> in <code>tools/check.R</code>. A public repository never does. The raw-data stage, <code>**/011_rawdata/**</code>, keeps only its READMEs, sidecars and manifests, like <code>inputs/</code>.</p>
 <p>What such a repository commits instead is a release record. After publication, as part of the release pull request, it adds <code>releases/&lt;vintage&gt;/output_manifest.csv</code> (one row per deposited file with <code>file</code>, <code>sha256</code>, <code>bytes</code>, <code>deposited_at</code> and the path relative to the deposit root) and copies of the deposited files’ <code>.provenance.json</code> sidecars. The template re-includes exactly those files under <code>releases/</code>. A release record is never committed before the publication date: its hashes describe embargoed figures.</p>
 <table class="caption-top table">
 <colgroup>
@@ -708,31 +714,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Embargoed output folders that must hold nothing tracked (<code>releases/</code> is always exempt).</td>
 </tr>
 <tr class="even">
+<td><code>OUTPUT_ALLOW</code></td>
+<td>empty</td>
+<td>File-name globs allowed inside <code>OUTPUT_DIRS</code>. A private repository that commits the sidecars of its work data sets <code>*.provenance.json</code>.</td>
+</tr>
+<tr class="odd">
 <td><code>ALLOW_PATHS</code></td>
 <td><code>tests/</code> and <code>_config_template/</code> at the root</td>
 <td>Paths exempt from <code>tracked-data</code> and <code>large-files</code>, as one extended regex.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>MAX_FILE_MB</code></td>
 <td><code>50</code></td>
 <td>Size limit for <code>large-files</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>TOOLKIT_DIR</code></td>
 <td><code>00_functions/R</code></td>
 <td>Where the vendored helpers live. With more than one language, name each folder: <code>00_functions/R 00_functions/python</code>. In a flat layout, <code>00_functions</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>AUDIT_PATHS</code></td>
 <td><code>R</code></td>
 <td>Folders the contract audit reads.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>AUDIT_MODE</code></td>
 <td><code>blocking</code></td>
 <td><code>blocking</code> fails the run on a violation; <code>advisory</code> reports it as <code>WARN</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>PAPER_DIR</code>, <code>ROOT_FILE</code>, <code>MAX_PAGES</code></td>
 <td><code>paper</code>, <code>main.tex</code>, <code>40</code></td>
 <td>The manuscript check.</td>
@@ -823,7 +834,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <ul>
-<li><strong><code>tracked-data</code></strong> lists every tracked file outside <code>ALLOW_PATHS</code> that sits in a <code>DATA_DIRS</code> folder without matching <code>DATA_ALLOW</code>, has a <code>DATA_EXTS</code> extension, is a secret or personal configuration file (<code>.env</code>, <code>.env.*</code> but not <code>.env.example</code>, <code>*.pem</code>, <code>*.key</code>, <code>*.p12</code>, <code>*.pfx</code>, <code>.netrc</code>, <code>.Renviron</code>, <code>user_config.yml</code>), or sits in an <code>OUTPUT_DIRS</code> folder outside <code>releases/</code>. The fix it prints is <code>git rm --cached -- &lt;path&gt;</code>, which keeps the file on disk, plus the matching <code>.gitignore</code> rule.</li>
+<li><strong><code>tracked-data</code></strong> lists every tracked file outside <code>ALLOW_PATHS</code> that sits in a <code>DATA_DIRS</code> folder without matching <code>DATA_ALLOW</code>, has a <code>DATA_EXTS</code> extension, is a secret or personal configuration file (<code>.env</code>, <code>.env.*</code> but not <code>.env.example</code>, <code>*.pem</code>, <code>*.key</code>, <code>*.p12</code>, <code>*.pfx</code>, <code>.netrc</code>, <code>.Renviron</code>, <code>user_config.yml</code>), or sits in an <code>OUTPUT_DIRS</code> folder outside <code>releases/</code> without matching <code>OUTPUT_ALLOW</code>. The fix it prints is <code>git rm --cached -- &lt;path&gt;</code>, which keeps the file on disk, plus the matching <code>.gitignore</code> rule.</li>
 <li><strong><code>large-files</code></strong> fails on any tracked file over <code>MAX_FILE_MB</code>. Git keeps every version forever, and GitHub rejects files over 100 MB. Move the file to the deposit and commit its sidecar instead.</li>
 <li><strong><code>secret-scan</code></strong> runs <code>gitleaks git --redact</code> over the full history. Locally it is skipped when gitleaks is not installed; in CI (<code>CI=true</code>) a missing gitleaks is a failure. A finding means the secret is compromised: rotate it first, then remove it from the code. A known false positive goes in <code>.gitleaksignore</code>, by the fingerprint from the report, with a comment saying why.</li>
 <li><strong><code>sidecars</code></strong> parses every tracked <code>*.provenance.json</code> and checks the shape <a href="../appendices/b-provenance-schema.html">Appendix B</a> documents: <code>path</code>, <code>format</code>, <code>written_at</code>, <code>dw_mode</code> and a 64-character hex <code>sha256</code> for an R or Python sidecar; <code>path</code>, <code>format</code>, <code>written_at</code>, <code>dw_mode</code> and <code>datasignature</code> for a Stata one (<code>format</code> <code>dw_save.provenance/1</code>), with its <code>sha256</code> checked the same way whenever the key is there (Stata leaves it out when no hasher worked); <code>url</code>, <code>fetched_at</code>, <code>dw_mode</code> and <code>sha256</code> for an API-fetch or frozen-URL sidecar. It does not re-compute hashes: the data are not in the repository, so the bytes are checked locally or in reviewer mode, where <code>dw_provenance_read()</code>, <code>dw_check_deposit()</code> and <code>dw_provenance_diff()</code> have the files to hash. An R sidecar with no <code>sha256</code> usually means the digest package was missing when it was written.</li>

@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -516,7 +522,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li>The <strong>producer</strong> (the Database Manager) runs the pipeline, fetches from upstream APIs and freezes the answers, and deposits the canonical artefacts, the official version of record that other people read and trust. The producer is the only role with network access.</li>
 <li>The <strong>reviewer</strong> re-runs the pipeline from the frozen deposit, compares against it, and files issues. In reviewer mode a wrapped API call reads the frozen copy or stops with an error; it never reaches out, so a reviewer cannot “fix” a discrepancy by quietly pulling fresh data. That is what makes the re-run a real check.</li>
-<li>The <strong>publisher</strong> takes signed-off deposits on to <code>data.unicef.org</code>, SDMX and other products, largely outside the toolkit’s boundary.</li>
+<li>The <strong>publisher</strong> takes signed-off deposits on to <code>data.unicef.org</code>, SDMX and other products. A publisher’s session saves no data and calls no source: <code>dw_publish()</code> checks that the deposit and Z: hold the same file with the same record, and keeps a record of the check. Sending the file is still done outside the toolkit.</li>
 </ul>
 <p>The producer’s run is the run of record; the reviewer’s run, with the network sealed off, is the proof that it reproduces. <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a> defines the roles and how the mode enforces them, and <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a> shows how you set it.</p>
 </section>

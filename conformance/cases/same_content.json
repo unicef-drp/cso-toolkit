@@ -1,0 +1,38 @@
+{
+  "id": "same_content",
+  "title": "An Excel file that SharePoint repackaged is the same file, and a record that differs only in places is the same record; one changed cell, or another user, is a difference",
+  "surface": [
+    "dw_use",
+    "dw_verify_z"
+  ],
+  "surface_detail": "through the internal checksum of a workbook's content: R .dw_content_sha256(), Python _content_sha256(), Stata _dw_content_sha256",
+  "kind": "json",
+  "fixtures": [
+    "workbook"
+  ],
+  "expect": {
+    "as_saved": "6ea4d659817101e91ac7738e422c4232c70cb3ff214051c94c66f4b78d5792d4",
+    "repackaged": "6ea4d659817101e91ac7738e422c4232c70cb3ff214051c94c66f4b78d5792d4",
+    "one_cell": "f251d829d70db92b4efe7d979814c454ac0e7eb987b1ee3f1f81db573220f732",
+    "not_a_workbook": "",
+    "part_outside": "",
+    "part_twice": "",
+    "repackaged_read": "ok",
+    "repackaged_on_z": "match_sha256",
+    "record_places": "match_sha256",
+    "changed_read": "USE_COPIES_DIFFER USE_FILE_CHANGED",
+    "changed_on_z": "sha256_mismatch",
+    "changed_no_content": "ok",
+    "new_read": "ok",
+    "new_record": "6ea4d659817101e91ac7738e422c4232c70cb3ff214051c94c66f4b78d5792d4",
+    "record_user": "sha256_mismatch"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "SharePoint rewrites an Excel file that is uploaded: it adds properties of the library and changes the lists of parts, and leaves the sheets as they are (tested on 30 December 2026). repackaged.xlsx is as_saved.xlsx changed in the same way, by hand; one_cell.xlsx has another number in one cell. The checksum covers the parts below xl/ without the .rels files. In the deposit, a.xlsx is the repackaged file and b.xlsx the changed one; Z: has the file as saved, and the records have the SHA-256 and the content's checksum of the file as saved. c.xlsx is changed too, but its record has no checksum of the content, as before v0.23.0: SharePoint may have changed it, so nothing is said. n.xlsx has no record, and the read makes one. The two records of a.xlsx differ in places, then in user. part_outside and part_twice have a part whose name dw_unzip() would refuse, so they have no checksum of the content, and nothing is unpacked.",
+  "gaps": {},
+  "divergences": {}
+}

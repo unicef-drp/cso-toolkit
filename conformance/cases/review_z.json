@@ -268,7 +268,7 @@
       "# Files of s1 that were read, and who first read this content in each role.",
       "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
       "files:",
-      "  \"wrk/s1/a.csv\": {z: \"same\", filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
+      "  \"wrk/s1/a.csv\": {z: \"there\", filled_by: null, record: \"found\", sha256: \"<sha>\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
       "wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
     ],
     "read_missing": [

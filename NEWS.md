@@ -6,6 +6,184 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.23.0 (2026-12-31)
+
+Files in the repository first. A project can now say where the original of
+each data file is kept: in the repository, where Git ignores it, on Teams or
+on Z:. The toolkit saves the file there, copies it to the other places and
+writes one record that says which is which. The record is what Git keeps. The
+same in R, Python and Stata.
+
+**Without the block `places` in `cso_project.yml`, files are kept where they
+were.** To turn it on: add the block (`templates/cso_project.yml` has an
+example), check that `.gitignore` leaves the data out, run `dw_sync_places()` on
+each data folder, and then `dw_commit_manifests()`. The official-statistics
+`.gitignore` leaves out the records of the work data until publication; a
+private repository can turn on three commented lines to commit them at once.
+
+**Before you update**, check these. Each has its entry below:
+
+1. A script that opens a file from the `path` of its record: in a project that
+   sets `places`, `path` is the file's name in the project, such as
+   `wrk/ed/t.csv`, and no longer a full path.
+2. Code that reads the columns of `dw_api_inventory()` by position: there is
+   one more, `path`, after `age_days`.
+3. Code that reads `reads.yml`: the copy on Z: can now be `there`, when the
+   file was found and nothing was compared.
+4. A script that changes a workbook saved with this version, outside the
+   toolkit: `dw_use()` now warns, and `dw_publish()` stops, until the producer
+   saves it again.
+
+### Stata QA
+
+- **A release needs a green run of the Stata QA.** A pull request into `main`,
+  and a push of a version tag, now fail unless `stata/qa/test_history.txt` has
+  a green, clean, full run of `stata/qa/run_tests.do` on exactly the release's
+  Stata code and version (`tools/stata_qa.py --verify`). It was only a line in
+  a checklist, and v0.21.0 and v0.22.0 went out without it: their parity
+  certificates ran the same suites, all passing, but the QA had no record.
+- **The QA runs again.** Its runner does not start while a check has a wrong
+  name, and suites written since v0.20.2 had some. They are named, and
+  `sh tools/check` and CI now apply the same rules without Stata.
+- **The QA opens one console per suite on Windows, not one per shell command.**
+  The certificate has done so since v0.21.0. Without it a run was several times
+  slower, and could hang Windows Terminal.
+
+### Releases
+
+- **A release has a test report.** `tools/release_report.py` makes it from the
+  parity certificate and the Stata QA run, and runs no test: the result, the
+  three languages side by side, every known gap with its reason, every Stata
+  suite and every shared case. It is an appendix of the handbook, and a file
+  attached to the GitHub release. A pull request into `main` fails when the
+  report is missing or is not the report of the release's own records.
+- **One version runs through a release.** The check on a pull request into
+  `main` now also fails when the version stamps disagree, and when the
+  toolkit's code has changed and its version is not higher than `main`'s. The
+  Stata QA run had to name the Stata package's version already, but changed
+  code under the old number passed.
+
+### Records and comparisons
+
+- **An Excel file that SharePoint repackaged is the same file (#679, #32).**
+  SharePoint changes a workbook on upload and leaves its sheets as they are, so
+  the copy on Teams had another SHA-256 and size than the one on Z: and than
+  its own record. `dw_publish` stopped on it, `dw_use` warned, and a workbook
+  that somebody had really changed was not told from one that nobody had. A
+  record of an `.xlsx` or `.xlsm` file now has `content_sha256`, a checksum of
+  the workbook without its packaging, the same in R, Python and Stata. Two
+  workbooks with the same content count as the same file wherever the toolkit
+  compares two copies.
+- **A changed workbook is now told.** When the content is not the one in the
+  record, `dw_use` warns with `USE_FILE_CHANGED`, and the publisher's check
+  stops with `PUBLISH_RECORD_DIFFERS`, as for any other file. A record written
+  before this version has no `content_sha256`, and nothing changes for it.
+- **`reads.yml` says `same` only when the copy on Z: was compared.** It said so
+  whenever Z: had the file. It now says `there` when nothing was compared, and
+  `differs` when the read found another size or content.
+- **A workbook with a part that would be saved elsewhere is not unpacked.** Its
+  content has no checksum then, by the rule `dw_unzip()` has for zip files.
+
+### Files in the repository first (#32)
+
+- **A project can say where the original of each data file is kept**, with the
+  block `places` in `cso_project.yml`: in the repository, on Teams or on Z:, by
+  folder. A mistake in it stops and names the line. **Without the block nothing
+  changes.** The same in R, Python and Stata; the handbook has the rules
+  (The IO contract, "Where a file lives").
+- **`dw_save()` saves the original there and copies it to the other places**,
+  checks each copy by SHA-256, and writes the same record in all three. The
+  record says where the original and the copies are, and its `path` is the
+  file's name in the project. `original` chooses another place for one file.
+- **A colleague's file is not replaced unread.** Each clone remembers which
+  version of a file it last read or saved. A save stops when the deposit has
+  another one, in single-producer projects too, unless you pass `takeover`.
+- **`dw_use()` reads the file of the repository, and brings the deposit's newer
+  one there first**, keeping the one it replaces in `_superseded`. It warns when
+  the file here was changed by another program, and stops when both changed.
+  A file that only Z: has is read there, with `USE_Z_COPY`.
+- **Data stay out of Git.** Both stop when Git would track the file.
+- New codes: `SAVE_COPY_FAILED`, `SAVE_FILE_IN_GIT`, `SAVE_PLACE_NOT_REACHED`,
+  `USE_COPY_UPDATED` and `USE_LOCAL_CHANGED`.
+- **Fetches, downloads and the files of a zip follow the setting too.**
+  `dw_api_fetch()`, `dw_download_raw()`, `dw_download_files()` and `dw_unzip()`
+  keep their files, and the ones they replace, in the same three places. An
+  overwrite of a fetch stops before the API is called when a colleague's copy
+  was never read here.
+- **`dw_sync_places()` brings the three places in step (#680)**, for a file or a
+  folder: files saved while Z: was not connected, a deposit from before the
+  setting, and files placed by hand. It makes the missing copies, checks them
+  and brings the record into every place. A file that differs is listed and left
+  alone. `by_hand` says where the producer placed a file and writes its record.
+- **`dw_commit_manifests()` commits the records and nothing else.** It never
+  pushes, and leaves staged work as it is. `dw_run()` says at its end how many
+  wait for a commit.
+- **The publisher's check looks at Git as well.** In a project that sets
+  `places` it stops when the branch has no committed manifest of the file
+  (`PUBLISH_MANIFEST_MISSING`) or one of another version
+  (`PUBLISH_MANIFEST_DIFFERS`). A reviewer is warned of the second
+  (`REVIEW_MANIFEST_DIFFERS`).
+- **A ninth worked example**, "Keep the files in the repository", shows the
+  whole route in R, Python and Stata (`examples/i-keep-files-in-the-repository`).
+- Other new codes: `MANIFEST_NOT_COMMITTED`, `MANIFEST_NOT_FINISHED`,
+  `PLACES_DIFFER` and `PLACES_NO_RECORD`.
+
+### Saved fetches
+
+- **`dw_use_fetch()` reads a saved fetch and never calls the API**, in R,
+  Python and Stata. It is for a script that only uses a fetch that another one
+  makes: the same search, checks and warnings as `dw_api_fetch()`, and when
+  there is no copy it stops and names the script to run (`script`). It is the
+  way to read the copies of `json_get` and `http`, which are JSON and text:
+  `dw_use()` returns them in another form.
+- **`dw_api_inventory()` has the column `path`**, the file of each copy. It is
+  after `age_days`, so the columns that `history` adds come one place later.
+- **A World Bank record says which countries were asked for** when the call
+  does not: `country` is `countries_only`, the default. Records written before
+  have no `country`, and a call that does not name it still reads them.
+- **An argument given several times matches a record from before v0.21.0.**
+  `params = list(indicator = "A", indicator = "B")` was kept there as
+  `indicator` and `indicator.1`, so the same call stopped with
+  `FETCH_REQUEST_DIFFERS`. The values are now compared in order, in R and
+  Python. Stata has no such argument.
+
+### Downloads
+
+- **A downloaded workbook that SharePoint repackaged is the same file (#679).**
+  `dw_download_raw()` and `dw_unzip()` compare an Excel file by its content, and
+  its record has `content_sha256`. A file that stays keeps its record: who saved
+  it, its SHA-256 and its size.
+
+### R package
+
+- **A `.csv.gz` read without the package `R.utils` says so**, in the toolkit's
+  own message. `R.utils` and `lintr`, which the toolkit used without naming
+  them, are now in the suggested packages.
+
+### Stata field check
+
+- **The field check (#334) passes again, and covers a save in the repository
+  first.** Three of its items failed on every computer: they expected the form
+  of the times before v0.21.0, and a second save without `overwrite`. A Stata
+  suite now runs the check, so that it stays up to date.
+
+### Handbook
+
+- **Every chapter names the three session modes.** The README, seven chapters,
+  the glossary and the error appendix still spoke of producer and reviewer
+  only, and the chapter on starting a repository said that a profile must
+  refuse any other mode, although it accepts `publisher` since v0.22.0.
+
+### Templates
+
+- **A private repository can commit the sidecars of its work data.** The
+  official-statistics `.gitignore` has three commented lines for it, and
+  `tools/check.R` has a setting, `OUTPUT_ALLOW`. Both are off, so nothing
+  changes until a repository turns them on; the data stay ignored either way.
+- `cso_project.yml` has a commented `places` block (where the original of each
+  data file is kept), read from v0.23.0. Both `.gitignore` templates ignore
+  `.dw_base/`, which belongs to the same change.
+
 ## v0.22.0 (2026-12-30)
 
 The release of the publisher. `dw_mode` can be `publisher`, and in that mode

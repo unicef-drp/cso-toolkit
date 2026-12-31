@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -667,7 +673,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>If <code>dwFunct</code> names <code>00_functions</code> itself, or is not set, each language looks for a manifest there first and then in its own folder. In Stata, the update commands then need <code>$dwFunct</code> set to the folder to update, because they update R and Python copies only.</p>
-<p><strong>Keep the languages at one release.</strong> The toolkit promises the same behaviour in R, Python and Stata within one release, not across two. So <code>cso_toolkit_check()</code> compares the pins of the language folders, in producer and reviewer mode and without a network, and warns when they differ. The <code>vintage</code> check of <code>tools/check.R</code> fails for the same reason when <code>TOOLKIT_DIR</code> names several folders. An update moves one folder at a time; update them all in one pull request.</p>
+<p><strong>Keep the languages at one release.</strong> The toolkit promises the same behaviour in R, Python and Stata within one release, not across two. So <code>cso_toolkit_check()</code> compares the pins of the language folders, in every mode and without a network, and warns when they differ. The <code>vintage</code> check of <code>tools/check.R</code> fails for the same reason when <code>TOOLKIT_DIR</code> names several folders. An update moves one folder at a time; update them all in one pull request.</p>
 <p><strong>A flat layout still works.</strong> Before v0.21.0 the files were directly in <code>00_functions/</code>, with one manifest. A repository that has this layout changes nothing: the manifest in <code>00_functions/</code> is looked for first. For a new project, <code>vendor_layout = "flat"</code> (Stata: <code>vendorlayout(flat)</code>) asks for it. If you copy a newer <code>tools/check.R</code> or <code>tests/testthat.R</code> into a repository with a flat layout, set <code>TOOLKIT_DIR</code> to <code>"00_functions"</code> at the top of each, because the templates now name <code>00_functions/R</code>.</p>
 <p><strong>To move a flat copy</strong>, in one commit: <code>git mv</code> the <code>.R</code> files and the manifest into <code>00_functions/R/</code>, set <code>dwFunct</code> in the profile and <code>TOOLKIT_DIR</code> in <code>tools/check.R</code> and <code>tests/testthat.R</code> to <code>00_functions/R</code>, and correct any script that sources a helper by its path. Then run the checks and the tests.</p>
 </section>
@@ -782,7 +788,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><code>target_version</code></td>
-<td>Optional. The version this repository has decided it must run on, e.g.&nbsp;<code>"v0.9.1"</code>. <code>cso_toolkit_check()</code> compares <code>pulled_version</code> with it offline, in both modes, and warns loudly when the copy is behind.</td>
+<td>Optional. The version this repository has decided it must run on, e.g.&nbsp;<code>"v0.9.1"</code>. <code>cso_toolkit_check()</code> compares <code>pulled_version</code> with it offline, in every mode, and warns loudly when the copy is behind.</td>
 </tr>
 <tr class="odd">
 <td><code>files</code></td>
@@ -820,7 +826,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>cso_toolkit_check()</code> is meant for session start. By default (<code>quiet = TRUE</code>) it prints nothing and returns its result invisibly, so a profile can call it on every load without filling the console; pass <code>quiet = FALSE</code> for a readable verdict.</p>
 <p>It compares <code>pulled_version</code> with two references:</p>
 <ul>
-<li><strong>A target version</strong>, from the <code>target_version</code> argument or else the manifest’s <code>target_version:</code> key. This is a requirement. The comparison needs no network, so it runs in producer and reviewer mode alike, and being behind is never silent.</li>
+<li><strong>A target version</strong>, from the <code>target_version</code> argument or else the manifest’s <code>target_version:</code> key. This is a requirement. The comparison needs no network, so it runs in every mode, and being behind is never silent.</li>
 <li><strong>The latest upstream release.</strong> This is information. Only producer mode asks GitHub for it; with <code>quiet = FALSE</code> a newer release produces a boxed notice.</li>
 </ul>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
@@ -1261,8 +1267,8 @@ flagged:
 <p>The helpers compose into one producer-driven loop:</p>
 <pre class="text"><code>cso_toolkit_check()    at session start (producer mode)
      |                 newer release?  -&gt; boxed notice, "vendored v0.11.1, latest v0.12.0"
-     |                 behind target?  -&gt; warning in both modes
-     |                 otherwise       -&gt; silent (also in reviewer mode, or for inrepo)
+     |                 behind target?  -&gt; warning in every mode
+     |                 otherwise       -&gt; silent (also for a reviewer or publisher, or for inrepo)
      v
 the producer decides:  update now, or keep the pin (a valid, deliberate state)
      |
@@ -1274,7 +1280,7 @@ cso_toolkit_sync()     NEWS.md since the pin, Breaking/Changed marked
 checks + tests  -&gt;  one commit: "Update cso-toolkit v0.11.1 -&gt; v0.12.0"</code></pre>
 <p>Three properties make the loop safe by design:</p>
 <ul>
-<li><strong>It is producer-only.</strong> The upstream lookup and every write are gated on <code>dw_apis_allowed</code>. Reviewers never ask GitHub and never change the pin; they run the pinned vintage. A reviewer can still inspect a diff offline against a local clone. To validate against a different vintage, a reviewer cannot do it from a reviewer session: someone refreshes the pin in a producer session and commits it.</li>
+<li><strong>It is producer-only.</strong> The upstream lookup and every write are gated on <code>dw_apis_allowed</code>. A publisher’s session has <code>dw_apis_allowed</code> off too, so what this chapter says of reviewer mode holds for it as well. Reviewers never ask GitHub and never change the pin; they run the pinned vintage. A reviewer can still inspect a diff offline against a local clone. To validate against a different vintage, a reviewer cannot do it from a reviewer session: someone refreshes the pin in a producer session and commits it.</li>
 <li><strong>Updates are never automatic.</strong> Nothing changes without an explicit call, and the default asks before each file. A repository can sit two releases behind indefinitely.</li>
 <li><strong>The pin is the audit trail.</strong> The manifest is committed with the helpers, and an update starts from a clean folder and ends in one commit, so the repository’s history shows which toolkit release was in effect at every commit.</li>
 </ul>

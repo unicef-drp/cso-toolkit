@@ -110,3 +110,39 @@ test_that("the embargo and release-record rules stay in official-stats only", {
   expect_gt(max(match(release, official)), max(match(embargo, official)))
   expect_gt(match("releases/**", official), max(match(embargo, official)))
 })
+
+# The switch of a private repository: three commented lines in block 1. Off, git
+# ignores the sidecars of the work data; on, it tracks them and still ignores
+# the data, and the files a read or a fetch kept in _superseded with their
+# sidecars. Asked of git itself.
+test_that("work-data sidecars are ignored until a private repository says otherwise", {
+  skip_if(!nzchar(Sys.which("git")), "git not installed")
+  dir <- find_templates_or_skip()
+  lines <- readLines(file.path(dir, "official-stats.gitignore"), warn = FALSE)
+  switch_lines <- c("# !**/013_wrkdata/**/", "# !**/013_wrkdata/**/*.provenance.json",
+                    "# **/013_wrkdata/**/_superseded/**")
+  expect_identical(sum(lines %in% switch_lines), 3L)
+
+  root <- withr::local_tempdir()
+  system2("git", c("init", "-q", shQuote(root)), stdout = TRUE, stderr = TRUE)
+  ignored <- function(path) {
+    st <- attr(suppressWarnings(system2("git", c("-C", shQuote(root), "check-ignore", "-q", "--no-index", path),
+                                        stdout = TRUE, stderr = TRUE)), "status")
+    is.null(st) || identical(as.integer(st), 0L)
+  }
+  wrk <- "01_dw_prep/013_wrkdata/ed/"
+  sidecars <- paste0(wrk, c("dw_ed.csv", "output/final/dw_ed.csv"), ".provenance.json")
+  data <- c(paste0(wrk, c("dw_ed.csv", "dw_ed.csv.gz", "dw_ed.xlsx", "dw_ed.dta", "notes.json", "output/dw_ed.csv",
+                          "_superseded/dw_ed__x.csv", "_superseded/dw_ed__x.csv.provenance.json")),
+            "01_dw_prep/011_rawdata/ed/x.csv", "01_dw_prep/011_rawdata/ed/x.xlsx",
+            ".dw_base/base.json", "02_other/output/t.csv.provenance.json")
+
+  writeLines(lines, file.path(root, ".gitignore"))
+  for (f in c(sidecars, data)) expect_true(ignored(f), info = paste("off:", f))
+
+  on <- lines %in% switch_lines
+  lines[on] <- sub("^# ", "", lines[on])
+  writeLines(lines, file.path(root, ".gitignore"))
+  for (f in sidecars) expect_false(ignored(f), info = paste("on:", f))
+  for (f in data) expect_true(ignored(f), info = paste("on:", f))
+})

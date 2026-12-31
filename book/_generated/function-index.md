@@ -24,6 +24,8 @@
 | `dw_download_raw` | Download an original source file into the raw data folder | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_download_files` | Download a list of source files, and keep a manifest of the download | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_unzip` | Extract a zip file of the raw data folder, with a record of each file | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_sync_places` | Bring the places of a file or a folder in step | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_commit_manifests` | Commit the manifests of the data files, and nothing else | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_read` | Read the provenance sidecar of an output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_diff` | Compare the provenance of two runs of the same output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_collaboration` | Resolve the collaboration model of the current project | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
@@ -44,6 +46,7 @@
 | Function | What it does | R | Python | Stata | Documented in |
 |---|---|---|---|---|---|
 | `dw_api_fetch` | Fetch from an external API once, and read the frozen copy from then on | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
+| `dw_use_fetch` | Read a saved fetch, and never call the API | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
 | `dw_api_inventory` | List all frozen API fetches under the canonical root | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
 | `dw_require_no_api` | Stop before a live API call unless this is a producer's session | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_publish` | Submit a warehouse artifact to the UNICEF Helix data platform (STUB) | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |

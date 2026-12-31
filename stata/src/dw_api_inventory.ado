@@ -1,4 +1,4 @@
-*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_api_inventory -- list the frozen API fetches under the canonical root.
@@ -15,6 +15,7 @@
 *     fetched_at  the sidecar's metadata.fetched_at, else its written_at,
 *                 else empty
 *     age_days    the whole days since then; missing when it is not known
+*     path        the file, for dw_use; empty when only the record was kept
 *
 * Provenance sidecars (*.provenance.json) and dotfiles (.gitkeep) are not
 * frozen copies. Sorted by api and fetch_key.
@@ -84,6 +85,7 @@ program define   dw_api_inventory, rclass
                 foreach k in current key ext stamp fetched_at user sha256 {
                     local `k'`n' `"`v_`i'_`k''"'
                 }
+                local path`n' = cond(`v_`i'_there', subinstr(`"`v_`i'_path'"', "\", "/", .), "")
                 local size`n' `size'
                 quietly _dw_files mtime `"`v_`i'_path'`=cond(`v_`i'_there', "", ".provenance.json")'"'
                 local mtime`n' = subinstr(substr("`r(mtime)'", 1, 19), "T", " ", 1)
@@ -111,6 +113,7 @@ program define   dw_api_inventory, rclass
         gen strL mtime = ""
         gen strL fetched_at = ""
         gen long age_days = .
+        gen strL path = ""
         gen strL fetched_by = ""
         gen strL sha256 = ""
         gen byte current = .
@@ -123,6 +126,7 @@ program define   dw_api_inventory, rclass
             replace mtime = `"`mtime`i''"' in `i'
             replace fetched_at = `"`fetched_at`i''"' in `i'
             replace age_days = real("`age`i''") in `i'
+            replace path = `"`path`i''"' in `i'
             replace fetched_by = `"`user`i''"' in `i'
             replace sha256 = "`sha256`i''" in `i'
             replace current = `current`i'' in `i'

@@ -427,6 +427,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -735,6 +741,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Remove the duplicates, or add the column that tells the rows apart.</td>
 </tr>
 <tr class="odd">
+<td><code>MANIFEST_NOT_COMMITTED</code></td>
+<td>stop</td>
+<td><code>dw_commit_manifests()</code> committed nothing: git did not answer or refused, or the repository is not on a branch.</td>
+<td>Settle what the message says, such as an unfinished merge, and call again.</td>
+</tr>
+<tr class="even">
+<td><code>MANIFEST_NOT_FINISHED</code></td>
+<td>warning</td>
+<td>A record was left out of the commit of manifests, because Teams does not have the file it describes.</td>
+<td>Run <code>dw_sync_places()</code> on the folder, then <code>dw_commit_manifests()</code> again.</td>
+</tr>
+<tr class="odd">
 <td><code>MERGE_HOW_DIFFERS</code></td>
 <td>warning</td>
 <td>In <code>dw_merge</code>, one side has repeated keys where <code>how</code> says that they are unique, or the reverse.</td>
@@ -751,6 +769,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>stop</td>
 <td>This session may not reach the network or this address: it is not a producer’s, <code>dw_apis_allowed</code> is not on, or the address is not in <code>dw_url_allowlist</code>.</td>
 <td>As a reviewer, read what the producer deposited. As a producer, load the project’s profile, or add the address to the list.</td>
+</tr>
+<tr class="even">
+<td><code>PLACES_DIFFER</code></td>
+<td>warning</td>
+<td><code>dw_sync_places()</code> found files that are not the same in the repository, on Teams and on Z:, or are not the ones their records describe. They were left as they are.</td>
+<td>Read the file with <code>dw_use()</code>, which brings the deposit’s newer version, or name the one file and the place of the right version (<code>by_hand</code>).</td>
+</tr>
+<tr class="odd">
+<td><code>PLACES_NO_RECORD</code></td>
+<td>note</td>
+<td>A file has no record of who saved it: no function of the toolkit wrote it.</td>
+<td>If you placed it, call <code>dw_sync_places()</code> with <code>by_hand</code> and the place, which writes the record.</td>
 </tr>
 <tr class="even">
 <td><code>PROJECT_RECORD_NOT_UPDATED</code></td>
@@ -777,6 +807,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>If it is not in the deposit, ask the producer to save it. If it is not on Z:, a reviewer’s run that reproduces the file can add it, or the producer saves it again.</td>
 </tr>
 <tr class="even">
+<td><code>PUBLISH_MANIFEST_DIFFERS</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The manifest of the file in this branch describes another version than the deposit has. Only in a project that sets <code>places</code>.</td>
+<td>Pull the branch. If it is up to date, the producer commits the manifests with <code>dw_commit_manifests()</code> and pushes.</td>
+</tr>
+<tr class="odd">
+<td><code>PUBLISH_MANIFEST_MISSING</code></td>
+<td>warning; stop for a reviewer</td>
+<td>This branch has no committed manifest of the file to publish. Only in a project that sets <code>places</code>; a manifest that <code>.gitignore</code> leaves out does not count as missing.</td>
+<td>Pull the branch, or ask the producer to commit the manifests with <code>dw_commit_manifests()</code> and push.</td>
+</tr>
+<tr class="even">
 <td><code>PUBLISH_NOT_CHECKED</code></td>
 <td>warning; stop for a reviewer</td>
 <td>One of the two places could not be checked: the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, or the file has no place there.</td>
@@ -785,7 +827,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>PUBLISH_RECORD_DIFFERS</code></td>
 <td>warning; stop for a reviewer</td>
-<td>The file to publish is not the one its record describes: the record has another SHA-256, so the file was changed after it was saved. Not raised for an Office file, which SharePoint changes on upload.</td>
+<td>The file to publish is not the one its record describes: the record has another SHA-256, so the file was changed after it was saved. For an Office file, which SharePoint changes on upload, it is raised only when the record has the checksum of an Excel workbook’s content and the content differs.</td>
 <td>Find out who changed the file. The producer saves it again with <code>overwrite</code>, which writes the file and its record in both places.</td>
 </tr>
 <tr class="even">
@@ -825,58 +867,82 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Compare the file with the deposit yourself, with <code>dw_compare</code>, or save it again.</td>
 </tr>
 <tr class="even">
+<td><code>REVIEW_MANIFEST_DIFFERS</code></td>
+<td>warning</td>
+<td>The deposit has another version of a file than the manifest in this branch describes, so the review may be of another version than the branch’s.</td>
+<td>Pull the branch. If it is up to date, ask the producer to commit the manifests and push.</td>
+</tr>
+<tr class="odd">
 <td><code>REVIEW_NO_FOLDER</code></td>
 <td>warning</td>
 <td>The folder for records in the project profile cannot be used, so no review file was written.</td>
 <td>Set <code>dw_records_dir</code> to one folder, and load the profile that says where the project is.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>REVIEW_Z_DIFFERS</code></td>
 <td>warning</td>
 <td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, but Z: has a different file or record at its place. Nothing on Z: is replaced, and the review’s verdict does not change.</td>
 <td>Ask the producer which one is right; saving the file again with <code>overwrite</code> writes both places.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>REVIEW_Z_FILLED</code></td>
 <td>warning</td>
 <td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, that was not on Z: or had no record there, so the deposit’s copy was added. Its record on Z: says so in the block <code>z_copy</code>.</td>
 <td>Nothing. Set <code>dw_fill_z</code> to <code>none</code> for a run that must add nothing to Z:.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>REVIEW_Z_NOT_FILLED</code></td>
 <td>warning</td>
 <td>A reviewer’s run reproduces a file, or reads it with <code>fill_z</code> set to <code>all</code>, that is not complete on Z:, and the copy could not be added.</td>
 <td>Check that Z: can be written to and call again, or ask the producer to save the file again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>RUN_OUTPUT_EMPTY</code></td>
 <td>warning</td>
 <td><code>dw_run</code>, asked to load outputs, found none in the plan for a part of the selection, or found no row of a code in a deposited file. Not raised in Python.</td>
 <td>Add the outputs to the plan, or check the codes.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>RUN_RECORD_INCOMPLETE</code></td>
 <td>warning</td>
 <td>The record of a run could not be completed or copied, or its lists lack a file that was read or fetched. The outputs are not affected.</td>
 <td>Check that you can write to the run’s folder. The next run writes its own record.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>SAVE_ARGUMENT_IGNORED</code></td>
 <td>warning</td>
-<td>A save was given <code>mirror_to_z</code>, which has had no effect since v0.4.0: a producer’s copies are made by themselves. Not raised in Stata.</td>
+<td>An option of a save had no effect: <code>mirror_to_z</code>, since v0.4.0 (a producer’s copies are made by themselves), or, in a project whose <code>cso_project.yml</code> sets <code>places</code>, the one that leaves out the provenance record.</td>
 <td>Drop it from the call.</td>
 </tr>
+<tr class="even">
+<td><code>SAVE_COPY_FAILED</code></td>
+<td>stop</td>
+<td>In a project whose <code>cso_project.yml</code> sets <code>places</code>, the file was saved where its original is kept, but the copy to the deposit on Teams failed. The original is kept.</td>
+<td>Check that the Teams folder is in sync and that no program holds the file open, then save again.</td>
+</tr>
 <tr class="odd">
+<td><code>SAVE_FILE_IN_GIT</code></td>
+<td>stop</td>
+<td>Git would commit the file: its folder in the repository is not in <code>.gitignore</code>. Nothing was saved, or copied there from the deposit.</td>
+<td>Add the folder named in the message to <code>.gitignore</code>, but not the records (<code>*.provenance.json</code>), then save or read again.</td>
+</tr>
+<tr class="even">
 <td><code>SAVE_MIRROR_FAILED</code></td>
 <td>warning</td>
 <td>The file was saved, but its copy to the deposit or to Z:, or the copy of its record, failed.</td>
 <td>Save again with <code>overwrite</code> when the place can be reached.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>SAVE_NO_Z_COPY</code></td>
 <td>warning</td>
 <td>The file was saved in the deposit, but Z: is not connected, so it has no copy there, or an earlier one.</td>
 <td>Connect Z:, then save the file again with <code>overwrite</code> (and <code>force</code> in a script). <code>dw_publish</code> does not accept a file that Z: lacks.</td>
+</tr>
+<tr class="even">
+<td><code>SAVE_PLACE_NOT_REACHED</code></td>
+<td>stop</td>
+<td>A place that the file must be saved in cannot be reached: the deposit on Teams, or Z: when the original is kept there. Nothing was written.</td>
+<td>Sync the Teams folder, or connect Z:, then save again.</td>
 </tr>
 <tr class="odd">
 <td><code>SAVE_RECORD_INCOMPLETE</code></td>
@@ -969,22 +1035,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Find out which one is right, then ask the producer to save the file again.</td>
 </tr>
 <tr class="even">
+<td><code>USE_COPY_UPDATED</code></td>
+<td>note</td>
+<td>In a project that sets <code>places</code>, the deposit had a newer file than the one last read or saved in the repository. It was copied there and read, and the earlier one is kept in <code>_superseded</code>.</td>
+<td>Nothing, if the new file is what you mean to use. Results made from the earlier one may change.</td>
+</tr>
+<tr class="odd">
 <td><code>USE_FILE_CHANGED</code></td>
 <td>warning</td>
 <td>The file is not the one its record describes: its SHA-256 differs, or Stata’s data signature. The data were read.</td>
 <td>Find out who changed the file; the producer can save it again.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>USE_FROZEN_ROOT_NOT_SET</code></td>
 <td>warning</td>
 <td>The profile does not say where files frozen from the web are kept, so the working folder is used, where nobody else finds them. Not raised in Python.</td>
 <td>Set <code>dw_frozen_root</code> in the profile.</td>
 </tr>
+<tr class="odd">
+<td><code>USE_LOCAL_CHANGED</code></td>
+<td>warning</td>
+<td>In a project that sets <code>places</code>, another program changed the file in the repository since it was last read or saved. The changed file was read, and the deposit has the earlier one.</td>
+<td>Save it with <code>dw_save()</code>; or, to read the deposit’s file, delete the one in the repository and read again.</td>
+</tr>
 <tr class="even">
 <td><code>USE_LOCAL_COPY</code></td>
 <td>warning</td>
-<td>A reviewer’s session could not reach the deposit or Z:, and read a local copy that nothing confirms.</td>
-<td>Reconnect to Teams or Z: and run it again.</td>
+<td>The place that has the original could not be reached, or does not have the file, and a copy that nothing confirms was read: a reviewer’s local copy or, in a project that sets <code>places</code>, the producer’s file in the repository or the copy on Teams.</td>
+<td>Reconnect to Teams or Z: and run it again. A producer whose file is not in the deposit saves it with <code>dw_save()</code>.</td>
 </tr>
 <tr class="odd">
 <td><code>USE_RECORD_NOT_WRITTEN</code></td>
@@ -995,7 +1073,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>USE_Z_COPY</code></td>
 <td>warning</td>
-<td>A reviewer’s or a publisher’s session read the copy on Z:, because the deposit does not have the file or cannot be reached.</td>
+<td>The copy on Z: was read, because the deposit does not have the file or cannot be reached.</td>
 <td>Check that Teams is in sync. If the file is not in the deposit, ask the producer to save it again.</td>
 </tr>
 <tr class="odd">
@@ -1346,7 +1424,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>(<span class="st">"wb"</span>)    <span class="co"># what's frozen for the World Bank source?</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)    <span class="co"># DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)    <span class="co"># DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days / path</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory wb    <span class="co">// replaces the data in memory: one row per frozen copy</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1454,7 +1532,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="z-mirror-integrity-dw_verify_z" class="level3" data-number="C.7.5">
 <h3 data-number="C.7.5" class="anchored" data-anchor-id="z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.7.5</span> Z: mirror integrity (<code>dw_verify_z</code>)</h3>
-<p>On any read that resolves to a canonical file while Z: is available (producer or reviewer mode), <code>dw_use()</code> compares the Teams and Z: copies (by file size by default; <code>verify_z = "sha256"</code> for a deep check). A mismatch emits a <strong>warning</strong> and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass <code>verify_z = FALSE</code> to skip the check, or <code>verify_z = "sha256"</code> when you need certainty. (Stata’s <code>dw_use</code> runs the same non-blocking check inline; there, <code>verify_z(sha256)</code> compares <code>datasignature</code>, and only for <code>.dta</code> files.)</p>
+<p>On any read that resolves to a canonical file while Z: is available, in every mode, <code>dw_use()</code> compares the Teams and Z: copies (by file size by default; <code>verify_z = "sha256"</code> for a deep check). A mismatch emits a <strong>warning</strong> and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass <code>verify_z = FALSE</code> to skip the check, or <code>verify_z = "sha256"</code> when you need certainty. (Stata’s <code>dw_use</code> runs the same non-blocking check inline; there, <code>verify_z(sha256)</code> compares <code>datasignature</code>, and only for <code>.dta</code> files.)</p>
 </section>
 <section id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="level3" data-number="C.7.6">
 <h3 data-number="C.7.6" class="anchored" data-anchor-id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.7.6</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</h3>
@@ -1500,7 +1578,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>cso_toolkit_check()</code> reads the local manifest and compares the pinned version with two references (v0.10.0):</p>
 <ul>
 <li><strong>The latest upstream tag</strong> (producer mode only; it calls the GitHub API). A newer tag is informational: with <code>quiet = FALSE</code> a note, <code>SYNC_NEWER_RELEASE</code>, names the versions and the exact <code>cso_toolkit_diff()</code> / <code>cso_toolkit_sync()</code> commands, but nothing is raised.</li>
-<li><strong>A target version</strong> (the <code>target_version</code> argument, or the manifest’s <code>target_version:</code> key). The comparison is offline and runs in both modes. Being behind the target raises a <strong>warning</strong> in envelope shape, even with <code>quiet</code> on:</li>
+<li><strong>A target version</strong> (the <code>target_version</code> argument, or the manifest’s <code>target_version:</code> key). The comparison is offline and runs in every mode. Being behind the target raises a <strong>warning</strong> in envelope shape, even with <code>quiet</code> on:</li>
 </ul>
 <pre class="text"><code>[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
   Why: a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor.

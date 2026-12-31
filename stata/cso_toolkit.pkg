@@ -8,11 +8,12 @@ d dw_provenance_diff), resolve and test paths (dw_root,
 d dw_resolve_path, dw_is_canonical, dw_verify_z), fetch and check inputs
 d kept in the canonical deposit (dw_fetch_inputs, dw_check_deposit,
 d dw_stage), download original source files into the raw data folder
-d (dw_download_raw, dw_download_files, dw_unzip), check keys and join
+d (dw_download_raw, dw_download_files, dw_unzip), keep the places of a file
+d in step (dw_sync_places, dw_commit_manifests), check keys and join
 d (dw_isid, dw_merge), and set up a session
 d (dw_load_config, dw_map_drive, dw_verbosity, dw_collaboration,
 d dw_set_collaboration, dw_require_no_api), read and fetch API data
-d (dw_api_fetch, dw_api_inventory, dw_pop,
+d (dw_api_fetch, dw_use_fetch, dw_api_inventory, dw_pop,
 d dw_default_unicef_allowlist), prepare a Helix submission (dw_publish),
 d aggregate to regions and groups (dw_aggregate_data_v2,
 d dw_aggregate_data, dw_apply_time_window, dw_generate_agg_footnote,
@@ -28,8 +29,8 @@ d dw_process_all_csv_files) and audit do-files for raw IO and network
 d commands (dw_test_scripts). Run any part of a pipeline from its run plan,
 d with a verdict (dw_run, dw_run_indicators, dw_run_scope).
 d
-d Version: 0.22.0
-d Distribution-Date: 20261230
+d Version: 0.23.0
+d Distribution-Date: 20261231
 d License: MIT
 d
 d Author: UNICEF Chief Statistician Office
@@ -40,17 +41,22 @@ f src/_cso_vendor.ado
 f src/_cso_version_behind.ado
 f src/_dw_api_cache_path.ado
 f src/_dw_api_versions.ado
+f src/_dw_base.ado
 f src/_dw_fetch_age.ado
 f src/_dw_args.ado
+f src/_dw_content_sha256.ado
 f src/_dw_current_user.ado
 f src/_dw_csv_write.ado
 f src/_dw_deposit_compare.ado
 f src/_dw_deposit_dirs.ado
 f src/_dw_download.ado
 f src/_dw_files.ado
+f src/_dw_fits_record.ado
 f src/_dw_git.ado
+f src/_dw_homes.ado
 f src/_dw_iso_ms.ado
 f src/_dw_json.ado
+f src/_dw_manifest.ado
 f src/_dw_mirror.ado
 f src/_dw_mode.ado
 f src/_dw_normpath.ado
@@ -63,13 +69,16 @@ f src/_dw_resolve_read.ado
 f src/_dw_review.ado
 f src/_dw_run_list.ado
 f src/_dw_same_record.ado
+f src/_dw_save_places.ado
 f src/_dw_sha256.ado
 f src/_dw_shell.ado
 f src/_dw_swap_root.ado
 f src/_dw_url_allowed.ado
 f src/_dw_url_freeze.ado
+f src/_dw_use_places.ado
 f src/_dw_utc.ado
 f src/_dw_warn.ado
+f src/_dw_where.ado
 f src/_dw_written_with.ado
 f src/_dw_z_check.ado
 f src/create_dw_sector_script.ado
@@ -106,6 +115,8 @@ f src/dw_check_deposit.ado
 f src/dw_check_deposit.sthlp
 f src/dw_collaboration.ado
 f src/dw_collaboration.sthlp
+f src/dw_commit_manifests.ado
+f src/dw_commit_manifests.sthlp
 f src/dw_compare.ado
 f src/dw_compare.sthlp
 f src/dw_create_sector_script.ado
@@ -174,6 +185,8 @@ f src/dw_set_collaboration.ado
 f src/dw_set_collaboration.sthlp
 f src/dw_stage.ado
 f src/dw_stage.sthlp
+f src/dw_sync_places.ado
+f src/dw_sync_places.sthlp
 f src/dw_test_scripts.ado
 f src/dw_test_scripts.sthlp
 f src/dw_toolkit_version.ado
@@ -182,6 +195,8 @@ f src/dw_unzip.ado
 f src/dw_unzip.sthlp
 f src/dw_use.ado
 f src/dw_use.sthlp
+f src/dw_use_fetch.ado
+f src/dw_use_fetch.sthlp
 f src/dw_verbosity.ado
 f src/dw_verbosity.sthlp
 f src/dw_verify_z.ado

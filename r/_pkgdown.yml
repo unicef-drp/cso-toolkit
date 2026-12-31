@@ -26,6 +26,13 @@ reference:
   contents:
   - has_concept("io")
 
+- title: The places of a file
+  desc: >
+    For a project that sets `places`: bring the repository, Teams and Z:
+    in step, and commit the records of the data files.
+  contents:
+  - has_concept("places")
+
 - title: Running the pipeline
   desc: >
     `dw_run()`, one function for every level of a repository's pipeline,

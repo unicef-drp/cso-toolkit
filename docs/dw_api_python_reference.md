@@ -11,6 +11,7 @@ counterpart.
 | Function           | Producer, a frozen copy | Producer, no copy | Reviewer, a frozen copy | Reviewer, no copy |
 | ------------------ | ----------------------- | ----------------- | ----------------------- | ----------------- |
 | `dw_api_fetch`     | Checks it and reads it  | Fetches live, freezes, reads the copy back | Checks it and reads it | `PermissionError` |
+| `dw_use_fetch`     | Checks it and reads it  | `FileNotFoundError` | Checks it and reads it | `FileNotFoundError` |
 | `dw_api_inventory` | Lists the copies        | Lists the copies  | Lists the copies        | Lists the copies  |
 
 A live call needs `dw_mode` to be `"producer"` and `dw_apis_allowed` to be
@@ -18,6 +19,11 @@ A live call needs `dw_mode` to be `"producer"` and `dw_apis_allowed` to be
 
 `overwrite=True` on `dw_api_fetch` forces a live fetch even when a copy
 exists (producer only; a reviewer session raises `PermissionError`).
+
+`dw_use_fetch(api, fetch_key, ..., script=None)` (from v0.23.0) reads a saved
+fetch and never calls the API, for a script that only uses it. When there is no
+copy it raises `FILE_NOT_FOUND` and names `script`. It is the way to read the
+copies of `json_get` and `http`.
 
 `dw_api_cached` was removed in v0.21.0: use `dw_api_fetch` with the same api
 and key.
@@ -177,7 +183,7 @@ from cso_toolkit import dw_api_inventory, dw_api_fetch
 
 # What is frozen?
 inv = dw_api_inventory()
-# DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days
+# DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days / path
 # history=True also lists the earlier copies, with fetched_by / sha256 / current
 
 # Fetch one again and replace the copy (producer only)

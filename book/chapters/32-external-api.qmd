@@ -2,13 +2,13 @@
 
 A reproducible analysis must re-run today and produce the numbers it produced last month, even if a statistical agency has since revised its figures, renamed an indicator or gone down for maintenance. Most analytics code reaches for live data with bare calls to `jsonlite::fromJSON()`, `rsdmx::readSDMX()`, `wbstats::wb_data()`, `httr::GET()`, `requests.get()` or `wbgapi`. Each such call depends silently on the network and on whatever the server happens to serve at that moment. The external-API contract removes that dependency. It gives every consumer of `cso-toolkit` one mode-aware wrapper that fetches once, freezes the answer in a file with a provenance record, and reads that frozen copy from then on.
 
-Two session modes govern the network. A producer session may call the live API and freeze the answer; a reviewer session reads the frozen copy and may not touch the network at all. The Database Manager, the producer who owns the deposit, decides when a source is fetched again. [Roles and the mode contract](21-roles-and-modes.qmd) defines the roles; this chapter shows how the API wrapper enforces them.
+The session's mode governs the network. A producer session may call the live API and freeze the answer; a reviewer or publisher session reads the frozen copy and may not touch the network at all. The Database Manager, the producer who owns the deposit, decides when a source is fetched again. [Roles and the mode contract](21-roles-and-modes.qmd) defines the roles; this chapter shows how the API wrapper enforces them.
 
 ## Why a wrapper at all
 
 A direct API call ties together three concerns that belong apart: *what* you want (an indicator, a codelist, a flow), *how* you reach it (the package, the URL shape, the authentication), and *when* it was last retrieved. The wrapper separates them. You name the source with a short `api =` string and the result with a stable `fetch_key`. The wrapper picks the right package, builds the URL, writes the result to disk and records where it came from. A sector script stops being a tangle of bespoke HTTP and becomes a list of named fetches. In DW-Production, fourteen hand-coded SDMX codelist requests became a small manifest table and one loop over `dw_api_fetch(api = "sdmx_codelist", ...)`.
 
-## The two entry points
+## The three entry points
 
 `dw_api_fetch(api, fetch_key, ...)` does the work. It looks for a frozen copy first; with none, it either fetches live (producer) or stops (reviewer). A producer and a reviewer make the same call. Besides `api` and `fetch_key` it takes `overwrite`, `ext`, `metadata`, `ignore_args` and `takeover` (the last only matters in multi-producer projects), `fetch` and `request` for [a source of your own](#sec-own-source), and passes every other argument to the fetcher for that source.
 
@@ -19,6 +19,10 @@ Every frozen copy is in an open format that the three languages can share: a tab
 The first call returns what every later call returns: the answer is frozen, and the frozen copy is read back. So a figure computed on the day of the fetch and one computed a year later start from the same values, down to the types of the columns.
 
 Up to v0.20, `dw_api_cached()` read a frozen copy without ever fetching. It was removed in v0.21.0: a reviewer's `dw_api_fetch()` never fetches either, and a producer's fetches only when there is no copy. A call to `dw_api_cached()` stops and names `dw_api_fetch()`. In the same release `cache_key` became `fetch_key` and `refresh` became `overwrite`; the old names stop with the new one.
+
+`dw_use_fetch(api, fetch_key, ...)`, from v0.23.0, only reads. See [A script that only uses a fetch](#sec-use-fetch).
+
+{{< include ../_generated/badges/dw_use_fetch.md >}}
 
 `dw_api_inventory(api = NULL)` lists what has been frozen, so the Database Manager can see how old each copy is (see [Auditing what is frozen](#auditing-what-is-frozen) below).
 
@@ -83,11 +87,36 @@ dw_api_inventory wb
 | Reviewer | none                                      | **stops** with the `[cso_toolkit.dw_api] Reviewer mode forbids live API calls.` envelope (`stop()` in R, `PermissionError` in Python, error 459 in Stata) |
 | Reviewer | `overwrite = TRUE`                        | **stops**: `A reviewer session does not replace a frozen fetch.` |
 
-The lookup has two tiers. On a call without `overwrite`, the wrapper looks in the producer sandbox (`teamsRawData`) first and then in the canonical deposit (`teamsRawDataCanonical`), so a reviewer reads the frozen deposit even when no sandbox copy exists. [The IO contract](31-io.qmd) introduces both roots.
+The lookup has two tiers. On a call without `overwrite`, the wrapper looks in the producer sandbox (`teamsRawData`) first and then in the canonical deposit (`teamsRawDataCanonical`), so a reviewer reads the frozen deposit even when no sandbox copy exists. [The IO contract](31-io.qmd) introduces both roots. In a project that sets [`places`](31-io.qmd#sec-places), a producer's copy is in the repository, on Teams and on Z:, and is read and replaced by the rules there.
 
 `overwrite = TRUE` is the producer's way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing copy; the wrapper passes the overwrite confirmation to `dw_save` for you. In a reviewer session the same call stops, whether or not there is a copy. The copy it replaces is [kept](#sec-kept-copies), and a note with the code `FETCH_REPLACED` says when that copy was fetched, who fetched it, and whether the data differ.
 
 The lockout message names the call, the path it expected and two ways forward: check that the Database Manager has frozen the answer in the deposit, or, if you are the producer, switch the session to producer mode. A script that reaches a remote *outside* the wrapper should call `dw_require_no_api()` first, which follows the same rule; it is described in [Profiles and the mode switch](profiles-and-modes.qmd).
+
+## A script that only uses a fetch {#sec-use-fetch}
+
+Many pipelines fetch in one script and use the copies in others. A script that only uses a copy should never reach the network, not even when the copy is missing. That is `dw_use_fetch()` (from v0.23.0):
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+lp <- dw_use_fetch("wb", "wb_lp", indicator = "SE.LPV.PRIM", script = "01_fetch.R")
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+lp = dw_use_fetch("wb", "wb_lp", indicator="SE.LPV.PRIM", script="01_fetch.py")
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_use_fetch wb, fetchkey(wb_lp) script(01_fetch.do)
+```
+:::
+
+It looks for the copy, checks it and warns as `dw_api_fetch()` does, in every mode. When there is no copy it stops with `FILE_NOT_FOUND`, for a producer too, and says to run the script named in `script`. The arguments of the request are optional; those you give are compared with the record. `overwrite`, `fetch`, `metadata` and `takeover` belong to a live call, and are refused.
+
+Use it, and not `dw_use()`, for the copies of `json_get` and `http`: it returns the parsed JSON or the text, as the fetch did, while `dw_use()` takes the file for a table. In a run that keeps records the read is in `fetches.jsonl`, with its age.
 
 ## Earlier copies {#sec-kept-copies}
 
@@ -473,12 +502,12 @@ Every warning the toolkit raises has a code, whatever the function: [Appendix C]
 
 ## Auditing what is frozen
 
-`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per frozen copy with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime`, `fetched_at` and `age_days`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), and `age_days` is the whole days since then, so old copies stand out. It lists the canonical root only, and returns an empty frame when nothing is frozen there. With `history = TRUE` (Stata: `history`) it also lists the [earlier copies](#sec-kept-copies), and adds the columns `fetched_by`, `sha256` and `current`.
+`dw_api_inventory` walks `teamsRawDataCanonical/_apis/`, skips the sidecars, and returns one row per frozen copy with the columns `api`, `fetch_key`, `ext`, `size_bytes`, `mtime`, `fetched_at`, `age_days` and, from v0.23.0, `path`. It takes `fetched_at` from the sidecar's `metadata` (falling back to `written_at`), and `age_days` is the whole days since then, so old copies stand out. `path` is the file, for `dw_use`; it is empty when only the record was kept. It lists the canonical root only, and returns an empty frame when nothing is frozen there. With `history = TRUE` (Stata: `history`) it also lists the [earlier copies](#sec-kept-copies), and adds the columns `fetched_by`, `sha256` and `current`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-dw_api_inventory()
+dw_api_inventory()[, 1:7]                       # and path, the file
 #   api fetch_key                   ext size_bytes mtime               fetched_at           age_days
 # 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31Z      221
 ```
@@ -486,7 +515,7 @@ dw_api_inventory()
 #### Python {.unnumbered .unlisted}
 ```python
 inv = dw_api_inventory()
-# DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days
+# DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at / age_days / path
 ```
 :::
 

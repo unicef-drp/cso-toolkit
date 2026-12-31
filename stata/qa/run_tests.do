@@ -630,6 +630,14 @@ foreach f of local files {
     tempname wh
     file open `wh' using "`wrap'", write text replace
     file write `wh' "* written by stata/qa/run_tests.do; runs one suite and records its result" _n
+    * Windows: the suite's Stata shares the console it was started from. Without
+    * one, each -shell- of a suite (the hasher, the clock, git) opens a window
+    * of its own: a full run opens over a thousand, takes several times as long, and
+    * where Windows Terminal is the default terminal it can hang. A Stata
+    * without Python goes on as before. sh tools/certify does the same.
+    if "`c(os)'" == "Windows" {
+        file write `wh' "capture python: import ctypes; ctypes.windll.kernel32.AttachConsole(-1)" _n
+    }
     file write `wh' "global cert_suite_done" _n
     file write `wh' `"cd "`repo'""' _n
     file write `wh' `"capture noisily do "`tests'/`f'""' _n

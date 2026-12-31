@@ -1,4 +1,4 @@
-*! version 1.8 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.9 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
@@ -27,6 +27,8 @@
 *!       of a text column are written as in R and Python
 *! v1.8: a read leaves a record of a file of the deposit that has none, and
 *!       lists the file in reads.yml and in the report; norecord turns it off
+*! v1.9: in a project that sets places, a producer reads the file of the
+*!       repository, and the deposit's newer one is brought there first
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -146,9 +148,29 @@ program define   dw_use, rclass
         _dw_run_list fetch `"`resolved'"', fn(dw_use) status(`r(status)') url(`"`fullpath'"')
     }
     else {
-        _dw_resolve_read `"`fullpath'"' `"`filename'"' `fb'
+        * A producer's read in a project that sets places. The toolkit's own
+        * reads, and nofallback_canonical, take the path as given.
+        local placed 0
+        if `fb' & "`unlisted'" == "" {
+            _dw_use_places `"`fullpath'"'
+            local placed = r(set)
+        }
+        if !`placed' _dw_resolve_read `"`fullpath'"' `"`filename'"' `fb'
         local resolved `"`r(path)'"'
         local resolution "`r(resolution)'"
+        if `placed' {
+            local shared `"`r(shared)'"'
+            local warned = r(warned)
+        }
+    }
+    if "`warned'" == "" {
+        local warned 0
+        local shared `"`resolved'"'
+    }
+    * A reviewer or a publisher: is the deposit's file the one of this branch?
+    if "`unlisted'" == "" & inlist("$dw_mode", "reviewer", "publisher") {
+        quietly dw_is_canonical `"`resolved'"'
+        if r(canonical) _dw_manifest look `"`resolved'"', fn(dw_use)
     }
 
     *---------------------------------------------------------------
@@ -301,7 +323,7 @@ program define   dw_use, rclass
             }
             else {
                 local prov_status "mismatch"
-                _dw_warn USE_FILE_CHANGED, fn(dw_use) path(`"`resolved'"') ///
+                if !`warned' _dw_warn USE_FILE_CHANGED, fn(dw_use) path(`"`resolved'"') ///
                     message("Provenance datasignature mismatch: the record says `prov_datasig', the data give `live_datasig'. The data were read.") ///
                     why("the file was changed after its record was written.") ///
                     fix("find out who changed it; the producer can save it again.")
@@ -317,8 +339,8 @@ program define   dw_use, rclass
     *---------------------------------------------------------------
     local z_status "skipped"
     local z_here = inlist(lower(strtrim("$dw_z_available")), "1", "true", "yes", "on", "t")
-    if "`verify_z'" != "off" & `z_here' & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" {
-        _dw_swap_root `"`resolved'"' `"$teamsFolderCanonical"' `"$dwZDrive"'
+    if "`verify_z'" != "off" & `z_here' & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" & `"`shared'"' != "" {
+        _dw_swap_root `"`shared'"' `"$teamsFolderCanonical"' `"$dwZDrive"'
         local z_path `"`r(path)'"'
         if `"`z_path'"' != "" {
             capture confirm file `"`z_path'"'
@@ -333,11 +355,17 @@ program define   dw_use, rclass
                 * -checksum- gives the length in bytes as r(filelen).
                 * (Stata has no filesize() function: calling one stopped
                 * every read of a canonical file with a Z: copy, r(133).)
-                quietly checksum `"`resolved'"'
+                quietly checksum `"`shared'"'
                 local primary_size = r(filelen)
                 quietly checksum `"`z_path'"'
                 local z_size       = r(filelen)
-                if `primary_size' == `z_size' {
+                * An Excel file that SharePoint repackaged is the same file (#679).
+                local same = `primary_size' == `z_size'
+                if !`same' {
+                    _dw_same_record `"`shared'"' `"`z_path'"'
+                    local same = r(same)
+                }
+                if `same' {
                     local z_status "match_size"
                 }
                 else {
@@ -390,12 +418,15 @@ program define   dw_use, rclass
     *     Without it, a reviewer's read still looks at Z: for the file
     *     (_dw_review reads).
     *---------------------------------------------------------------
+    local zfound ""
+    if "`z_status'" == "match_sha256" local zfound "same"
+    if inlist("`z_status'", "size_mismatch", "sha256_mismatch") local zfound "differs"
     if `keep' {
         _dw_read_keep read `"`resolved'"', rows(`n_rows') fill(`fillz') `=cond(`"`cols'"' == "", "", "cols")' ///
-            `=cond("`ext'" == "dta", "dta", "")' `=cond("`prov_status'" == "mismatch", "warned", "")'
+            `=cond("`ext'" == "dta", "dta", "")' `=cond("`prov_status'" == "mismatch" | `warned', "warned", "")' zfound(`zfound')
     }
     else if "$dw_mode" == "reviewer" {
-        capture noisily _dw_review reads `"`resolved'"', fill(`fillz')
+        capture noisily _dw_review reads `"`resolved'"', fill(`fillz') zfound(`zfound')
         if _rc {
             local rc = _rc
             _dw_warn REVIEW_CHECK_FAILED, fn(dw_use) path(`"`resolved'"') ///

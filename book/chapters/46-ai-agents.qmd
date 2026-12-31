@@ -49,7 +49,7 @@ The scaffolders also write `.claude/settings.json`, the settings every member's 
 
 ## What an agent may do
 
-The toolkit's two modes ([roles and modes](21-roles-and-modes.qmd)) apply to agents with one change of default.
+The toolkit's three modes ([roles and modes](21-roles-and-modes.qmd)) apply to agents with one change of default.
 
 - **An agent session runs as `reviewer`** unless a person deliberately sets `producer` for it. A reviewer re-runs, compares and writes to its sandbox. It cannot write canonical outputs or call live APIs: the reviewer-mode guard refuses both. Most agent work is of that kind: reproducing an output, finding why a number moved, writing tests, refactoring code whose outputs must not change.
 - **Producer work is a person's decision, made per session.** When an agent is to write outputs, the person running the session sets `producer` and stays responsible for what is written.

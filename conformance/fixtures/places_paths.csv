@@ -1,0 +1,17 @@
+case,path,original,z
+teams_path,teams/wrk/ed/a.csv,,1
+repo_path,repo/01/wrk/ed/a.csv,,1
+z_path,z/wrk/ed/a.csv,,1
+backslash,teams\wrk\ed\a.csv,,1
+teams_home,teams/raw/nt/x/b.xlsx,,1
+other_case,teams/raw/NT/b.xlsx,,1
+accent,teams/raw/educação/b.csv,,1
+run_folder,run/final/ed/a.csv,,1
+deposit_other,teams/other/a.csv,,1
+repo_other,repo/docs/a.csv,,1
+near_name,teams/wrk-old/a.csv,,1
+the_folder,teams/wrk,,1
+original_teams,teams/wrk/ed/a.csv,teams,1
+original_z,repo/01/wrk/ed/a.csv,z,1
+no_z,teams/wrk/ed/a.csv,,0
+no_z_z_path,z/wrk/ed/a.csv,,0

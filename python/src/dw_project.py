@@ -36,6 +36,7 @@ import json
 import logging
 import math
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
@@ -257,6 +258,240 @@ def _find_project_file(start: Union[str, Path]) -> Optional[str]:
         d = d.parent
 
 
+def _check_places(x: Any, file: Union[str, Path], twice: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Check the ``places`` block: where each folder's original is kept (from v0.23.0).
+
+    ``default`` and the folders under ``raw/`` and ``wrk/`` name a home:
+    ``repo``, ``teams`` or ``z``.  ``repo_raw`` and ``repo_wrk`` are the
+    repository's own folders, from its root.  A mistake stops: read as
+    something else, it would send data to the wrong place.  R
+    (``.dw_check_places``) and Stata (``_dw_homes``) apply the same rules.
+    """
+    if x is None:
+        return None
+
+    def bad(what: str, fix: str) -> None:
+        raise ValueError(f"[cso_toolkit.places] {file}: {what}\n  Fix: {fix}")
+
+    if not isinstance(x, dict) or not x:
+        bad("`places` must be a list of `folder: home` lines.",
+            "write one folder per line, indented, as templates/cso_project.yml shows.")
+    val = {str(k): "" if v is None else str(v) for k, v in x.items()}
+    for k in ("default", "repo_raw", "repo_wrk"):
+        if not val.get(k):
+            bad(f"`places` has no `{k}`.", "add the line; templates/cso_project.yml has an example.")
+    own = ("repo_raw", "repo_wrk")
+    for k in own:
+        v = re.sub(r"/+$", "", re.sub(r"^(\./)+", "", val[k].replace("\\", "/")))
+        if v in ("", ".") or re.match(r"/|~|[A-Za-z]:", v) or ".." in v.split("/"):
+            bad(f"`{k}: {val[k]}` is not a folder inside the repository.",
+                "give the path from the repository's root, such as 01_dw_prep/011_rawdata.")
+        val[k] = v
+    a, b = (val[k].lower() + "/" for k in own)
+    if a.startswith(b) or b.startswith(a):
+        bad("`repo_raw` and `repo_wrk` are the same folder, or one is inside the other.",
+            "give the raw and the working data a folder each.")
+    homes = {k: v for k, v in val.items() if k not in own}
+    for k, v in homes.items():
+        if v not in ("repo", "teams", "z"):
+            bad(f"`{k}: {v}` is not a home.", "use repo, teams or z.")
+    folders: Dict[str, str] = {}
+    seen = set()
+    for k, v in homes.items():
+        if k == "default":
+            continue
+        k = re.sub(r"/+$", "", k.replace("\\", "/"))
+        if not re.match(r"(raw|wrk)/[^/]", k) or ".." in k.split("/"):
+            bad(f"`{k}` is not a folder of the raw or the working data.",
+                "start it with raw/ or wrk/, such as raw/surveys.")
+        if k.lower() in seen:
+            twice = twice or k
+        seen.add(k.lower())
+        folders[k] = v
+    if twice:
+        bad(f"`{twice}` is there twice.", "keep one line for each folder.")
+    return {"default": homes["default"], "repo_raw": val["repo_raw"], "repo_wrk": val["repo_wrk"],
+            "folders": folders}
+
+
+def _repeated_place(file: Union[str, Path]) -> Optional[str]:
+    """A key that ``places`` has twice; PyYAML keeps the last one and says nothing."""
+    import yaml
+    with open(file, encoding="utf-8") as f:
+        top = yaml.compose(f, Loader=yaml.SafeLoader)
+    for k, v in getattr(top, "value", None) or []:
+        if getattr(k, "value", None) == "places" and isinstance(v, yaml.MappingNode):
+            keys = [str(n.value) for n, _ in v.value]
+            return next((n for i, n in enumerate(keys) if n in keys[:i]), None)
+    return None
+
+
+def _home_of(name: str, places: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The home of a file by its project name (``raw/...`` or ``wrk/...``).
+
+    The longest folder that holds it decides, else ``default``.  Upper and
+    lower case count as the same, as on Teams and Z:.
+    """
+    if places is None:
+        return None
+    hit = [f for f in places["folders"] if (name.lower() + "/").startswith(f.lower() + "/")]
+    return places["folders"][max(hit, key=len)] if hit else places["default"]
+
+
+def _where(path: Union[str, Path], original: Optional[str] = None, fn: str = "dw_save") -> Optional[Dict[str, Any]]:
+    """Where a file's original and its copies are, in a project that sets ``places``.
+
+    A path given to ``dw_save()`` or ``dw_use()`` is a name: the same file by
+    its path in the repository, on Teams or on Z:.  The name comes from the
+    ``*Canonical`` roots and from ``repo_raw`` and ``repo_wrk``, never from
+    ``teamsWrkData``: a conductor may point that at a run's own folder.
+
+    ``original`` is ``"teams"`` or ``"z"`` for this call only; a path on Z:
+    means ``"z"``.  ``None`` when the project has no ``places``, or the file
+    is in none of its data folders: nothing changes for it.  Else ``name``
+    (``wrk/ed/a.csv``), ``home`` (``repo``, ``teams`` or ``z``), ``root``, and
+    the paths ``repo``, ``teams`` and ``z`` (``None``: not set or not
+    connected).
+    """
+    from .dw_io import _dw_z_mirror_path, _normalize, _rel_under, _swap_root
+
+    def get(name: str) -> Optional[str]:
+        x = _state._get(name)
+        return str(x) if x not in (None, "") else None
+
+    root = get("rootFolder")
+    file = _find_project_file(root or os.getcwd())
+    # A project file without the block is not parsed: nothing changes for it.
+    has = file is not None and re.search(rb"^[\"']?places[\"']?[ \t]*:", Path(file).read_bytes(), re.M)
+    places = _read_project(file).get("places") if file and has else None
+    if places is None:
+        if original is None:
+            return None
+        raise ValueError(f'[cso_toolkit.{fn}] `original = "{original}"` needs the block `places` in cso_project.yml, and this project has none.\n'
+                         " Fix: add the block (templates/cso_project.yml has an example), or drop `original`.")
+    if root is None:
+        raise ValueError(f"[cso_toolkit.places] {file} sets `places`, and `rootFolder` is not set.\n"
+                         " Why: files are saved in the repository, and the working folder is no safe guide to where that is.\n"
+                         " Fix: run the project's profile first, which sets rootFolder.")
+    root = _normalize(os.path.dirname(str(file)))
+    canon = {"raw": get("teamsRawDataCanonical"), "wrk": get("teamsWrkDataCanonical")}
+    repo = {"raw": f"{root}/{places['repo_raw']}", "wrk": f"{root}/{places['repo_wrk']}"}
+
+    def under(p: Optional[Union[str, Path]], roots: Dict[str, Any]) -> Optional[Sequence[str]]:
+        for k, r in roots.items():
+            rel = _rel_under(p, r) if p and r else None
+            if rel:
+                return k, rel
+        return None
+
+    at = under(path, repo) or under(path, canon)
+    on_z = False
+    if at is None:
+        at = under(_swap_root(path, get("dwZDrive"), get("teamsFolderCanonical")), canon)
+        on_z = at is not None
+    if at is None:
+        return None
+    kind, rel = at
+    name = f"{kind}/{rel}"
+    teams = _swap_root(f"{repo[kind]}/{rel}", repo[kind], canon[kind])
+    return {"name": name, "home": original or ("z" if on_z else _home_of(name, places)), "root": root,
+            "repo": f"{repo[kind]}/{rel}", "teams": teams, "z": _dw_z_mirror_path(teams) if teams else None}
+
+
+def _base_decide(base: str, local: str, deposit: Optional[str]) -> Dict[str, str]:
+    """What a read and a save do, from the base, the local file and the deposit.
+
+    The base is what this clone last read or saved of a file
+    (:func:`_base_get`).  It decides; dates never do.  Each argument is a key
+    (:func:`_base_key`), ``""`` when there is none; ``deposit=None``: it
+    cannot be reached.  ``read`` is ``local``, ``local_warn``, ``copy``,
+    ``copy_keep`` (the local file is kept first), ``stop_unread``,
+    ``stop_both`` or ``none``; ``save`` is ``save``, ``stop_unread``,
+    ``stop_theirs``, ``stop_both`` or ``stop_cut_off``.  Shared table:
+    ``conformance/fixtures/places_decisions.csv`` (parity case ``places_base``).
+    """
+    if deposit is None:
+        return {"read": "local_warn" if local else "none", "save": "stop_cut_off"}
+    if local and local == deposit:
+        return {"read": "local", "save": "save"}
+    mine = bool(local) and local != base
+    theirs = deposit != base
+    if not deposit:
+        read = "local_warn" if local else "none"
+    elif not local:
+        read = "copy"
+    elif not base:
+        read = "stop_unread"
+    elif mine and theirs:
+        read = "stop_both"
+    else:
+        read = "copy_keep" if theirs else "local_warn"
+    if not theirs:
+        save = "save"
+    elif not base:
+        save = "stop_unread"
+    else:
+        save = "stop_both" if mine else "stop_theirs"
+    return {"read": read, "save": save}
+
+
+def _base_key(path: Union[str, Path], once: bool = False) -> str:
+    """What identifies a file's contents in the base.
+
+    Its SHA-256, or for an Excel workbook that of its contents, since
+    SharePoint rewrites the rest.  ``""`` when there is no file.  With
+    ``once``, for a read, the SHA-256 this session calculated is taken when
+    the file's size and time are the same; a save calculates it.
+    """
+    from .dw_io import _content_sha256, _is_workbook, _sha_once
+    p = Path(path)
+    if not p.is_file():
+        return ""
+    key = _content_sha256(p) if _is_workbook(p) else None
+    try:
+        return (key or (_sha_once(str(p)) if once else _sha256_file(p))).lower()
+    except OSError as e:
+        raise OSError(f"[cso_toolkit.places] {p} cannot be read, so it cannot be compared.\n"
+                      " Fix: close it in other programs, and run again.") from e
+
+
+def _base_file(root: Union[str, Path], name: str) -> Path:
+    """The base of one file: ``.dw_base/<project name>.sha256`` in the repository.
+
+    One small file for each data file, ignored by Git, so two sessions that
+    save different files never write the same one.
+    """
+    return Path(root) / ".dw_base" / f"{name}.sha256"
+
+
+def _base_get(root: Union[str, Path], name: str) -> str:
+    """The base, or ``""``.
+
+    One that cannot be read counts as none: a save then stops instead of
+    replacing.
+    """
+    try:
+        x = _base_file(root, name).read_bytes().split(b"\n", 1)[0].strip().decode("ascii")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return x if re.fullmatch(r"[0-9a-f]{64}", x) else ""
+
+
+def _base_set(root: Union[str, Path], name: str, key: str) -> Path:
+    """Record what this clone now has."""
+    f = _base_file(root, name)
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_bytes(f"{key}\n".encode("ascii"))
+        os.replace(tmp, f)
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        raise OSError(f"[cso_toolkit.places] {f} cannot be written.\n"
+                      " Fix: check that the repository's folder can be written to, and run again.") from e
+    return f
+
+
 def _read_project(file: Union[str, Path]) -> Dict[str, Any]:
     """Read and validate a ``cso_project.yml``."""
     try:
@@ -315,6 +550,8 @@ def _read_project(file: Union[str, Path]) -> Dict[str, Any]:
             proj["members"] = [str(x) for x in members]
         else:
             proj["members"] = [str(members)]
+    if proj.get("places") is not None:
+        proj["places"] = _check_places(proj["places"], file, _repeated_place(file))
     proj["file"] = str(file)
     return proj
 
@@ -447,8 +684,8 @@ def _git_settled(path: Union[str, Path], sidecar: Union[str, Path]) -> bool:
             return False
         return proc.returncode == 0
 
-    return (ok("ls-files", "--error-unmatch", "--", *files)
-            and ok("diff", "--quiet", "HEAD", "--", *files))
+    return (ok("--literal-pathspecs", "ls-files", "--error-unmatch", "--", *files)
+            and ok("--literal-pathspecs", "diff", "--quiet", "HEAD", "--", *files))
 
 
 _EOL_TEXT_EXTS = {"csv", "tsv", "txt", "json", "md", "tex", "yml", "yaml",
@@ -488,7 +725,8 @@ def _lone_lf_to_crlf(data: bytes) -> bytes:
 
 
 def _collab_preflight(path: str, takeover: bool = False,
-                      is_reviewer: bool = False) -> Optional[Dict[str, Any]]:
+                      is_reviewer: bool = False,
+                      based: bool = False) -> Optional[Dict[str, Any]]:
     """Multi-producer guards + lineage for :func:`cso_toolkit.dw_save`.
 
     Applies the out-of-band and concurrent-write guards (non-reviewer
@@ -541,7 +779,7 @@ def _collab_preflight(path: str, takeover: bool = False,
             _log.debug("[dw_save] %s: %s's write at %s is committed and "
                        "unmodified (arrived through git); not concurrent",
                        Path(path).name, prev_user, prev_at)
-        elif later:
+        elif later and not based:   # with `places`, the base knows what this clone has read
             fired.append("concurrent")
             why.append(
                 f"  Why (concurrent write): {prev_user} wrote it at {prev_at}, "

@@ -22,7 +22,7 @@ local win = c(os) == "Windows"
 local C = cond(`win', "C:", "")
 
 *------------------------------------------------------------------
-* PATH-01. a path is inside a folder only when whole folder names match
+* DET-01. a path is inside a folder only when whole folder names match
 *------------------------------------------------------------------
 local root "`C'/none such/DW (1)+2"
 _dw_swap_root "`root'/a/b c.csv" "`root'" "`C'/none such/z"
@@ -42,7 +42,7 @@ _dw_swap_root "`root'/a.csv" "`root'" "`root'/"
 assert r(same_root) == 1 & "`r(path)'" == "`root'/a.csv"
 
 *------------------------------------------------------------------
-* PATH-02. the root of a drive, a network share, and letter case
+* EDGE-01. the root of a drive, a network share, and letter case
 *------------------------------------------------------------------
 _dw_swap_root "Z:/a/b.csv" "Z:/" "//srv/share/"
 assert "`r(rel)'" == "a/b.csv" & "`r(path)'" == "//srv/share/a/b.csv"
@@ -55,7 +55,7 @@ if `win' assert "`r(rel)'" == "X/b.csv"
 else assert r(under) == 0
 
 *------------------------------------------------------------------
-* PATH-03. _dw_places: the deposit and Z:, from the sandbox and from the deposit
+* DET-02. _dw_places: the deposit and Z:, from the sandbox and from the deposit
 *------------------------------------------------------------------
 global teamsWrkData "`C'/none such/box/wrk"
 global teamsRawData "`C'/none such/box/raw"

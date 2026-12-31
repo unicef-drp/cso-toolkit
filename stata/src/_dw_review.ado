@@ -341,6 +341,8 @@ program define _dw_review, rclass
     *----------------------------------------------------------
     local z_status "not checked"
     local z_by ""
+    _dw_publish_check places `"`path'"'
+    if `"`r(teams)'"' != "" _dw_manifest look `"`r(teams)'"', fn(dw_save)
     if inlist("`status'", "same", "same rows") {
         _dw_z_check check `"`path'"', fn(dw_save) review(`status') sha(`sha') fill(`fill')
         local z_status "`r(status)'"
@@ -415,19 +417,21 @@ end
 * complete on Z:. Parity cases review_z and read_records.
 *
 *   _dw_review reads "<file>", fill(<word>) [dir(<folder for records>)
-*                    mode(<role>) sha(<hex>) state(<word>)]
+*                    mode(<role>) sha(<hex>) state(<word>) zfound(<word>)]
 *       Says nothing of a file outside the deposit. What Z: has is not looked
 *       at when Z: is not connected, nor for a file that a reviewer's run
 *       writes itself (the sandbox has it, and not as a staged copy). mode(),
 *       sha() and state() are what dw_use found (_dw_read_keep); without them,
-*       a read of the toolkit's own or a save. Called under -capture-.
+*       a read of the toolkit's own or a save. zfound(): same or differs, when
+*       the read compared the copy on Z: with the deposit's file; without it the
+*       entry says there. Called under -capture-.
 *   _dw_review filesread "<folder of the reports>", folder(<name>) role(<role>)
 *       Brings the section "Files read" of that role's report up to date.
 * ----------------------------------------------------------------------------
 cap program drop _dw_reads
 program define   _dw_reads, rclass
     version 16
-    syntax anything(name=path id="path"), FILL(string) [ DIR(string) MODE(string) SHA(string) STATE(string) ]
+    syntax anything(name=path id="path"), FILL(string) [ DIR(string) MODE(string) SHA(string) STATE(string) ZFOUND(string) ]
     local path `path'
     _dw_publish_check places `"`path'"'
     foreach k in teams z folder z_state {
@@ -453,12 +457,13 @@ program define   _dw_reads, rclass
         mata: st_local("own", strofreal(st_local("own") == "1" | (fileexists(st_local("mine")) & !fileexists(st_local("mine") + ".staged.json"))))
     }
     local z_by ""
-    local z_status = cond(!`seen', "", cond(!`z_file', "missing", cond(`teams_side' & !`z_side', "no record", "same")))
-    if !`own' & !inlist("`z_status'", "", "same") & "`fill'" == "all" {
+    local z_status = cond(!`seen', "", cond(!`z_file', "missing", cond(`teams_side' & !`z_side', "no record", "there")))
+    if !`own' & !inlist("`z_status'", "", "there") & "`fill'" == "all" {
         _dw_z_check check `"`teams'"', fn(dw_use) review(not reproduced) fill(all)
         local z_status "`r(status)'"
         local z_by `"`r(filled_by)'"'
     }
+    if "`z_status'" == "there" & "`zfound'" != "" local z_status "`zfound'"
     return local z "`z_status'"
     return local z_filled_by `"`z_by'"'
 
@@ -1172,7 +1177,7 @@ void _dwrd_lines()
         if (substr(e[c], 1, strlen(st_local("me")) + 2) != st_local("me") + ", ") e[c] = st_local("me") + ", " + st_local("now")
     }
     if (own) e[2] = e[3] = ""
-    else if (!(z == "same" & e[2] == "filled")) {
+    else if (!(anyof(("same", "there"), z) & e[2] == "filled")) {
         e[2] = z
         e[3] = st_local("z_by")
     }

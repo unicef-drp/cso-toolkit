@@ -1,6 +1,6 @@
 """Uniform read/write helpers for DW-Production Python pipelines.
 
-Toolkit version: 0.22.0
+Toolkit version: 0.23.0
 
 Python port of ``r/R/dw_io.R``.  Auto-dispatch by file extension; same
 mode contract (reviewer sessions cannot write to canonical without an
@@ -41,7 +41,7 @@ Public entry points:
 * :func:`dw_verify_z` — Teams vs Z: integrity check
 * :func:`dw_stage` — reviewer copy of a canonical input, hash-guarded
 * :func:`dw_isid` — Stata-style uniqueness check
-* :func:`dw_toolkit_version` — return the version stamp ("0.22.0")
+* :func:`dw_toolkit_version` — return the version stamp ("0.23.0")
 """
 
 from __future__ import annotations
@@ -147,26 +147,88 @@ def _swap_root(path: Union[str, Path], from_root: Optional[Union[str, Path]],
     return None if rel is None else _join_under(_normalize(to_root), rel)
 
 
-def _same_record(a: Union[str, Path], b: Union[str, Path]) -> bool:
-    """Whether two records say the same, apart from the mark of a copy to Z:.
+def _content_sha256(path: Union[str, Path]) -> Optional[str]:
+    """SHA-256 of what an Excel workbook says, without its packaging (issue 679).
 
-    A copy that a review adds to Z: has one more block in its record
-    (``.provenance.json``), ``z_copy``, that says who copied it and why.  The
-    two records are still the same record.  Only that block is left out:
-    records that differ in anything else, or with no such block and different
-    bytes, are different.  ``False`` for files that are not records.
+    SharePoint rewrites a workbook that is uploaded: it adds properties of the
+    library and changes the lists of parts, so the file's SHA-256 changes and
+    its sheets do not.  This checksum is taken over the parts under ``xl/``
+    (sheets, shared texts, styles, the workbook) without the ``.rels`` files,
+    in the order of their names: for each, its name, its length and its bytes.
+    R (``.dw_content_sha256``) and Stata (``_dw_content_sha256``) agree.
+    ``None`` for a file that is not a workbook, is damaged, or has a part
+    whose name :func:`dw_unzip` would refuse.
     """
+    import hashlib
+    import zipfile
+    import zlib
+
+    from .dw_download import _unzip_names
+    h = hashlib.sha256()
+    try:
+        with zipfile.ZipFile(path) as z:
+            if _unzip_names([n.replace("\\", "/").removesuffix("/") for n in z.namelist()]):
+                return None
+            parts = sorted((n for n in z.namelist() if n.startswith("xl/") and not n.endswith((".rels", "/"))),
+                           key=lambda n: n.encode("utf-8"))
+            if "xl/workbook.xml" not in parts:
+                return None
+            for n in parts:
+                b = z.read(n)
+                h.update(f"{n}\n{len(b)}\n".encode("utf-8"))
+                h.update(b)
+    except (OSError, EOFError, zipfile.BadZipFile, zlib.error, RuntimeError, NotImplementedError):
+        return None
+    return h.hexdigest()
+
+
+def _same_record(a: Union[str, Path], b: Union[str, Path]) -> bool:
+    """Whether two files with different bytes say the same.
+
+    Two records (``.provenance.json``) do when they differ only by ``z_copy``,
+    the mark of a copy that a review adds to Z:, or by ``places``, where the
+    original and the copies are: a place that was not connected cannot say so
+    itself.  Records that differ in anything else, or with neither block and
+    different bytes, are different.  Two Excel workbooks do when their
+    contents are the same (:func:`_content_sha256`): SharePoint changes the
+    rest on upload.  ``False`` for any other kind of file.
+    """
+    if _is_workbook(a) and _is_workbook(b):
+        x = _content_sha256(a)
+        return x is not None and x == _content_sha256(b)
     if not all(str(f).lower().endswith(".provenance.json") for f in (a, b)):
         return False
     try:
         ra, rb = (json.loads(Path(f).read_text(encoding="utf-8")) for f in (a, b))
     except (OSError, ValueError):
         return False
-    if not (isinstance(ra, dict) and isinstance(rb, dict)) or not ("z_copy" in ra or "z_copy" in rb):
+    marks = ("z_copy", "places")
+    if not (isinstance(ra, dict) and isinstance(rb, dict)) or not any(k in ra or k in rb for k in marks):
         return False
-    ra.pop("z_copy", None)
-    rb.pop("z_copy", None)
+    for k in marks:
+        ra.pop(k, None)
+        rb.pop(k, None)
     return ra == rb
+
+
+def _is_workbook(path: Union[str, Path]) -> bool:
+    return str(path).lower().endswith((".xlsx", ".xlsm"))
+
+
+def _fits_record(path: Union[str, Path], rec: Any, sha: Optional[str]) -> str:
+    """Whether a file is the one its record describes.
+
+    ``"yes"``, ``"same content"`` (an Excel file whose packaging changed),
+    ``"no"``, or ``"not known"`` when one side has no checksum.  ``sha`` is
+    the file's SHA-256.
+    """
+    said = _str1(rec.get("sha256")) if isinstance(rec, dict) else None
+    if sha is None or said is None:
+        return "not known"
+    if said.lower() == sha.lower():
+        return "yes"
+    content = _str1(rec.get("content_sha256")) if _is_workbook(path) else None
+    return "same content" if content is not None and _content_sha256(path) == content.lower() else "no"
 
 
 def _two_places(path: str) -> Dict[str, Any]:
@@ -184,6 +246,9 @@ def _two_places(path: str) -> Dict[str, Any]:
         return str(x) if x not in (None, "") else None
 
     z_root, teams_root = root("dwZDrive"), root("teamsFolderCanonical")
+    home = _in_repo(path)
+    if home is not None and home["teams"] is not None:
+        path = str(home["teams"])
     teams = _swap_root(path, z_root, teams_root) if z_root and teams_root else None
     if teams is None:
         teams = _normalize(path) if dw_is_canonical(path) else _dw_remote_mirrors(path)["teams"]
@@ -270,7 +335,7 @@ def _dw_root_for(kind: str) -> Optional[str]:
 #: both to ``0.4.0``).  Exposed publicly via :func:`dw_toolkit_version`
 #: so callers can stamp logs / provenance and assert minimum-contract
 #: requirements in profile scripts.
-_TOOLKIT_VERSION = "0.22.0"
+_TOOLKIT_VERSION = "0.23.0"
 
 
 def dw_toolkit_version() -> str:
@@ -279,13 +344,13 @@ def dw_toolkit_version() -> str:
     Returns
     -------
     str
-        Semver string (``"0.22.0"``).
+        Semver string (``"0.23.0"``).
 
     Examples
     --------
     >>> from cso_toolkit import dw_toolkit_version
     >>> dw_toolkit_version()
-    '0.22.0'
+    '0.23.0'
     """
     return _TOOLKIT_VERSION
 
@@ -757,7 +822,8 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
         ``"size_mismatch"``, ``"match_sha256"``, ``"sha256_mismatch"``,
         ``"verify_unavailable"``.  A provenance record
         (``.provenance.json``) that differs only by the block ``z_copy``, the
-        mark of a copy that a review added to Z:, matches.
+        mark of a copy that a review added to Z:, matches, and so does an
+        Excel workbook with the same content.
 
     Raises
     ------
@@ -1052,6 +1118,298 @@ class _FrozenText:
         Path(path).write_bytes(self.text.encode("utf-8"))
 
 
+def _git_would_track(path: str) -> bool:
+    """Whether Git would track a file: it does already, or no rule ignores it.
+
+    ``False`` also outside a repository and when git does not answer.
+    """
+    return _git_ignored(path) is False
+
+
+def _git_ignored(path: str) -> Optional[bool]:
+    """Whether a rule leaves a file out of Git.  ``False`` also for a file Git
+    tracks already; ``None`` outside a repository and when git does not answer."""
+    import subprocess
+
+    from .dw_project import _git_timeout
+    folder = Path(path).parent
+    while not folder.is_dir() and folder != folder.parent:
+        folder = folder.parent
+    try:
+        r = subprocess.run(["git", "-C", str(folder), "check-ignore", "-q", path], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=_git_timeout())
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {0: True, 1: False}.get(r.returncode)
+
+
+def _git_ignores_all(paths: Sequence[str]) -> bool:
+    """Whether a rule ignores every one of these files, asked in one call."""
+    import subprocess
+
+    from .dw_project import _git_timeout
+    folder = Path(paths[0]).parent
+    while not folder.is_dir() and folder != folder.parent:
+        folder = folder.parent
+    try:
+        r = subprocess.run(["git", "-C", str(folder), "check-ignore", "--stdin", "-z"], input="\0".join(paths).encode("utf-8"),
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=_git_timeout())
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0 and r.stdout.count(b"\0") == len(paths)
+
+
+def _save_at(path: str, original: Optional[str] = None, takeover: bool = False,
+             compare: bool = True) -> Optional[Dict[str, Any]]:
+    """Where a producer's save goes in a project that sets ``places``, and
+    whether it may.
+
+    Compares what this clone last had with the deposit, so that a colleague's
+    file is never replaced without ``takeover``.  Nothing is written here.
+    ``None``: no ``places``, or not one of its files; the save goes on as
+    without it.  Else :func:`cso_toolkit.dw_project._where`'s answer with
+    ``path`` (the original), ``deposit`` (the shared file it was compared
+    with), ``teams_copy`` and ``z_copy`` (``None``: none), ``pending`` (the
+    block ``places`` while the copies are being made) and ``overrode`` (what
+    a takeover passed).
+
+    ``compare=False`` is for the downloads, which compare the content of every
+    place themselves and replace nothing without ``overwrite``.
+    """
+    from .dw_project import _base_decide, _base_get, _base_key, _where
+    if original not in (None, "teams", "z") and (compare or original != "repo"):
+        raise ValueError('[cso_toolkit.dw_save] `original` must be "teams" or "z".\n'
+                         "  Fix: leave it out to use the folder's home in cso_project.yml.")
+    at = _where(path, original)
+    if at is None:
+        if original is None:
+            return None
+        raise ValueError(f"[cso_toolkit.dw_save] `original` is for a file of the raw or the working data, and {path} is neither.\n"
+                         "  Fix: drop `original`, or save under teamsRawData or teamsWrkData.")
+    z_root = _str1(_state._get("dwZDrive") and str(_state._get("dwZDrive")))
+    canon = _state._get("teamsRawDataCanonical" if at["name"].startswith("raw/") else "teamsWrkDataCanonical")
+    on_z = at["home"] == "z"
+    z_here = at["z"] is not None and z_root is not None and os.path.isdir(z_root)
+    teams_here = at["teams"] is not None and os.path.isdir(str(canon))
+    at["path"] = at[at["home"]]
+    at["deposit"] = at["z"] if on_z else at["teams"]
+    if not (teams_here and (not on_z or z_here)):
+        what, why, fix = (
+            ("Z:", "the original of this file is kept on Z:", "connect Z:") if teams_here else
+            ("The Teams folder", "nobody can tell whether a colleague has changed the file there, and it would have no copy",
+             "check that the Teams folder is synchronised on this computer and that the profile points to it"))
+        raise _stop("SAVE_PLACE_NOT_REACHED", OSError,
+            f"[cso_toolkit.dw_save] {what} cannot be reached, so {at['name']} was not saved.\n"
+            f"  Why: {why}.\n  Fix: {fix}, load the profile again, and save again.", path=at["path"])
+    if at["home"] == "repo":
+        _save_not_in_git(at["repo"])
+    do = _base_decide(_base_get(at["root"], at["name"]), _base_key(at["repo"]) if at["home"] == "repo" else "",
+                      _base_key(at["deposit"]))["save"] if compare else "save"
+    at["overrode"] = []
+    if do != "save":
+        there = os.path.exists(at["deposit"])
+        rec = (_record_of(at["deposit"]) if there else None) or {}
+        by, when = _str1(rec.get("user")), _str1(rec.get("written_at"))
+        who = f" The deposit's file was saved by {by}{f' at {when}' if when else ''}." if by else ""
+        why = {"stop_unread": "the deposit has a file with this name, and it was never read or saved from here",
+               "stop_theirs": "the deposit's file has changed since it was last read or saved here" if there else
+                              "somebody has deleted the deposit's file since it was last read or saved here",
+               "stop_both": "the file here and the deposit's file have both changed since they were last the same"}[do]
+        if not takeover:
+            raise _stop("FILE_DIFFERS", PermissionError,
+                f"[cso_toolkit.dw_save] {at['name']} was not saved: it would replace a file that this copy of the repository has not read.\n"
+                f"  Why: {why}.{who}\n"
+                "  Fix: read it first with dw_use(), which brings the deposit's file here, and run the step again; or, if you "
+                "have checked it and mean to replace it, pass `takeover=True`, which the record keeps.", path=at["deposit"])
+        at["overrode"] = {"stop_unread": ["never_read"], "stop_theirs": ["deposit_changed"],
+                          "stop_both": ["deposit_changed", "local_changed"]}[do]
+    at["teams_copy"] = None if at["home"] == "teams" else at["teams"]
+    at["z_copy"] = at["z"] if z_here and not on_z else None
+    at["pending"] = {
+        "repo": "original" if at["home"] == "repo" else "manifest only",
+        "teams": "original" if at["home"] == "teams" else "pending",
+        "z": "original" if on_z else "pending" if z_here else "not connected" if z_root else "not used"}
+    return at
+
+
+def _save_not_in_git(path: str, more: Sequence[str] = ()) -> None:
+    """Stop when Git would track a file that a producer saves in the repository.
+
+    ``more``: other files of the same folder, as those of a zip, in one question."""
+    if more and _git_ignores_all([path, *more]):
+        return
+    path = next((p for p in (path, *more) if _git_would_track(p)), "")
+    if path:
+        raise _stop("SAVE_FILE_IN_GIT", PermissionError,
+            f"[cso_toolkit.dw_save] Git would track {path}, so it was not saved.\n"
+            "  Why: the project keeps this folder's data out of Git; only the record of each file is committed.\n"
+            "  Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git "
+            "if it is there already: git rm --cached.", path=path)
+
+
+def _record_stands(sidecar: str, new: Mapping[str, Any]) -> bool:
+    """Whether the record that is there says the same as a new one would.
+
+    The file's SHA-256, its keys, vintage and metadata are the same, and the
+    copies were made.  Then it stays as it is, so that a run that changes
+    nothing leaves nothing to commit.
+    """
+    try:
+        old = json.loads(Path(sidecar).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(old, dict) or _made_by_read(old) or not _str1(old.get("sha256")):
+        return False
+    if any(old.get(k) != new.get(k) for k in ("path", "format", "sha256", "isid", "vintage", "metadata", "schema")):
+        return False
+    had, want = old.get("places"), new["places"]
+    return isinstance(had, dict) and list(had) == list(want) and all(
+        had[k] == want[k] or (want[k] in ("pending", "not connected") and had[k] == "copy") for k in want)
+
+
+def _record_places(sidecar: str, places: Mapping[str, str]) -> None:
+    """Write what became of the copies into a record, and leave every other byte."""
+    old = Path(sidecar).read_bytes()
+    new = _text_places(old, places)
+    if new != old:
+        Path(sidecar).write_bytes(new)
+
+
+def _text_places(record: bytes, places: Mapping[str, str]) -> bytes:
+    """The bytes of a record, with another block ``places``."""
+    block = ('"places": {\n    "repo": "%s",\n    "teams": "%s",\n    "z": "%s"\n  }'
+             % (places["repo"], places["teams"], places["z"])).encode("ascii")
+    return re.sub(rb'"places": \{[^}]*\}', lambda _: block, record, count=1)
+
+
+def _places_made(at: Mapping[str, Any], made: Iterable[str], had: Any = None) -> Dict[str, str]:
+    """The block ``places`` of a download, once its copies were made.
+
+    ``made`` has those of ``"teams"`` and ``"z"`` that were.  ``had`` is the
+    block in the record of the same file: a copy on Z: that was made before
+    is still there when Z: is not connected."""
+    done = set(made)
+    was_there = isinstance(had, dict) and had.get("z") == "copy"
+    return {k: ("copy" if k in done else "failed") if v == "pending" else
+            "copy" if v == "not connected" and was_there else v for k, v in at["pending"].items()}
+
+
+def _places_say(at: Mapping[str, Any], places: Mapping[str, str], fn: str, what: str) -> None:
+    """What to say about the copies of a download.
+
+    Teams must have the file, as for :func:`dw_save`: without it the call
+    stops, after the records say so.
+    """
+    if places["teams"] == "failed":
+        raise _stop("SAVE_COPY_FAILED", OSError,
+            f"[cso_toolkit.{fn}] {what} was saved, but its copy on Teams could not be made: {at['teams']}\n"
+            "  Why: colleagues and reviewers read the file there, and would get the earlier one or none.\n"
+            "  Fix: check that the Teams folder can be written to and that the file is not open, then call again.", path=at["path"])
+    if places["z"] == "not connected":
+        _warn("SAVE_NO_Z_COPY", fn, path=at["path"],
+            message=f"Z: is not connected, so {what} was saved without its copy there.",
+            why="Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file that Z: lacks.",
+            fix="connect Z: and load the profile again, then call again; with overwrite=True, if Z: has an earlier version.")
+
+
+def _put_copy(path: str, to: str, sha: str, has_rec: bool) -> bool:
+    """Copy a file and its record to another place, and check the copy.
+
+    The copy is made and checked under another name; then the record, then the
+    file's own name.  If that fails, the record that was there is put back.
+    ``sha`` is the SHA-256 the copy must have, and ``has_rec`` says whether the
+    record goes with it.  ``False``: everything is as it was.
+    """
+    ext = ".provenance.json"
+    tmp, to_rec = Path(f"{to}.tmp"), Path(to + ext)
+    before, wrote = None, False
+    try:
+        Path(to).parent.mkdir(parents=True, exist_ok=True)
+        before = to_rec.read_bytes() if to_rec.exists() else None
+        shutil.copy2(path, tmp)
+        if _sha256_file(tmp) != sha:
+            raise OSError("the copy is not the same as the original")
+        if has_rec:
+            wrote = True
+            shutil.copy2(path + ext, to_rec)
+        tmp.replace(to)
+        return True
+    except OSError as exc:
+        _log.debug("[places] copy to %s failed: %s", to, exc)
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+            if wrote:
+                to_rec.unlink(missing_ok=True) if before is None else to_rec.write_bytes(before)
+        return False
+
+
+def _save_copies(at: Mapping[str, Any]) -> Dict[str, str]:
+    """Make the copies of a saved original, check them, and finish the records.
+
+    In each place the copy is compared with the original by SHA-256 before it
+    takes the file's name, and the record goes before it.  A failed copy on
+    Teams stops, with the original kept and the base as it was; one on Z:
+    warns.  ``at`` is :func:`_save_at`'s answer.
+    """
+    from .dw_project import _base_key, _base_set
+    ext, path = ".provenance.json", at["path"]
+    rec = path + ext
+    has_rec = os.path.exists(rec)
+    sha = _sha256_file(path)
+    places = dict(at["pending"])
+    if has_rec and places["z"] == "not connected":
+        old = (_record_of(path) or {}).get("places")
+        if isinstance(old, dict) and old.get("z") == "copy":
+            places["z"] = "copy"
+
+    def finish() -> None:
+        if not has_rec:
+            return
+        _record_places(rec, places)
+        to = [at["repo"]] if at["home"] != "repo" else []
+        to += [at["teams"]] if places["teams"] == "copy" else []
+        to += [at["z"]] if places["z"] == "copy" and at["z_copy"] is not None else []
+        for f in to:
+            try:
+                Path(f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(rec, f + ext)
+            except OSError:
+                _warn("SAVE_RECORD_INCOMPLETE", "dw_save", path=path,
+                    message=f"The record could not be written: {f + ext}. The file itself was saved.",
+                    why="the folder cannot be written to, or the record is open in another program.",
+                    fix="check the folder, then save again with overwrite=True.")
+
+    if at["teams_copy"] is not None:
+        ok = _put_copy(path, at["teams_copy"], sha, has_rec)
+        places["teams"] = "copy" if ok else "failed"
+        if not ok:
+            finish()
+            raise _stop("SAVE_COPY_FAILED", OSError,
+                f"[cso_toolkit.dw_save] {path} was saved, but its copy on Teams could not be made or is not the same: {at['teams_copy']}\n"
+                "  Why: colleagues and reviewers read the file there, and would get the earlier one or none.\n"
+                "  Fix: check that the Teams folder can be written to and that the file is not open, then save again with "
+                "overwrite=True.", path=path)
+        _log.info("[dw_save] Teams copy -> %s", at["teams_copy"])
+    if at["z_copy"] is not None:
+        ok = _put_copy(path, at["z_copy"], sha, has_rec)
+        places["z"] = "copy" if ok else "failed"
+        if ok:
+            _log.info("[dw_save] Z: copy -> %s", at["z_copy"])
+        else:
+            _warn("SAVE_MIRROR_FAILED", "dw_save", path=path,
+                message=f"The copy on Z: could not be made, or is not the same: {at['z_copy']}. The file itself was saved.",
+                why="Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder cannot be written to.",
+                fix="check that Z: can be reached, then save again with overwrite=True.")
+    elif at["pending"]["z"] == "not connected":
+        _warn("SAVE_NO_Z_COPY", "dw_save", path=path,
+            message=f"Z: is not connected, so {Path(path).name} was saved without its copy there.",
+            why="Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file that Z: lacks.",
+            fix="connect Z: and load the profile again, then save the file again with overwrite=True (and force=True in a script).")
+    finish()
+    _base_set(at["root"], at["name"], _base_key(path))
+    return places
+
+
 def _commit(tmp_path: str, path: str, record: Optional[Callable[[], Optional[str]]] = None) -> Optional[str]:
     """Write a file's record, then give the file its final name.
 
@@ -1100,6 +1458,7 @@ def _write_provenance(
     isid: Optional[Sequence[str]],
     lineage: Optional[Mapping[str, Any]] = None,
     file: Optional[str] = None,
+    at: Optional[Mapping[str, Any]] = None,
 ) -> Optional[str]:
     """Emit a ``.provenance.json`` sidecar for a saved file.
 
@@ -1109,6 +1468,11 @@ def _write_provenance(
     ``lineage`` carries the multi-producer fields from
     :func:`cso_toolkit.dw_project._collab_preflight`; ``None`` (single-producer)
     adds nothing, so the key set is unchanged.
+
+    ``at`` is :func:`_save_at`'s answer in a project that sets ``places``:
+    the record then has the file's project name, the block ``places`` and LF
+    line ends, since Git keeps it, and stays as it is when it already says
+    the same.
     """
     schema: dict = {}
     if isinstance(x, pd.DataFrame):
@@ -1116,7 +1480,7 @@ def _write_provenance(
                   "columns": list(x.columns)}
     sha = _sha256_file(file or path)
     prov = {
-        "path": path,
+        "path": path if at is None else at["name"],
         "format": fmt,
         "written_at": _now_iso(),
         "user": _current_user(),
@@ -1124,6 +1488,9 @@ def _write_provenance(
         "written_with": _written_with(),
         "vintage": vintage,
         "sha256": sha,
+        # An Excel file only: SharePoint changes its bytes on upload (issue 679).
+        **({"content_sha256": _content_sha256(file or path)} if _is_workbook(path) else {}),
+        **({} if at is None else {"places": dict(at["pending"])}),
         "isid": list(isid) if isid else None,
         "schema": schema,
     }
@@ -1136,9 +1503,15 @@ def _write_provenance(
     # warning rather than rolling back the primary file write.  Sidecar
     # is metadata; the asset is what matters.  Backported from
     # DW-Production; see B3 in docs/dw-production-alignment-2026-05-25.md.
+    sidecar = f"{path}.provenance.json"
     try:
-        with open(f"{path}.provenance.json", "w", encoding="utf-8") as f:
-            json.dump(prov, f, indent=2, default=str)
+        if at is None:
+            with open(sidecar, "w", encoding="utf-8") as f:
+                json.dump(prov, f, indent=2, default=str)
+        else:
+            text = json.dumps(prov, indent=2, default=str)
+            if at["overrode"] or not _record_stands(sidecar, json.loads(text)):
+                Path(sidecar).write_bytes((text + "\n").encode("utf-8"))
     except (TypeError, OSError) as exc:
         _warn("SAVE_RECORD_INCOMPLETE", "dw_save", path=str(path),
             message=f"Provenance sidecar write failed for {path}: {exc}. The file itself was written.",
@@ -1165,6 +1538,7 @@ def dw_save(
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
     takeover: bool = False,
+    original: Optional[str] = None,
     review: bool = True,
     fill_z: Optional[str] = None,
     **kwargs: Any,
@@ -1235,6 +1609,19 @@ def dw_save(
     ``previous_written_at``, ``git_branch``, ``git_commit`` (and
     ``takeover`` when used).  Single-producer projects are unaffected.
 
+    Places (from v0.23.0): in a project whose ``cso_project.yml`` sets
+    ``places``, a producer's save goes first to where the original of the
+    file is kept (the repository, unless the file or ``original`` says Teams
+    or Z:), and is then copied to the other places.  The record says where
+    the original is and where the copies are, and the repository always has a
+    copy of the record.  ``path`` names the file: the same path in the
+    repository, on Teams or on Z: means the same file.  A save stops when the
+    deposit has a version that this copy of the repository has not read
+    (``FILE_DIFFERS``), when git would commit the file
+    (``SAVE_FILE_IN_GIT``), when Teams cannot be reached
+    (``SAVE_PLACE_NOT_REACHED``) and when the copy to Teams fails
+    (``SAVE_COPY_FAILED``).  Without ``places`` nothing changes.
+
     Parameters
     ----------
     x
@@ -1275,7 +1662,15 @@ def dw_save(
         it was changed outside ``dw_save`` or written by another user after
         this session started.  Recorded in the new sidecar (``takeover``:
         user, time, guards overridden).  Ignored in single-producer
-        projects.
+        projects, unless ``cso_project.yml`` sets ``places`` (from v0.23.0):
+        there it replaces, in every project, a file of the deposit that has
+        changed since it was last read or saved from this copy of the
+        repository.
+    original
+        ``"teams"`` or ``"z"``: where the original of this file is kept, for
+        this call only, in a project whose ``cso_project.yml`` sets
+        ``places`` (from v0.23.0).  ``None`` (the default) takes the home of
+        the file's folder.
     review
         Reviewer mode only.  ``True`` (default) checks the file just
         written against the deposited file of the same place, says the
@@ -1366,6 +1761,19 @@ def dw_save(
                 "makes available.",
             fix="drop it from the call.")
 
+    # Compression: append .gz for CSV/TSV/TXT, and auto-enable
+    # compression when the path ALREADY ends in .gz (no caller foot-gun).
+    # Backported from DW-Production; see B2 in
+    # docs/dw-production-alignment-2026-05-25.md.  Done before the mirror
+    # paths are worked out, so the Teams and Z: copies get the same .gz
+    # name and the overwrite check looks for it (#25, as in R).
+    fmt = Path(path).suffix.lower().lstrip(".")
+    path_ends_in_gz = path.lower().endswith(".gz")
+    if compress and fmt in ("csv", "tsv", "txt") and not path_ends_in_gz:
+        path = path + ".gz"
+    elif not compress and path_ends_in_gz:
+        compress = True
+
     # --- Mode contract (v0.4.0: broadened reviewer guard) ---
     is_canon = dw_is_canonical(path)
     is_under_z = _dw_path_is_under_z(path)
@@ -1397,10 +1805,23 @@ def dw_save(
             "pass `allow_canonical_write=True` to bypass the guard.", path=path
         )
 
+    # A project that sets `places`: the original goes to its home, and this
+    # clone's base is compared with the deposit before anything is written.
+    at = _save_at(path, original, takeover) if is_producer and not allow_canonical_write else None
+    if at is not None:
+        path = at["path"]
+        is_canon = False
+        if not provenance:
+            _warn("SAVE_ARGUMENT_IGNORED", "dw_save",
+                message=f"`provenance=False` is ignored for {at['name']}.",
+                why="the project sets `places`, and the record is what its repository keeps of a data file.",
+                fix="drop it from the call.")
+            provenance = True
+
     # A producer saves in the deposit; Z: is its copy.  A file saved straight
     # on Z: would not be in the deposit, or would differ from the one there,
     # and nothing would say so.
-    if is_producer and not allow_canonical_write and _dw_is_only_on_z(path):
+    if at is None and is_producer and not allow_canonical_write and _dw_is_only_on_z(path):
         raise _stop("WRITE_NOT_ALLOWED", PermissionError,
             f"[cso_toolkit.dw_save] A producer's file is not saved straight on the Z: drive: {path}\n"
             "  Why: Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there "
@@ -1409,24 +1830,11 @@ def dw_save(
             "`allow_canonical_write=True` to write on Z: alone on purpose.", path=path
         )
 
-    # Compression: append .gz for CSV/TSV/TXT, and auto-enable
-    # compression when the path ALREADY ends in .gz (no caller foot-gun).
-    # Backported from DW-Production; see B2 in
-    # docs/dw-production-alignment-2026-05-25.md.  Done before the mirror
-    # paths are worked out, so the Teams and Z: copies get the same .gz
-    # name and the overwrite check looks for it (#25, as in R).
-    fmt = Path(path).suffix.lower().lstrip(".")
-    path_ends_in_gz = path.lower().endswith(".gz")
-    if compress and fmt in ("csv", "tsv", "txt") and not path_ends_in_gz:
-        path = path + ".gz"
-    elif not compress and path_ends_in_gz:
-        compress = True
-
     # --- Producer pre-flight (v0.4.0: at least one mirror required) ---
-    mirrors = _dw_remote_mirrors(path)
+    mirrors = _dw_remote_mirrors(path) if at is None else {"teams": at["teams_copy"], "z": at["z_copy"]}
     teams_mirror = mirrors["teams"]
     z_mirror = mirrors["z"]
-    if is_producer and not allow_canonical_write and not is_canon:
+    if at is None and is_producer and not allow_canonical_write and not is_canon:
         if teams_mirror is None and z_mirror is None:
             raise PermissionError(
                 "[cso_toolkit.dw_save] A producer's file must also go to the "
@@ -1452,8 +1860,11 @@ def dw_save(
     # gate first, then the collaboration guards).
     lineage = None
     if overwrite or not Path(path).exists():
-        lineage = _collab_preflight(path, takeover=takeover,
-                                    is_reviewer=is_reviewer)
+        lineage = _collab_preflight(path if at is None else at["deposit"], takeover=takeover,
+                                    is_reviewer=is_reviewer, based=at is not None)
+    # With `places`, every project records what a takeover replaced.
+    if at is not None and at["overrode"]:
+        lineage = {**(lineage or {}), "takeover": {"user": _current_user(), "at": _now_iso(), "overrode": at["overrode"]}}
 
     # Replacing a producer's deposit needs a yes at the prompt, or force=True
     # (R's rule, in the three languages since v0.21.0; #614).
@@ -1550,12 +1961,12 @@ def dw_save(
     produced = None
     if is_producer:
         from . import dw_review
-        produced = dw_review._produced_before(path, said_before)
+        produced = dw_review._produced_before(path if at is None else at["teams"], said_before)
 
     # The record first, then the file's final name.
     psha = _commit(tmp_path, path, record=(lambda: _write_provenance(
         path, x, fmt=fmt_dispatch, vintage=vintage, metadata=metadata,
-        isid=isid, lineage=lineage, file=tmp_path)) if provenance else None)
+        isid=isid, lineage=lineage, file=tmp_path, at=at)) if provenance else None)
 
     # --- The reviewer's check against the deposit (dw_review.py) ---
     # A sandbox write only: with allow_canonical_write the file written is
@@ -1572,7 +1983,9 @@ def dw_save(
         return path
 
     sidecar = f"{path}.provenance.json"
-    if is_canon:
+    if at is not None:
+        _save_copies(at)
+    elif is_canon:
         # DBM bootstrap path: primary IS canonical, mirror to Z: only.
         if _state._get("dw_z_available"):
             mirrored = _dw_mirror_to_z(path)
@@ -1616,7 +2029,7 @@ def dw_save(
     # Said only when the profile looked for Z: and did not find it: a project
     # that sets no dw_z_available has no Z: to miss.
     z_said = _state._get("dw_z_available")
-    if z_said is not None and not z_said and teams_mirror is not None and not _dw_is_only_on_z(path):
+    if at is None and z_said is not None and not z_said and teams_mirror is not None and not _dw_is_only_on_z(path):
         _warn("SAVE_NO_Z_COPY", "dw_save", path=path,
             message=f"Z: is not connected, so {Path(path).name} was saved without its copy there.",
             why="Z: now has an earlier version of the file, or none, and dw_publish() does not accept a file "
@@ -1624,7 +2037,7 @@ def dw_save(
             fix="connect Z: and load the profile again, then save the file again with overwrite=True (and "
                 "force=True in a script).")
     if produced is not None:
-        dw_review._produced_after(path, produced, x, isid, psha)
+        dw_review._produced_after(path if at is None else at["teams"], produced, x, isid, psha)
 
     return path
 
@@ -1937,14 +2350,19 @@ def _write_remote_provenance(url: str, frozen_path: str, extra: Optional[dict] =
     return sidecar
 
 
-def _download_and_freeze(url: str, frozen_path: str) -> str:
-    """Download a URL once and freeze it under the local cache root."""
+def _download_and_freeze(url: str, frozen_path: str, at: Optional[Mapping[str, Any]] = None) -> str:
+    """Download a URL once and freeze it under the local cache root.
+
+    ``at`` is :func:`_save_at`'s answer in a project that sets ``places``."""
     import urllib.request
     Path(frozen_path).parent.mkdir(parents=True, exist_ok=True)
     _log.info("[dw_use:remote] Downloading: %s", url)
     urllib.request.urlretrieve(url, frozen_path)  # noqa: S310 (allowlisted)
-    sidecar = _write_remote_provenance(url, frozen_path)
+    sidecar = _write_remote_provenance(url, frozen_path, None if at is None else {"places": dict(at["pending"])})
     _log.info("[dw_use:remote] Frozen to: %s", frozen_path)
+    if at is not None:
+        _save_copies(at)
+        return frozen_path
     _log.info(
         "[dw_use:remote] COMMIT the frozen file + %s so subsequent runs are deterministic.",
         Path(sidecar).name,
@@ -2027,6 +2445,26 @@ def _resolve_remote_url(url: str) -> str:
             "    ])"
         )
     frozen_path = _url_to_frozen_path(url)
+    # A frozen folder inside the raw data follows `places`, for a producer.
+    from .dw_project import _base_get, _where
+    at = None
+    if _state._mode("dw_use") == "producer":
+        at = _where(frozen_path, fn="dw_use")
+        if at is not None and any(at[k] is not None and Path(at[k]).exists() for k in ("repo", "teams", "z")):
+            # A copy that Teams did not get when the address was read is made now.
+            if (at["home"] == "repo" and at["teams"] is not None and Path(at["repo"]).exists() and not Path(at["teams"]).exists()
+                    and "places" in (_record_of(at["repo"]) or {}) and not _base_get(at["root"], at["name"])
+                    and os.path.isdir(str(_state._get("teamsRawDataCanonical" if at["name"].startswith("raw/") else "teamsWrkDataCanonical")))):
+                again = _save_at(frozen_path)
+                assert again is not None
+                _save_copies(again)
+            frozen_path = (_use_at(frozen_path) or {"path": frozen_path})["path"]
+    elif _state._mode("dw_use") in ("reviewer", "publisher"):
+        # The deposit's copy: Git has the record only.
+        raw = _state._get("teamsRawData"), _state._get("teamsRawDataCanonical")
+        its = _where(frozen_path, fn="dw_use") or (_where(_swap_root(frozen_path, *raw), fn="dw_use") if all(raw) else None)
+        if its is not None and any(its[k] is not None and Path(its[k]).exists() for k in ("teams", "z")):
+            frozen_path = _resolve_for_read_reviewer(its["teams"], fallback_canonical=True)
     if Path(frozen_path).exists():
         _log.info("[dw_use:remote] Reading frozen: %s",
                   frozen_path.replace(_dw_frozen_root(), "<dw_frozen_root>"))
@@ -2043,7 +2481,11 @@ def _resolve_remote_url(url: str) -> str:
             "the frozen file + sidecar before the reviewer pipeline can "
             "read it."
         )
-    _download_and_freeze(url, frozen_path)
+    if at is not None:
+        at = _save_at(frozen_path)
+        assert at is not None
+        frozen_path = at["path"]
+    _download_and_freeze(url, frozen_path, at)
     _run_fetch("dw_use", frozen_path, "fetched", url=url)
     return frozen_path
 
@@ -2174,6 +2616,170 @@ def _resolve_for_read(path: str, fallback_canonical: bool) -> str:
     return _resolve_for_read_producer(path, fallback_canonical)
 
 
+def _use_at(path: str, fallback: bool = True) -> Optional[Dict[str, Any]]:
+    """Which file a producer's read takes in a project that sets ``places``.
+
+    The deposit's file, when it changed since this clone last read or saved
+    it, is brought into the repository first, and the one it replaces is kept.
+    The toolkit's own reads (the reference of a comparison) take the path as
+    given, and so does ``fallback_canonical=False``.  ``None``: the read goes
+    on as without ``places``.  Else ``path`` (the file to read), ``shared``
+    (the deposit's file, when it is the same; ``None`` otherwise) and
+    ``warned`` (whether it said that the file was changed).
+    """
+    from .dw_api import _keep_copy, _keep_folder
+    from .dw_download import _ext
+    from .dw_project import _base_decide, _base_get, _base_key, _base_set, _where
+    if not fallback or _UNLISTED or re.match("https?://", path, re.I) or _state._mode("dw_use") != "producer":
+        return None
+    at = _where(path, fn="dw_use")
+    if at is None:
+        return None
+    # The file's own record says where its original is; else its folder does.
+    said = (_record_of(at["repo"]) or {}).get("places")
+    own = [k for k in ("repo", "teams", "z") if isinstance(said, dict) and said.get(k) == "original"]
+    if len(own) == 1:
+        at["home"] = own[0]
+    canon = _state._get("teamsRawDataCanonical" if at["name"].startswith("raw/") else "teamsWrkDataCanonical")
+    on_teams = at["teams"] is not None and os.path.isdir(str(canon))
+    on_z = at["z"] is not None and os.path.isdir(str(_state._get("dwZDrive")))
+    file, repo, teams, home = os.path.basename(at["name"]), at["repo"], at["teams"], at["home"]
+    base = _base_get(at["root"], at["name"])
+
+    def has(key: str) -> None:
+        if key != base:
+            _base_set(at["root"], at["name"], key)
+
+    def not_found() -> Exception:
+        looked = [p for p in ((repo, teams) if home == "repo" else (teams, at["z"])) if p is not None]
+        more = (", and that the Teams folder is synchronised on this computer" if not on_teams else
+                ", and that Z: is connected" if home == "z" and not on_z else "")
+        return _stop("FILE_NOT_FOUND", FileNotFoundError,
+            f"[cso_toolkit.dw_use] {at['name']} was not found.\n  Looked in:\n    " + "\n    ".join(looked) +
+            f"\n  Fix: check the name{more}; if a colleague makes the file, ask for it to be saved again.", path=path)
+
+    if home != "repo":
+        main = at[home]
+        if on_z if home == "z" else on_teams:
+            if not os.path.isfile(main):
+                raise not_found()
+            has(_base_key(main, once=True))
+            return {"path": main, "shared": main if home == "teams" else None}
+        # The other shared place, whose copy nothing here can compare.
+        if home == "z" and on_teams and os.path.isfile(teams):
+            _warn("USE_LOCAL_COPY", "dw_use", path=teams,
+                message=f"Z: is not connected, and the original of {file} is kept there: its copy on Teams was read.",
+                why="nothing here can tell whether the original has changed since the copy was made.",
+                fix="connect Z:, load the profile again, and read the file again.")
+            return {"path": teams, "shared": None}
+        if home == "teams" and on_z and os.path.isfile(at["z"]):
+            _warn("USE_Z_COPY", "dw_use", path=at["z"],
+                message=f"The deposit does not have {file}, or cannot be reached: its copy on Z: was read, {at['z']}.",
+                why="the two shared stores should hold the same file, and only one has it.",
+                fix="check that Teams is in sync; if the file is not in the deposit, ask the producer to save it again.")
+            return {"path": at["z"], "shared": None}
+        raise not_found()
+
+    theirs = _base_key(teams, once=True) if on_teams else None
+    do = _base_decide(base, _base_key(repo, once=True), theirs)["read"]
+    if do == "none":
+        if on_z and os.path.isfile(at["z"]):
+            _warn("USE_Z_COPY", "dw_use", path=at["z"],
+                message=f"Neither the repository nor the deposit has {file}: its copy on Z: was read, {at['z']}.",
+                why="the two shared stores should hold the same file, and only one has it.",
+                fix="check that Teams is in sync; if the file is not in the deposit, save it again.")
+            return {"path": at["z"], "shared": None}
+        raise not_found()
+    if do == "local":
+        has(str(theirs))
+        return {"path": repo, "shared": teams}
+    if do == "local_warn":
+        if not theirs:
+            cut = theirs is None
+            _warn("USE_LOCAL_COPY", "dw_use", path=repo,
+                message=f"The Teams folder cannot be reached: the copy of {file} in the repository was read." if cut else
+                        f"The deposit does not have {file}: the file in the repository was read.",
+                why="nobody can tell whether a colleague has changed the file there." if cut else
+                    "somebody has deleted the deposit's file since it was last read or saved here." if base else
+                    "it was never saved with dw_save(), so nobody else has it.",
+                fix="check that the Teams folder is synchronised on this computer, and read the file again." if cut else
+                    "save it with dw_save(), if others need it.")
+        else:
+            _warn("USE_LOCAL_CHANGED", "dw_use", path=repo,
+                message=f"{file} was changed in the repository since it was last read or saved: the changed file was read, and the "
+                        "deposit has the earlier one.",
+                why="a program other than dw_save() wrote it, so colleagues and reviewers do not have what this result is made from.",
+                fix=f"save it with dw_save(); or, to read the deposit's file, delete the one here ({repo}) and read again.")
+        return {"path": repo, "shared": None, "warned": bool(theirs)}
+    rec = _record_of(teams) or {}
+    by, when = _str1(rec.get("user")), _str1(rec.get("written_at"))
+    who = f" The deposit's file was saved by {by}{f' at {when}' if when else ''}." if by else ""
+    if do in ("stop_unread", "stop_both"):
+        why = "both have changed since they were last the same" if do == "stop_both" else "the deposit's file was never read or saved from here"
+        raise _stop("FILE_DIFFERS", PermissionError,
+            f"[cso_toolkit.dw_use] {at['name']} was not read: the file in the repository and the deposit's file are different, and "
+            f"nothing says which one is right.\n  Why: {why}.{who}\n"
+            f"  Fix: to read the deposit's file, rename or delete the one here ({repo}) and read again; to keep the one here, save it "
+            "with dw_save(..., takeover=True), which the record keeps.", path=repo)
+    # copy, copy_keep
+    if _git_would_track(repo):
+        raise _stop("SAVE_FILE_IN_GIT", PermissionError,
+            f"[cso_toolkit.dw_use] Git would track {repo}, so the deposit's file was not copied there and not read.\n"
+            "  Why: the project keeps this folder's data out of Git; only the record of each file is committed.\n"
+            "  Fix: add the folder to .gitignore (templates/gitignore has the lines), and take the file out of Git "
+            "if it is there already: git rm --cached.", path=repo)
+
+    def failed(_: Any, why: Any) -> Exception:
+        return _stop("COPY_DAMAGED", OSError,
+            f"[cso_toolkit.dw_use] The deposit's {file} could not be brought into the repository: {why}.\n"
+            "  Why: a read never uses a copy that is not the same as the deposit's file, and never drops the file it replaces.\n"
+            f"  Fix: check the space on the disk, and that {repo} is not open in another program, then read again.", path=repo)
+
+    kept = None
+    if do == "copy_keep":
+        _keep_folder(repo, fail=failed)
+        kept = _keep_copy(repo, ext=_ext(file), fail=failed)["kept"]
+    has_rec = os.path.isfile(f"{teams}.provenance.json")
+    if not _put_copy(teams, repo, _sha256_file(teams), has_rec):
+        raise failed(repo, "the copy could not be made, or is not the same")
+    if not has_rec:
+        Path(f"{repo}.provenance.json").unlink(missing_ok=True)
+    has(_base_key(repo))
+    if base and base != theirs:
+        _warn("USE_COPY_UPDATED", "dw_use", path=repo,
+            message=f"The deposit has a newer {file} than the one last read or saved here: it was copied into the repository and read.{who}",
+            why="the file was no longer in the repository." if kept is None else f"the earlier one is kept: {kept}",
+            fix="nothing, if the new file is what you mean to use; results made from the earlier one may change.")
+    else:
+        _log.info("[dw_use] copied from Teams -> %s", repo)
+    return {"path": repo, "shared": teams}
+
+
+def _use_home(teams: str) -> Optional[str]:
+    """A deposited file's place in the repository, or ``None`` without ``places``."""
+    from .dw_project import _where
+    try:
+        at = _where(teams, fn="dw_use")
+    except (ImportError, OSError, ValueError):
+        return None
+    return None if at is None else str(at["repo"])
+
+
+def _in_repo(path: str) -> Optional[Dict[str, Any]]:
+    """A file of the repository by its place in a project that sets ``places``.
+
+    For a producer: a reviewer's sandbox may be a folder of the repository.
+    """
+    from .dw_project import _where
+    root = _state._get("rootFolder")
+    if not root or _state._mode("dw_use") != "producer" or _rel_under(path, str(root)) is None:
+        return None
+    try:
+        return _where(path, fn="dw_use")
+    except (ImportError, OSError, ValueError):
+        return None
+
+
 def dw_use(
     path: Optional[Union[str, Path]] = None,
     *,
@@ -2286,9 +2892,33 @@ def dw_use(
       reproduced or compared.
 
     When the file is not the one its record describes, the read warns with
-    the code ``USE_FILE_CHANGED``; Office files are left out, since
-    SharePoint changes them on upload.  What cannot be written warns with
+    the code ``USE_FILE_CHANGED``.  SharePoint changes Office files on
+    upload, so an Excel workbook is judged by the checksum of its content in
+    the record (``content_sha256``), and nothing is said of a workbook whose
+    record has none, or of another Office file.  What cannot be written warns with
     ``USE_RECORD_NOT_WRITTEN``, and the data are returned.
+
+    From cso-toolkit 0.23.0, in a project whose ``cso_project.yml`` sets
+    ``places``, a producer reads the file of the repository.  The path names
+    the file: the same path in the repository, on Teams or on Z: means the
+    same file.  First the read compares it with the deposit's file and with
+    the one last read or saved here:
+
+    * The deposit's file is new or has changed: it is copied into the
+      repository and read.  An earlier one is kept in ``_superseded`` beside
+      it, and the read says so (``USE_COPY_UPDATED``).
+    * The file here was changed by another program: it is read, with the
+      warning ``USE_LOCAL_CHANGED``.
+    * Both have changed, or the deposit has a different file that was never
+      read here: the read stops (``FILE_DIFFERS``).
+    * Teams cannot be reached, or does not have the file: the one here is
+      read, with the warning ``USE_LOCAL_COPY``.  When neither has it, the
+      copy on Z: is read (``USE_Z_COPY``).
+
+    A file whose original is kept on Teams or on Z: is read there.  A
+    reviewer and a publisher read the deposit, as in other projects.
+    ``fallback_canonical=False`` reads the path as it is given.  Without
+    ``places`` nothing changes.
 
     Raises
     ------
@@ -2330,16 +2960,25 @@ def dw_use(
     # Reviewer auto-stage (R v0.4.9).  Opt-in per call (stage=True) or for
     # the session (dw_autostage).  Off by default: read in place as before.
     stage_on = bool(stage) if stage is not None else bool(_state._get("dw_autostage"))
+    at = None
     if (stage_on and _state._mode("dw_use") == "reviewer"
             and not path.lower().startswith(("http://", "https://"))):
         resolved = dw_stage(path, overwrite=overwrite)
     else:
-        resolved = _resolve_for_read(path, fallback_canonical=fallback_canonical)
+        at = _use_at(path, fallback_canonical)
+        resolved = _resolve_for_read(path, fallback_canonical=fallback_canonical) if at is None else at["path"]
+    # A reviewer or a publisher: is the deposit's file the one of this branch?
+    if not _UNLISTED and dw_is_canonical(resolved):
+        from .dw_places import _manifest_look
+        _manifest_look("dw_use", resolved)
 
     # Z: integrity check (non-blocking)
-    if verify_z and dw_is_canonical(resolved) and _state._get("dw_z_available"):
+    shared = resolved if at is None else at["shared"]
+    z_found = None
+    if verify_z and shared is not None and dw_is_canonical(shared) and _state._get("dw_z_available"):
         cmp = "sha256" if verify_z == "sha256" else "size"
-        res = dw_verify_z(resolved, compare=cmp)
+        res = dw_verify_z(shared, compare=cmp)
+        z_found = {"match_sha256": "same", "size_mismatch": "differs", "sha256_mismatch": "differs"}.get(res["status"])
         if res["status"] not in ("match_size", "match_sha256", "no_z_mirror"):
             _warn("USE_COPIES_DIFFER", "dw_use", path=res["path"],
                 message=f"Z: integrity check failed: {res['status']}. The Teams file was read; Z: {res.get('z_path')!s}",
@@ -2375,7 +3014,7 @@ def dw_use(
             "  Fix: ensure the file has one of the supported extensions.", path=resolved
         )
 
-    _read_keep(resolved, x, cols, not kwargs, fill_z, record)
+    _read_keep(resolved, x, cols, not kwargs, fill_z, record, warned=bool(at and at.get("warned")), z_found=z_found)
     _run_input(resolved)
     return x
 
@@ -2484,6 +3123,9 @@ def _place_name(path: str) -> str:
         x = _state._get(name)
         return str(x) if x not in (None, "") else None
 
+    home = _in_repo(path)
+    if home is not None:
+        return str(home["name"])
     at = _swap_root(path, root("dwZDrive"), root("teamsFolderCanonical")) or path
     for word, name in (("wrk", "teamsWrkDataCanonical"), ("wrk", "teamsWrkData"),
                        ("raw", "teamsRawDataCanonical"), ("raw", "teamsRawData"),
@@ -2592,17 +3234,21 @@ def _read_record_text(path: str, sha: str, x: Any, cols: Optional[Sequence[str]]
                 schema["sheet"] = 1
     return json.dumps({
         "path": _place_name(path), "format": fmt, "record_origin": "read", "written_at": None, "user": None,
-        "dw_mode": _state._mode("dw_use"), "sha256": sha, "bytes": os.path.getsize(path),
+        "dw_mode": _state._mode("dw_use"), "sha256": sha,
+        **({"content_sha256": _content_sha256(path)} if _is_workbook(path) else {}), "bytes": os.path.getsize(path),
         "file_modified_at": _stage_mtime_iso(path), "schema": schema, "read_at": _now_iso(), "read_by": _current_user(),
         "read_with": _written_with(),
         "note": "Made by dw_use() for a file that had no record: who saved the file, when and from what is not known.",
     }, indent=2, ensure_ascii=False) + "\n"
 
 
-def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool) -> None:
+def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fill: str, record: bool, warned: bool = False,
+               z_found: Optional[str] = None) -> None:
     """Keep what a read of a file of the deposit says about it.
 
     Never stops: the data were read.  In a session without a mode, nothing.
+    ``warned``: the read said already that the file is not the recorded one.
+    ``z_found``: what the read found on Z: (``_reads_note``).
     """
     from . import dw_review
     from .dw_publish import _OFFICE
@@ -2612,7 +3258,7 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
         return
     if _UNLISTED or not record:
         if mode == "reviewer":
-            dw_review._reads_note(path, fill)
+            dw_review._reads_note(path, fill, z_found=z_found)
         return
 
     def failed(what: str, exc: Exception) -> None:
@@ -2651,16 +3297,23 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
             by_read = _made_by_read(rec)
             said = (_str1(rec.get("sha256")) or "").lower() if isinstance(rec, dict) else ""
             state = "read" if by_read else "found"
-            if said and said != sha and not _OFFICE.search(path) and said not in _sha256_eol_variants(path):
+            checked = not _OFFICE.search(path) or (_is_workbook(path) and isinstance(rec, dict) and _str1(rec.get("content_sha256")))
+            if checked and _fits_record(path, rec, sha) == "no" and said not in _sha256_eol_variants(path):
                 state = "differs"
-                _warn("USE_FILE_CHANGED", "dw_use", path=path,
-                      message=f"{os.path.basename(path)} is not the file its record describes: the SHA-256 differs. The data were read.",
-                      why="the file was changed after its record was written.",
-                      fix=(f"find out who changed it; if the new file is the right one, delete the record an earlier read made ({found}) "
-                           "and read it again." if by_read else "find out who changed it; the producer can save it again."))
-        elif mode == "producer" and here and _rel_under(path, at["teams"]) == "":
+                if not warned:
+                    _warn("USE_FILE_CHANGED", "dw_use", path=path,
+                          message=f"{os.path.basename(path)} is not the file its record describes: the SHA-256 differs. The data were read.",
+                          why="the file was changed after its record was written.",
+                          fix=(f"find out who changed it; if the new file is the right one, delete the record an earlier read made ({found}) "
+                               "and read it again." if by_read else "find out who changed it; the producer can save it again."))
+        elif mode == "producer" and here and (_rel_under(path, at["teams"]) == "" or
+                                              (_in_repo(path) is not None and _sha_once(at["teams"]) == sha)):
             text = _read_record_text(path, sha, x, cols, plain)
-            put(side(path), text)
+            put(side(at["teams"]), text)
+            # In a project that sets `places`, the repository has the record too.
+            home = _use_home(at["teams"])
+            if home is not None:
+                put(side(home), text)
             state = "read"
             z = at["z"]
             if (at["z_state"] == "here" and z is not None and os.path.isfile(z) and not os.path.exists(side(z))
@@ -2672,7 +3325,7 @@ def _read_keep(path: str, x: Any, cols: Optional[Sequence[str]], plain: bool, fi
     except Exception as exc:  # noqa: BLE001 - see the docstring
         failed("The record", exc)
     dw_review._reads_note(path, fill if mode == "reviewer" else "none",
-                          read={"mode": mode, "sha": sha, "state": state, "failed": failed})
+                          read={"mode": mode, "sha": sha, "state": state, "failed": failed}, z_found=z_found)
 
 
 def _age_days(at: Any) -> Optional[int]:

@@ -1,4 +1,4 @@
-*! version 1.13 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.14 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -48,6 +48,10 @@
 *!       and to Z:, as in R and Python; before, they stayed in path(). A copy
 *!       in one of those places counts for -overwrite- and -force- too, and a
 *!       producer's save with neither place set stops
+*! v1.14: in a project whose cso_project.yml sets places (from v0.23.0) the
+*!       original is saved in its folder's home, compared first with what this
+*!       clone last had, and copied to the other places (_dw_save_places).
+*!       -original(teams|z)- names the home for one call
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -140,6 +144,7 @@ program define   dw_save, rclass
           NOCompress                         ///
           NOSidecar                          ///
           TAKEover                           ///
+          ORIGinal(string)                   ///
           OVERwrite                          ///
           FORCE                              ///
           noREView                           ///
@@ -199,7 +204,14 @@ program define   dw_save, rclass
     * nothing would say so.
     local only_z = 0
     if `is_canon' local only_z = (`"`r(where)'"' == "Z: drive")
-    if "$dw_mode" == "producer" & `only_z' & "`allow_canonical_write'" == "" {
+    * A project that sets places: the original goes to its home (pl is 1), and
+    * a path on Z: or a folder that is not there yet is only a name.
+    local pl 0
+    if "$dw_mode" == "producer" & "`allow_canonical_write'" == "" {
+        _dw_where `"`path'/`filename'"', original(`original')
+        local pl = r(set)
+    }
+    if "$dw_mode" == "producer" & `only_z' & "`allow_canonical_write'" == "" & !`pl' {
         _dw_warn WRITE_NOT_ALLOWED, fn(dw_save) rc(459) path(`"`path'/`filename'"') ///
             message(`"A producer's file is not saved straight on the Z: drive [`r(root)']."') ///
             why("Z: holds the copy of the deposit, which dw_save makes by itself. A file saved only there is missing from the deposit, or differs from the one it has.") ///
@@ -210,7 +222,7 @@ program define   dw_save, rclass
     * 2. Validate path
     *----------------------------------------------------------
     mata : st_numscalar("r(dirExist)", direxists("`path'"))
-    if `r(dirExist)' == 0 {
+    if `r(dirExist)' == 0 & !`pl' {
         noi di as error "{phang}[cso_toolkit.dw_save] Directory does not exist: `path'.{p_end}"
         noi di as error "{phang}  Why: dw_save writes into an existing folder; it does not create one.{p_end}"
         noi di as error "{phang}  Fix: create it first (dw_mkdir), or correct path().{p_end}"
@@ -239,6 +251,23 @@ program define   dw_save, rclass
         local filename `"`filename'.dta"'
     }
     local fullpath `"`path'/`filename'"'
+    if `pl' | ("$dw_mode" == "producer" & "`allow_canonical_write'" == "" & `"`original'"' != "") {
+        * This clone's base is compared with the deposit before anything is
+        * written.
+        _dw_save_places at `"`fullpath'"', original(`original') `takeover'
+        foreach k in name home root repo teams deposit teams_copy z_copy p_repo p_teams p_z overrode {
+            local at_`k' `"`r(`k')'"'
+        }
+        local fullpath `"`r(path)'"'
+        local path = substr(`"`fullpath'"', 1, strrpos(`"`fullpath'"', "/") - 1)
+        local is_canon 0
+        if "`nosidecar'" != "" {
+            _dw_warn SAVE_ARGUMENT_IGNORED, fn(dw_save) message(`"-nosidecar- is ignored for `at_name'."') ///
+                why("the project sets places, and the record is what its repository keeps of a data file.") ///
+                fix("drop it from the call.")
+            local nosidecar ""
+        }
+    }
     local sidecarpath `"`fullpath'.provenance.json"'
     * The operating system's tools get the path made absolute, as Python's
     * os.path.abspath gave them (#334): -shell- runs cmd.exe, which cannot
@@ -270,7 +299,11 @@ program define   dw_save, rclass
     local fan = `is_prod' | (`is_canon' & "`allow_canonical_write'" != "")
     local m_teams ""
     local m_z ""
-    if `fan' {
+    if `pl' {
+        local m_teams `"`at_teams_copy'"'
+        local m_z `"`at_z_copy'"'
+    }
+    else if `fan' {
         _dw_places `"`fullpath'"'
         local m_teams `"`r(teams)'"'
         local m_z `"`r(z)'"'
@@ -392,7 +425,7 @@ program define   dw_save, rclass
         }
     }
     if `multi' & `guard' {
-        quietly _dw_preflight, path(`"`ospath'"') me(`"`me'"') start("$dw_session_start") `=cond(`is_rev', "reviewer", "")'
+        quietly _dw_preflight, path(`"`=cond(`pl', `"`at_deposit'"', `"`ospath'"')'"') me(`"`me'"') start("$dw_session_start") `=cond(`is_rev', "reviewer", "")' `=cond(`pl', "based", "")'
         * Reviewer mode runs no guards, so a file that cannot be hashed
         * does not stop it (Python's preflight(reviewer=True) writes).
         if !`is_rev' & !r(hashed) {
@@ -481,10 +514,12 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 7. Save
     *----------------------------------------------------------
+    if `pl' quietly _dw_files mkdir `"`path'"'
     * What the producer's report compares with (_dw_review produced).
     local produced 0
+    local reported = cond(`pl', `"`at_teams'"', `"`fullpath'"')
     if `is_prod' {
-        capture quietly _dw_review produced before `"`fullpath'"'
+        capture quietly _dw_review produced before `"`reported'"'
         if !_rc {
             local produced = r(on)
             local dep_was "`r(was)'"
@@ -542,7 +577,7 @@ program define   dw_save, rclass
         * lands in the JSON. Windows paths contain backslashes; metadata
         * may contain quotes or newlines; downstream R dw_io readers will
         * reject malformed JSON.
-        _dwsave_jsonesc, string(`"`fullpath'"')
+        _dwsave_jsonesc, string(`"`=cond(`pl', `"`at_name'"', `"`fullpath'"')'"')
         local esc_fullpath `"`r(out)'"'
         _dwsave_jsonesc, string(`"`now'"')
         local esc_now `"`r(out)'"'
@@ -578,6 +613,13 @@ program define   dw_save, rclass
         file write `fh' `"  "written_with": `ww',"' _n
         file write `fh' `"  "datasignature": "`esc_datasig'","' _n
         if "`sha'" != "" file write `fh' `"  "sha256": "`sha'","' _n
+        if `pl' {
+            file write `fh' `"  "places": {"' _n
+            file write `fh' `"    "repo": "`at_p_repo'","' _n
+            file write `fh' `"    "teams": "`at_p_teams'","' _n
+            file write `fh' `"    "z": "`at_p_z'""' _n
+            file write `fh' "  }," _n
+        }
         if `multi' {
             * Lineage fields (multi-producer only, as R/Python): JSON
             * literals (quotes included; null when empty).
@@ -599,7 +641,7 @@ program define   dw_save, rclass
             foreach k in previous_sha256 previous_user previous_written_at git_branch git_commit {
                 file write `fh' `"  "`k'": `j_`k'',"' _n
             }
-            if "`takeover'" != "" {
+            if "`takeover'" != "" & "`at_overrode'" == "" {
                 local over ""
                 foreach f of local fired {
                     if `"`over'"' != "" local over `"`over', "'
@@ -608,6 +650,15 @@ program define   dw_save, rclass
                 if !`guard' local over `""unguarded""'
                 file write `fh' `"  "takeover": { "user": "`esc_user'", "at": "`esc_now'", "overrode": [`over'] },"' _n
             }
+        }
+        * With places, every project records what a takeover replaced.
+        if "`at_overrode'" != "" {
+            local over ""
+            foreach f of local at_overrode {
+                if `"`over'"' != "" local over `"`over', "'
+                local over `"`over'"`f'""'
+            }
+            file write `fh' `"  "takeover": { "user": "`esc_user'", "at": "`esc_now'", "overrode": [`over'] },"' _n
         }
         file write `fh' `"  "schema": { "rows": `n_rows', "cols": `n_cols' },"' _n
         file write `fh' `"  "idvars": "`esc_idvars'","' _n
@@ -682,6 +733,7 @@ program define   dw_save, rclass
         file write `fh' "  }" _n
         file write `fh' "}" _n
         file close `fh'
+        if `pl' _dw_save_places record `"`sidecarpath'"', before(`"`=cond(`had', `"`before'"', "")'"') overrode(`at_overrode')
 
         capture copy `"`target'"' `"`fullpath'"', replace
         if _rc {
@@ -718,7 +770,9 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 8a. A producer's copies in the deposit and on Z: (_dw_mirror)
     *----------------------------------------------------------
-    if `fan' {
+    if `pl' _dw_save_places copies `"`fullpath'"', name(`"`at_name'"') home(`at_home') root(`"`at_root'"') repo(`"`at_repo'"') ///
+        teams(`"`at_teams'"') teams_copy(`"`at_teams_copy'"') z_copy(`"`at_z_copy'"') p_repo(`at_p_repo') p_teams(`at_p_teams') p_z(`at_p_z')
+    else if `fan' {
         _dw_mirror `"`fullpath'"' allowed
         * Said only when the profile looked for Z: and did not find it: a
         * project that sets no $dw_z_available has no Z: to miss.
@@ -734,7 +788,7 @@ program define   dw_save, rclass
         local shaopt ""
         if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
         if "`not_produced'" != "" capture error `not_produced'
-        else capture noisily _dw_review produced after `"`fullpath'"', rows(`n_rows') from(`n_before') there(`dep_there') ///
+        else capture noisily _dw_review produced after `"`reported'"', rows(`n_rows') from(`n_before') there(`dep_there') ///
             was(`dep_was') keys(`isid_vars') user(`"`me'"') `shaopt'
         if _rc {
             local rc = _rc

@@ -131,7 +131,7 @@ In R and Python `metadata` is a named list or dict and may hold a data frame, su
 
 **Reviewer mode refuses to write to a canonical deposit.** A write whose resolved path lands under a canonical Teams root or under the Z: drive stops with an envelope (R `stop()`, Python `PermissionError`, Stata error 459), so a published vintage stays permanent. A Database Manager who must seed the deposit from a reviewer session passes `allow_canonical_write = TRUE` (Python `True`, Stata the `allow_canonical_write` option). [Roles and the mode contract](21-roles-and-modes.qmd) shows this guard and its message as the first of the two places where the mode is enforced.
 
-**Producer mode copies every deposit.** A producer's output must never live only on the producer's laptop. Each successful producer write (in Stata since v0.22.0) is copied, with its sidecar, to the Teams canonical equivalent and the Z: equivalent of the path, whichever the profile makes available. When the primary is already in the canonical deposit (the usual case, since a producer's working roots are the canonical roots), only the Z: copy is needed. Before writing to a non-canonical path, `dw_save` checks that the file has a place in the deposit or on Z: and stops if it has neither, because the output would not be recoverable. A mirror copy that fails after the primary write is a warning tagged "Teams mirror" or "Z: mirror"; it does not roll back the primary.
+**Producer mode copies every deposit.** (A project that sets [`places`](#sec-places) has its own rules, from v0.23.0.) A producer's output must never live only on the producer's laptop. Each successful producer write (in Stata since v0.22.0) is copied, with its sidecar, to the Teams canonical equivalent and the Z: equivalent of the path, whichever the profile makes available. When the primary is already in the canonical deposit (the usual case, since a producer's working roots are the canonical roots), only the Z: copy is needed. Before writing to a non-canonical path, `dw_save` checks that the file has a place in the deposit or on Z: and stops if it has neither, because the output would not be recoverable. A mirror copy that fails after the primary write is a warning tagged "Teams mirror" or "Z: mirror"; it does not roll back the primary.
 
 Three rules are new in v0.22.0, the same in the three languages (parity case `save_places`):
 
@@ -142,6 +142,117 @@ Three rules are new in v0.22.0, the same in the three languages (parity case `sa
 A legacy `mirror_to_z` argument is still accepted by R and Python but ignored with a deprecation warning: mirroring is automatic.
 
 In a project set to `collaboration: multi-producer`, `dw_save` also refuses to replace an output that was changed outside `dw_save` or written by another user after your session started, unless you pass `takeover`. [Roles and the mode contract](21-roles-and-modes.qmd) describes the collaboration model and these guards.
+
+### Where a file lives: the setting `places` {#sec-places}
+
+From v0.23.0 a project can say where the original of each data file is kept, with the block `places` in its `cso_project.yml`. Without the block nothing changes, and the two sections on writing and reading by mode say what happens.
+
+```yaml
+places:
+  default: repo                       # repo | teams | z
+  repo_raw: 01_dw_prep/011_rawdata    # this repository's own folders
+  repo_wrk: 01_dw_prep/013_wrkdata
+  raw/surveys: teams                  # an exception: too large for a laptop
+```
+
+The place of the original is the file's *home*. A folder takes the home of the longest line that matches it:
+
+| Home | The original | Copies | In the repository |
+|---|---|---|---|
+| `repo` | the repository, in a folder Git ignores | Teams and Z: | the file and its record |
+| `teams` | Teams | Z: | the record only |
+| `z` | Z: | Teams | the record only |
+
+The record (`.provenance.json`) is the same in the three places, and its block [`places`](../appendices/b-provenance-schema.qmd#sec-places-record) says where the original and the copies are. A path names the file and not the place: the same path in the repository, on Teams or on Z: means the same file. `original = "teams"` or `"z"` in a call of `dw_save` chooses another home for one file, and the record remembers it.
+
+**Several people, one deposit.** Each clone keeps, in `.dw_base/`, the checksum of the version of each file it last read or saved. The rule rests on that and never on dates:
+
+| Since this clone last read or saved the file | A producer's `dw_use` | A producer's `dw_save` |
+|---|---|---|
+| nothing changed | reads the file here | saves |
+| nothing: there is no file here, and the deposit has one this clone never read | copies it here and reads it | stops (`FILE_DIFFERS`): read it first |
+| the deposit has a newer one | copies it here and reads it; the earlier one is kept in `_superseded` (`USE_COPY_UPDATED`) | stops (`FILE_DIFFERS`): read it first |
+| the file here was changed by another program | reads it, and warns (`USE_LOCAL_CHANGED`) | saves |
+| both changed, or the two files differ and this clone never read the deposit's | stops (`FILE_DIFFERS`) | stops (`FILE_DIFFERS`) |
+
+`takeover` lets a save go through, and the record says what it passed over. An Excel workbook is compared by its [content](../appendices/b-provenance-schema.qmd#sec-content-sha256), because SharePoint changes the file on upload.
+
+**When a place cannot be reached.** A save stops when Teams is not there, or when the copy to Teams fails, because nobody else would have the file. Without Z: it warns, and the record says that the copy is missing. A read without Teams takes the file here and warns (`USE_LOCAL_COPY`). When neither the repository nor Teams has the file, the copy on Z: is read (`USE_Z_COPY`).
+
+**Data stay out of Git.** A save or a read that would put data where Git tracks it stops with `SAVE_FILE_IN_GIT`. The [`.gitignore` template](checks-and-ci.qmd) has the lines. In a public repository the records of unpublished outputs stay out as well, until publication.
+
+This is for producers. A reviewer and a publisher read the deposit, and a reviewer writes to the sandbox, as in other projects. 
+
+**Fetches, downloads and zip files follow the setting as well.** What they bring is saved in the original's place and copied to the others, with one record, and so is a file that they replace.
+
+- `dw_api_fetch` reads a frozen copy by the rule of `dw_use` in the table above, and an overwrite follows the rule of `dw_save`. It stops before the API is called when a colleague's copy was never read here.
+- `dw_download_raw`, `dw_download_files` and `dw_unzip` compare the content in every place, and replace a different file only with `overwrite`. A file that a colleague already saved has the status `same`, and its record keeps who saved it. A workbook with the same content in other bytes stays as it is, and its record describes the file that is there.
+- `dw_unzip` reads the zip by the rule of `dw_use`, so a zip that is only on Teams is brought here first. The folder of the zip has one home, for all its files, and when Git would track one of them nothing is saved.
+- A web address read with `dw_use` follows the setting when `dw_frozen_root` is inside the raw or the working data. Elsewhere, such as the repository's `_frozen/`, the frozen copy is committed as before. A copy that Teams did not get the first time is made at the next read. A reviewer and a publisher read the deposit's copy, since Git has only its record.
+
+#### Keeping the places in step: `dw_sync_places()` {#sec-sync-places}
+
+{{< include ../_generated/badges/dw_sync_places.md >}}
+
+`dw_save` keeps the three places together one file at a time. Three things leave them apart: a file saved while Z: was not connected, a deposit from before the project set `places`, and a file that somebody put in a folder by hand. `dw_sync_places(path)` settles these for a folder or one file. `path` can be in the repository, on Teams or on Z:.
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+dw_sync_places(file.path(teamsWrkData, "ed"), dry_run = TRUE)   # what it would do
+dw_sync_places(file.path(teamsWrkData, "ed"))
+```
+
+#### Python {.unnumbered .unlisted}
+```python
+dw_sync_places(f"{teamsWrkData}/ed", dry_run=True)   # what it would do
+dw_sync_places(f"{teamsWrkData}/ed")
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_sync_places "$teamsWrkData/ed", dryrun      // what it would do
+dw_sync_places "$teamsWrkData/ed"
+```
+:::
+
+It makes the copies that are missing, the repository's included, compares each with the original by SHA-256, and brings the record into every place. A second call changes nothing. Each file gets a status:
+
+| Status | What it means | What was done |
+|---|---|---|
+| `same` | every place has the file | its record was brought up to date where needed |
+| `copied` | a place lacked it | the copy was made |
+| `differs` | two places have different files | nothing; `PLACES_DIFFER` lists it |
+| `changed` | the file is not the one its record describes | nothing; `PLACES_DIFFER` lists it |
+| `deleted` | somebody deleted it from the deposit since this clone last read or saved it | nothing; name the file itself to put it back |
+| `only here` | only the repository has it, although its folder keeps its files on Teams or Z: | nothing; `PLACES_DIFFER` lists it. Save it with `dw_save`, or name the file with `by_hand = "repo"` |
+| `replaced` | it differed, and the call said which one is right | the others were replaced, and kept in `_superseded` |
+| `failed` | a copy could not be made | the call stops at the end, with `SAVE_COPY_FAILED` |
+
+**A file placed by hand.** Some files are edited by people, such as a small table of targets on Teams. No function wrote them, so they have no record, and `dw_publish` stops on them. The producer says where the file was placed, and that writes the record, with `record_origin: "by hand"`:
+
+```r
+dw_sync_places(file.path(teamsRawData, "ed/targets.csv"), by_hand = "teams")
+```
+
+For one file, `by_hand` also settles a difference: the file of that place replaces the others. It stops with `FILE_DIFFERS` when that would replace a file of the deposit that this clone never read. `takeover` lets it through, and the record keeps that.
+
+Only a producer's session may run it.
+
+#### Committing the manifests: `dw_commit_manifests()` {#sec-commit-manifests}
+
+{{< include ../_generated/badges/dw_commit_manifests.md >}}
+
+In such a project Git has no data, but it has the record of each file: its manifest. `dw_commit_manifests()` commits the manifests that are new or changed, and nothing else. What you had staged stays staged, a call that fails leaves the index as it was, and it never pushes. It stops while a merge is not finished. `dry_run` lists them.
+
+At the end of a run, `dw_run` says how many manifests wait for a commit. A manifest whose file Teams does not have is left out with `MANIFEST_NOT_FINISHED`: run `dw_sync_places` first. A manifest that `.gitignore` leaves out is not committed either, which is how the records of unpublished outputs stay out of a public repository.
+
+The others then use the manifests:
+
+- `dw_publish` stops when the branch has no committed manifest of the file, or one of another version ([What is checked](21-roles-and-modes.qmd#sec-publish-check)).
+- `dw_use`, in a reviewer's or a publisher's session, and a reviewer's `dw_save` warn with `REVIEW_MANIFEST_DIFFERS` when the deposit has another version than the branch describes.
+
+Parity cases `places_save`, `places_use`, `places_fetch`, `places_again`, `places_sync`, `places_commit`, `places_publish`, `places_where` and `places_base` check the rules in the three languages.
 
 ### The reviewer's check {#the-reviewers-check}
 
@@ -236,9 +347,9 @@ files:
   "raw/ed/schools.csv": {z: "missing", filled_by: null, record: "read", sha256: "9f2c…", producer: "ana, 2026-12-30T09:12:44Z", reviewer: null, publisher: null}
 ```
 
-The path is the one below the deposit's root. `record` is `found`, `read` (a read made it), `differs` (it describes another content) or `none`. `producer`, `reviewer` and `publisher` say who first read this content in each role; when the content changes, they start again. Neither the entry nor the report says that a file was reproduced or compared.
+The path is the one below the deposit's root. `z` is `missing` or `no record` when Z: lacks the file or its record, `differs` when the read found another size there, or with `verify_z = "sha256"` another content, `same` when that check found the same content, `filled` when a review added the file, and `there` when Z: has the file and its content was not compared. It is null when Z: is not connected. `record` is `found`, `read` (a read made it), `differs` (it describes another content) or `none`. `producer`, `reviewer` and `publisher` say who first read this content in each role; when the content changes, they start again. Neither the entry nor the report says that a file was reproduced or compared.
 
-When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. Office files are left out, because SharePoint changes them on upload. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
+When the file is not the one its record describes, the read warns with `USE_FILE_CHANGED` and still returns the data. An Excel workbook is judged by the [checksum of its content](../appendices/b-provenance-schema.qmd#sec-content-sha256) (from v0.23.0), because SharePoint changes the file on upload and not its content. Nothing is said of other Office files, or of a workbook whose record has no such checksum. If the record, the list or the report cannot be written, the data are returned and `USE_RECORD_NOT_WRITTEN` warns.
 
 Nothing is kept for a file outside the deposit, for what the toolkit reads for itself, or in a session with no `dw_mode`. The SHA-256 is calculated once in a session for each file, so the first read of a large file takes longer. `record = FALSE` (Stata: `norecord`) turns this off for a call, and `dw_record_reads` in the profile for the session. Parity case `read_records` checks all of this.
 
@@ -332,7 +443,7 @@ A cell of whitespace only means, quoted or not and in every column: spaces, a ta
 
 Reads branch on the mode too, in the opposite direction: the goal is provenance, not protection.
 
-- **Producer mode, or no mode (local first).** Read the literal path. If it is missing and `fallback_canonical` is on (the default), swap the working root for its canonical one (`teamsRawData` for `teamsRawDataCanonical`, and so on) and read the canonical copy.
+- **Producer mode, or no mode (local first).** In a project that sets [`places`](#sec-places), a producer reads the file at its home (from v0.23.0). Otherwise, read the literal path. If it is missing and `fallback_canonical` is on (the default), swap the working root for its canonical one (`teamsRawData` for `teamsRawDataCanonical`, and so on) and read the canonical copy.
 - **Reviewer and publisher mode (network first).** Read the Teams canonical equivalent, then the Z: mirror, then the local copy. A read from Z: warns (`USE_Z_COPY`, since v0.22.0), because the deposit should have the file too; a path on Z: that the call itself names is read without a warning. The local step warns (`USE_LOCAL_COPY`), because a local copy is bytes of unverified provenance (a publisher's working folders are the deposit's own, so there is normally no local copy to read). If the file is in none of the three places, `dw_use` stops and points to the sector producer. `fallback_canonical = FALSE` (Stata `nofallback_canonical`) disables the local step so the read fails fast.
 
 ### Remote URLs: fetched once, then frozen
@@ -408,7 +519,7 @@ dw_use , filename("dw_ed_edu.dta") path("$teamsWrkData/ed") ///
 
 ### The Z: integrity check
 
-When a read resolves to a canonical file and Z: is available, `dw_use` compares the Teams copy with its Z: mirror. By default this is a fast size check; a mismatch warns, and the read still completes with the Teams data. `verify_z = "sha256"` compares hashes instead, and `verify_z = FALSE` (Stata `verify_z(off)`) skips the check. Stata's deep check compares `datasignature` values and works only for `.dta`.
+When a read resolves to a canonical file and Z: is available, `dw_use` compares the Teams copy with its Z: mirror. By default this is a fast size check; a mismatch warns, and the read still completes with the Teams data. Two Excel files of different sizes with the same content are no mismatch (from v0.23.0). `verify_z = "sha256"` compares hashes instead, and `verify_z = FALSE` (Stata `verify_z(off)`) skips the check. Stata's deep check compares `datasignature` values and works only for `.dta`.
 
 Stata's `dw_use` also compares the `datasignature` recorded in a `.dta` file's sidecar with the data it has just loaded. A mismatch prints a note and the read completes; the outcome is returned in `r(prov_status)`.
 
@@ -445,13 +556,13 @@ On failure it stops with the duplicate count and up to five offending rows (in S
 
 The file's place on Z: is the same path below `dwZDrive` as the file has below `teamsFolderCanonical`. Every function that moves a path from one root to another (the sandbox, the deposit, Z:) uses this rule. Whole folder names must match: a file in `060.DW-MASTER-old` is not in `060.DW-MASTER`, and has no place on Z:. On Windows letter case does not matter.
 
-Two provenance records (`.provenance.json`) match when they differ only by the block `z_copy`, which marks a copy that [a review added to Z:](#sec-review-z). `dw_check_deposit`, `dw_fetch_inputs` and `dw_stage` compare records in the same way.
+Two provenance records (`.provenance.json`) match when they differ only by the block `z_copy`, which marks a copy that [a review added to Z:](#sec-review-z), or, from v0.23.0, by the block `places`. Two Excel workbooks match when their [content is the same](../appendices/b-provenance-schema.qmd#sec-content-sha256) (from v0.23.0), since SharePoint changes the rest on upload. `dw_check_deposit`, `dw_fetch_inputs` and `dw_stage` compare records in the same way.
 
 ### `dw_root` and `dw_resolve_path`: building paths
 
 {{< include ../_generated/badges/dw_root.md >}}
 
-`dw_root("wrk" | "raw" | "meta")` returns one of the three data roots, already resolved for the current mode, so a sector script can build paths without knowing whether it runs as producer or reviewer:
+`dw_root("wrk" | "raw" | "meta")` returns one of the three data roots, already resolved for the current mode, so a sector script can build paths without knowing which mode it runs in:
 
 ```r
 final_path <- file.path(dw_root("wrk"), "nt", "2025", "dw_nut.csv")
@@ -579,7 +690,7 @@ What happens next depends on what is already there:
 | The place has | Result | `status` |
 |---|---|---|
 | no file | the file is saved | `new` |
-| the same file | the file is kept, and the download is added to its record | `same` |
+| the same file (for an Excel workbook, the same [content](../appendices/b-provenance-schema.qmd#sec-content-sha256), from v0.23.0) | the file is kept, and the download is added to its record | `same` |
 | a different file | the call stops and nothing changes; with `overwrite = TRUE`, in a producer session, the file is replaced and the earlier one is kept | `replaced` |
 
 A different file is not an error of the download: the source may have corrected the file, or the address may now point to another edition. Find out which before replacing.
@@ -596,7 +707,7 @@ The name has the time of its last download in UTC (for a file placed by hand, th
 
 Only an address that matches a pattern in `dw_url_allowlist` is downloaded, the rule `dw_use` has for a web address. A `file://` address is accepted as a web address is, which is how the tests and the worked example run without a network.
 
-**By mode.** In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit. When it does, `z` says what Z: has at that place, and a file that is not there is added from the deposit ([The copy on Z:](#sec-review-z)).
+**By mode.** (A project that sets [`places`](#sec-places) has its own rules for a producer, from v0.23.0.) In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit. When it does, `z` says what Z: has at that place, and a file that is not there is added from the deposit ([The copy on Z:](#sec-review-z)).
 
 **The record.** `<file>.provenance.json` has the fields `dw_save` writes (`path`, `format`, `written_at`, `user`, `dw_mode`, `written_with`, `vintage`, `sha256`), so `dw_provenance_read` reads it. Under `metadata` it has the address, the size, the time of the last download, and `downloads`: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file and the name it is kept under. [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
 

@@ -4,8 +4,8 @@ name: R CMD check
 # source handbook, certificates, the conformance harness, NEWS and the root
 # README. This skips the handbook bot's pull requests, which touch only
 # docs/handbook/. The R tests do read the root templates/, so those still run
-# it. No check is required by branch protection, so a skipped run blocks
-# nothing.
+# it. Branch protection does not require these checks, so a skipped run
+# blocks nothing.
 on:
   push:
     branches: [main, develop]

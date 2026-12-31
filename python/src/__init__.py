@@ -58,7 +58,11 @@ from .dw_require_no_api import dw_require_no_api
 from .dw_api import (
     dw_api_fetch,
     dw_api_inventory,
+    dw_use_fetch,
 )
+
+# The places of a file, and its record in Git (dw_places.py)
+from .dw_places import dw_commit_manifests, dw_sync_places
 
 # Helix submission, dry run only (dw_publish.py)
 from .dw_publish import dw_publish
@@ -146,10 +150,11 @@ __all__ = [
     # Deposit inputs and run provenance
     "dw_fetch_inputs", "dw_check_deposit", "dw_provenance_read", "dw_provenance_diff",
     "dw_download_raw", "dw_download_files", "dw_unzip",
+    "dw_sync_places", "dw_commit_manifests",
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration", "dw_current_user",
     # API
-    "dw_api_fetch", "dw_api_inventory", "dw_publish",
+    "dw_api_fetch", "dw_api_inventory", "dw_use_fetch", "dw_publish",
     # Sync
     "cso_toolkit_check", "cso_toolkit_diff", "cso_toolkit_pull", "cso_toolkit_sync",
     "cso_toolkit_update",
@@ -169,4 +174,4 @@ __all__ = [
     # is listed here (a test checks).
 ]
 
-__version__ = "0.22.0"
+__version__ = "0.23.0"

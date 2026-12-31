@@ -5,7 +5,7 @@
     "uis": {"endpoint": "indicators", "params": null},
     "sdmx": {"providerId": null, "flowRef": null, "key": null, "version": null, "start": null, "end": null},
     "sdmx_codelist": {"agency": null, "codelist": null, "version": "1.0"},
-    "wb": {"indicator": null, "start_date": "2000", "end_date": "<default>", "country": null},
+    "wb": {"indicator": null, "start_date": "2000", "end_date": "<default>", "country": "countries_only"},
     "ilo": {"flowRef": null, "key": null, "version": "1.0", "start": null, "end": null},
     "unsd_sdg": {"series_codes": null, "endpoint": "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"},
     "github_raw": {"owner_repo": null, "ref": "main", "path": null},

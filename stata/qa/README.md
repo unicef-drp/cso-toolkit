@@ -45,10 +45,13 @@ repeats it.
 | Needs | Stata | Stata, R and Python |
 | Decides by | the result file a wrapper writes after each suite | the same |
 | Records | `stata/qa/test_history.txt`, by date and commit | `.parity/<hash>.json`, by the content of the source |
-| Is the gate of | a change to the Stata commands, while you work | a release (checked in CI without Stata) |
+| Is the gate of | a change to the Stata commands, and a release | a release |
+| Checked without Stata by | `python tools/stata_qa.py --verify` | `sh tools/certify --verify` |
 
 The two give the same verdict for a suite, because the runner here follows the
-certificate's rules. The certificate stays the gate of a release.
+certificate's rules. A release needs both: CI fails a pull request into `main`
+without a green, clean, full run of exactly its Stata code and version. The
+version must be higher than the one on `main` when the toolkit's code has changed.
 
 ## Settings
 

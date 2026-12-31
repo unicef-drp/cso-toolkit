@@ -121,6 +121,10 @@ program define   _dw_publish_check, rclass
         else {
             local same = cond("`sha'" == "`other'", "yes", "no")
             if "`same'" == "no" {
+                _dw_same_record `"`teams'"' `"`z'"'
+                if r(same) local same "yes"
+            }
+            if "`same'" == "no" {
                 local ++np
                 local p`np' `"PUBLISH_COPIES_DIFFER|the deposit and Z: hold different versions of `file'|`producer'"'
             }
@@ -163,12 +167,42 @@ program define   _dw_publish_check, rclass
             if !missing(r(ms)) local produced_at = string(r(ms), "%tcCCYY-NN-DD!THH:MM:SS") + "Z"
         }
     }
-    local describes = cond("`sha'" == "" | "`rec_sha'" == "", "not known", cond("`sha'" == "`rec_sha'", "yes", "no"))
     * SharePoint changes an Office file when it is uploaded, with no change to
-    * its data, so another SHA-256 than the record's says nothing about it.
-    if "`describes'" == "no" & !ustrregexm(`"`key'"', "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) {
+    * its data, so another SHA-256 than the record's says nothing about it. Of
+    * an Excel file, the record may have the checksum of the content.
+    local describes "not known"
+    local judged 0
+    if "`sha'" != "" & "`rec_sha'" != "" {
+        _dw_fits_record `"`teams'"', sha(`sha') record(`"`teams'.provenance.json"')
+        local describes "`r(fits)'"
+        local judged = r(judged)
+    }
+    if "`describes'" == "no" & `judged' {
         local ++np
         local p`np' `"PUBLISH_RECORD_DIFFERS|`file' is not the file its record describes: the record has another SHA-256|`producer'"'
+    }
+
+    * In a project that sets places, Git has the record as well.
+    _dw_manifest state `"`path'"'
+    local m_status "`r(status)'"
+    local m_branch `"`r(branch)'"'
+    local m_commit "`r(commit)'"
+    local pull "the producer (dw_commit_manifests, then push) or whoever publishes (pull the branch)"
+    if "`m_status'" == "not known" {
+        local ++np
+        local p`np' `"PUBLISH_NOT_CHECKED|git does not answer, so nothing says whether the manifest of `file' is committed|whoever publishes (check that git is installed and that the project is a Git repository)"'
+    }
+    if "`m_status'" == "missing" {
+        local ++np
+        local p`np' `"PUBLISH_MANIFEST_MISSING|this branch has no manifest of `file'|`pull'"'
+    }
+    if "`m_status'" == "not committed" {
+        local ++np
+        local p`np' `"PUBLISH_MANIFEST_MISSING|the manifest of `file' is not committed|`pull'"'
+    }
+    if "`m_status'" == "differs" {
+        local ++np
+        local p`np' `"PUBLISH_MANIFEST_DIFFERS|the manifest of `file' in this branch describes another version than the deposit has|`pull'"'
     }
 
     * How old the frozen fetches are that the record names as inputs (#603).
@@ -250,7 +284,7 @@ program define   _dw_publish_check, rclass
     * The codes, in the order they stop: each once.
     local codes ""
     foreach c in PUBLISH_NOT_CHECKED PUBLISH_FILE_MISSING PUBLISH_RECORD_MISSING PUBLISH_COPIES_DIFFER PUBLISH_RECORD_DIFFERS ///
-        FETCH_OLD FETCH_DATES_MIXED {
+        PUBLISH_MANIFEST_MISSING PUBLISH_MANIFEST_DIFFERS FETCH_OLD FETCH_DATES_MIXED {
         forvalues i = 1/`np' {
             if strpos(`"`p`i''"', "`c'|") == 1 & !`: list c in codes' local codes "`codes' `c'"
         }
@@ -272,7 +306,7 @@ program define   _dw_publish_check, rclass
         quietly _dw_files list `"`base'/publish"', pattern("[.]json$")
         local kept `"`r(files)'"'
         mata: _dwpc_R = J(0, 26, "")
-        mata: _dwpc_P = _dwpc_F = _dwpc_A = J(0, 1, "")
+        mata: _dwpc_P = _dwpc_F = _dwpc_A = _dwpc_M = J(0, 1, "")
         foreach f of local kept {
             quietly _dw_json using `"`base'/publish/`f'"', keys(format file decision indicator vintage sector ///
                 endpoint submitted checked_by checked_at sha256 record_describes_file produced_by produced_at ///
@@ -285,6 +319,8 @@ program define   _dw_publish_check, rclass
             local nack = cond("`r(t28)'" == "array", real("0`r(v28)'"), 0)
             mata: _dwpc_R = _dwpc_R \ _dwpc_row(26)
             if !`nfetch' mata: _dwpc_F = _dwpc_F \ ("- " + st_global("r(v2)") + ": " + (st_global("r(t26)") != "true" ? "not known, its record names no inputs." : (st_global("r(t27)") == "array" ? "none among the inputs its record names." : "not known, the deposit's raw data folder was not found.")))
+            quietly _dw_json using `"`base'/publish/`f'"', keys(manifest.status manifest.branch manifest.commit)
+            if "`r(v1)'" != "" mata: _dwpc_M = _dwpc_M \ ("- " + _dwpc_R[rows(_dwpc_R), 2] + ": " + st_global("r(v1)") + (st_global("r(v2)") == "" ? "" : ", branch " + st_global("r(v2)")) + (st_global("r(v3)") == "" ? "" : ", commit " + substr(st_global("r(v3)"), 1, 8)) + ".")
             forvalues i = 1/`nfetch' {
                 quietly _dw_json using `"`base'/publish/`f'"', keys(fetches[`i'].api fetches[`i'].fetch_key fetches[`i'].fetched_at fetches[`i'].age_days)
                 mata: _dwpc_F = _dwpc_F \ ("- " + _dwpc_R[rows(_dwpc_R), 2] + ": " + st_global("r(v1)") + "/" + st_global("r(v2)") + ", " + (st_global("r(v4)") == "" ? "fetch time not known" : "fetched at " + st_global("r(v3)") + ", " + st_global("r(v4)") + " days old") + ".")
@@ -300,8 +336,8 @@ program define   _dw_publish_check, rclass
             }
         }
         local report `"`base'/report_publisher.md"'
-        mata: _dwpc_report(st_local("report"), st_local("folder"), _dwpc_R, _dwpc_P, _dwpc_F, _dwpc_A)
-        mata: mata drop _dwpc_R _dwpc_P _dwpc_F _dwpc_A
+        mata: _dwpc_report(st_local("report"), st_local("folder"), _dwpc_R, _dwpc_P, _dwpc_F, _dwpc_A, _dwpc_M)
+        mata: mata drop _dwpc_R _dwpc_P _dwpc_F _dwpc_A _dwpc_M
         _dw_review filesread `"`base'"', folder(`"`folder'"') role(publisher)
     }
 
@@ -341,6 +377,17 @@ program define   _dw_publish_places, rclass
     local path = subinstr(`"`path'"', "\", "/", .)
     local teams ""
     local z ""
+    * A producer's file of the repository, in a project that sets places: a
+    * reviewer's sandbox may be a folder of the repository.
+    if "$dw_mode" == "producer" & strtrim(`"$rootFolder"') != "" {
+        _dw_swap_root `"`path'"' `"$rootFolder"'
+        if r(under) {
+            capture quietly _dw_where `"`path'"', fn(dw_use)
+            if !_rc {
+                if r(set) & `"`r(teams)'"' != "" local path `"`r(teams)'"'
+            }
+        }
+    }
     if strtrim(`"$dwZDrive"') != "" & strtrim(`"$teamsFolderCanonical"') != "" {
         _dw_swap_root `"`path'"' `"$dwZDrive"' `"$teamsFolderCanonical"'
         local teams `"`r(path)'"'
@@ -576,8 +623,10 @@ void _dwpc_record(string scalar file)
         L = L \ ("    {" + _dwpc_q("code") + ": " + _dwpc_q(st_local("part1")) + ", " + _dwpc_q("text") + ": " + _dwpc_q(st_local("part2")) + "}" + (i < n ? "," : ""))
     }
     if (n) L = L \ "  ],"
-    if (np) L = L \ (`"  "problems": ["') \ P \ "  ]"
-    else L = L \ (`"  "problems": []"')
+    s = (st_local("m_status") != "" ? "," : "")
+    if (np) L = L \ (`"  "problems": ["') \ P \ ("  ]" + s)
+    else L = L \ (`"  "problems": []"' + s)
+    if (s != "") L = L \ (`"  "manifest": {"status": "' + _dwpc_q(st_local("m_status")) + `", "branch": "' + _dwpc_nq(st_local("m_branch")) + `", "commit": "' + _dwpc_nq(st_local("m_commit")) + "}")
     _dwpc_put(file, "{" \ L \ "}")
 }
 
@@ -600,7 +649,7 @@ string scalar _dwpc_who(string colvector names, string colvector times, string s
 
 /* The publisher's report, from the publication records of a folder and
    nothing else. The columns of R are the keys asked of _dw_json, in order. */
-void _dwpc_report(string scalar file, string scalar folder, string matrix R, string colvector P, string colvector F, string colvector A)
+void _dwpc_report(string scalar file, string scalar folder, string matrix R, string colvector P, string colvector F, string colvector A, string colvector M)
 {
     string colvector out, w
     string rowvector order
@@ -609,7 +658,7 @@ void _dwpc_report(string scalar file, string scalar folder, string matrix R, str
 
     all = invtokens(R[., 23]')
     order = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER", "PUBLISH_RECORD_DIFFERS",
-             "FETCH_OLD", "FETCH_DATES_MIXED")
+             "PUBLISH_MANIFEST_MISSING", "PUBLISH_MANIFEST_DIFFERS", "FETCH_OLD", "FETCH_DATES_MIXED")
     stopped = ""
     for (i = 1; i <= cols(order); i++) {
         if (strpos(all, order[i])) stopped = stopped + (stopped == "" ? "" : ", ") + order[i]
@@ -638,9 +687,10 @@ void _dwpc_report(string scalar file, string scalar folder, string matrix R, str
         if (!any) out = out \ "" \ "## Records that do not describe their file" \ ""
         any = 1
         out = out \ ("- " + R[i, 2] + ": its record has another SHA-256" +
-            (ustrregexm(R[i, 2], "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) ?
+            (ustrregexm(R[i, 2], "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) & !strpos(R[i, 23], "PUBLISH_RECORD_DIFFERS") ?
              "; SharePoint changes an Office file on upload, so this does not stop it." : ", so the file was changed after it was saved."))
     }
+    if (rows(M)) out = out \ "" \ "## Manifests in Git" \ "" \ M
     out = out \ "" \ "## Frozen fetches behind the files" \ "" \ F
     if (rows(A)) out = out \ "" \ "## Accepted by the publisher" \ "" \ A
     out = out \ "" \ "## Submitted" \ ""

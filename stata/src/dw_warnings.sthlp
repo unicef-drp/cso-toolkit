@@ -210,6 +210,16 @@ country more than one UNICEF name; the first in byte order is used. A warning.{p
 not: several rows have the same values. A stop.{p_end}
 
 {phang}
+{cmd:MANIFEST_NOT_COMMITTED} {hline 2} {cmd:dw_commit_manifests} committed
+nothing: git did not answer or refused, or the repository is not on a branch.
+Always stops.{p_end}
+
+{phang}
+{cmd:MANIFEST_NOT_FINISHED} {hline 2} A record was left out of the commit of
+manifests, because Teams does not have the file it describes. Run
+{cmd:dw_sync_places} on the folder.{p_end}
+
+{phang}
 {cmd:MERGE_HOW_DIFFERS} {hline 2} In {cmd:dw_merge}, one side has repeated
 keys where {cmd:how} says that they are unique, or the reverse. A warning.{p_end}
 
@@ -221,6 +231,15 @@ without a stratum; their weight is 0. A warning.{p_end}
 {cmd:NETWORK_NOT_ALLOWED} {hline 2} This session may not reach the network or
 this address: it is not a producer's, {cmd:dw_apis_allowed} is not on, or the
 address is not in {cmd:dw_url_allowlist}. A stop.{p_end}
+
+{phang}
+{cmd:PLACES_DIFFER} {hline 2} {cmd:dw_sync_places} found files that are not
+the same in the repository, on Teams and on Z:, or are not the ones their
+records describe. They were left as they are.{p_end}
+
+{phang}
+{cmd:PLACES_NO_RECORD} {hline 2} A file has no record of who saved it: no
+function of the toolkit wrote it. A note.{p_end}
 
 {phang}
 {cmd:PROJECT_RECORD_NOT_UPDATED} {hline 2} {cmd:dw_set_collaboration} changed
@@ -242,6 +261,17 @@ deposit, or not on Z:. Stops a publisher's session; a warning in a
 producer's.{p_end}
 
 {phang}
+{cmd:PUBLISH_MANIFEST_DIFFERS} {hline 2} The manifest of the file in this
+branch describes another version than the deposit has. Only in a project that
+sets {cmd:places}. Stops a publisher's session; a warning in a
+producer's.{p_end}
+
+{phang}
+{cmd:PUBLISH_MANIFEST_MISSING} {hline 2} This branch has no committed manifest
+of the file to publish. Only in a project that sets {cmd:places}. Stops a
+publisher's session; a warning in a producer's.{p_end}
+
+{phang}
 {cmd:PUBLISH_NOT_CHECKED} {hline 2} One of the two places could not be
 checked: the deposit, its raw data folder or Z: cannot be reached, the file
 cannot be read, or the file has no place there. Stops a publisher's session; a warning in a
@@ -250,8 +280,9 @@ producer's.{p_end}
 {phang}
 {cmd:PUBLISH_RECORD_DIFFERS} {hline 2} The file to publish is not the one its
 record describes: the record has another SHA-256, so the file was changed
-after it was saved. Not raised for an Office file, which SharePoint changes
-on upload. Stops a publisher's session; a warning in a producer's.{p_end}
+after it was saved. For an Office file, which SharePoint changes on upload,
+it is raised only when the record has the checksum of an Excel workbook's
+content and the content differs. Stops a publisher's session; a warning in a producer's.{p_end}
 
 {phang}
 {cmd:PUBLISH_RECORD_MISSING} {hline 2} The record beside the file to publish
@@ -284,6 +315,10 @@ checked against the deposit, or the review file could not be written. A
 warning.{p_end}
 
 {phang}
+{cmd:REVIEW_MANIFEST_DIFFERS} {hline 2} The deposit has another version of a
+file than the manifest in this branch describes. Pull the branch.{p_end}
+
+{phang}
 {cmd:REVIEW_NO_FOLDER} {hline 2} The folder for records in the project profile
 cannot be used, so no review file was written. A warning.{p_end}
 
@@ -312,9 +347,19 @@ completed or copied, or its lists lack a file that was read or fetched. The
 outputs are not affected. A warning.{p_end}
 
 {phang}
-{cmd:SAVE_ARGUMENT_IGNORED} {hline 2} A save was given {cmd:mirror_to_z},
-which has had no effect since v0.4.0: a producer's copies are made by
-themselves. A warning. R and Python only.{p_end}
+{cmd:SAVE_ARGUMENT_IGNORED} {hline 2} An option of a save had no effect: in a
+project whose {bf:cso_project.yml} sets {bf:places}, {cmd:nosidecar}; in R and
+Python also {cmd:mirror_to_z}. A warning.{p_end}
+
+{phang}
+{cmd:SAVE_COPY_FAILED} {hline 2} In a project whose {bf:cso_project.yml} sets
+{bf:places}, the file was saved where its original is kept, but the copy to the
+deposit on Teams failed. The original is kept. A stop.{p_end}
+
+{phang}
+{cmd:SAVE_FILE_IN_GIT} {hline 2} Git would commit the file: its folder in the
+repository is not in {bf:.gitignore}. Nothing was saved, or copied there from
+the deposit. A stop.{p_end}
 
 {phang}
 {cmd:SAVE_MIRROR_FAILED} {hline 2} The file was saved, but its copy to the
@@ -323,6 +368,11 @@ deposit or to Z:, or the copy of its record, failed. A warning.{p_end}
 {phang}
 {cmd:SAVE_NO_Z_COPY} {hline 2} The file was saved in the deposit, but Z: is not
 connected, so it has no copy there, or an earlier one. A warning.{p_end}
+
+{phang}
+{cmd:SAVE_PLACE_NOT_REACHED} {hline 2} A place that the file must be saved in
+cannot be reached: the deposit on Teams, or Z: when the original is kept there.
+Nothing was written. A stop.{p_end}
 
 {phang}
 {cmd:SAVE_RECORD_INCOMPLETE} {hline 2} The file was written, but its
@@ -392,6 +442,12 @@ not the same, or the copy is missing. The deposited file is the one read. A
 warning.{p_end}
 
 {phang}
+{cmd:USE_COPY_UPDATED} {hline 2} In a project that sets {cmd:places}, the
+deposit had a newer file than the one last read or saved in the repository. It
+was copied there and read, and the earlier one is kept in {cmd:_superseded}. A
+note.{p_end}
+
+{phang}
 {cmd:USE_FILE_CHANGED} {hline 2} The file is not the one its record describes:
 its SHA-256 differs, or Stata's data signature. The data were read. A
 warning.{p_end}
@@ -402,8 +458,15 @@ frozen from the web are kept, so the working folder is used, where nobody else
 finds them. A warning.{p_end}
 
 {phang}
-{cmd:USE_LOCAL_COPY} {hline 2} A reviewer's session could not reach the
-deposit or Z:, and read a local copy that nothing confirms. A warning.{p_end}
+{cmd:USE_LOCAL_CHANGED} {hline 2} In a project that sets {cmd:places}, another
+program changed the file in the repository since it was last read or saved. The
+changed file was read, and the deposit has the earlier one. A warning.{p_end}
+
+{phang}
+{cmd:USE_LOCAL_COPY} {hline 2} The place that has the original could not be
+reached, or does not have the file, and a copy that nothing confirms was read:
+a reviewer's local copy or, in a project that sets {cmd:places}, the producer's
+file in the repository or the copy on Teams. A warning.{p_end}
 
 {phang}
 {cmd:USE_RECORD_NOT_WRITTEN} {hline 2} {cmd:dw_use} read the file, but could
@@ -411,9 +474,8 @@ not write what a read leaves behind: the record of a file that has none, the
 list of the files read, or the report. A warning.{p_end}
 
 {phang}
-{cmd:USE_Z_COPY} {hline 2} A reviewer's or a publisher's session read the copy
-on Z:, because the deposit does not have the file or cannot be reached. A
-warning.{p_end}
+{cmd:USE_Z_COPY} {hline 2} The copy on Z: was read, because the deposit does
+not have the file or cannot be reached. A warning.{p_end}
 
 {phang}
 {cmd:WRITE_NOT_ALLOWED} {hline 2} The call would write where this session may

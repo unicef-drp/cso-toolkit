@@ -48,7 +48,8 @@
       "size_bytes",
       "mtime",
       "fetched_at",
-      "age_days"
+      "age_days",
+      "path"
     ],
     "wb_only": [
       "old",

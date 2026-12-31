@@ -11,7 +11,7 @@
 *
 *   _dw_read_keep setting [, norecord]
 *       r(record): 1 or 0, from the option, else $dw_record_reads, else 1.
-*   _dw_read_keep read "<file>", rows(<#>) fill(<word>) [cols dta warned]
+*   _dw_read_keep read "<file>", rows(<#>) fill(<word>) [cols dta warned zfound(<word>)]
 *       The data that dw_use read are in memory. cols: only some variables of a
 *       .dta were read, so the names are read from the file. warned: dw_use
 *       said already that the file is not the one its record describes.
@@ -43,7 +43,7 @@ program define   _dw_read_keep, rclass
         return local sha256 "`sha'"
         exit
     }
-    syntax anything(name=path id="path"), ROWS(string) FILL(string) [ COLS DTA WARNED ]
+    syntax anything(name=path id="path"), ROWS(string) FILL(string) [ COLS DTA WARNED ZFOUND(string) ]
     local path `path'
     local mode "$dw_mode"
     if "`mode'" == "" exit
@@ -52,7 +52,7 @@ program define   _dw_read_keep, rclass
     capture noisily _dwrk_record `"`path'"' "`mode'" "`rows'" "`cols'" "`dta'" "`warned'"
     if _rc _dwrk_failed `"`path'"' "The record" `=_rc'
     if "`state'" == "" exit
-    capture noisily _dw_review reads `"`path'"', fill(`=cond("`mode'" == "reviewer", "`fill'", "none")') mode(`mode') sha(`sha') state(`state')
+    capture noisily _dw_review reads `"`path'"', fill(`=cond("`mode'" == "reviewer", "`fill'", "none")') mode(`mode') sha(`sha') state(`state') zfound(`zfound')
     if _rc _dwrk_failed `"`path'"' "The list of the files read, or the report, with a line" `=_rc'
 end
 
@@ -140,7 +140,8 @@ program define   _dwrk_record
             local byread = `"`r(v2)'"' == "read"
         }
         c_local state = cond(`byread', "read", "found")
-        if "`said'" == "" | "`said'" == "`sha'" | ustrregexm(`"`path'"', "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) exit
+        _dw_fits_record `"`path'"', sha(`sha') record(`"`found'"')
+        if "`r(fits)'" != "no" | !r(judged) exit
         tempfile eol
         foreach crlf in 0 1 {
             mata: _dwrk_eol(st_local("path"), st_local("eol"), `crlf')
@@ -160,9 +161,22 @@ program define   _dwrk_record
 
     * No record: the producer's goes beside the file, when it is the deposit's.
     local to ""
+    local home ""
     if "`mode'" == "producer" & `here' {
         _dw_swap_root `"`path'"' `"`teams'"'
-        if r(under) & `"`r(rel)'"' == "" local to `"`path'.provenance.json"'
+        if r(under) & `"`r(rel)'"' == "" local to `"`teams'.provenance.json"'
+        * In a project that sets places, the repository has the record too.
+        capture quietly _dw_where `"`teams'"', fn(dw_use)
+        if !_rc {
+            if r(set) local home `"`r(repo)'"'
+        }
+        if `"`to'"' == "" & `"`home'"' != "" {
+            _dw_swap_root `"`path'"' `"`home'"'
+            if r(under) & `"`r(rel)'"' == "" {
+                quietly _dw_read_keep sha `"`teams'"'
+                if "`r(sha256)'" == "`sha'" local to `"`teams'.provenance.json"'
+            }
+        }
     }
     else if `"`own'"' != "" local to `"`own'"'
     if `"`to'"' == "" exit
@@ -177,6 +191,11 @@ program define   _dwrk_record
     local now "`r(now)'"
     _dw_current_user me
     _dw_written_with ww
+    local content ""
+    if inlist("`format'", "xlsx", "xlsm") {
+        quietly _dw_content_sha256 using `"`path'"'
+        local content "`r(sha256)'"
+    }
     * The names in the file: a .dta read in part is described on disk, and the
     * header of a text or an Excel file is the label of a variable whose name
     * had to change.
@@ -186,6 +205,11 @@ program define   _dwrk_record
     mata: st_local("folder", pathgetparent(st_local("to")))
     quietly _dw_files mkdir `"`folder'"'
     mata: st_local("rc", strofreal(_dwrk_put(st_local("to"), _dwrk_text)))
+    if !`rc' & `"`home'"' != "" {
+        mata: st_local("folder", pathgetparent(st_local("home")))
+        quietly _dw_files mkdir `"`folder'"'
+        mata: st_local("rc", strofreal(_dwrk_put(st_local("home") + ".provenance.json", _dwrk_text)))
+    }
     if !`rc' c_local state "read"
     if !`rc' & "`mode'" == "producer" & "`z_state'" == "here" & `"`z'"' != "" {
         * The same record on Z:, when the copy there is the same file.
@@ -289,6 +313,10 @@ string scalar _dwrk_make(string rowvector names)
     s = s + nl + _dwrk_js("written_at") + ": null" + nl + _dwrk_js("user") + ": null"
     s = s + nl + _dwrk_js("dw_mode") + ": " + _dwrk_js(st_local("mode"))
     s = s + nl + _dwrk_js("sha256") + ": " + _dwrk_js(st_local("sha"))
+    // an Excel file only: SharePoint changes its bytes on upload (issue 679)
+    if (anyof(("xlsx", "xlsm"), st_local("format"))) {
+        s = s + nl + _dwrk_js("content_sha256") + ": " + (st_local("content") == "" ? "null" : _dwrk_js(st_local("content")))
+    }
     s = s + nl + _dwrk_js("bytes") + ": " + st_local("bytes")
     s = s + nl + _dwrk_js("file_modified_at") + ": " + _dwrk_js(st_local("mtime"))
     c = ""

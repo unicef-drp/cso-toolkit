@@ -59,9 +59,18 @@ deposit only, and the report says so. The codes are {bf:PUBLISH_NOT_CHECKED},
 {bf:PUBLISH_FILE_MISSING}, {bf:PUBLISH_RECORD_MISSING},
 {bf:PUBLISH_COPIES_DIFFER} and {bf:PUBLISH_RECORD_DIFFERS} (the record has
 another SHA-256 than the file, so the file was changed after it was saved);
-see {helpb dw_warnings}. SharePoint changes an Office file, such as an .xlsx,
-on upload: another SHA-256 does not stop such a file, and the report says
-so.{p_end}
+see {helpb dw_warnings}. SharePoint changes an Office file on upload. An
+Excel workbook is therefore judged by the checksum of its content in the record
+({bf:content_sha256}, from v0.23.0), and two copies with the same content are
+the same. For a record without one, and for other Office files, another SHA-256
+does not stop the file, and the report says so.{p_end}
+
+{pstd}
+In a project that sets {bf:places} (from v0.23.0) the branch must have the file's
+manifest, committed, and it must say the same as the deposit's record:
+{bf:PUBLISH_MANIFEST_MISSING} and {bf:PUBLISH_MANIFEST_DIFFERS}. See
+{helpb dw_commit_manifests}. A manifest that {bf:.gitignore} leaves out is not
+asked for.{p_end}
 
 {pstd}
 When the record names inputs that are frozen fetches of {helpb dw_api_fetch},

@@ -25,8 +25,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from . import _state
 from .dw_api import _fetch_behind, _fetch_max_age, _fetch_max_spread, _fetch_spread, _read_record
-from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _normalize, _rel_under, _same_record, _swap_root, _two_places, _written_with,
+from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _fits_record, _is_workbook, _normalize, _rel_under, _same_record, _swap_root, _two_places, _written_with,
                     dw_is_canonical)
+from .dw_places import _manifest_state
 from .dw_project import _current_user, _iso, _now_iso, _parse_iso, _sha256_file, _str1
 from .dw_review import _dir, _read, _reads_read, _reads_section
 from .dw_warnings import _made_by_read, _quiet, _stop, _warn
@@ -50,16 +51,25 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
 
     A file is ready to be published when the deposit and Z: both hold it and
     its record (``<file>.provenance.json``), and the two copies are the same:
-    the files byte for byte, the records apart from the mark of a copy that a
-    review added to Z: (``z_copy``). The script that made the file is not run
+    the files byte for byte, or two Excel files with the same content, and the
+    records apart from the mark of a copy that a review added to Z:
+    (``z_copy``). The script that made the file is not run
     again, and nothing is copied. The codes are ``PUBLISH_NOT_CHECKED``,
     ``PUBLISH_FILE_MISSING``, ``PUBLISH_RECORD_MISSING``,
     ``PUBLISH_COPIES_DIFFER`` and ``PUBLISH_RECORD_DIFFERS`` (the record has
     another SHA-256 than the file, so the file was changed after it was
-    saved). SharePoint changes an Office file, such as an .xlsx, on upload:
-    another SHA-256 does not stop such a file, and the report says so. A
-    session that names no Z: is checked in the deposit only, and the report
+    saved). SharePoint changes an Office file on upload. An Excel workbook is
+    therefore judged by the checksum of its content in the record
+    (``content_sha256``, from v0.23.0). For a record without one, and for other
+    Office files, another SHA-256 does not stop the file, and the report says
+    so. A session that names no Z: is checked in the deposit only, and the report
     says so too.
+
+    In a project that sets ``places`` (from v0.23.0) the branch must also have
+    the file's manifest, committed, and it must say the same as the deposit's
+    record: ``PUBLISH_MANIFEST_MISSING`` and ``PUBLISH_MANIFEST_DIFFERS``. See
+    ``dw_commit_manifests()``. A manifest that ``.gitignore`` leaves out is not
+    asked for.
 
     In a publisher's session a problem stops. When ``dw_records_dir`` is set,
     each check is kept, also when it stops, in
@@ -258,12 +268,13 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
 
 #: The order of the codes: the one that stops the call is the first.
 _ORDER = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER",
-          "PUBLISH_RECORD_DIFFERS", "FETCH_OLD", "FETCH_DATES_MIXED")
+          "PUBLISH_RECORD_DIFFERS", "PUBLISH_MANIFEST_MISSING", "PUBLISH_MANIFEST_DIFFERS", "FETCH_OLD", "FETCH_DATES_MIXED")
 #: The codes that ``acknowledge`` can accept.
 _ACCEPT = ("FETCH_OLD", "FETCH_DATES_MIXED")
 _FORMAT = "dw_publish.record/1"
 #: SharePoint changes an Office file when it is uploaded, with no change to its
-#: data, so another SHA-256 than the record's says nothing about such a file.
+#: data, so another SHA-256 than the record's says nothing about such a file,
+#: unless the record has the checksum of a workbook's content.
 _OFFICE = re.compile(r"[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", re.IGNORECASE)
 
 
@@ -337,7 +348,7 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
         if other is None:
             add("PUBLISH_NOT_CHECKED", f"{file} could not be read on Z:", busy)
         else:
-            same = "yes" if other == sha else "no"
+            same = "yes" if other == sha or _same_record(at["teams"], at["z"]) else "no"
             if same == "no":
                 add("PUBLISH_COPIES_DIFFER", f"the deposit and Z: hold different versions of {file}", "the producer")
     if teams["record"] == z["record"] == "found":
@@ -353,11 +364,24 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
     language = " ".join(x for x in (_str1(made.get("language")), _str1(made.get("version"))) if x)
     kit = _str1(made.get("toolkit"))
     written = _parse_iso(_str1(rec.get("written_at")))
-    rec_sha = _str1(rec.get("sha256"))
-    describes = "not known" if sha is None or rec_sha is None else "yes" if rec_sha.lower() == sha else "no"
-    if describes == "no" and not _OFFICE.search(at["key"]):
+    describes = _fits_record(at["teams"], rec, sha) if at["teams"] else "not known"
+    # Of an Office file, only a workbook whose record has the content's checksum can be judged.
+    if describes == "no" and (not _OFFICE.search(at["key"]) or (_is_workbook(at["key"]) and _str1(rec.get("content_sha256")))):
         add("PUBLISH_RECORD_DIFFERS",
             f"{file} is not the file its record describes: the record has another SHA-256", "the producer")
+    # In a project that sets `places`, Git has the record as well.
+    manifest = _manifest_state(path)
+    git = manifest["status"] if manifest else None
+    pull = "the producer (dw_commit_manifests(), then push) or whoever publishes (pull the branch)"
+    if git == "not known":
+        add("PUBLISH_NOT_CHECKED", f"git does not answer, so nothing says whether the manifest of {file} is committed",
+            "whoever publishes (check that git is installed and that the project is a Git repository)")
+    if git == "missing":
+        add("PUBLISH_MANIFEST_MISSING", f"this branch has no manifest of {file}", pull)
+    if git == "not committed":
+        add("PUBLISH_MANIFEST_MISSING", f"the manifest of {file} is not committed", pull)
+    if git == "differs":
+        add("PUBLISH_MANIFEST_DIFFERS", f"the manifest of {file} in this branch describes another version than the deposit has", pull)
     # How old the frozen fetches are that the record names as inputs (#603).
     state, behind = _fetch_behind(rec)
     if state == "unreachable":
@@ -383,7 +407,7 @@ def _look(path: str, accept: Sequence[str] = ()) -> Dict[str, Any]:
     found = {p["code"] for p in problems}
     review, reviewer = _review_of(at, sha)
     return {
-        "file": at["key"], "folder": at["folder"], "decision": "stopped" if problems else "ready",
+        "file": at["key"], "folder": at["folder"], "manifest": manifest, "decision": "stopped" if problems else "ready",
         "codes": [c for c in _ORDER if c in found], "sha256": sha,
         "record_describes_file": describes,
         "produced_by": _str1(rec.get("user")),
@@ -425,6 +449,8 @@ def _keep_check(check: Dict[str, Any], call: Dict[str, Any]) -> Optional[str]:
     record["fetches"] = None if check["fetches"] is None else [
         {k: v for k, v in f.items() if v is not None} for f in check["fetches"]]
     record.update({k: check[k] for k in ("acknowledged", "problems")})
+    if check["manifest"]:
+        record["manifest"] = {k: check["manifest"][k] for k in ("status", "branch", "commit")}
     base = Path(root) / check["folder"]
 
     def put(file: Path, text: str) -> None:
@@ -484,8 +510,15 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
         out += ["", "## Records that do not describe their file", ""]
         out += [f"- {s(r, 'file')}: its record has another SHA-256"
                 + ("; SharePoint changes an Office file on upload, so this does not stop it."
-                   if _OFFICE.search(s(r, "file")) else ", so the file was changed after it was saved.")
+                   if _OFFICE.search(s(r, "file")) and "PUBLISH_RECORD_DIFFERS" not in (r.get("codes") or []) else ", so the file was changed after it was saved.")
                 for r in odd]
+    if any(isinstance(r.get("manifest"), dict) for r in records):
+        out += ["", "## Manifests in Git", ""]
+        for r in records:
+            x = r.get("manifest")
+            if isinstance(x, dict):
+                on = [f"branch {s(x, 'branch')}"] * bool(s(x, "branch")) + [f"commit {s(x, 'commit')[:8]}"] * bool(s(x, "commit"))
+                out.append(f"- {s(r, 'file')}: {', '.join([s(x, 'status'), *on])}.")
     out += ["", "## Frozen fetches behind the files", ""]
     for r in records:
         if not r.get("fetches"):

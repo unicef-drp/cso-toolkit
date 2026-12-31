@@ -28,6 +28,8 @@ All three use the same helpers (`dw_save`, `dw_use`, `dw_api_fetch`, `dw_compare
 
 The deposit folders are numbered by lifecycle stage under one root, `060.DW-MASTER/01_dw_prep`: `011_rawdata` holds upstream pulls, including the frozen API fetches in `_apis/`, and `013_wrkdata` holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in [Profiles and the mode switch](profiles-and-modes.qmd).
 
+From v0.23.0 a project can keep a producer's originals in the repository, in folders Git ignores, with copies on Teams and Z: ([Where a file lives](31-io.qmd#sec-places)). The other two roles then work as in the table.
+
 Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads look in the deposit first, then on Z:, and only then in the sandbox, and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer's: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit's file and record there, with a mark that says who did it ([The copy on Z:](31-io.qmd#sec-review-z)). And the publisher consumes only blessed outputs from `013_wrkdata`, never raw or staging paths.
 
 ### What each role must not do
@@ -195,12 +197,15 @@ The same functions serve all three roles, but each role uses a different subset 
 | `dw_save` | writes to the deposit (Z: mirror automatic) | sandbox writes only; canonical/Z: writes fail; adds the deposit's copy of a reproduced file to Z: when it is missing | refused |
 | `dw_use` | reads the path given, else the same file in the deposit; Z: integrity check | reads the deposit, else Z:, else the sandbox, with a warning for the last two; Z: integrity check | reads the deposit, else Z:, with a warning; Z: integrity check |
 | `dw_api_fetch` | fetches live and freezes in the deposit | reads the frozen copy; a live fetch is blocked | reads the frozen copy; a live fetch is blocked |
+| `dw_use_fetch` | reads the frozen copy; never fetches | reads the frozen copy | reads the frozen copy |
 | `dw_api_inventory` | audits how old the frozen copies are | audits what is available | audits provenance before publication |
 | `dw_compare` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z` | confirms the mirror landed after a canonical write | verifies integrity on canonical reads | final pre-publication check |
 | `dw_fetch_inputs` / `dw_check_deposit` | fetch gitignored inputs from the deposit and verify them (read only on the deposit) | same: reproduce from the deposited inputs, never write to Teams or Z: | n/a |
 | `dw_download_raw` / `dw_download_files` | download a source's files into the deposit, with a copy on Z: | download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops; adds the deposit's copy of an equal file to Z: when it is missing | n/a |
 | `dw_unzip` | extracts a source's zip into the deposit, with a copy on Z: | extracts into the sandbox, and says whether the deposit has the same files | refused |
+| `dw_sync_places` | brings the repository, Teams and Z: in step, in a project that sets `places` | refused | refused |
+| `dw_commit_manifests` | commits the records of the data files, in the same projects | refused | refused |
 | `dw_provenance_read` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
 | `dw_publish` | dry run only; what would stop a publisher is a warning | refused | checks the deposit and Z:, keeps the record, writes the report; submission waits for issue #15 |
 
@@ -218,20 +223,23 @@ A file is ready to be published when all of this holds:
 
 - the deposit (Teams) has the file and its record, `<file>.provenance.json`;
 - Z: has both too;
-- the two copies are the same: the files byte for byte, the records apart from `z_copy`, the mark of a copy that a review added to Z:;
-- the record is the file's own: it holds the file's SHA-256. A file that was changed after it was saved fails here, also when both places have the same changed file.
+- the two copies are the same: the files byte for byte, or, from v0.23.0, two Excel files with the same content; the records apart from `z_copy`, the mark of a copy that a review added to Z:;
+- the record is the file's own: it holds the file's SHA-256. A file that was changed after it was saved fails here, also when both places have the same changed file;
+- in a project that sets [`places`](31-io.qmd#sec-places) (from v0.23.0), the branch you publish from has the file's manifest, committed, and it says the same as the deposit's record. A manifest that `.gitignore` leaves out is not asked for: the report says "kept out of Git".
 
-The last rule leaves out Office files (Excel, Word, PowerPoint). SharePoint changes such a file when it is uploaded, with no change to its data, so its SHA-256 is no longer the one in the record. The report lists the file, and nothing stops. The first three rules still hold: when Z: has the file as it was before the upload, the two copies differ and the check stops. To avoid all of this, publish a CSV, and deposit an Excel source file as a zip.
+SharePoint changes an Office file (Excel, Word, PowerPoint) when it is uploaded, with no change to its data, so its SHA-256 is no longer the one in the record. From v0.23.0 the record of an Excel workbook also has a [checksum of its content](../appendices/b-provenance-schema.qmd#sec-content-sha256), which the upload does not change. With it, the first four rules hold for a workbook: one that SharePoint repackaged passes, and one with another number in a cell stops. For Word and PowerPoint files, the older format `.xls` and records written before v0.23.0, the fourth rule is left out: the report lists the file, and nothing stops. The first three rules still hold there. A CSV has none of these exceptions, so publish a CSV when you can.
 
 The script that made the file is not run again: the reviewer did that. Nothing is copied or repaired either. A publisher who finds something missing sends it back to the person the message names.
 
 | Code | What was found | Who can settle it |
 |---|---|---|
-| `PUBLISH_NOT_CHECKED` | the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, or the file has no place there | whoever publishes, by connecting the folder or the drive; the producer, when the file has no place |
+| `PUBLISH_NOT_CHECKED` | the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, the file has no place there, or git does not answer in a project that sets `places` | whoever publishes, by connecting the folder or the drive; the producer, when the file has no place |
 | `PUBLISH_FILE_MISSING` | the file is not in the deposit, or not on Z: | the producer; for Z:, a reviewer's run too |
 | `PUBLISH_RECORD_MISSING` | the file is there and its record is not | the producer |
 | `PUBLISH_COPIES_DIFFER` | the two places hold different versions of the file or of its record | the producer |
 | `PUBLISH_RECORD_DIFFERS` | the file is not the one its record describes: the record has another SHA-256 | the producer |
+| `PUBLISH_MANIFEST_MISSING` | this branch has no manifest of the file, or it is not committed | the producer, with [`dw_commit_manifests`](31-io.qmd#sec-commit-manifests) and a push; or whoever publishes, by pulling the branch |
+| `PUBLISH_MANIFEST_DIFFERS` | the manifest in this branch describes another version than the deposit has | the same |
 | `FETCH_OLD` | a frozen fetch behind the file is older than the project's limit | the producer, with a new fetch; or whoever publishes, by accepting it |
 | `FETCH_DATES_MIXED` | the frozen fetches of one source behind the file were made far apart | the same |
 
@@ -266,7 +274,7 @@ records/
     report_publisher.md        written again from all of these after each check
 ```
 
-The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people. The producer and the reviewer have [a report each](31-io.qmd#sec-role-reports), kept by `dw_save`.
+The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, what stops it with who can settle it, and, in a project that sets `places`, the state of each manifest with its branch and commit. Both can be committed; they hold no local path, but they name people. The producer and the reviewer have [a report each](31-io.qmd#sec-role-reports), kept by `dw_save`.
 
 ### What does not work yet
 
