@@ -17,7 +17,7 @@ Bank stays available with `source = "wb"`.
 |---|---|---|
 | `source` | `"un"`, `"wb"` | `"un"` |
 | `type` | `"estimate"`, `"projection"`, or both | `"estimate"` |
-| `scenario` | `"medium"`, `"low"`, `"high"`, and the UN's other scenarios | `"medium"`; only with a projection |
+| `scenario` | `"medium"`, `"high"`, `"low"` and ten others, listed below; one or several | `"medium"`; only with a projection |
 | `year` | one or more years | the year of the latest estimate (2023 today) |
 | `age` | a range (`"6-11"`), an open range (`"65+"`), one age (`"5"`), or several of them | all ages |
 | `sex` | `"F"`, `"M"`, `"_T"`, or several | `"_T"`, both sexes |
@@ -48,7 +48,7 @@ dw_pop, year(2030) type(projection) scenario(high)
 | `SEX`, `AGE` | Only when `sex` or `age` is given. `AGE` is the range as you wrote it |
 | `OBS_VALUE` | Persons. The UN publishes thousands |
 | `TYPE` | `estimate` or `projection`. Only for the UN |
-| `SCENARIO` | Only with a projection |
+| `SCENARIO` | Only when the call asks for a projection. The rows of an estimate have `estimate`: they are the same in every scenario |
 
 With `source = "wb"` the table is the one of before: `REF_AREA`, `TIME_PERIOD`
 and `OBS_VALUE`.
@@ -74,6 +74,24 @@ It also stops in these cases:
 | `source = "wb"` with `age`, `sex`, `scenario` or a projection | This World Bank series has total population only |
 | `indicator` or `fetch_key` without `source = "wb"` | They belong to the World Bank |
 | A reviewer's session without a saved copy | A producer has to fetch it. The function never changes source on its own |
+
+## Scenarios
+
+`medium`, `high`, `low`, `constant_fertility`, `instant_replacement`,
+`zero_migration`, `constant_mortality`, `no_change`, `momentum`,
+`instant_replacement_zero_migration`, `no_fertility_below_18`,
+`accelerated_abr_decline` and `accelerated_abr_decline_recovery` (ABR is the
+adolescent birth rate). Every one but the medium has totals and totals by sex
+only, so a call with `age` and another scenario stops.
+
+The medium scenario comes from the UNICEF Data Warehouse, and the others from
+the UN Population Division's own file. That file has the medium scenario too,
+so the function compares the two. When they differ for a country it warns, shows
+by how much, and returns the figures as published:
+
+```text
+Warning: [cso_toolkit.dw_pop] POP_SCENARIOS_DIFFER: The UN's file of scenarios and the warehouse do not have the same medium projection for AAA (2030: file 1,100,000, warehouse 1,000,000: +100,000, +10.0%).
+```
 
 ## What it tells you
 
@@ -152,9 +170,7 @@ On the branch `feat/dw-pop-un`, on 31 December 2026:
 
 | Part | State |
 |---|---|
-| R: `source`, `type`, `year`, `age`, `sex`, `countries`, the messages and the returned options | Works, tried on the live data; its automatic tests are not written yet |
-| R: the weights of `dw_aggregate_groupings()` | The same |
-| `scenario` other than `"medium"` | To do; the call stops and says so |
-| The column `SCENARIO` | To do |
-| Python and Stata | To do; both still read the World Bank |
-| Tests, help pages, handbook | To do |
+| `dw_pop()` in R, Python and Stata: every option above | Works, tried on the live data. For all 13 scenarios, 2024 to 2100, women, men and both, the three languages return the same 702,702 rows |
+| The weights of `dw_aggregate_groupings()` in R, Python and Stata | Works |
+| Tests | One shared case in the three languages, and a test file in each |
+| Help pages, handbook, release notes | To do |
