@@ -449,8 +449,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#the-folder-grammar" id="toc-the-folder-grammar" class="nav-link" data-scroll-target="#the-folder-grammar"><span class="header-section-number">21.2</span> The folder grammar</a></li>
   <li><a href="#vintages-masters-and-adaptations" id="toc-vintages-masters-and-adaptations" class="nav-link" data-scroll-target="#vintages-masters-and-adaptations"><span class="header-section-number">21.3</span> Vintages: masters and adaptations</a></li>
   <li><a href="#collections-and-modules" id="toc-collections-and-modules" class="nav-link" data-scroll-target="#collections-and-modules"><span class="header-section-number">21.4</span> Collections and modules</a></li>
-  <li><a href="#the-nine-shared-semantics" id="toc-the-nine-shared-semantics" class="nav-link" data-scroll-target="#the-nine-shared-semantics"><span class="header-section-number">42.1</span> The nine shared semantics</a></li>
-  <li><a href="#deployment-topologies" id="toc-deployment-topologies" class="nav-link" data-scroll-target="#deployment-topologies"><span class="header-section-number">42.2</span> Deployment topologies</a></li>
+  <li><a href="#the-nine-shared-semantics" id="toc-the-nine-shared-semantics" class="nav-link" data-scroll-target="#the-nine-shared-semantics"><span class="header-section-number">21.5</span> The nine shared semantics</a></li>
+  <li><a href="#deployment-topologies" id="toc-deployment-topologies" class="nav-link" data-scroll-target="#deployment-topologies"><span class="header-section-number">21.6</span> Deployment topologies</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/52-ihsn-grammar.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -593,82 +593,78 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<section id="vendored-from-datalib-unicef-configcollections.yml-v0.9.33-do-not-hand-edit-refresh-via-_manifest.yml" class="level1" data-number="22">
-<h1 data-number="22"><span class="header-section-number">22</span> vendored from datalib-unicef config/collections.yml @ v0.9.33 — do not hand-edit; refresh via _manifest.yml</h1>
-</section>
-<section id="datalib-collection-registry-the-single-source-of-truth-for-module-lists" class="level1" data-number="23">
-<h1 data-number="23"><span class="header-section-number">23</span> datalib collection registry — THE single source of truth for module lists,</h1>
-</section>
-<section id="module-levels-and-merge-keys.-r-and-python-consume-synced-byte-identical" class="level1" data-number="24">
-<h1 data-number="24"><span class="header-section-number">24</span> module levels, and merge keys. R and Python consume synced byte-identical</h1>
-</section>
-<section id="copies-each-packages-test-suite-asserts-equality.-the-stata-leg-mirrors" class="level1" data-number="25">
-<h1 data-number="25"><span class="header-section-number">25</span> copies (each package’s test suite asserts equality). The Stata leg mirrors</h1>
-</section>
-<section id="this-registry-by-hand-in-statasrc__dlw.ado-no-yaml-parser-there-edits-to" class="level1" data-number="26">
-<h1 data-number="26"><span class="header-section-number">26</span> this registry by hand in stata/src/_/_dlw.ado (no YAML parser there); edits to</h1>
-</section>
-<section id="this-file-must-be-mirrored-in-_dlw.ado-the-shared-conformance-cases-in" class="level1" data-number="27">
-<h1 data-number="27"><span class="header-section-number">27</span> this file MUST be mirrored in _dlw.ado — the shared conformance cases in</h1>
-</section>
-<section id="tests-are-the-drift-guard." class="level1" data-number="28">
-<h1 data-number="28"><span class="header-section-number">28</span> tests/ are the drift guard.</h1>
-</section>
-<section id="section" class="level1" data-number="29">
-<h1 data-number="29"><span class="header-section-number">29</span> </h1>
-</section>
-<section id="contract_version-increment-when-semantics-change-every-implementation-pins-it." class="level1" data-number="30">
-<h1 data-number="30"><span class="header-section-number">30</span> contract_version: increment when semantics change; every implementation pins it.</h1>
-<p>contract_version: 1</p>
-</section>
-<section id="keys" class="level1" data-number="31">
-<h1 data-number="31"><span class="header-section-number">31</span> Keys:</h1>
-</section>
-<section id="modules-the-modules-a-collection-ships-file-suffix-after-the-vintage-stem" class="level1" data-number="32">
-<h1 data-number="32"><span class="header-section-number">32</span> modules : the modules a collection ships (file suffix after the vintage stem)</h1>
-</section>
-<section id="level-hh-one-row-per-household-or-person-one-row-per-person" class="level1" data-number="33">
-<h1 data-number="33"><span class="header-section-number">33</span> level : hh (one row per household) or person (one row per person)</h1>
-</section>
-<section id="linevar-the-modules-person-line-variable-when-it-is-not-already" class="level1" data-number="34">
-<h1 data-number="34"><span class="header-section-number">34</span> linevar : the module’s person-line variable when it is NOT already</h1>
-</section>
-<section id="called-line_number-implementations-normalize-it-on-load" class="level1" data-number="35">
-<h1 data-number="35"><span class="header-section-number">35</span> called line_number; implementations normalize it on load</h1>
-</section>
-<section id="keys_hh-merge-keys-for-hh-level-modules" class="level1" data-number="36">
-<h1 data-number="36"><span class="header-section-number">36</span> keys_hh : merge keys for hh-level modules</h1>
-</section>
-<section id="keys_person-merge-keys-for-person-level-modules-after-linevar-normalization" class="level1" data-number="37">
-<h1 data-number="37"><span class="header-section-number">37</span> keys_person : merge keys for person-level modules (after linevar normalization)</h1>
-</section>
-<section id="section-1" class="level1" data-number="38">
-<h1 data-number="38"><span class="header-section-number">38</span> </h1>
-</section>
-<section id="merge-semantics-contract-person-level-modules-chain-11-on-keys_person" class="level1" data-number="39">
-<h1 data-number="39"><span class="header-section-number">39</span> Merge semantics (contract): person-level modules chain 1:1 on keys_person,</h1>
-</section>
-<section id="then-hh-level-modules-attach-m1-on-keys_hh.-keys-are-validated-per-module" class="level1" data-number="40">
-<h1 data-number="40"><span class="header-section-number">40</span> then hh-level modules attach m:1 on keys_hh. Keys are validated per module</h1>
-</section>
-<section id="isid-equivalent-modules-whose-identifiers-are-missingduplicated-stop-the" class="level1" data-number="41">
-<h1 data-number="41"><span class="header-section-number">41</span> (isid-equivalent); modules whose identifiers are missing/duplicated stop the</h1>
-</section>
-<section id="merge-with-an-error.-loaders-never-mutate-values." class="level1" data-number="42">
-<h1 data-number="42"><span class="header-section-number">42</span> merge with an error. Loaders never mutate values.</h1>
-<p>collections: HLT: keys_hh: [svy_id, cluster_id, household_id] keys_person: [svy_id, cluster_id, household_id, line_number] modules: household: level: hh hhmembers: level: person linevar: hh_line_number adult: level: person children: level: person</p>
-<p>IPUMS: # NOTE: keys unverified against real IPUMS deposits (no IPUMS tree available # at contract time); the per-module key validation guards against error. keys_hh: [svy_id, household_id] keys_person: [svy_id, household_id, line_number] modules: hh: level: hh bh: level: person ch: level: person fs: level: person hl: level: person mn: level: person wm: level: person</p>
-</section>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># vendored from datalib-unicef config/collections.yml @ v0.9.33 — do not hand-edit; refresh via _manifest.yml</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co"># datalib collection registry — THE single source of truth for module lists,</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co"># module levels, and merge keys. R and Python consume synced byte-identical</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># copies (each package's test suite asserts equality). The Stata leg mirrors</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co"># this registry by hand in stata/src/_/_dlw.ado (no YAML parser there); edits to</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co"># this file MUST be mirrored in _dlw.ado — the shared conformance cases in</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co"># tests/ are the drift guard.</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co"># contract_version: increment when semantics change; every implementation pins it.</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="fu">contract_version</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Keys:</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="co">#   modules   : the modules a collection ships (file suffix after the vintage stem)</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="co">#   level     : hh (one row per household) or person (one row per person)</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="co">#   linevar   : the module's person-line variable when it is NOT already</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="co">#               called line_number; implementations normalize it on load</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="co">#   keys_hh   : merge keys for hh-level modules</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="co">#   keys_person : merge keys for person-level modules (after linevar normalization)</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Merge semantics (contract): person-level modules chain 1:1 on keys_person,</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="co"># then hh-level modules attach m:1 on keys_hh. Keys are validated per module</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a><span class="co"># (isid-equivalent); modules whose identifiers are missing/duplicated stop the</span></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a><span class="co"># merge with an error. Loaders never mutate values.</span></span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a><span class="fu">collections</span><span class="kw">:</span></span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">HLT</span><span class="kw">:</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">keys_hh</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">svy_id</span><span class="kw">,</span><span class="at"> cluster_id</span><span class="kw">,</span><span class="at"> household_id</span><span class="kw">]</span></span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">keys_person</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">svy_id</span><span class="kw">,</span><span class="at"> cluster_id</span><span class="kw">,</span><span class="at"> household_id</span><span class="kw">,</span><span class="at"> line_number</span><span class="kw">]</span></span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">modules</span><span class="kw">:</span></span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">household</span><span class="kw">:</span></span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> hh</span></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">hhmembers</span><span class="kw">:</span></span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">linevar</span><span class="kw">:</span><span class="at"> hh_line_number</span></span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">adult</span><span class="kw">:</span></span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">children</span><span class="kw">:</span></span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">IPUMS</span><span class="kw">:</span></span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a><span class="co">    # </span><span class="al">NOTE</span><span class="co">: keys unverified against real IPUMS deposits (no IPUMS tree available</span></span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a><span class="co">    # at contract time); the per-module key validation guards against error.</span></span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">keys_hh</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">svy_id</span><span class="kw">,</span><span class="at"> household_id</span><span class="kw">]</span></span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">keys_person</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">svy_id</span><span class="kw">,</span><span class="at"> household_id</span><span class="kw">,</span><span class="at"> line_number</span><span class="kw">]</span></span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">modules</span><span class="kw">:</span></span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">hh</span><span class="kw">:</span></span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> hh</span></span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">bh</span><span class="kw">:</span></span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">ch</span><span class="kw">:</span></span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span>
+<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">fs</span><span class="kw">:</span></span>
+<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span>
+<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">hl</span><span class="kw">:</span></span>
+<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span>
+<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">mn</span><span class="kw">:</span></span>
+<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span>
+<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">wm</span><span class="kw">:</span></span>
+<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">level</span><span class="kw">:</span><span class="at"> person</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
-<p>Rendered as a table, the two registered collections — HLT and IPUMS — and their modules read as follows. This table is authored from the registry above; it mirrors the vendored YAML rather than adding to it.</p>
+<p>Rendered as a table, the two registered collections — HLT and IPUMS — and their modules read as follows. The first five columns are authored from the registry above and mirror the vendored YAML. The last three name the variables that describe each survey’s sample design; they are not in the registry, and were read from the deposits themselves (see below the table).</p>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -677,6 +673,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <th>Level</th>
 <th><code>line_number</code> source</th>
 <th>Merge keys</th>
+<th>Strata</th>
+<th>Cluster (PSU)</th>
+<th>Weight (type)</th>
 </tr>
 </thead>
 <tbody>
@@ -686,6 +685,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>hh</td>
 <td>—</td>
 <td><code>svy_id</code>, <code>cluster_id</code>, <code>household_id</code></td>
+<td><code>stratum_id</code></td>
+<td><code>psu</code>, <code>cluster_id</code></td>
+<td><code>hh_sample_weight</code> (household)</td>
 </tr>
 <tr class="even">
 <td>HLT</td>
@@ -693,6 +695,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>hh_line_number</code> → <code>line_number</code></td>
 <td><code>svy_id</code>, <code>cluster_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from household</td>
+<td><code>cluster_id</code>; <code>psu</code> from household</td>
+<td>from household</td>
 </tr>
 <tr class="odd">
 <td>HLT</td>
@@ -700,6 +705,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>line_number</code></td>
 <td><code>svy_id</code>, <code>cluster_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from household</td>
+<td><code>cluster_id</code>; <code>psu</code> from household</td>
+<td><code>adult_sample_weight</code> (adult)</td>
 </tr>
 <tr class="even">
 <td>HLT</td>
@@ -707,6 +715,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>line_number</code></td>
 <td><code>svy_id</code>, <code>cluster_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from household</td>
+<td><code>cluster_id</code>; <code>psu</code> from household</td>
+<td><code>child_sample_weight</code> (child)</td>
 </tr>
 <tr class="odd">
 <td>IPUMS</td>
@@ -714,6 +725,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>hh</td>
 <td>—</td>
 <td><code>svy_id</code>, <code>household_id</code></td>
+<td><code>stratum</code></td>
+<td><code>psu</code>, <code>cluster</code></td>
+<td><code>weighthh</code> (household)</td>
 </tr>
 <tr class="even">
 <td>IPUMS</td>
@@ -721,6 +735,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>line_number</code></td>
 <td><code>svy_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from <code>hh</code></td>
+<td><code>cluster</code>; <code>psu</code> from <code>hh</code></td>
+<td><code>weightwm</code> (women’s)</td>
 </tr>
 <tr class="odd">
 <td>IPUMS</td>
@@ -728,6 +745,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>line_number</code></td>
 <td><code>svy_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from <code>hh</code></td>
+<td><code>cluster</code>; <code>psu</code> from <code>hh</code></td>
+<td><code>weightch</code> (children under 5)</td>
 </tr>
 <tr class="even">
 <td>IPUMS</td>
@@ -735,6 +755,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>line_number</code></td>
 <td><code>svy_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from <code>hh</code></td>
+<td><code>cluster</code>; <code>psu</code> from <code>hh</code></td>
+<td><code>weightfs</code> (children aged 5–17); <code>weightfsh</code> (children aged 5–17, household)</td>
 </tr>
 <tr class="odd">
 <td>IPUMS</td>
@@ -742,6 +765,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>line_number</code></td>
 <td><code>svy_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from <code>hh</code></td>
+<td><code>cluster</code>; <code>psu</code> from <code>hh</code></td>
+<td><code>weighthh</code> (household)</td>
 </tr>
 <tr class="even">
 <td>IPUMS</td>
@@ -749,6 +775,9 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>line_number</code></td>
 <td><code>svy_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from <code>hh</code></td>
+<td><code>cluster</code>; <code>psu</code> from <code>hh</code></td>
+<td><code>weightmn</code> (men’s)</td>
 </tr>
 <tr class="odd">
 <td>IPUMS</td>
@@ -756,14 +785,25 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <td>person</td>
 <td><code>line_number</code></td>
 <td><code>svy_id</code>, <code>household_id</code>, <code>line_number</code></td>
+<td>from <code>hh</code></td>
+<td><code>cluster</code>; <code>psu</code> from <code>hh</code></td>
+<td><code>weightwm</code> (women’s)</td>
 </tr>
 </tbody>
 </table>
+<p><strong>The design columns come from the deposits, not from the registry.</strong> On 21 December 2026 the header of every HLT and IPUMS module file in the archive’s inventory of 20 December was read: 621 HLT files from 157 surveys, and 3,476 IPUMS files from 216 surveys, in up to four adaptation vintages. The values of these variables were then read in every HLT file and in every file of IPUMS’s latest adaptation, v04, the one a load gets by default (1,125 files). “From household” means the module has no variable of its own and gets the household module’s when the two are merged, which only rows with filled merge keys can do. Every weight is a sampling weight, which Stata’s <code>svyset</code> takes as a <code>pweight</code>; the brackets name the population it weights. IPUMS labels every design variable. HLT labels none of them, so for HLT the brackets are read from the variable’s name.</p>
+<p><strong>A name in a file’s header is not a filled column.</strong> Check the design variables before declaring a survey’s design:</p>
+<ul>
+<li><strong>HLT.</strong> <code>psu</code> is empty in 21 of the 156 household files, among them all 13 MICS surveys of 2005–2007, and it differs from <code>cluster_id</code> in 7 of the other 135. <code>stratum_id</code> is empty in 15. Where <code>psu</code> is empty, <code>cluster_id</code> is the file’s only cluster variable. In a few files a column is filled for only some rows. The largest gaps are in the adult files of Madagascar 2018 and Kosovo (UNSCR 1244) 2014, both MICS, where about a third of rows have no <code>cluster_id</code>, a merge key, and so cannot get the household’s design variables; in Cameroon 2006’s <code>hhmembers</code> file no row has one.</li>
+<li><strong>IPUMS v04.</strong> No design variable is empty in any file, though <code>psu</code> is filled for only 64–74% of rows in Montenegro 2018’s person modules. Not every file has them all: ten <code>hh</code> files, all from the 2000 round of MICS, have no <code>stratum</code>, and nine, eight of them from that round, have no <code>psu</code>. The person modules carry <code>psu</code> in only some files (77 of 216 in <code>hl</code>, <code>wm</code> and <code>ch</code>), and the others get it from <code>hh</code>. Where a person module has its own <code>psu</code>, a merge keeps one of the two copies, and they can differ: in Montenegro 2018 the person modules’ copy is filled for 64–74% of rows, the household module’s for all. Where an <code>hh</code> file has both, <code>psu</code> differs from <code>cluster</code> in 10 of 207. The earlier vintages, v01 to v03, have a <code>psu</code> column in every module file, but their values were not read, and in Tuvalu 2019’s v02 and v03 <code>hh</code> files it is empty.</li>
+<li><strong>Weights.</strong> Most average between 0.5 and 1.5, as normalised weights do. A few are on another scale: the household, adult and child weights of three HLT MICS surveys (Argentina 2011, Costa Rica 2018 and Panama 2013) and IPUMS’s household, women’s and child weights for Argentina 2011 and Thailand 2005 average between 60 and 515, and HLT’s household weight for Pakistan’s 2007 DHS averages 0.1. IPUMS’s 5–17 weight <code>weightfs</code> averages between about 1 and 3.6. HLT’s child weight is empty in two files (Afghanistan 2010 and Albania 2005, both MICS), and six IPUMS v04 <code>bh</code> files have no <code>weightwm</code>.</li>
+<li><strong>Subsamples.</strong> Some files carry a further weight for a subsample: the domestic violence module (<code>dvweight</code> and <code>dvhweight</code>, in 9 or 10 IPUMS v04 <code>wm</code> files) and water-quality testing (<code>wqweightsample</code> and <code>wqweightsource</code>, in 46 v04 <code>hh</code> files). IPUMS v04 also adds cross-sample identifiers (<code>imicsstratum</code>, <code>imicspsu</code> and <code>imicscluster</code>) for pooling samples, though <code>imicspsu</code> is missing from 16 <code>hh</code> files and is 62% filled in Thailand 2019’s.</li>
+</ul>
 <p>The registry is a single source of truth with a hand-mirrored leg. R and Python consume <strong>byte-identical synced copies</strong> of <code>collections.yml</code>, and each package’s test suite asserts that its copy equals the source. Stata has no YAML parser in the relevant path, so it mirrors the same registry <strong>by hand in <code>_dlw.ado</code></strong>; a change to the registry that is not reflected in the Stata leg is a bug, and the shared conformance cases (see the datalib API and conformance chapter) are the drift guard that catches it. The <code>contract_version: 1</code> field is the pin every implementation carries, incremented only when the semantics change.</p>
-<p>Two caveats belong on this table. First, the <strong>IPUMS keys are unverified</strong>: at contract time there was no real IPUMS tree to validate against, so the <code>keys_hh</code>/<code>keys_person</code> shown for IPUMS are the registry’s best statement rather than a checked fact. What keeps that honest at run time is the per-module key validation described in the semantics below — when modules are merged, each one’s keys are checked for uniqueness first, so an incorrect key stops the merge with a typed error rather than producing a silently wrong join. Second, <strong>collection is not the same thing as domain.</strong> A <em>domain</em> is the organisational grouping of holdings that governance uses to route deposits into thematic trees — health → <code>Z:/datalib-hlt</code>, education → <code>Z:/datalib-edu</code>, nutrition → <code>Z:/datalib-nut</code>, child-protection → <code>Z:/datalib-chp</code>, cross-cutting → <code>Z:/datalib</code> (see the microdata-archive chapter). A <em>collection</em> is the harmonisation code in position 8 of the folder grammar. The two are <strong>aligned but not identical</strong>: the HLT domain and the HLT collection point at the same subject matter, but the domain is where a survey is <em>shelved</em> and the collection is how a vintage is <em>harmonised and merged</em>. In contract v1, as shipped in datalib v0.9.33, only HLT and IPUMS are registered in the merge registry; EDU, NUT, and CHP become first-class collections as their module lists and keys are verified in later phases, even though their domains already exist as deposit destinations.</p>
+<p>Two caveats belong on this table. First, the <strong>IPUMS keys are unverified</strong>: at contract time there was no real IPUMS tree to validate against, so the <code>keys_hh</code>/<code>keys_person</code> shown for IPUMS are the registry’s best statement rather than a checked fact. Checked against the deposits on 21 December 2026, they do not hold: no IPUMS file, in any vintage, has <code>svy_id</code>, <code>household_id</code> or <code>line_number</code>. The files carry <code>sample</code>, <code>cluster</code> and <code>hhno</code> for the household, and each module’s own line number for the person (<code>lineno</code> in <code>hl</code>). What keeps that honest at run time is the per-module key validation described in the semantics below — when modules are merged, each one’s keys are checked for uniqueness first, so an incorrect key stops the merge with a typed error rather than producing a silently wrong join. Second, <strong>collection is not the same thing as domain.</strong> A <em>domain</em> is the organisational grouping of holdings that governance uses to route deposits into thematic trees — health → <code>Z:/datalib-hlt</code>, education → <code>Z:/datalib-edu</code>, nutrition → <code>Z:/datalib-nut</code>, child-protection → <code>Z:/datalib-chp</code>, cross-cutting → <code>Z:/datalib</code> (see the microdata-archive chapter). A <em>collection</em> is the harmonisation code in position 8 of the folder grammar. The two are <strong>aligned but not identical</strong>: the HLT domain and the HLT collection point at the same subject matter, but the domain is where a survey is <em>shelved</em> and the collection is how a vintage is <em>harmonised and merged</em>. In contract v1, as shipped in datalib v0.9.33, only HLT and IPUMS are registered in the merge registry; EDU, NUT, and CHP become first-class collections as their module lists and keys are verified in later phases, even though their domains already exist as deposit destinations.</p>
 </section>
-<section id="the-nine-shared-semantics" class="level2" data-number="42.1">
-<h2 data-number="42.1" class="anchored" data-anchor-id="the-nine-shared-semantics"><span class="header-section-number">42.1</span> The nine shared semantics</h2>
+<section id="the-nine-shared-semantics" class="level2" data-number="21.5">
+<h2 data-number="21.5" class="anchored" data-anchor-id="the-nine-shared-semantics"><span class="header-section-number">21.5</span> The nine shared semantics</h2>
 <p>The grammar is only as trustworthy as the rules every language applies to it, and datalib pins nine. They are the shared semantics of <code>config/grammar.md</code>, and each one is a place where an implementation could plausibly differ. Where the three languages still do differ, the contract says so instead of claiming they agree: an <em>Alignment status</em> table in <code>config/grammar.md</code> lists each gap and, for most, the release meant to close it, chiefly datalib v0.10.0, when the contract becomes version 2.</p>
 <p><strong>1 — Uppercase once, match exactly.</strong> Case is normalised a single time, at the input boundary, and thereafter matching is exact: a country is matched by its whole code, a survey folder by its exact <code>*_&lt;SURVEY&gt;</code> suffix. Matching is never a substring test — <code>MICS</code> does not match <code>MICS6</code>, and <code>ZWE</code> does not match a folder that merely contains those letters. Normalising once and matching exactly is what stops a loose match from resolving the wrong survey.</p>
 <p><strong>2 — Vintages are integers, latest is the numeric maximum.</strong> As the vintages section sets out: inputs accept <code>1</code>/<code>01</code>/<code>v01</code>/<code>V01</code>, the internal form is <code>v%02d</code>, and “latest” is the numeric maximum, never the alphabetical one, so <code>v10 &gt; v09</code>. This is the single rule most likely to be got wrong by a naïve directory listing and the single rule most consequential when it is.</p>
@@ -775,8 +815,8 @@ data files:           &lt;vintage-folder-name&gt;_&lt;module&gt;.dta   under Dat
 <p><strong>8 — A missing section is an empty listing.</strong> When a resolved vintage exists but one of its section folders (<code>Doc/</code>, <code>Programs/</code>, <code>Data/Other/</code>, and so on) does not, <code>datalib_files</code> returns an empty listing, not an error. Only resolving the vintage itself can fail with not-found.</p>
 <p><strong>9 — Enumerators agree on values, not on types.</strong> <code>datalib_countries</code>, <code>datalib_surveys</code>, <code>datalib_vintages</code> and <code>datalib_adaptations</code> each return their language’s own kind of object — lists in Stata’s <code>r()</code>, data frames in R, lists and dataclasses in Python — and the contract does not ask those types to converge. What it pins is the set of values each query yields and their order: country codes and survey folder names in ASCII order, master version numbers in numeric order, and collection names in ASCII order. The conformance cases compare that list, so masters <code>v09</code> and <code>v10</code> give <code>9 10</code> in every language, never the text sort <code>10 9</code>.</p>
 </section>
-<section id="deployment-topologies" class="level2" data-number="42.2">
-<h2 data-number="42.2" class="anchored" data-anchor-id="deployment-topologies"><span class="header-section-number">42.2</span> Deployment topologies</h2>
+<section id="deployment-topologies" class="level2" data-number="21.6">
+<h2 data-number="21.6" class="anchored" data-anchor-id="deployment-topologies"><span class="header-section-number">21.6</span> Deployment topologies</h2>
 <p>The grammar is written for a <strong>single library root</strong>: countries sit directly under <code>&lt;root&gt;</code>, and harmonisations live as adaptation folders beneath them. That is the model the contract describes, and it is a complete and valid deployment on its own.</p>
 <p>The UNICEF estate today also runs a <strong>multi-root</strong> topology — one tree per thematic domain: <code>Z:/datalib</code> for cross-cutting holdings, and <code>Z:/datalib-hlt</code>, <code>Z:/datalib-edu</code>, <code>Z:/datalib-nut</code>, and <code>Z:/datalib-chp</code> for health, education, nutrition, and child-protection respectively. Both topologies are valid, and the grammar inside any one root is identical either way — a country folder under <code>Z:/datalib-hlt</code> obeys exactly the same token positions as one under <code>Z:/datalib</code>. The operational fact that follows is worth stating plainly: <strong><code>datalib_catalog</code> inventories one root per call.</strong> A catalogue of the whole estate under a multi-root layout is the union of one call per domain root, not a single traversal; a caller that forgets this inventories only the domain it happened to point at. There is also no per-domain configuration key: a user’s block carries one <code>datalib:</code> key, so a domain tree is named on each call (<code>root()</code> in the <code>datalib_*</code> commands, <code>library()</code> on Stata’s <code>datalib</code> command) or through a session global set in a startup profile. Stata’s optional discovery of an unconfigured library looks only for a tree named <code>datalib</code>, so on a multi-root machine it finds the cross-cutting tree, never a domain tree.</p>
 <p>Which topology becomes canonical is not settled. Whether UNICEF consolidates to a single library root or keeps per-domain roots is one of the four <strong>open Standards-Board decisions</strong> flagged in the microdata-archive chapter, and the governance draft asks for it to be decided before the first promotion into a canonical tree. Until then, treat both topologies as supported, write code that names its root explicitly, and do not assume a single-root world when catalog-level work may be spanning several domain trees. The grammar is stable across that decision; only the number of roots it is applied under is in question.</p>
