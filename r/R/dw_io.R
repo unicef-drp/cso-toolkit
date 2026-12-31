@@ -2052,10 +2052,11 @@ dw_save <- function(x,
 #' file's own name. If that fails, the record that was there is put back.
 #' @param sha The SHA-256 the copy must have.
 #' @param has_rec Whether the record goes with it.
+#' @param rec The record that goes with it.
 #' @return `TRUE`, or `FALSE` with everything as it was.
 #' @keywords internal
 #' @noRd
-.dw_put_copy <- function(from, to, sha, has_rec) {
+.dw_put_copy <- function(from, to, sha, has_rec, rec = paste0(from, ".provenance.json")) {
 	ext <- ".provenance.json"
 	dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
 	tmp <- paste0(to, ".tmp")
@@ -2066,7 +2067,7 @@ dw_save <- function(x,
 		good <- .dw_copy_file(from, tmp) && identical(.dw_sha256_file(tmp), sha)
 		if (good && has_rec) {
 			wrote <- TRUE
-			good <- .dw_copy_file(paste0(from, ext), to_rec)
+			good <- .dw_copy_file(rec, to_rec)
 		}
 		good && file.rename(tmp, to)
 	}, warning = function(w) FALSE, error = function(e) FALSE)
@@ -5716,6 +5717,9 @@ dw_current_user <- function() .dw_current_user()
 	REVIEW_Z_DIFFERS            = list(producer = "warning", reviewer = "warning", file = TRUE),
 	REVIEW_Z_FILLED             = list(producer = "warning", reviewer = "warning", file = TRUE),
 	REVIEW_Z_NOT_FILLED         = list(producer = "warning", reviewer = "warning", file = TRUE),
+	REVIEW_Z_NOT_REPLACED       = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	REVIEW_Z_NO_DATE            = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	REVIEW_Z_REPLACED           = list(producer = "note",    reviewer = "note",    file = TRUE),
 	RUN_OUTPUT_EMPTY            = list(producer = "warning", reviewer = "warning", file = FALSE),
 	RUN_RECORD_INCOMPLETE       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SAVE_ARGUMENT_IGNORED       = list(producer = "warning", reviewer = "warning", file = FALSE),

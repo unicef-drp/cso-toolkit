@@ -1312,13 +1312,14 @@ def _places_say(at: Mapping[str, Any], places: Mapping[str, str], fn: str, what:
             fix="connect Z: and load the profile again, then call again; with overwrite=True, if Z: has an earlier version.")
 
 
-def _put_copy(path: str, to: str, sha: str, has_rec: bool) -> bool:
+def _put_copy(path: str, to: str, sha: str, has_rec: bool, rec: Optional[str] = None) -> bool:
     """Copy a file and its record to another place, and check the copy.
 
     The copy is made and checked under another name; then the record, then the
     file's own name.  If that fails, the record that was there is put back.
     ``sha`` is the SHA-256 the copy must have, and ``has_rec`` says whether the
-    record goes with it.  ``False``: everything is as it was.
+    record goes with it: ``rec``, or the one beside the file.  ``False``:
+    everything is as it was.
     """
     ext = ".provenance.json"
     tmp, to_rec = Path(f"{to}.tmp"), Path(to + ext)
@@ -1331,7 +1332,7 @@ def _put_copy(path: str, to: str, sha: str, has_rec: bool) -> bool:
             raise OSError("the copy is not the same as the original")
         if has_rec:
             wrote = True
-            shutil.copy2(path + ext, to_rec)
+            shutil.copy2(rec or path + ext, to_rec)
         tmp.replace(to)
         return True
     except OSError as exc:

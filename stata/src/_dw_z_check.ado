@@ -1,4 +1,4 @@
-*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 31DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_z_check -- the copy on Z: of a file that a reviewer's run reproduces or reads (#663).
@@ -24,8 +24,9 @@
 *
 * What is added is the deposit's file and record, never the reviewer's own.
 * The mark z_copy is added to the record's text on Z: only; the producer's
-* fields keep their bytes. Nothing on Z: is ever replaced, and nothing is
+* fields keep their bytes. The check replaces nothing on Z:, and nothing is
 * written to the deposit. The verdict of the review does not depend on Z:.
+* Only dw_replace_z replaces a copy on Z:, for the one file it is given (#680).
 *
 *   _dw_z_check setting, fn(<command>) [value(<word>)]
 *       what a reviewer's run does with a file that Z: lacks: fillz(), else
@@ -35,6 +36,11 @@
 *                               fill(<word>) [sha(<SHA-256 of the file>)]
 *       "not reproduced" is for a file that the run only read.
 *       r(status) and r(filled_by), who put the copy there.
+*   _dw_z_check mark "<record>" "<new>", fn(<command>) file(<path below the deposit>) sha()
+*                    reason() review() [reviewed(<SHA-256>) was() wasat() kept()]
+*       writes the record with the mark into <new>; was(), wasat() and kept()
+*       are for a copy that is replaced. r(ok): 1, or 0 when the record is not
+*       one JSON object or has the mark already.
 
 cap program drop _dw_z_check
 program define   _dw_z_check, rclass
@@ -52,6 +58,11 @@ program define   _dw_z_check, rclass
             exit 198
         }
         return local fill "`value'"
+        exit
+    }
+    if "`sub'" == "mark" {
+        _dwzc_marked `0'
+        return add
         exit
     }
     syntax anything(name=path id="file"), FN(string) REVIEW(string) FILL(string) [ SHA(string) ]
@@ -146,8 +157,8 @@ program define   _dw_z_check, rclass
     else if `z_side' local differs "Z: has a record of the file but not the file"
     if "`differs'" != "" {
         _dw_warn REVIEW_Z_DIFFERS, fn(`fn') path(`"`z'"') message(`"`name': `differs'."') ///
-            why("Z: is the mirror of the deposit, and a review replaces nothing there.") ///
-            fix("ask the producer which one is right; saving the file again with overwrite writes both places.")
+            why("Z: is the mirror of the deposit, and a review replaces nothing there by itself.") ///
+            fix("ask the producer which one is right; saving the file again with overwrite writes both places. If the deposit has the newer one, dw_replace_z replaces the copy on Z:.")
         return local status "differs"
         exit
     }
@@ -229,6 +240,36 @@ program define   _dwzc_fill, rclass
     _dw_swap_root `"`teams'"' `"$teamsFolderCanonical"'
     local rel `"`r(rel)'"'
     local reason = cond(`has', "record not found on Z:", "not found on Z:")
+    _dwzc_marked `"`rec'"' `"`new'"', fn(`fn') file(`"`rel'"') sha(`dsha') reason("`reason'") review("`review'") reviewed(`sha')
+    local ok = r(ok)
+    if !`ok' {
+        return local why "the deposit's record of the file could not be read"
+        exit
+    }
+    if !`has' {
+        _dwzc_put `"`teams'"' `"`z'"' `dsha'
+        if `"`r(why)'"' != "" {
+            return local why `"`r(why)'"'
+            exit
+        }
+    }
+    quietly _dw_sha256 using `"`new'"'
+    _dwzc_put `"`new'"' `"`z'.provenance.json"' `r(sha256)'
+    return local why `"`r(why)'"'
+end
+
+* A record with the mark, into another file: r(ok).
+cap program drop _dwzc_marked
+program define   _dwzc_marked, rclass
+    version 16
+    syntax anything(name=files), FN(string) FILE(string) SHA(string) REASON(string) REVIEW(string) ///
+        [ REVIEWED(string) WAS(string) WASAT(string) KEPT(string) ]
+    gettoken rec files : files
+    gettoken new files : files
+    return scalar ok = 0
+    capture quietly _dw_json using `"`rec'"', keys(z_copy) any
+    if _rc exit
+    if !r(ok) | "`r(top)'" != "object" | "`r(t1)'" != "" exit
     _dw_current_user me, session
     quietly _dw_utc
     local at "`r(now)'"
@@ -250,20 +291,7 @@ program define   _dwzc_fill, rclass
         if _rc local ok 0
         else local ok = r(same)
     }
-    if !`ok' {
-        return local why "the deposit's record of the file could not be read"
-        exit
-    }
-    if !`has' {
-        _dwzc_put `"`teams'"' `"`z'"' `dsha'
-        if `"`r(why)'"' != "" {
-            return local why `"`r(why)'"'
-            exit
-        }
-    }
-    quietly _dw_sha256 using `"`new'"'
-    _dwzc_put `"`new'"' `"`z'.provenance.json"' `r(sha256)'
-    return local why `"`r(why)'"'
+    return scalar ok = `ok'
 end
 
 * Copy a file to a place that has none, and check the copy: under another
@@ -377,14 +405,16 @@ real scalar _dwzc_mark(string scalar from, string scalar to)
         ("dw_mode", _dwzc_nq(st_global("dw_mode"))) \
         ("agent", st_local("agent")) \
         ("copied_from", _dwzc_q("Teams folder")) \
-        ("file", _dwzc_nq(st_local("rel"))) \
-        ("sha256", _dwzc_q(st_local("dsha"))) \
+        ("file", _dwzc_nq(st_local("file"))) \
+        ("sha256", _dwzc_q(st_local("sha"))) \
         ("review", _dwzc_q(st_local("review"))) \
-        ("reviewed_sha256", _dwzc_nq(strlower(st_local("sha")))) \
+        ("reviewed_sha256", _dwzc_nq(strlower(st_local("reviewed")))) \
         ("code_commit", _dwzc_nq(st_local("commit"))) \
         ("run", _dwzc_nq(run)) \
         ("method", _dwzc_q(st_local("fn"))) \
         ("written_with", st_local("ww"))
+    if (st_local("was") != "") m = m \ ("replaced_sha256", _dwzc_q(st_local("was"))) \
+        ("replaced_at", _dwzc_nq(st_local("wasat"))) \ ("kept_as", _dwzc_q(st_local("kept")))
     txt = before + (substr(before, strlen(before), 1) == "{" ? nl : "," + nl) + "  " + _dwzc_q("z_copy") + ": {" + nl
     for (i = 1; i <= rows(m); i++) {
         txt = txt + "    " + _dwzc_q(m[i, 1]) + ": " + m[i, 2] + (i < rows(m) ? "," : "") + nl

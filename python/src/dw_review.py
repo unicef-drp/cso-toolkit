@@ -44,7 +44,8 @@ are copied to Z:, and the record there gets the block ``z_copy``: who added the
 copy, when and why (``REVIEW_Z_FILLED``).  Nothing on Z: is replaced: another
 file or another record there warns (``REVIEW_Z_DIFFERS``), and so does a copy
 that cannot be made (``REVIEW_Z_NOT_FILLED``).  The entry's line ``z`` says what
-Z: has, and the verdict does not depend on it.
+Z: has, and the verdict does not depend on it.  Only :func:`dw_replace_z`
+replaces a copy on Z:, for the one file it is given.
 
 The same as R's ``dw_review.R``: the same statuses, lines and file bytes.
 """
@@ -52,6 +53,7 @@ The same as R's ``dw_review.R``: the same statuses, lines and file bytes.
 from __future__ import annotations
 
 import contextlib
+import datetime as _dt
 import io
 import json
 import os
@@ -59,13 +61,13 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Type, Union
 
 from . import _state
-from .dw_project import _current_user, _git_info, _now_iso, _sha256_file
-from .dw_warnings import _LOG, _made_by_read, _quiet, _warn
+from .dw_project import _current_user, _git_info, _iso, _now_iso, _parse_iso, _sha256_file, _str1, _where
+from .dw_warnings import _LOG, _made_by_read, _quiet, _stop, _warn
 
-__all__: List[str] = []
+__all__: List[str] = ["dw_replace_z"]
 
 _STATUSES = ("same", "same rows", "differs", "not deposited", "not checked")
 _SIDE = ".provenance.json"
@@ -310,8 +312,9 @@ def _line(rec: Dict[str, Any]) -> str:
 #
 # What is added is the deposit's file and record, never the reviewer's own.
 # The mark z_copy is added to the record's text on Z: only; the producer's
-# fields keep their bytes.  Nothing on Z: is ever replaced, and nothing is
+# fields keep their bytes.  The check replaces nothing on Z:, and nothing is
 # written to the deposit.  The verdict of the review does not depend on Z:.
+# Only dw_replace_z() replaces a copy on Z:, for the one file it is given (#680).
 # The same in R (dw_review.R) and Stata (_dw_z_check.ado); parity case
 # review_z.
 
@@ -400,8 +403,9 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: Optional[str], fill:
 
     def differs(what: str) -> Dict[str, Optional[str]]:
         _warn("REVIEW_Z_DIFFERS", fn, path=z, message=f"{name}: {what}.",
-              why="Z: is the mirror of the deposit, and a review replaces nothing there.",
-              fix="ask the producer which one is right; saving the file again with overwrite writes both places.")
+              why="Z: is the mirror of the deposit, and a review replaces nothing there by itself.",
+              fix="ask the producer which one is right; saving the file again with overwrite writes both places. "
+                  "If the deposit has the newer one, dw_replace_z() replaces the copy on Z:.")
         return out("differs")
 
     if not os.path.isfile(teams):
@@ -475,6 +479,252 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: Optional[str], fill:
           why=f"{because}; a file is published only when the deposit and Z: both have it.",
           fix="nothing; the record on Z: says who added it. Set dw_fill_z to none for a run that must add nothing.")
     return out("filled", _current_user())
+
+
+def dw_replace_z(path: Union[str, "os.PathLike[str]"], *, no_record: bool = False, dry_run: bool = False,
+                 verbose: Optional[bool] = None, debug: Optional[bool] = None) -> Dict[str, Optional[str]]:
+    """Replace an old copy on Z: with the deposit's file.
+
+    For a reviewer, when the producer saved a new version of a file and could
+    not reach Z:, so that Z: still has the old one.  Replaces the copy of the
+    one file that the call names, and its record, with those of the deposit
+    (Teams).  A review replaces nothing on Z: by itself; this call is the only
+    way, and it never takes a folder.
+
+    The old copy and its record are kept beside it, in ``_superseded``.  The
+    new record on Z: is the producer's, with the block ``z_copy``, which says
+    who replaced the copy, when and why, and where the old one is.  Nothing is
+    written to the deposit.
+
+    The deposit's file must have the producer's record, be the one that this
+    record describes, and be newer than the copy on Z:.  The dates are those
+    that the toolkit wrote, never those of the files, which copying can
+    change:
+
+    - the date in the producer's record on Z:, when that record describes the
+      copy;
+    - else the date in the mark ``z_copy``, when a reviewer's run put the copy
+      there and it has not changed since;
+    - else there is no date.  The call stops (``REVIEW_Z_NO_DATE``) and shows
+      the size, the time and the SHA-256 of both files.  Compare them, and
+      call again with ``no_record=True`` if the deposit has the right one.
+
+    Any other case stops with ``REVIEW_Z_NOT_REPLACED`` and leaves Z: as it
+    was, also with ``no_record=True``.  So does a file whose original is kept
+    on Z:.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        One file, by its path in the sandbox, on Teams or on Z:.
+    no_record : bool, default False
+        ``True`` replaces a copy that has neither a record nor a mark to
+        compare dates with.  It does not let a call replace a copy that is
+        newer.
+    dry_run : bool, default False
+        ``True`` only says what would be done.
+    verbose : bool, optional
+        Print what is done; ``None`` follows ``dw_verbosity()``.
+    debug : bool, optional
+        Print internal detail as well; ``None`` follows ``dw_verbosity()``.
+
+    Returns
+    -------
+    dict
+        ``file`` (the path below the deposit's folder), ``status`` (``same``,
+        when Z: has the deposit's file and record already, or ``replaced``),
+        ``reason`` (why it was replaced), ``deposit_at`` and ``z_at`` (the two
+        dates compared) and ``kept_as`` (the old copy, from the file's
+        folder).  What does not apply is ``None``.
+
+    Raises
+    ------
+    PermissionError
+        In a session that is not a reviewer's (``WRITE_NOT_ALLOWED``).
+    FileNotFoundError
+        When the deposit or Z: does not have the file, or Z: lacks only its
+        record (``FILE_NOT_FOUND``).
+    ValueError
+        When the copy is not to be replaced (``REVIEW_Z_NOT_REPLACED``), when
+        nothing says how old it is (``REVIEW_Z_NO_DATE``), and when ``path``
+        is not one file of the deposit.
+    OSError
+        When a place cannot be reached, or the copy could not be made.
+
+    Examples
+    --------
+    >>> import hashlib, json, tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_replace_z
+    >>> d = Path(tempfile.mkdtemp())
+    >>> for root, v, at in (("teams", 2, "2026-12-30T10:00:00Z"), ("z", 1, "2026-12-01T10:00:00Z")):
+    ...     f = d / root / "wrk/ed/a.csv"
+    ...     f.parent.mkdir(parents=True)
+    ...     n = f.write_bytes(f"id,v\\n1,{v}\\n".encode())
+    ...     n = Path(f"{f}.provenance.json").write_text(json.dumps(
+    ...         {"user": "ana", "written_at": at, "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}))
+    >>> _state.configure(dw_mode="reviewer", teamsFolderCanonical=str(d / "teams"), dwZDrive=str(d / "z"), dw_z_available=True,
+    ...                  teamsWrkDataCanonical=str(d / "teams/wrk"))
+    >>> dw_replace_z(d / "teams/wrk/ed/a.csv", verbose=False)["status"]
+    'replaced'
+    >>> (d / "z/wrk/ed/a.csv").read_text().split()
+    ['id,v', '1,2']
+
+    See Also
+    --------
+    dw_save, dw_use : their ``fill_z`` adds a file that Z: lacks.
+    dw_sync_places : for a producer.
+    """
+    from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder, _read_record, _record_time
+    from .dw_download import _ext
+    from .dw_io import _fits_record, _is_workbook, _json_add, _put_copy, _rel_under, _same_record, _two_places
+
+    fn = "dw_replace_z"
+
+    def plain(what: str, why: str, fix: str) -> ValueError:
+        return ValueError(f"[cso_toolkit.{fn}] {what}\n Why: {why}\n Fix: {fix}")
+
+    if not isinstance(path, (str, os.PathLike)) or not str(path):
+        raise plain("`path` must be one file.", "a copy on Z: is replaced for one file at a time.",
+                    'pass the path of the file, such as f"{teamsWrkData}/ed/a.csv".')
+    path = os.fspath(path)
+    mode = _state._mode(fn)
+    if mode != "reviewer":
+        raise _stop("WRITE_NOT_ALLOWED", PermissionError,
+                    f"[cso_toolkit.{fn}] Only a reviewer's session does this, and "
+                    + ("this session has no dw_mode" if mode is None else f"this one is a {mode}'s")
+                    + ".\n Why: a producer's save writes both places, and a publisher writes no data.\n"
+                      " Fix: as the producer, save the file again with overwrite; else run this in a reviewer's session.")
+    v = _state._vd(verbose, debug)[0]
+
+    at = _two_places(path)
+    if at["teams"] is None:
+        raise plain(f"{path} has no place in the deposit.", "the copy on Z: is replaced with the deposit's file.",
+                    "give a file of the raw or the working data, by its path in the sandbox, on Teams or on Z:.")
+    if at["z_state"] == "none":
+        raise plain("The session names no Z:.", "there is no copy to replace.", "set dwZDrive, and call again.")
+    teams, z = str(at["teams"]), at["z"]
+    if os.path.isdir(teams) or os.path.isdir(path):
+        raise plain(f"{path} is a folder.", "a copy on Z: is replaced for one file at a time, so that each is looked at.",
+                    "name the file.")
+    if not at["deposit"] or at["z_state"] != "here" or z is None:
+        raise _stop("SAVE_PLACE_NOT_REACHED", OSError,
+                    f"[cso_toolkit.{fn}] {'Z:' if at['deposit'] else 'The Teams folder'} cannot be reached, so nothing was replaced.\n"
+                    " Why: the file on Teams and the copy on Z: are compared first.\n Fix: "
+                    + ("connect Z:" if at["deposit"] else "check that the Teams folder is synchronised on this computer")
+                    + ", and set up the session again.", path=path)
+    name = _rel_under(teams, _state._get("teamsFolderCanonical"))
+    if not os.path.isfile(teams):
+        raise _stop("FILE_NOT_FOUND", FileNotFoundError,
+                    f"[cso_toolkit.{fn}] The deposit does not have {name}.\n Looked in:\n {teams}\n"
+                    " Fix: check the name, and that the Teams folder is synchronised on this computer.", path=path)
+
+    def lacks(what: str, fix: str) -> Exception:
+        # What Z: lacks is added, not replaced.
+        return _stop("FILE_NOT_FOUND", FileNotFoundError,
+                     f"[cso_toolkit.{fn}] Z: {what}, so there is no old copy to replace.\n Looked in:\n {z}\n Fix: {fix}", path=path)
+
+    has_side, dep_side = os.path.exists(z + _SIDE), os.path.exists(teams + _SIDE)
+    if not os.path.isfile(z):
+        if has_side:
+            raise lacks(f"has a record of {name} but not the file",
+                        "ask the producer to save the file again with overwrite, which writes both places.")
+        raise lacks(f"does not have {name}", 'read the file with dw_use(path, fill_z="all"), which adds it to Z: with its record.')
+
+    def no(what: str, why: str, fix: str, kind: Type[Exception] = ValueError) -> Exception:
+        return _stop("REVIEW_Z_NOT_REPLACED", kind,
+                     f"[cso_toolkit.{fn}] The copy of {name} on Z: was not replaced: {what}.\n Why: {why}\n Fix: {fix}", path=z)
+
+    ask = "ask the producer to save the file again with overwrite, which writes both places."
+    sha, z_sha = _sha256_file(teams).lower(), _sha256_file(z).lower()
+    rec = _read_record(teams)
+    dep_at = _record_time(rec)
+
+    def out(status: str, reason: Optional[str] = None, z_at: Optional[str] = None,
+            kept_as: Optional[str] = None) -> Dict[str, Optional[str]]:
+        return {"file": name, "status": status, "reason": reason, "deposit_at": dep_at, "z_at": z_at, "kept_as": kept_as}
+
+    def raw(p: str) -> Optional[bytes]:
+        return Path(p).read_bytes() if os.path.exists(p) else None
+
+    same_file = sha == z_sha or (_is_workbook(z) and _same_record(teams, z))
+    if same_file and dep_side and not has_side:
+        raise lacks(f"has the same {name} and lacks only its record",
+                    'read the file with dw_use(path, fill_z="all"), which adds the record.')
+    if same_file and (raw(teams + _SIDE) == raw(z + _SIDE) or _same_record(teams + _SIDE, z + _SIDE)):
+        if v:
+            print(f"[cso_toolkit.{fn}] Z: already has the deposit's {name} and its record.")
+        return out("same")
+
+    # The deposit's file: the producer's, the one its record describes, dated.
+    if rec is None:
+        raise no("the deposit has no record of who saved the file there",
+                 "without the producer's record nothing says that the deposit's file is the right one.", ask)
+    places = rec.get("places")
+    said = [k for k, x in places.items() if x == "original"] if isinstance(places, dict) else []
+    if said == ["z"] or (not said and (_where(teams, fn=fn) or {}).get("home") == "z"):
+        raise no("the project keeps the original of this file on Z:",
+                 "the deposit has the copy, so the file on Z: is the one that counts.", ask)
+    if _fits_record(teams, rec, sha) not in ("yes", "same content"):
+        raise no("the deposit's file is not the one its record describes",
+                 "somebody changed it after it was saved, or it was saved without a checksum.", ask)
+    t = _parse_iso(dep_at)
+    if t is None:
+        raise no("the deposit's record does not say when the file was saved",
+                 "nothing shows that the deposit's file is the newer one.", ask)
+
+    # How old the copy on Z: is.
+    z_rec = _read_record(z)
+    mark = (_side(z, made_by_read=True) or {}).get("z_copy")
+    z_at = _record_time(z_rec) if _fits_record(z, z_rec or {}, z_sha) in ("yes", "same content") else None
+    reason = "older than the deposit's file"
+    if _parse_iso(z_at) is None:
+        z_at = _str1(mark.get("copied_at")) if isinstance(mark, dict) and str(mark.get("sha256")).lower() == z_sha else None
+        reason = "a reviewer's copy, older than the deposit's file"
+    z_t = _parse_iso(z_at)
+    if z_t is None:
+        z_at = None
+        reason = "no record to compare with; the reviewer compared the files"
+        if not no_record:
+            def says(p: str, s: str) -> str:
+                return f"{os.path.getsize(p)} bytes, changed {_iso(_dt.datetime.fromtimestamp(os.path.getmtime(p), _dt.timezone.utc))}, SHA-256 {s}"
+            raise _stop("REVIEW_Z_NO_DATE", ValueError,
+                        f"[cso_toolkit.{fn}] The copy of {name} on Z: has no record that says how old it is, so it was not replaced.\n"
+                        f" Teams: {says(teams, sha)}, saved {dep_at}.\n Z: {says(z, z_sha)}.\n"
+                        " Why: the copy on Z: may be the newer one, and copying can change the time of a file.\n"
+                        " Fix: compare the two files; if the deposit has the right one, call again with no_record=True.", path=z)
+    elif t <= z_t:
+        raise no(f"it is not older than the deposit's file (Z: {z_at}, Teams {dep_at})",
+                 "only an old copy is replaced; the deposit may be the one that is behind.",
+                 "ask the producer which one is right; saving the file again with overwrite writes both places.")
+
+    if dry_run:
+        if v:
+            print(f"[cso_toolkit.{fn}] the copy of {name} on Z: would be replaced ({reason}). Nothing was written (dry_run).")
+        return out("replaced", reason, z_at)
+
+    def cannot(_: str, exc: Exception) -> OSError:
+        return OSError(str(exc))
+
+    try:
+        _keep_folder(z, cannot)
+        kept_as = f"{_KEPT_DIR}/{os.path.basename(_keep_copy(z, _ext(os.path.basename(z)), cannot)['kept'])}"
+        block = {**_z_mark(fn, name, sha, reason, "not reproduced", None),
+                 "replaced_sha256": z_sha, "replaced_at": z_at, "kept_as": kept_as}
+        new = _json_add((raw(teams + _SIDE) or b"").decode("utf-8"), "z_copy", block)
+        if new is None:
+            raise OSError("the deposit's record of the file could not be read")
+        with tempfile.TemporaryDirectory() as d:
+            tmp = os.path.join(d, "record.json")
+            Path(tmp).write_bytes(new.encode("utf-8"))
+            if not _put_copy(teams, z, sha, True, tmp):
+                raise OSError("the copy could not be made")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise no(str(exc), "Z: is as it was; a copy that was kept stays in _superseded.",
+                 "check that Z: can be written to and that no program has the file open, then call again.", OSError) from exc
+    _warn("REVIEW_Z_REPLACED", fn, path=z, message=f"The copy of {name} on Z: was replaced with the deposit's file and record.",
+          why=f"{reason}.", fix=f"nothing; the old copy is kept as {kept_as}, and the record on Z: says who replaced it.")
+    return out("replaced", reason, z_at, kept_as)
 
 
 def _dir(fn: str = "dw_save", what: str = "review file") -> Optional[str]:

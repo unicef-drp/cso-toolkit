@@ -1938,6 +1938,113 @@ def publish_report(cid: str) -> None:
               "report": ["> - **Checked by:** (who and when)" if x.startswith("> - **Checked by:**") else x for x in lines]}, cid)
 
 
+def replace_z(cid: str) -> None:
+    """A reviewer replaces one old copy on Z: with the deposit's file (#680)."""
+    import contextlib
+    import io
+    from cso_toolkit.dw_project import _current_user
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    names = (*_PUBLISH_KEYS, "teamsRawData", "teamsRawDataCanonical")
+    was = {k: getattr(state, k) for k in names}
+    teams, z, sand = w / "teams", w / "z", w / "sandbox"
+
+    def side(p: Path) -> Path:
+        return Path(f"{p}.provenance.json")
+
+    def body(v: str) -> bytes:
+        return f"id,v\n1,{v}\n".encode()
+
+    def record(words: str, content: bytes) -> bytes:
+        """A record from the table's words: its kind, "@9" when it describes a file with that value, and its time."""
+        kind, at = words.split(" ")
+        kind, _, of = kind.partition("@")
+        sha = hashlib.sha256(body(of) if of else content).hexdigest()
+
+        def mark(when: str) -> list:
+            return ['  "z_copy": {', '    "copied_by": "ben",', f'    "copied_at": "{when}",', f'    "sha256": "{sha}"', "  }"]
+        own = ['  "user": "ana",'] + ([] if kind == "nodate" else [f'  "written_at": "{"2026-12-31T23:00:00Z" if kind == "fetch" else at}",'])
+        last = f'  "sha256": "{sha}"'
+        lines = {"mark": mark(at), "filled": [*own, last + ",", *mark("2026-12-31T00:00:00Z")],
+                 "read": [*own, '  "record_origin": "read",', last],
+                 "fetch": [*own, f'  "metadata": {{"fetched_at": "{at}"}},', last],
+                 "original": [*own, '  "places": {"repo": "manifest only", "teams": "copy", "z": "original"},', last]}.get(kind, [*own, last])
+        return "\n".join(["{", *lines, "}", ""]).encode()
+
+    def project(name: str, tb: Optional[bytes], tr: str, zb: Optional[bytes], zr: str) -> None:
+        shutil.rmtree(w, ignore_errors=True)
+        for p in (teams / "raw", teams / "wrk/s1", z / "wrk/s1", sand / "wrk/s1", sand / "raw"):
+            p.mkdir(parents=True)
+        for root, content, words in ((teams, tb, tr), (z, zb, zr)):
+            f = root / "wrk/s1" / name
+            if content is not None:
+                f.write_bytes(content)
+            if words:
+                side(f).write_bytes(record(words, content or b""))
+        state.configure(dw_mode="reviewer", teamsWrkData=str(sand / "wrk"), teamsWrkDataCanonical=str(teams / "wrk"),
+                        teamsRawData=str(sand / "raw"), teamsRawDataCanonical=str(teams / "raw"), teamsFolderCanonical=str(teams),
+                        dwZDrive=str(z), dw_z_available=True, dw_records_dir=None)
+
+    def stamp(x: str) -> str:
+        """The time in the name of a copy that had no dated record is the file's own."""
+        return re.sub(r"__(?!20261201T100000Z)[0-9]{8}T[0-9]{6}Z__", "__<time>__", x)
+
+    def files(root: Path) -> dict:
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+    def ask(path: Path, option: str = "") -> list:
+        before = files(teams)
+        m.dw_warnings(clear=True)
+        kw = {option: True} if option else {}
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                x = "|".join(v or "" for v in m.dw_replace_z(path, **kw).values())
+        except Exception:  # noqa: BLE001
+            x = "stopped"
+        said = " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+        assert files(teams) == before
+        return [stamp(f"{x} {said}".strip()), stamp(" ".join(sorted(files(z))))]
+
+    def value(f: Path) -> str:
+        return f.read_text().split("\n")[1][2:] if f.exists() else "none"
+
+    def at(root: Path) -> Path:
+        return root / "wrk/s1/a.csv"
+
+    res: dict = {}
+    try:
+        for s in csv.DictReader(Path(fx("replace_z_steps.csv")).open(encoding="utf-8")):
+            project("a.csv", body(s["teams"]) if s["teams"] else None, s["teams_record"], body(s["z"]) if s["z"] else None, s["z_record"])
+            if s["session"] in ("producer", "publisher", "none"):
+                state.configure(dw_mode=None if s["session"] == "none" else s["session"])
+            if s["session"] == "z_away":
+                state.configure(dw_z_available=False)
+            if s["session"] == "no_z":
+                state.configure(dwZDrive=None, dw_z_available=None)
+            path = {"sandbox": at(sand), "z": at(z), "folder": at(teams).parent, "outside": w / "a.csv"}.get(s["path"], at(teams))
+            res[s["step"]] = [*ask(path, s["option"]), value(at(z))]
+            if s["step"] == "older":
+                lines = side(at(z)).read_bytes().decode("utf-8").rstrip("\n").split("\n")
+                res["older_record"] = [re.sub(r'^(    "(copied_at|agent|code_commit|written_with)": ).*?(,?)$', r"\1<value>\3", x)
+                                       .replace(f'"{_current_user()}"', '"<user>"') for x in lines]
+                old = sorted((z / "wrk/s1/_superseded").iterdir())
+                res["older_kept"] = [value(old[0]), json.loads(old[1].read_text())["written_at"]]
+                res["again"] = ask(path)
+                m.dw_warnings(clear=True)
+                m.dw_save(pd.DataFrame({"id": [1], "v": [2]}), str(at(sand)), isid=["id"])
+                res["reviewed_after"] = " ".join(["codes:", *m.dw_warnings(clear=True)["code"].unique()])
+        books = {x: Path(fx(f"workbook/{x}.xlsx")).read_bytes() for x in ("as_saved", "repackaged", "one_cell")}
+        book = teams / "wrk/s1/b.xlsx"
+        project("b.xlsx", books["repackaged"], "", books["as_saved"], "")
+        res["packed_again"] = ask(book)
+        project("b.xlsx", books["one_cell"], "own 2026-12-30T10:00:00Z", books["as_saved"], "own 2026-12-01T10:00:00Z")
+        res["one_cell"] = ask(book)
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
 _REVIEW_Z_STEPS = ("same", "file_missing", "record_missing", "no_record_anywhere", "file_differs", "record_differs",
                    "record_without_file", "same_rows", "not_reproduced", "told_none", "session_none", "unknown_word",
                    "z_away", "no_z", "deposit_changed")
@@ -5366,6 +5473,7 @@ CASES = {
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,
+    "replace_z": replace_z,
     "review_z": review_z,
     "download_kept": download_kept,
     "download_raw": download_raw,
