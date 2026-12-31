@@ -861,25 +861,6 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 # lists them. dw_use() then reads them as any other file. The same in Python
 # (dw_download.py) and Stata (dw_unzip.ado); parity case unzip.
 
-.DW_UNZIP_LIST <- "unzip_manifest.json"
-
-#' Why the names of files in a zip cannot be used, or `NULL`
-#'
-#' A name with `..`, a drive or a root would save the file somewhere else, and
-#' two names that differ only in case are one file on Windows.
-#' @keywords internal
-#' @noRd
-.dw_unzip_names <- function(names) {
-	x <- names
-	parts <- strsplit(x, "/", fixed = TRUE)
-	out <- grepl("^([A-Za-z]:|/|~)", x) | vapply(parts, function(p) any(p %in% c("..", ".", "")), NA) | grepl("[:*?\"<>|]", x)
-	if (any(out)) return(sprintf("the name \"%s\" would save it outside the zip's folder, or cannot be a file's name", names[out][1]))
-	if (anyDuplicated(tolower(x))) return(sprintf("two files have the same name, \"%s\"", names[duplicated(tolower(x))][1]))
-	kept <- tolower(basename(x)) == .DW_UNZIP_LIST | endsWith(tolower(x), ".provenance.json") | vapply(parts, function(p) .DW_KEPT_DIR %in% p, NA)
-	if (any(kept)) return(sprintf("the toolkit keeps the name \"%s\" for its own files", names[kept][1]))
-	NULL
-}
-
 #' The checksum (CRC-32) that a zip gives for each of its files
 #'
 #' `utils::unzip()` does not say when a file's bytes are not those it was made

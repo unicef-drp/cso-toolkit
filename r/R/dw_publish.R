@@ -513,11 +513,6 @@ dw_publish <- function(path,
 	     acknowledged = accepted, problems = problems)
 }
 
-# SharePoint changes an Office file when it is uploaded, with no change to its
-# data, so another SHA-256 than the record's says nothing about such a file,
-# unless the record has the checksum of a workbook's content.
-.dw_publish_office <- function(file) grepl("[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", file, ignore.case = TRUE)
-
 # The order of the codes: the one that stops the call is the first.
 .dw_publish_order <- c("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER",
                        "PUBLISH_RECORD_DIFFERS", "PUBLISH_MANIFEST_MISSING", "PUBLISH_MANIFEST_DIFFERS", "FETCH_OLD", "FETCH_DATES_MIXED")

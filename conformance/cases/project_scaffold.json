@@ -17,6 +17,8 @@
       "dw_provenance.R",
       "dw_deposit.R",
       "dw_project.R",
+      "dw_publish.R",
+      "dw_review.R",
       "test_scripts.R",
       "zzz.R",
       "profile_helpers.R",
