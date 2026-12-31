@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-56fd40b4869018bf9392d9342dd79123.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -767,7 +767,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="adopting-the-toolkit-in-an-existing-repository" class="level2" data-number="9.7">
 <h2 data-number="9.7" class="anchored" data-anchor-id="adopting-the-toolkit-in-an-existing-repository"><span class="header-section-number">9.7</span> Adopting the toolkit in an existing repository</h2>
 <p>An existing repository cannot simply be scaffolded over: the functions refuse to replace a file that differs, and its code already reads and writes data its own way. Adoption is a sequence of steps instead. Each step below says what to do and links to the chapter with the detail.</p>
-<p>The running example is a deposit-bearing pipeline, call it <code>unicef-drp/UNPD-Population</code>, one of the DW-Production-style repositories that publish curated data to the shared Teams and Z: warehouse. Every step is repository-neutral: substitute your own owner, repository and sector codes. A research repository follows the same steps, with outputs in <code>output/</code> instead of the deposit.</p>
+<p>The running example is an invented pipeline that deposits data, call it <code>unicef-drp/population-example</code>, one of the DW-Production-style repositories that publish curated data to the shared Teams and Z: warehouse. Every step is repository-neutral: substitute your own owner, repository and sector codes. A research repository follows the same steps, with outputs in <code>output/</code> instead of the deposit.</p>
 <p>By the end, the pipeline writes to the canonical deposit only in producer mode, isolates reviewer runs in a sandbox, and proves on every push that no script bypasses the IO and API contracts.</p>
 <p>A quick way to get the files you will copy: run the matching scaffolder into an empty scratch folder with <code>vendor = TRUE</code>, then copy what you need from there into the repository.</p>
 <section id="decide-what-to-adopt" class="level3" data-number="9.7.1">

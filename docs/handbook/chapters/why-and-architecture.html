@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-56fd40b4869018bf9392d9342dd79123.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -542,7 +542,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="scaling-across-sectors-and-projects" class="level2" data-number="2.4">
 <h2 data-number="2.4" class="anchored" data-anchor-id="scaling-across-sectors-and-projects"><span class="header-section-number">2.4</span> Scaling across sectors and projects</h2>
-<p>The CSO is not one pipeline but many: education, water and sanitation, nutrition, health, poverty, immunisation and more. The toolkit’s users extend beyond DW-Production (the cross-sector deposit pipeline) to other repositories that will deposit canonical data, such as <code>UNPD-Population</code> and <code>datalib</code>. Without a shared contract each of them would re-invent the same primitives, and each re-invention is a new chance to drift, as the five-sector regional-metadata duplication showed.</p>
+<p>The CSO is not one pipeline but many: education, water and sanitation, nutrition, health, poverty, immunisation and more. The toolkit’s users extend beyond DW-Production (the cross-sector deposit pipeline) to other repositories, such as research projects that vendor the same helpers. Without a shared contract each of them would re-invent the same primitives, and each re-invention is a new chance to drift, as the five-sector regional-metadata duplication showed.</p>
 <p>A single vendored toolkit changes the economics. The same helpers, templates and audit functions go into every codebase, so a new sector or project “inherits the reproducibility floor for free instead of re-inventing it”. Adding the next sector is a vendoring step, not a re-implementation. The idea also gates the toolkit’s <code>v1.0.0</code>: that release waits until the education pilot lands <em>and a second sector vendors the helpers without modification</em>, proof that the contract generalises rather than being bent to one team’s habits. <a href="../chapters/44-versioning-release.html">Versioning and releases</a> describes the gate.</p>
 <p>Scale is also why the contract spans three languages. Sectors work in R, Python and Stata, and the next sections show how one contract serves all three.</p>
 </section>
@@ -646,7 +646,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="consumer-repositories" class="level2" data-number="2.8">
 <h2 data-number="2.8" class="anchored" data-anchor-id="consumer-repositories"><span class="header-section-number">2.8</span> Consumer repositories</h2>
-<p>A consumer repository vendors the sibling for its language into <code>00_functions/</code> and pins the release in <code>.toolkit_manifest.yml</code>. DW-Production is the first consumer, and the sector pipelines (education, water and sanitation, nutrition, HIV/AIDS, child poverty, immunisation and the rest) consume through it. The CCRI and geospatial work uses the Python sibling directly. Future repositories, such as UNPD-Population and datalib, are expected to vendor the same way.</p>
+<p>A consumer repository vendors the sibling for its language into <code>00_functions/</code> and pins the release in <code>.toolkit_manifest.yml</code>. DW-Production is the first consumer, and the sector pipelines (education, water and sanitation, nutrition, HIV/AIDS, child poverty, immunisation and the rest) consume through it. The CCRI and geospatial work uses the Python sibling directly. Research repositories vendor the same way, and so will future repositories that deposit data.</p>
 <p>The architectural fact is that the dependency from consumer to toolkit is a <em>copy plus a pin</em>, not a live link. That is what lets a consumer be re-run identically years later, and what lets the vintage-sync family detect, without ever forcing, that a consumer has fallen behind the latest release. <a href="../chapters/40-new-repository.html">Starting a repository</a> walks through adopting the toolkit in a new or existing repository. Inside a consumer, a project conductor calls one sector conductor per sector; <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes the layers and how to read a run’s console.</p>
 </section>
 <section id="the-canonical-deposit" class="level2" data-number="2.9">
