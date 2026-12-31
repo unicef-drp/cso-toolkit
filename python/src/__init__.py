@@ -64,6 +64,9 @@ from .dw_api import (
 # The places of a file, and its record in Git (dw_places.py)
 from .dw_places import dw_commit_manifests, dw_sync_places
 
+# An old copy on Z:, replaced by a reviewer (dw_review.py)
+from .dw_review import dw_replace_z
+
 # Helix submission, dry run only (dw_publish.py)
 from .dw_publish import dw_publish
 
@@ -150,7 +153,7 @@ __all__ = [
     # Deposit inputs and run provenance
     "dw_fetch_inputs", "dw_check_deposit", "dw_provenance_read", "dw_provenance_diff",
     "dw_download_raw", "dw_download_files", "dw_unzip",
-    "dw_sync_places", "dw_commit_manifests",
+    "dw_sync_places", "dw_commit_manifests", "dw_replace_z",
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration", "dw_current_user",
     # API

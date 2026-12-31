@@ -8,6 +8,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Records
 
+- **`dw_replace_z()` replaces an old copy on Z: (#680).** A producer without Z:
+  saves a new version of a file, so Z: still has the old one, and
+  `dw_publish()` stops. A reviewer can now replace that copy with the deposit's
+  file and record, one file at a time. The copy must be older by the dates in
+  the records; when it has no record, the call stops and shows both files, and
+  goes on only with `no_record = TRUE`. The old copy is kept in `_superseded`,
+  and the record on Z: says who replaced it, when and why. Three new codes:
+  `REVIEW_Z_REPLACED`, `REVIEW_Z_NOT_REPLACED` and `REVIEW_Z_NO_DATE`. The same
+  in R, Python and Stata.
 - **The zip that `dw_unzip()` extracts is listed as an input (#717).**
   `reads.yml` and the section "Files read" of the report had a line for every
   file taken from a zip, and none for the zip itself. Now they have one line,

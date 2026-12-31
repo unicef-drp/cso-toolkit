@@ -263,3 +263,73 @@ test_that("a file only read is listed, or added with fill_z all, and a read neve
 	expect_length(use(), 0L)
 	expect_false(file.exists(p$z))
 })
+
+# dw_replace_z(), #680. The parity case replace_z compares the answers of the
+# three languages for each situation; here, what a user reads and what follows.
+# The producer saved a new version while Z: was away: Z: has the old one.
+old_on_z <- function(p) {
+	r <- jsonlite::read_json(side(p$z)); r$written_at <- "2026-12-01T10:00:00Z"
+	writeLines("ISO3,V\nAAA,9", p$z)
+	r$sha256 <- digest::digest(file = p$z, algo = "sha256")
+	jsonlite::write_json(r, side(p$z), auto_unbox = TRUE, null = "null")
+}
+said <- function(e) tryCatch({ force(e); "" }, error = conditionMessage)
+
+test_that("dw_replace_z puts the deposit's file on Z:, keeps the old one, and a review and dw_publish then agree", {
+	p <- local_z_project()
+	old_on_z(p)
+	expect_identical(review(p)$codes, "REVIEW_Z_DIFFERS")
+	publish <- function() {
+		assign("dw_mode", "publisher", envir = globalenv()); on.exit(assign("dw_mode", "reviewer", envir = globalenv()))
+		suppressWarnings(suppressMessages(dw_publish(p$teams, "IND", "2026", "s1", verbose = FALSE)))
+	}
+	expect_match(said(publish()), "PUBLISH_COPIES_DIFFER|different versions")
+	was <- c(bytes(p$z), bytes(side(p$z)))
+	deposit <- tree(file.path(p$dir, "Teams (CSO)"))
+	# The words of the plan, and nothing written.
+	expect_message(dw_replace_z(p$mine, dry_run = TRUE, verbose = TRUE), "would be replaced \\(older than the deposit's file\\). Nothing was written")
+	expect_identical(c(bytes(p$z), bytes(side(p$z))), was)
+	expect_message(x <- dw_replace_z(p$mine, verbose = FALSE), "REVIEW_Z_REPLACED|was replaced with the deposit's file")
+	expect_identical(x$status, "replaced")
+	expect_identical(bytes(p$z), bytes(p$teams))
+	kept <- file.path(dirname(p$z), x$kept_as)
+	expect_identical(c(bytes(kept), bytes(side(kept))), was)
+	expect_identical(tree(file.path(p$dir, "Teams (CSO)")), deposit)
+	m <- jsonlite::read_json(side(p$z))$z_copy
+	expect_identical(names(m), c("what", "reason", "copied_by", "copied_at", "dw_mode", "agent", "copied_from", "file", "sha256", "review",
+	                             "reviewed_sha256", "code_commit", "run", "method", "written_with", "replaced_sha256", "replaced_at", "kept_as"))
+	expect_identical(m[c("copied_by", "review", "method", "kept_as")], list(copied_by = "bob", review = "not reproduced", method = "dw_replace_z", kept_as = x$kept_as))
+	r <- review(p)
+	expect_identical(list(r$codes, r$z), list(character(0), list(status = "filled", filled_by = "bob")))
+	expect_identical(said(publish()), "")
+})
+
+test_that("a copy that dw_replace_z cannot keep or make leaves Z: as it was", {
+	for (what in c("keep", "make")) {
+		p <- local_z_project()
+		old_on_z(p)
+		was <- c(bytes(p$z), bytes(side(p$z)))
+		# A file where the folder of kept copies goes; a folder where the copy is made.
+		if (what == "keep") writeLines("x", file.path(dirname(p$z), "_superseded")) else dir.create(paste0(p$z, ".tmp"))
+		e <- said(suppressMessages(dw_replace_z(p$teams, verbose = FALSE)))
+		expect_match(e, "was not replaced", info = what)
+		expect_match(e, "\n Why: .*\n Fix: check that Z: can be written to", info = what)
+		expect_identical(c(bytes(p$z), bytes(side(p$z))), was, info = what)
+	}
+})
+
+test_that("what dw_replace_z refuses says what is wrong and what to do", {
+	p <- local_z_project()
+	old_on_z(p)
+	unlink(side(p$z))
+	e <- said(dw_replace_z(p$teams))
+	for (s in c("no record that says how old it is", "Teams: [0-9]+ bytes, changed .*, SHA-256 [0-9a-f]{64}, saved ", "Z: [0-9]+ bytes, changed ", "no_record = TRUE")) expect_match(e, s)
+	expect_match(said(dw_replace_z(p$teams, TRUE)), "no_record = TRUE")
+	expect_match(said(dw_replace_z(p$teams, norecord = TRUE)), "Unknown argument: norecord")
+	expect_match(said(dw_replace_z(c(p$teams, p$teams))), "one file")
+	expect_match(said(dw_replace_z(dirname(p$teams))), "is a folder")
+	expect_match(said(dw_replace_z(file.path(p$dir, "x.csv"))), "no place in the deposit")
+	assign("dw_mode", "producer", envir = globalenv())
+	expect_match(said(dw_replace_z(p$teams, no_record = TRUE)), "Only a reviewer's session does this, and this one is a producer's")
+	expect_false(file.exists(file.path(dirname(p$z), "_superseded")))
+})

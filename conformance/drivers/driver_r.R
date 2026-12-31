@@ -2251,6 +2251,92 @@ cases <- list(
 	},
 
 	# A reviewer's run looks at Z:, and adds a reproduced file that is not there (#663).
+	replace_z = function(id) {
+		w <- file.path(.cert_fresh(id), "p")
+		plain()
+		on.exit({
+			.cert_publish_unset()
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL)
+			plain()
+		}, add = TRUE)
+		teams <- file.path(w, "teams"); z <- file.path(w, "z"); sand <- file.path(w, "sandbox")
+		side <- function(p) paste0(p, ".provenance.json")
+		put <- function(p, t) writeBin(if (is.raw(t)) t else charToRaw(enc2utf8(t)), p)
+		get <- function(p) readBin(p, "raw", n = file.size(p))
+		body <- function(v) charToRaw(sprintf("id,v\n1,%s\n", v))
+		# A record from the table's words: its kind, "@9" when it describes a file with that value, and its time.
+		record <- function(words, bytes) {
+			words <- strsplit(words, " ", fixed = TRUE)[[1]]
+			kind <- strsplit(words[1], "@", fixed = TRUE)[[1]]
+			if (length(kind) > 1L) bytes <- body(kind[2])
+			sha <- digest::digest(bytes, "sha256", serialize = FALSE)
+			at <- words[2]
+			mark <- function(when) c("  \"z_copy\": {", "    \"copied_by\": \"ben\",", sprintf("    \"copied_at\": \"%s\",", when), sprintf("    \"sha256\": \"%s\"", sha), "  }")
+			own <- c("  \"user\": \"ana\",", if (kind[1] != "nodate") sprintf("  \"written_at\": \"%s\",", if (kind[1] == "fetch") "2026-12-31T23:00:00Z" else at))
+			sum <- sprintf("  \"sha256\": \"%s\"", sha)
+			paste0(paste(c("{", switch(kind[1], mark = mark(at), filled = c(own, paste0(sum, ","), mark("2026-12-31T00:00:00Z")),
+				read = c(own, "  \"record_origin\": \"read\",", sum), fetch = c(own, sprintf("  \"metadata\": {\"fetched_at\": \"%s\"},", at), sum),
+				original = c(own, "  \"places\": {\"repo\": \"manifest only\", \"teams\": \"copy\", \"z\": \"original\"},", sum), c(own, sum)), "}"), collapse = "\n"), "\n")
+		}
+		project <- function(name, tb, tr, zb, zr) {
+			unlink(w, recursive = TRUE)
+			for (p in c(file.path(teams, "raw"), file.path(c(teams, z, sand), "wrk/s1"), file.path(sand, "raw"))) dir.create(p, recursive = TRUE)
+			for (k in list(list(teams, tb, tr), list(z, zb, zr))) {
+				f <- file.path(k[[1]], "wrk/s1", name)
+				if (length(k[[2]])) put(f, k[[2]])
+				if (nzchar(k[[3]])) put(side(f), record(k[[3]], k[[2]]))
+			}
+			set_state(dw_mode = "reviewer", teamsWrkData = file.path(sand, "wrk"), teamsWrkDataCanonical = file.path(teams, "wrk"),
+			          teamsRawData = file.path(sand, "raw"), teamsRawDataCanonical = file.path(teams, "raw"), teamsFolderCanonical = teams,
+			          dwZDrive = z, dw_z_available = TRUE)
+		}
+		# The time in the name of a copy that had no dated record is the file's own.
+		stamp <- function(x) gsub("__(?!20261201T100000Z)[0-9]{8}T[0-9]{6}Z__", "__<time>__", x, perl = TRUE)
+		files <- function(root) stats::setNames(tools::md5sum(list.files(root, recursive = TRUE, all.files = TRUE, full.names = TRUE)), NULL)
+		ask <- function(path, option = "") {
+			was <- files(teams)
+			dw_warnings(clear = TRUE)
+			x <- tryCatch(suppressWarnings(suppressMessages(switch(option, no_record = dw_replace_z(path, no_record = TRUE),
+				dry_run = dw_replace_z(path, dry_run = TRUE), dw_replace_z(path)))), error = function(e) "stopped")
+			if (is.list(x)) x <- paste(ifelse(is.na(unlist(x)), "", unlist(x)), collapse = "|")
+			said <- paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")
+			on_z <- sort(list.files(z, recursive = TRUE, all.files = TRUE), method = "radix")
+			stopifnot(identical(files(teams), was))
+			I(c(stamp(trimws(paste(x, said))), stamp(paste(on_z, collapse = " "))))
+		}
+		value <- function(f) if (file.exists(f)) sub("^1,", "", readLines(f)[2]) else "none"
+		at <- function(root) file.path(root, "wrk/s1/a.csv")
+		steps <- utils::read.csv(fx("replace_z_steps.csv"), colClasses = "character", na.strings = character(0))
+		res <- list()
+		for (i in seq_len(nrow(steps))) {
+			s <- steps[i, ]
+			project("a.csv", if (nzchar(s$teams)) body(s$teams), s$teams_record, if (nzchar(s$z)) body(s$z), s$z_record)
+			if (s$session %in% c("producer", "publisher")) set_state(dw_mode = s$session)
+			if (s$session == "none") set_state(dw_mode = NULL)
+			if (s$session == "z_away") set_state(dw_z_available = FALSE)
+			if (s$session == "no_z") set_state(dwZDrive = NULL, dw_z_available = NULL)
+			path <- switch(s$path, sandbox = at(sand), z = at(z), folder = dirname(at(teams)), outside = file.path(w, "a.csv"), at(teams))
+			res[[s$step]] <- I(c(ask(path, s$option), value(at(z))))
+			if (s$step == "older") {
+				x <- strsplit(`Encoding<-`(rawToChar(get(side(at(z)))), "UTF-8"), "\n", fixed = TRUE)[[1]]
+				x <- sub("^(    \"(copied_at|agent|code_commit|written_with)\": ).*?(,?)$", "\\1<value>\\3", x, perl = TRUE)
+				res$older_record <- I(gsub(paste0("\"", .dw_current_user(), "\""), "\"<user>\"", x, fixed = TRUE))
+				old <- file.path(z, "wrk/s1/_superseded", list.files(file.path(z, "wrk/s1/_superseded")))
+				res$older_kept <- I(c(value(old[1]), jsonlite::read_json(old[2])$written_at))
+				res$again <- ask(path)
+				dw_warnings(clear = TRUE)
+				suppressMessages(dw_save(data.frame(id = 1L, v = 2L), at(sand), isid = "id"))
+				res$reviewed_after <- paste(c("codes:", unique(dw_warnings(clear = TRUE)$code)), collapse = " ")
+			}
+		}
+		books <- lapply(c(a = "as_saved", b = "repackaged", c = "one_cell"), function(x) get(fx(paste0("workbook/", x, ".xlsx"))))
+		project("b.xlsx", books$b, "", books$a, "")
+		book <- file.path(teams, "wrk/s1/b.xlsx")
+		res$packed_again <- ask(book)
+		project("b.xlsx", books$c, "own 2026-12-30T10:00:00Z", books$a, "own 2026-12-01T10:00:00Z")
+		res$one_cell <- ask(book)
+		out_json(res, id)
+	},
 	review_z = function(id) {
 		w <- file.path(.cert_fresh(id), "p")
 		plain()

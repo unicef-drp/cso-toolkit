@@ -30,7 +30,7 @@ The deposit folders are numbered by lifecycle stage under one root, `060.DW-MAST
 
 From v0.23.0 a project can keep a producer's originals in the repository, in folders Git ignores, with copies on Teams and Z: ([Where a file lives](31-io.qmd#sec-places)). The other two roles then work as in the table.
 
-Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads look in the deposit first, then on Z:, and only then in the sandbox, and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer's: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit's file and record there, with a mark that says who did it ([The copy on Z:](31-io.qmd#sec-review-z)). And the publisher consumes only blessed outputs from `013_wrkdata`, never raw or staging paths.
+Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads look in the deposit first, then on Z:, and only then in the sandbox, and an attempted canonical write fails. Outside the sandbox and the folder for records, a reviewer's session writes only to Z:, and only the deposit's own files: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit's file and record there, with a mark that says who did it ([The copy on Z:](31-io.qmd#sec-review-z)). When Z: has an old version of a file, a reviewer can replace it with the deposit's, one file at a time ([`dw_replace_z`](31-io.qmd#sec-replace-z)). And the publisher consumes only blessed outputs from `013_wrkdata`, never raw or staging paths.
 
 ### What each role must not do
 
@@ -39,7 +39,7 @@ The same boundaries, seen from the other side:
 | Role | Forbidden |
 |---|---|
 | **PRODUCER** | skip the pre-deposit checklist; deposit without a compare-vs-prior-vintage report; deposit without sector-lead sign-off on non-trivial deltas |
-| **REVIEWER** | write to canonical paths; replace anything on Z:; call external APIs; modify frozen copies in the deposit |
+| **REVIEWER** | write to canonical paths; replace anything on Z: but an old copy, with `dw_replace_z`; call external APIs; modify frozen copies in the deposit |
 | **PUBLISHER** | promote outputs that have not passed the producer's checklist and the reviewer's compare; publish without a provenance chain back to the original API fetches; roll back without amending the source |
 
 The producer's prohibitions are *procedural*: enforced by checklist and review, not by code. The reviewer's are *mechanical*: enforced by `dw_mode`, as the next section shows. The publisher's are partly mechanical since v0.22.0: a publisher's session writes no data and calls no source, and `dw_publish` stops unless the deposit and Z: hold the same file and the same record (see [The publisher and `dw_publish`](#the-publisher-and-dw_publish)). That the sector lead signed off is still procedure.
@@ -207,6 +207,7 @@ The same functions serve all three roles, but each role uses a different subset 
 | `dw_sync_places` | brings the repository, Teams and Z: in step, in a project that sets `places` | refused | refused |
 | `dw_commit_manifests` | commits the records of the data files, in the same projects | refused | refused |
 | `dw_provenance_read` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
+| `dw_replace_z` | refused: `dw_save` writes both places | replaces one old copy on Z: with the deposit's file and record, and keeps the old one | refused |
 | `dw_publish` | dry run only; what would stop a publisher is a warning | refused | checks the deposit and Z:, keeps the record, writes the report; submission waits for issue #15 |
 
 Which language has each helper is shown under its heading in [The IO contract](31-io.qmd) and [The external-API contract](32-external-api.qmd), and in full in [Appendix A](../appendices/a-coverage-matrix.qmd).
@@ -236,7 +237,7 @@ The script that made the file is not run again: the reviewer did that. Nothing i
 | `PUBLISH_NOT_CHECKED` | the deposit, its raw data folder or Z: cannot be reached, the file cannot be read, the file has no place there, or git does not answer in a project that sets `places` | whoever publishes, by connecting the folder or the drive; the producer, when the file has no place |
 | `PUBLISH_FILE_MISSING` | the file is not in the deposit, or not on Z: | the producer; for Z:, a reviewer's run too |
 | `PUBLISH_RECORD_MISSING` | the file is there and its record is not | the producer |
-| `PUBLISH_COPIES_DIFFER` | the two places hold different versions of the file or of its record | the producer |
+| `PUBLISH_COPIES_DIFFER` | the two places hold different versions of the file or of its record | the producer; when Z: has the older one, a reviewer too, with [`dw_replace_z`](31-io.qmd#sec-replace-z) |
 | `PUBLISH_RECORD_DIFFERS` | the file is not the one its record describes: the record has another SHA-256 | the producer |
 | `PUBLISH_MANIFEST_MISSING` | this branch has no manifest of the file, or it is not committed | the producer, with [`dw_commit_manifests`](31-io.qmd#sec-commit-manifests) and a push; or whoever publishes, by pulling the branch |
 | `PUBLISH_MANIFEST_DIFFERS` | the manifest in this branch describes another version than the deposit has | the same |

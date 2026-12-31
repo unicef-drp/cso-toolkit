@@ -135,6 +135,7 @@ The `00_functions/` helpers (`dw_io.R`, `dw_api.R`) are shared. Each role uses a
 | `dw_use(...)` | reads anywhere | reads from sandbox + canonical fallback; Z: integrity check | reads `013_wrkdata` |
 | `dw_api_fetch(api, fetch_key, ..., overwrite)` | reads the frozen copy, or fetches live + freezes in 060 | reads the frozen copy or stops | n/a |
 | `dw_sync_places(path)`, `dw_commit_manifests()` | keep the repository, Teams and Z: in step, and commit the records (projects that set `places`) | refused | refused |
+| `dw_replace_z(path)` | refused: `dw_save` writes both places | replaces one old copy on Z: with the deposit's file, and keeps the old one | refused |
 | `dw_use_fetch(api, fetch_key, ..., script)` | reads the frozen copy; never fetches | reads the frozen copy | n/a |
 | `dw_api_inventory(api = NULL)` | audits how old the frozen copies are | audits what's available | audits provenance pre-publication |
 | `dw_compare(current, reference, ...)` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |

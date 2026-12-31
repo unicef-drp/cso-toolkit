@@ -217,8 +217,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 32865,
-      "sha256": "62d57bba5d91e051c742f82c04e9db399bb232f76063ff08693244efd8b95b6b",
+      "bytes": 33268,
+      "sha256": "8979d288c3f6510b6976ca6682d00f4a850e19b946dd9a1be39f3046377a471d",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {
@@ -410,6 +410,11 @@
       "bytes": 3806,
       "sha256": "3e621fb278ec76758c51d7886500e54982fcc34edb1a174254aa146d87d29cc8",
       "about": "27 project files, each after a line === name: the block places, good and bad."
+    },
+    "replace_z_steps.csv": {
+      "bytes": 3012,
+      "sha256": "b274934b42a9a061a0a120877adc8ae85a8e6e019e42f2d21c99dcee4e858cc7",
+      "about": "37 situations of a file on Teams and its copy on Z:, with their records, and what dw_replace_z is asked."
     },
     "report_input.csv": {
       "bytes": 194,

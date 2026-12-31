@@ -2,8 +2,8 @@
 #
 # A producer has deposited two input files and an output on Teams, with a
 # copy on Z:. A reviewer copies the inputs into a local folder, checks them
-# against the deposit, takes a copy of the producer's output into the
-# sandbox, reruns the step, and compares the rerun with the producer's
+# against the deposit, replaces an old copy of the output on Z:, takes a
+# copy of the output into the sandbox, reruns the step, and compares the rerun with the producer's
 # output: the inputs recorded in the two provenance sidecars, then the
 # values.
 #
@@ -40,7 +40,9 @@ dw_z_available <- TRUE
 teamsFolderCanonical <- teamsRawDataCanonical <- teamsWrkDataCanonical <- teams
 
 # 2. What the producer did: ran the step on the deposited inputs and saved
-#    the output with the inputs it used in its provenance sidecar
+#    the output with the inputs it used in its provenance sidecar. The first
+#    time one input was missing; the second time Z: was not connected, which
+#    dw_save() warns about, so Z: still has the first output.
 dw_mode <- "producer"
 teamsFolder <- teamsRawData <- teamsWrkData <- teams
 deposited <- list.files(file.path(teams, "inputs"), pattern = "_20[0-9]{2}\\.csv$",
@@ -49,8 +51,14 @@ producer_inputs <- data.frame(
   file = sub(paste0(file.path(teams, "inputs"), "/"), "", deposited, fixed = TRUE),
   sha256 = vapply(deposited, digest::digest, "", file = TRUE, algo = "sha256"),
   row.names = NULL)
-dw_save(the_step(deposited), path = file.path(teams, "out", "totals.csv"),
-        metadata = list(inputs = producer_inputs))
+dw_save(the_step(deposited[1]), path = file.path(teams, "out", "totals.csv"),
+        metadata = list(inputs = producer_inputs[1, ]))
+Sys.sleep(1.1)  # the records have the time to the second
+dw_z_available <- FALSE
+suppressWarnings(
+  dw_save(the_step(deposited), path = file.path(teams, "out", "totals.csv"),
+          metadata = list(inputs = producer_inputs), overwrite = TRUE, force = TRUE))
+dw_z_available <- TRUE
 
 # 3. The reviewer's session: reads canonical folders, writes to the sandbox
 dw_mode <- "reviewer"
@@ -66,8 +74,10 @@ check <- dw_check_deposit(file.path(local_inputs, manifest$file),
                           local_root = local_inputs, rel_dir = "inputs",
                           teams_root = teams)
 
-# 5. A copy of the producer's output in the sandbox, checked against Z:
+# 5. Z: has the producer's first output: replace it with the deposit's file.
+#    Then a copy of the output in the sandbox, checked against Z:
 canonical_out <- file.path(teams, "out", "totals.csv")
+old_copy <- dw_replace_z(canonical_out)
 staged <- dw_stage(canonical_out)
 
 # 6. Rerun the step on the local inputs and save it in the sandbox, under
@@ -126,11 +136,11 @@ stopifnot(nrow(planned) == 2, identical(run$verdict, "clean"), identical(step_sc
 
 result <- data.frame(
   step = c("live_api_refused", "inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
-           "inputs_status", "inputs_changed", "rows_in_rerun", "added",
+           "old_copy_on_z", "inputs_status", "inputs_changed", "rows_in_rerun", "added",
            "removed", "changed"),
   value = c(tolower(live_api_refused), nrow(manifest), tolower(all(check$ok)),
             tolower(startsWith(normalizePath(staged), normalizePath(sandbox))),
-            inputs$status, tolower(isTRUE(inputs$inputs_changed)),
+            old_copy$status, inputs$status, tolower(isTRUE(inputs$inputs_changed)),
             cmp$summary$current_rows, cmp$summary$added, cmp$summary$removed,
             cmp$summary$changed))
 print(result)

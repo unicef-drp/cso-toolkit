@@ -1768,7 +1768,7 @@ void _cert_rz_lines(string scalar f)
     }
     st_local("lines", s)
 }
-void _cert_rz_kept(string scalar f)
+void _cert_rz_kept(string scalar f, | real scalar shas)
 {
     string scalar x, t, out, q
     q = char(34)
@@ -1777,7 +1777,8 @@ void _cert_rz_kept(string scalar f)
     while (1) {
         t = (strpos(x, char(10)) ? substr(x, 1, strpos(x, char(10)) - 1) : x)
         if (ustrregexm(t, "^(    " + q + "(copied_at|agent|code_commit|written_with)" + q + ": ).*?(,?)$")) t = ustrregexs(1) + "<value>" + ustrregexs(3)
-        t = ustrregexra(_cert_rz_user(t), q + "[0-9a-f]{64}" + q, q + "<sha>" + q)
+        t = _cert_rz_user(t)
+        if (args() < 2) t = ustrregexra(t, q + "[0-9a-f]{64}" + q, q + "<sha>" + q)
         out = out + (out == "" ? "" : ", ") + _cert_rz_q(t)
         if (!strpos(x, char(10))) break
         x = substr(x, strpos(x, char(10)) + 1, .)
@@ -1959,6 +1960,149 @@ program define case_review_z
         if "`s'" != "read_z_away" local body `"`body', "'
     }
     _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsRawData teamsRawDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_records_dir dw_fill_z dw_url_allowlist CERT_ME
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* A reviewer replaces one old copy on Z: with the deposit's file (#680).
+mata:
+/* A record from the table's words: its kind, "@9" when it describes a file
+   with that value, and its time. */
+void _cert_rpz_record(string scalar f, string scalar words, string scalar sha)
+{
+    string scalar kind, at, q, own, last, mark, body
+    q = char(34)
+    kind = tokens(words)[1]
+    at = tokens(words)[2]
+    if (strpos(kind, "@")) kind = substr(kind, 1, strpos(kind, "@") - 1)
+    own = "  'user': 'ana',|" + (kind == "nodate" ? "" : "  'written_at': '" + (kind == "fetch" ? "2026-12-31T23:00:00Z" : at) + "',|")
+    last = "  'sha256': '" + sha + "'"
+    mark = "  'z_copy': {|    'copied_by': 'ben',|    'copied_at': '" + (kind == "filled" ? "2026-12-31T00:00:00Z" : at) + "',|    'sha256': '" + sha + "'|  }"
+    body = own + last
+    if (kind == "mark") body = mark
+    if (kind == "filled") body = own + last + ",|" + mark
+    if (kind == "read") body = own + "  'record_origin': 'read',|" + last
+    if (kind == "fetch") body = own + "  'metadata': {'fetched_at': '" + at + "'},|" + last
+    if (kind == "original") body = own + "  'places': {'repo': 'manifest only', 'teams': 'copy', 'z': 'original'},|" + last
+    _cert_put(f, subinstr(subinstr("{|" + body + "|}|", "'", q), "|", char(10)))
+}
+/* The time in the name of a copy that had no dated record is the file's own. */
+string scalar _cert_rpz_stamp(string scalar s) return(ustrregexra(s, "__(?!20261201T100000Z)[0-9]{8}T[0-9]{6}Z__", "__<time>__"))
+string scalar _cert_rpz_value(string scalar f) return(fileexists(f) ? substr(cat(f)[2], 3, .) : "none")
+end
+* _cert_rpz_project <folder> <name> <teams> <teams_record> <z> <z_record>: a
+* value makes a small table, a path is a file to copy, and "" is no file.
+program define _cert_rpz_project
+    args w name tb tr zb zr
+    mata: _cert_rmtree("`w'")
+    foreach p in teams/raw teams/wrk/s1 z/wrk/s1 sandbox/wrk/s1 sandbox/raw {
+        _cert_mkdirs "`w'/`p'"
+    }
+    foreach s in t z {
+        local f "`w'/`=cond("`s'" == "t", "teams", "z")'/wrk/s1/`name'"
+        if strpos("``s'b'", "/") quietly copy "``s'b'" "`f'"
+        else if "``s'b'" != "" mata: _cert_put("`f'", "id,v" + char(10) + "1,``s'b'" + char(10))
+        if "``s'r'" == "" continue
+        local of "`f'"
+        if ustrregexm("``s'r'", "@([0-9])") {
+            local of "`w'/of.csv"
+            mata: _cert_put("`of'", "id,v" + char(10) + "1," + ustrregexs(1) + char(10))
+        }
+        quietly _dw_sha256 using "`of'"
+        mata: _cert_rpz_record("`f'.provenance.json", "``s'r'", "`r(sha256)'")
+    }
+    global dw_mode "reviewer"
+    global teamsWrkData "`w'/sandbox/wrk"
+    global teamsWrkDataCanonical "`w'/teams/wrk"
+    global teamsRawData "`w'/sandbox/raw"
+    global teamsRawDataCanonical "`w'/teams/raw"
+    global teamsFolderCanonical "`w'/teams"
+    global dwZDrive "`w'/z"
+    global dw_z_available "1"
+end
+program define _cert_rpz_ask, rclass
+    args w path opts
+    foreach k in a b {
+        if "`k'" == "b" {
+            quietly dw_warnings, clear
+            if "`opts'" == "" capture noisily dw_replace_z "`path'"
+            else capture noisily dw_replace_z "`path'", `opts'
+            local out "stopped"
+            if !_rc local out `"`r(file)'|`r(status)'|`r(reason)'|`r(deposit_at)'|`r(z_at)'|`r(kept_as)'"'
+        }
+        _dw_files list "`w'/teams"
+        local is_`k' `"`r(files)'"'
+        foreach f in a.csv b.xlsx a.csv.provenance.json b.xlsx.provenance.json {
+            capture quietly _dw_sha256 using "`w'/teams/wrk/s1/`f'"
+            if !_rc local is_`k' `"`is_`k'' `r(sha256)'"'
+        }
+    }
+    assert `"`is_a'"' == `"`is_b'"'
+    _cert_rz_said "`w'" 1
+    if "`r(codes)'" != "refused" local out `"`out' `r(codes)'"'
+    mata: st_local("out", _cert_rz_q(_cert_rpz_stamp(st_local("out"))) + ", " + _cert_rz_q(_cert_rpz_stamp(st_global("r(z)"))))
+    return local out `"`out'"'
+end
+program define case_replace_z
+    local id replace_z
+    _cert_fresh `id'
+    local w "`r(d)'/p"
+    local z "`w'/z/wrk/s1/a.csv"
+    local x ".provenance.json"
+    _dw_current_user me, session
+    global CERT_ME `"`me'"'
+    local body ""
+    preserve
+    quietly import delimited using "$CERT_FIX/replace_z_steps.csv", clear varnames(1) stringcols(_all)
+    local N = _N
+    forvalues i = 1/`N' {
+        foreach v in step teams teams_record z z_record path option session {
+            local x_`v'`i' = `v'[`i']
+        }
+    }
+    restore
+    forvalues i = 1/`N' {
+        local s "`x_step`i''"
+        _cert_rpz_project "`w'" a.csv "`x_teams`i''" "`x_teams_record`i''" "`x_z`i''" "`x_z_record`i''"
+        if inlist("`x_session`i''", "producer", "publisher") global dw_mode "`x_session`i''"
+        if "`x_session`i''" == "none" global dw_mode ""
+        if "`x_session`i''" == "z_away" global dw_z_available "0"
+        if "`x_session`i''" == "no_z" _cert_unset dwZDrive dw_z_available
+        local path "`w'/teams/wrk/s1/a.csv"
+        if "`x_path`i''" == "sandbox" local path "`w'/sandbox/wrk/s1/a.csv"
+        if "`x_path`i''" == "z" local path "`z'"
+        if "`x_path`i''" == "folder" local path "`w'/teams/wrk/s1"
+        if "`x_path`i''" == "outside" local path "`w'/a.csv"
+        _cert_rpz_ask "`w'" "`path'" "`=subinstr("`x_option`i''", "dry_run", "dryrun", 1)'"
+        local out `"`r(out)'"'
+        mata: st_local("v", _cert_rpz_value("`z'"))
+        local body `"`body'"`s'": [`out', "`v'"], "'
+        if "`s'" != "older" continue
+        mata: _cert_rz_kept("`z'`x'", 1)
+        local kept = substr(`"`kept'"', 1, strlen(`"`kept'"') - 4)
+        local old "`w'/z/wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv"
+        mata: st_local("v", _cert_rpz_value("`old'"))
+        quietly _dw_json using "`old'`x'", keys(written_at)
+        local body `"`body'"older_record": [`kept'], "older_kept": ["`v'", "`r(v1)'"], "'
+        _cert_rpz_ask "`w'" "`path'"
+        local body `"`body'"again": [`r(out)'], "'
+        clear
+        quietly set obs 1
+        generate byte id = 1
+        generate byte v = 2
+        quietly dw_warnings, clear
+        quietly dw_save, filename(a.csv) path("`w'/sandbox/wrk/s1") idvars(id)
+        _cert_rz_said "`w'" 0
+        local body `"`body'"reviewed_after": "`=strtrim("codes: " + subinword("`r(codes)'", "ok", "", 1))'", "'
+    }
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    _cert_rpz_project "`w'" b.xlsx "`fix'/workbook/repackaged.xlsx" "" "`fix'/workbook/as_saved.xlsx" ""
+    _cert_rpz_ask "`w'" "`w'/teams/wrk/s1/b.xlsx"
+    local body `"`body'"packed_again": [`r(out)'], "'
+    _cert_rpz_project "`w'" b.xlsx "`fix'/workbook/one_cell.xlsx" "own 2026-12-30T10:00:00Z" "`fix'/workbook/as_saved.xlsx" "own 2026-12-01T10:00:00Z"
+    _cert_rpz_ask "`w'" "`w'/teams/wrk/s1/b.xlsx"
+    local body `"`body'"one_cell": [`r(out)']"'
+    _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsRawData teamsRawDataCanonical teamsFolderCanonical dwZDrive dw_z_available CERT_ME
     _cert_json, id(`id') body(`"{`body'}"')
 end
 

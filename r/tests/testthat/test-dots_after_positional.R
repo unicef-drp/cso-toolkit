@@ -42,6 +42,7 @@ test_that("`...` follows the arguments read by position", {
   expect_identical(before(dw_api_fetch), c("api", "fetch_key"))
   expect_identical(before(dw_sync_places), "path")
   expect_identical(before(dw_commit_manifests), "message")
+  expect_identical(before(dw_replace_z), "path")
 })
 
 test_that("`na` reaches the writer of a .csv", {

@@ -189,12 +189,12 @@ The object is inserted as text, before the sidecar's closing brace, so `sha256` 
 
 ### The `z_copy` object {#sec-z-copy}
 
-From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposit's file, or only its record, missing on Z: and [added it](../chapters/31-io.qmd#sec-review-z). The rest of the record is the producer's, byte for byte, so the two records still count as the same. From v0.23.0 the block [`places`](#sec-places-record) is left out of the comparison too.
+From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposit's file, or only its record, missing on Z: and [added it](../chapters/31-io.qmd#sec-review-z), or a reviewer [replaced an old copy](../chapters/31-io.qmd#sec-replace-z) there. The rest of the record is the producer's, byte for byte, so the two records still count as the same. From v0.23.0 the block [`places`](#sec-places-record) is left out of the comparison too.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `what` | string | `copied to Z: by a reviewer` |
-| `reason` | string | `not found on Z:`, or `record not found on Z:` when the file was there |
+| `reason` | string | `not found on Z:`, or `record not found on Z:` when the file was there. For a copy that `dw_replace_z` replaced: `older than the deposit's file`; `a reviewer's copy, older than the deposit's file`; or `no record to compare with; the reviewer compared the files` |
 | `copied_by` | string | the user of the session |
 | `copied_at` | string | when, in UTC |
 | `dw_mode` | string | the session's mode: `reviewer` |
@@ -202,12 +202,15 @@ From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposi
 | `copied_from` | string | `Teams folder`: the copy is the deposit's file, not the reviewer's |
 | `file` | string | the file's path below the deposit's folder |
 | `sha256` | string | the checksum of the copied file |
-| `review` | string | what the check found: `same` or `same rows`; `not reproduced` for [a file that the run only read](../chapters/31-io.qmd#sec-only-read) |
-| `reviewed_sha256` | string | the checksum of the reviewer's own file |
+| `review` | string | what the check found: `same` or `same rows`; `not reproduced` for [a file that the run only read](../chapters/31-io.qmd#sec-only-read), and for a copy that was replaced |
+| `reviewed_sha256` | string or null | the checksum of the reviewer's own file |
 | `code_commit` | string or null | the commit of the project's code |
 | `run` | string or null | the name of the run's folder, when the file was saved in a `dw_run` that keeps one |
-| `method` | string | the function that made the check or read the file, such as `dw_save`, `dw_download_raw`, `dw_use` or `dw_unzip` |
+| `method` | string | the function that made the check or read the file, such as `dw_save`, `dw_download_raw`, `dw_use` or `dw_unzip`; `dw_replace_z` for a copy that was replaced |
 | `written_with` | object | the language, its version and the toolkit's |
+| `replaced_sha256` | string | the checksum of the old copy; this field and the next two are there only when a copy was replaced |
+| `replaced_at` | string or null | the date of the old copy that was compared, from its record or its mark |
+| `kept_as` | string | where the old copy is, from the file's folder |
 
 When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.
 

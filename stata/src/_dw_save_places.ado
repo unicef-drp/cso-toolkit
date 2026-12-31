@@ -26,8 +26,9 @@
 *       sets the base. A failed copy on Teams stops, with the original kept
 *       and the base as it was; one on Z: warns.
 
-*   _dw_save_places put "<from>" "<to>" <sha256> <1|0>
-*       one copy, for dw_use; the last is 1 when the record goes with it.
+*   _dw_save_places put "<from>" "<to>" <sha256> <1|0> ["<record>"]
+*       one copy, for dw_use; 1 when the record goes with it: <record>, or the
+*       one beside the file.
 *       r(done): 1, or 0 with everything as it was.
 *   _dw_save_places places "<record>", p_repo() p_teams() p_z()
 *       the block places of a record, and every other byte as it was.
@@ -193,8 +194,9 @@ program define _dw_save_places, rclass
     if "`what'" == "put" {
         gettoken from 0 : 0
         gettoken to 0 : 0
-        gettoken sha has_rec : 0
-        _dwsp_copy `"`from'"' `"`to'"' "`sha'" `has_rec'
+        gettoken sha 0 : 0
+        gettoken has_rec rec : 0
+        _dwsp_copy `"`from'"' `"`to'"' "`sha'" `has_rec' `rec'
         return scalar done = `done'
         exit
     }
@@ -243,8 +245,9 @@ end
 * caller's local done is 1 or 0. has_rec 0: the file has no record.
 cap program drop _dwsp_copy
 program define _dwsp_copy
-    args from to sha has_rec
+    args from to sha has_rec rec
     local ext ".provenance.json"
+    if `"`rec'"' == "" local rec `"`from'`ext'"'
     c_local done 0
     local dir = substr(`"`to'"', 1, strrpos(`"`to'"', "/") - 1)
     capture quietly _dw_files mkdir `"`dir'"'
@@ -258,7 +261,7 @@ program define _dwsp_copy
         capture quietly _dw_sha256 using `"`to'.tmp"'
         if !_rc & "`sha'" != "" & "`r(sha256)'" == "`sha'" {
             local wrote = "`has_rec'" != "0"
-            if `wrote' capture quietly copy `"`from'`ext'"' `"`to'`ext'"', replace
+            if `wrote' capture quietly copy `"`rec'"' `"`to'`ext'"', replace
             if !_rc {
                 capture quietly copy `"`to'.tmp"' `"`to'"', replace
                 if !_rc {
