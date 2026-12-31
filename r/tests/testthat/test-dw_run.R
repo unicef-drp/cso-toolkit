@@ -17,7 +17,8 @@
 # stands a mock in for .dw_run_quit().
 
 # The globals a run reads or makes, put back as they were after each test.
-.RUN_GLOBALS <- c("projectFolder", "repoBranch", "repoCommit", "USERNAME", "dw_run_plan",
+.RUN_GLOBALS <- c("projectFolder", "repoBranch", "repoCommit", "USERNAME", "dw_run_plan", "dw_records_dir", "dw_records_mirror",
+                  "teamsFolderCanonical", "dwZDrive", "dw_z_available",
                   "teamsWrkData", "teamsWrkDataCanonical", "dw_mode", "log_message",
                   "dw_test_trail", "dw_test_shared", "dw_test_nested", "dw_test_summary",
                   "dw_run_summary", "dw_created_files", "dw_compare_log", "dw_repro_problems",
@@ -546,6 +547,322 @@ test_that("the plan rules stop the run before anything runs", {
 	expect_error(.capture(dw_run(quit_on_failure = FALSE)), "`projectFolder` is not set")
 })
 
+test_that("a record that cannot be completed is a warning, and the run stands (#602)", {
+	local_project()
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	on.exit(rm("dw_records_dir", envir = globalenv()), add = TRUE)
+	local_mocked_bindings(.dw_run_records_mirror = function(...) stop("no space left"))
+	r <- .capture(dw_run(sector = "gn"))
+	expect_match(r$warnings, "RUN_RECORD_INCOMPLETE: The record of this run could not be completed: no space left", fixed = TRUE, all = FALSE)
+	expect_true(file.exists(r$value$log_file))
+})
+
+test_that("the profile's dw_records_dir gives every run a folder of its own, by sector", {
+	root <- local_project()
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	a_run <- "[0-9]{8}T[0-9]{6}Z_reviewer_tester(_[0-9]+)?"
+	in_dir <- function(folder) list.files(file.path(root, "work", "records", folder, "runs"))
+
+	# one sector: its own folder, and in it the folder of the run
+	res <- run(sector = "gn", log_file = NULL)$value
+	expect_match(res$log_file, paste0("/work/records/gn/runs/", a_run, "/log[.]txt$"))
+	expect_true(file.exists(res$log_file))
+	expect_match(readLines(res$log_file, encoding = "UTF-8"), "=== Sector gn ===", all = FALSE)
+	expect_false(dir.exists(file.path(root, "logs")))
+
+	# a second run keeps the first one's folder, also when both began in the same second
+	res2 <- run(sector = "gn", log_file = NULL)$value
+	expect_false(identical(res2$log_file, res$log_file))
+	expect_length(in_dir("gn"), 2L)
+	now <- as.POSIXct("2026-01-02 03:04:05", tz = "UTC")
+	rec <- file.path(root, "work", "records")
+	first <- .dw_run_folder(rec, "gn", "reviewer", "tester", now)
+	expect_identical(basename(first), "20260102T030405Z_reviewer_tester")
+	dir.create(first, recursive = TRUE)
+	expect_identical(basename(.dw_run_folder(rec, "gn", "reviewer", "tester", now)), "20260102T030405Z_reviewer_tester_2")
+	dir.create(paste0(first, "_2"))
+	expect_identical(basename(.dw_run_folder(rec, "gn", "reviewer", "tester", now)), "20260102T030405Z_reviewer_tester_3")
+	# the time is UTC whatever the session's zone, and a name is made safe for a folder
+	expect_identical(basename(.dw_run_folder("L", "gn", "producer", "a b/c", as.POSIXct("2026-01-02 03:04:05", tz = "Asia/Tokyo"))),
+	                 "20260101T180405Z_producer_a-b-c")
+
+	# a domain alone is still its sector's; more than one sector goes to _all
+	res <- run(sector = "cpd", domain = "cm", log_file = NULL)$value
+	expect_match(res$log_file, paste0("/work/records/cpd/runs/", a_run, "/log[.]txt$"))
+	res <- run(log_file = NULL)$value
+	expect_match(res$log_file, paste0("/work/records/_all/runs/", a_run, "/log[.]txt$"))
+	expect_identical(.dw_run_folder("L", c("gn", "cpd", "cpd/cm"), "local", "u", now), "L/_all/runs/20260102T030405Z_local_u")
+	expect_identical(.dw_run_folder("L", c("cpd", "cpd/cm"), "local", "u", now), "L/cpd/runs/20260102T030405Z_local_u")
+
+	# the argument still wins, and FALSE still writes none
+	res <- run(sector = "gn", log_file = "elsewhere/mine.txt")$value
+	expect_equal(normalizePath(res$log_file, winslash = "/"),
+	             normalizePath(file.path(root, "elsewhere", "mine.txt"), winslash = "/"))
+	n <- length(in_dir("gn"))
+	expect_null(run(sector = "gn", log_file = FALSE)$value$log_file)
+	expect_length(in_dir("gn"), n)
+
+	# an absolute folder is used as it is
+	abs <- file.path(normalizePath(tempdir(), winslash = "/"), paste0("dwrecords_", as.integer(Sys.time())))
+	on.exit(unlink(abs, recursive = TRUE), add = TRUE)
+	assign("dw_records_dir", abs, envir = globalenv())
+	res <- run(sector = "gn", log_file = NULL)$value
+	expect_match(res$log_file, paste0("^", abs, "/gn/runs/", a_run, "/log[.]txt$"))
+
+	# without the setting, the log is where it always was
+	rm("dw_records_dir", envir = globalenv())
+	res <- run(sector = "gn", log_file = NULL)$value
+	expect_match(res$log_file, "/logs/dw_run_[^/]+[.]txt$")
+})
+
+test_that("a run's folder is closed with run.json and the current records of its folders", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project()
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	assign("repoBranch", "feat/x", envir = globalenv()); assign("repoCommit", "abc1234", envir = globalenv())
+	sector_dir <- file.path(root, "work", "records", "gn")
+	dir.create(sector_dir, recursive = TRUE)
+	writeLines("files: {}", file.path(sector_dir, "manifest.yml"))
+	writeLines("verdict: reproduces", file.path(sector_dir, "review.yml"))
+
+	res <- run(sector = "gn", log_file = NULL)
+	dir <- dirname(res$value$log_file)
+	expect_match(res$messages, "Run record: ", all = FALSE, fixed = TRUE)
+	kept <- c("records/gn/manifest.yml", "records/gn/review.yml")
+	expect_setequal(list.files(dir, recursive = TRUE), c("log.txt", kept, "run.json"))
+	expect_identical(readLines(file.path(dir, "records", "gn", "review.yml")), "verdict: reproduces")
+	j <- jsonlite::read_json(file.path(dir, "run.json"))
+	expect_identical(j$format, "dw_run.record/1")
+	expect_identical(j$run, basename(dir))
+	expect_identical(c(j$mode, j$user, j$branch, j$commit), c("reviewer", "tester", "feat/x", "abc1234"))
+	expect_identical(unlist(j$nodes), "gn")
+	expect_identical(unlist(j$folders), "gn")
+	expect_identical(j$verdict, res$value$verdict)
+	expect_identical(j$toolkit, dw_toolkit_version())
+	expect_match(c(j$started, j$finished), "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+	expect_identical(vapply(j$steps, `[[`, "", "step"), res$value$steps$step)
+	expect_identical(vapply(j$steps, `[[`, "", "status"), res$value$steps$status)
+	# every file of the folder but run.json itself, each with the SHA-256 it has now: the log was closed first
+	expect_identical(vapply(j$files, `[[`, "", "file"), c("log.txt", kept))
+	skip_if_not_installed("digest")
+	expect_identical(vapply(j$files, `[[`, "", "sha256"),
+	                 vapply(c("log.txt", kept),
+	                        function(f) digest::digest(file = file.path(dir, f), algo = "sha256"), "", USE.NAMES = FALSE))
+
+	# a run that stops is recorded as stopped
+	put_script(root, "gn/01.R", "stop('boom')")
+	stopped <- .capture(try(dw_run(sector = "gn", on_error = "stop", quit_on_failure = FALSE), silent = TRUE))
+	last <- file.path(sector_dir, "runs", max(list.files(file.path(sector_dir, "runs"))))
+	expect_false(identical(last, dir))
+	expect_identical(jsonlite::read_json(file.path(last, "run.json"))$verdict, "STOPPED")
+
+	# no folder, no record: a log of one's own, or none
+	n <- length(list.files(file.path(sector_dir, "runs")))
+	run(sector = "gn", log_file = "out/run.txt")
+	run(sector = "gn", log_file = FALSE)
+	expect_length(list.files(file.path(sector_dir, "runs")), n)
+	expect_false(file.exists(file.path(root, "out", "run.json")))
+})
+
+test_that("a run keeps the records of every folder of the working data it writes to", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project()
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	# the sector cpd writes its working data into the folder CPD
+	p <- .dw_run_read_plan(file.path(root, "run_plan.yml"), root)
+	expect_identical(.dw_run_data_folders(p$nodes["gn"]), "gn")
+	expect_identical(.dw_run_data_folders(p$nodes[c("cpd", "cpd/cm", "cpd/pt")]), c("CPD", "cpd"))
+	expect_identical(.dw_run_data_folders(list(list(sector = "x", indicators = list(list(output = "top.csv")), compare = list()))),
+	                 c("_root", "x"))
+	data_dir <- file.path(root, "work", "records", "CPD")
+	dir.create(data_dir, recursive = TRUE)
+	writeLines("verdict: differs", file.path(data_dir, "review.yml"))
+	writeLines("files: {}", file.path(data_dir, "manifest.yml"))
+
+	res <- run(sector = "cpd", log_file = NULL)
+	dir <- dirname(res$value$log_file)
+	expect_match(dir, "/work/records/cpd/runs/[^/]+$")
+	expect_identical(readLines(file.path(dir, "records", "CPD", "review.yml")), "verdict: differs")
+	expect_identical(readLines(file.path(dir, "records", "CPD", "manifest.yml")), "files: {}")
+	j <- jsonlite::read_json(file.path(dir, "run.json"))
+	expect_identical(unlist(j$folders), c("CPD", "cpd"))
+	expect_true(all(c("records/CPD/manifest.yml", "records/CPD/review.yml") %in% vapply(j$files, `[[`, "", "file")))
+
+	# a producer's run copies the manifest of that folder to the shared store, not the review file
+	teams <- file.path(root, "shared_teams")
+	dir.create(teams)
+	assign("teamsFolderCanonical", teams, envir = globalenv())
+	assign("dw_mode", "producer", envir = globalenv())
+	assign("teamsWrkData", get("teamsWrkDataCanonical", envir = globalenv()), envir = globalenv())
+	run(sector = "cpd", log_file = NULL)
+	expect_identical(readLines(file.path(teams, "work", "records", "CPD", "manifest.yml")), "files: {}")
+	expect_false("review.yml" %in% list.files(file.path(teams, "work", "records", "CPD")))
+})
+
+test_that("a producer's finished runs are copied to the shared stores, nothing there is replaced, and a reviewer's run copies nothing", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project()
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	teams <- file.path(root, "shared_teams"); z <- file.path(root, "shared_z")
+	dir.create(teams); dir.create(z)
+	assign("teamsFolderCanonical", teams, envir = globalenv())
+	assign("dwZDrive", z, envir = globalenv()); assign("dw_z_available", TRUE, envir = globalenv())
+	runs_of <- function(store) list.files(file.path(store, "work", "records", "gn", "runs"))
+	sector_dir <- file.path(root, "work", "records", "gn")
+	dir.create(sector_dir, recursive = TRUE)
+	writeLines("files: {}", file.path(sector_dir, "manifest.yml"))
+
+	# a reviewer's run copies nothing to the stores (review of #575: dw_save()
+	# writes nothing there in reviewer mode either)
+	res0 <- run(sector = "gn", log_file = NULL)
+	expect_true(file.exists(file.path(dirname(res0$value$log_file), "run.json")))
+	expect_false(any(grepl("copied to", res0$messages, fixed = TRUE)))
+	expect_false(dir.exists(file.path(teams, "work")))
+	expect_false(dir.exists(file.path(z, "work")))
+
+	# a producer's run: its folder in both stores, the same files, and the
+	# manifest of the deposit it wrote; not the reviewer's run before it
+	assign("dw_mode", "producer", envir = globalenv())
+	assign("teamsWrkData", get("teamsWrkDataCanonical", envir = globalenv()), envir = globalenv())
+	res <- run(sector = "gn", log_file = NULL)
+	id <- basename(dirname(res$value$log_file))
+	expect_true(grepl("_producer_tester", id, fixed = TRUE))
+	expect_match(res$messages, "Run record copied to teams: ", all = FALSE, fixed = TRUE)
+	expect_match(res$messages, "Run record copied to z: ", all = FALSE, fixed = TRUE)
+	for (store in c(teams, z)) {
+		expect_identical(runs_of(store), id)
+		there <- file.path(store, "work", "records", "gn", "runs", id)
+		expect_setequal(list.files(there, recursive = TRUE), list.files(dirname(res$value$log_file), recursive = TRUE))
+		expect_identical(readLines(file.path(there, "run.json")), readLines(file.path(dirname(res$value$log_file), "run.json")))
+		expect_setequal(list.files(file.path(store, "work", "records", "gn"), all.files = TRUE, no.. = TRUE), c("manifest.yml", "runs"))
+		expect_identical(readLines(file.path(store, "work", "records", "gn", "manifest.yml")), "files: {}")
+	}
+
+	# a store that could not be reached is brought up to date by the next run that reaches it
+	assign("dw_z_available", FALSE, envir = globalenv())
+	res2 <- run(sector = "gn", log_file = NULL)
+	id2 <- basename(dirname(res2$value$log_file))
+	expect_setequal(runs_of(teams), c(id, id2))
+	expect_identical(runs_of(z), id)
+	assign("dw_z_available", TRUE, envir = globalenv())
+	# what a store has is never replaced: a file changed there stays as it is
+	writeLines("changed in the store", file.path(teams, "work", "records", "gn", "runs", id, "log.txt"))
+	res3 <- run(sector = "gn", log_file = NULL)
+	id3 <- basename(dirname(res3$value$log_file))
+	expect_match(res3$messages, "Run record copied to z: .*\\(2 runs\\)", all = FALSE)
+	expect_setequal(runs_of(z), c(id, id2, id3))
+	expect_identical(readLines(file.path(teams, "work", "records", "gn", "runs", id, "log.txt")), "changed in the store")
+
+	# a store that cannot be written: said, and the run is not affected
+	assign("teamsFolderCanonical", file.path(root, "run_plan.yml", "not_a_folder"), envir = globalenv())
+	res4 <- run(sector = "gn", log_file = NULL)
+	expect_match(res4$messages, "Run record NOT copied to teams", all = FALSE, fixed = TRUE)
+	expect_identical(res4$value$verdict, res$value$verdict)
+	expect_true(file.exists(file.path(dirname(res4$value$log_file), "run.json")))
+	assign("teamsFolderCanonical", teams, envir = globalenv())
+
+	# the manifest of the deposit is copied over the store's copy
+	writeLines("files: {shared: 1}", file.path(teams, "work", "records", "gn", "manifest.yml"))
+	run(sector = "gn", log_file = NULL)
+	expect_identical(readLines(file.path(teams, "work", "records", "gn", "manifest.yml")), "files: {}")
+
+	# the profile's dw_records_mirror <- FALSE: local only
+	assign("dw_records_mirror", FALSE, envir = globalenv())
+	n <- length(runs_of(teams))
+	res5 <- run(sector = "gn", log_file = NULL)
+	expect_length(runs_of(teams), n)
+	expect_false(any(grepl("copied to", res5$messages, fixed = TRUE)))
+	rm("dw_records_mirror", envir = globalenv())
+
+	# a records folder outside the repository has no place in the stores
+	abs <- file.path(normalizePath(tempdir(), winslash = "/"), paste0("dwrecords_out_", as.integer(Sys.time())))
+	on.exit(unlink(abs, recursive = TRUE), add = TRUE)
+	assign("dw_records_dir", abs, envir = globalenv())
+	expect_length(.dw_run_records_mirrors(abs, root), 0L)
+	run(sector = "gn", log_file = NULL)
+	expect_length(runs_of(teams), n)
+})
+
+test_that("the copies to the stores: a run.json cut short is not a finished run, a copy that another run made meanwhile leaves nothing behind, and the manifest goes in whole (#581)", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project(mode = "producer")
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	teams <- file.path(root, "shared_teams")
+	dir.create(teams)
+	assign("teamsFolderCanonical", teams, envir = globalenv())
+	store_gn <- file.path(teams, "work", "records", "gn")
+	local_runs <- file.path(root, "work", "records", "gn", "runs")
+	dir.create(local_runs, recursive = TRUE)
+	writeLines("files: {}", file.path(root, "work", "records", "gn", "manifest.yml"))
+
+	# a producer's run whose run.json a crash cut short: not finished, not copied
+	cut <- file.path(local_runs, "20261201T000000Z_producer_tester")
+	dir.create(cut)
+	writeLines(c("{", "  \"format\": \"dw_run.record/1\",", "  \"run\": \"20261201T000000Z_producer_tester\","), file.path(cut, "run.json"))
+	expect_false(.dw_run_record_done(file.path(cut, "run.json")))
+	res <- run(sector = "gn", log_file = NULL)
+	id <- basename(dirname(res$value$log_file))
+	expect_true(.dw_run_record_done(file.path(local_runs, id, "run.json")))
+	expect_identical(list.files(file.path(store_gn, "runs"), all.files = TRUE, no.. = TRUE), id)
+
+	# another run copies this run's folder between the listing and the rename:
+	# the store has it, so nothing is said, and the copy under another name goes
+	local_mocked_bindings(.dw_run_rename = function(from, to) {
+		if (grepl("\\.copying$", from) && !grepl("manifest", from)) { dir.create(to); return(FALSE) }
+		file.rename(from, to)
+	})
+	res2 <- run(sector = "gn", log_file = NULL)
+	id2 <- basename(dirname(res2$value$log_file))
+	expect_false(any(grepl("NOT copied", res2$messages, fixed = TRUE)))
+	expect_setequal(list.files(file.path(store_gn, "runs"), all.files = TRUE, no.. = TRUE), c(id, id2))
+
+	# the manifest goes in under another name first: when the rename fails, the
+	# store keeps its copy whole, nothing else is left there, and it is said
+	writeLines("files: {shared: 1}", file.path(store_gn, "manifest.yml"))
+	local_mocked_bindings(.dw_run_rename = function(from, to) {
+		if (grepl("manifest", from)) return(FALSE)
+		file.rename(from, to)
+	})
+	res3 <- run(sector = "gn", log_file = NULL)
+	expect_match(res3$messages, "Run record NOT copied to teams .*could not copy the manifest of gn", all = FALSE)
+	expect_identical(readLines(file.path(store_gn, "manifest.yml")), "files: {shared: 1}")
+	expect_setequal(list.files(store_gn, all.files = TRUE, no.. = TRUE), c("manifest.yml", "runs"))
+})
+
+test_that("a plan's output, label or sector cannot lead out of its folder (#581)", {
+	root <- local_project()
+	bad <- function(plan, pattern) {
+		writeLines(plan, file.path(root, "run_plan.yml"))
+		e <- expect_error(.capture(dw_run(on_error = "continue", quit_on_failure = FALSE, log_file = FALSE)), pattern)
+		expect_match(conditionMessage(e), "The run plan has \\d+ problems?, so nothing was run")
+		expect_length(trail(), 0L)
+	}
+	swap <- function(from, to) sub(from, to, .PLAN, fixed = TRUE)
+	bad(swap("output: CPD/cm/A.csv", "output: ../CPD/cm/A.csv"),
+	    "cpd/cm: indicator A: output ../CPD/cm/A.csv: must stay inside the working-data root: no `..`")
+	bad(swap("output: CPD/PT_CM.csv,", "output: CPD\\..\\..\\PT_CM.csv,"), "must stay inside the working-data root")
+	bad(swap("{output: gn/dw_gn.csv, ", "{output: gn/dw_gn.csv, label: ../gn, "),
+	    "gn: compare: label ../gn: must be a name, not a path")
+	bad(swap("  gn:", "  ..:"), "a sector's name must be a folder name, not \\. or \\.\\.")
+	# a name with dots in it is a name
+	writeLines(swap("{output: gn/dw_gn.csv, ", "{output: gn/dw_gn.csv, label: dw_gn.v2, "), file.path(root, "run_plan.yml"))
+	expect_no_error(.dw_run_plan_load(file.path(root, "run_plan.yml"), root))
+})
+
+test_that("a dw_records_dir that is not one folder name stops before anything runs", {
+	root <- local_project()
+	for (bad in list(c("a", "b"), "", "  ", NA_character_, 3, TRUE, character(0))) {
+		assign("dw_records_dir", bad, envir = globalenv())
+		reset_trail()
+		for (action in c("export", "plan")) {
+			expect_error(.capture(dw_run(sector = "gn", action = action, quit_on_failure = FALSE)),
+			             "`dw_records_dir` in the project profile must be one folder name; nothing was run")
+		}
+		expect_length(trail(), 0L)
+	}
+	expect_false(dir.exists(file.path(root, "logs")))
+})
+
 test_that("the plan file: the argument, else the profile's dw_run_plan, else run_plan.yml", {
 	root <- local_project()
 	dir.create(file.path(root, "meta"))
@@ -588,7 +905,7 @@ test_that("action = \"load\" reads the deposit, keeps the codes asked for, and w
 	expect_setequal(unique(x$INDICATOR), c("A", "C"))
 	# a node with no output in the plan is said, not silently empty
 	w <- .capture(dw_run(sector = "cpd", action = "load"))
-	expect_match(w$warnings, "The plan lists no output for cpd, cpd/pt, so nothing of them was read", all = FALSE)
+	expect_match(w$warnings, "RUN_OUTPUT_EMPTY: The plan lists no output for cpd, cpd/pt, so nothing of them was read", all = FALSE)
 	expect_equal(nrow(w$value), 6L)
 	expect_length(trail(), 0L)
 	expect_equal(list.files(root, recursive = TRUE, all.files = TRUE), before)
@@ -623,6 +940,97 @@ test_that("the verdict: clean, differs, and unverified when a node logged nothin
 	res <- run(sector = "cpd", domain = "cm")
 	expect_equal(res$value$verdict, "differs")
 	expect_match(res$messages, "1 output\\(s\\) DIFFER from the canonical reference", all = FALSE)
+})
+
+test_that("report: true writes the detailed report beside the run log, under the output's folder", {
+	with_report <- function(extra) sub("numeric_value_cols: [OBS_VALUE]}", paste0("numeric_value_cols: [OBS_VALUE], ", extra, "}"), .PLAN, fixed = TRUE)
+	plan <- with_report("report: true, unit_col: REF_AREA, base_units: [AAA], group_col: INDICATOR, level_names: [countries, aggregates]")
+	root <- local_project(plan)
+	md <- file.path(root, "logs", "compare", "gn", "dw_gn.csv_compare.md")
+	# the plan says so, and writes nothing
+	p <- run(sector = "gn", action = "plan")
+	expect_match(p$messages, "gn/dw_gn.csv against canonical, with a report", all = FALSE, fixed = TRUE)
+	expect_false(file.exists(md))
+
+	# the deposit moved in one row of BBB, which is not a base unit
+	utils::write.csv(transform(.rows(c("GN_A", "GN_B")), OBS_VALUE = OBS_VALUE + c(0, 1, 0, 0)),
+	                 file.path(root, "deposit", "gn", "dw_gn.csv"), row.names = FALSE)
+	res <- run(sector = "gn")                              # no run log: the default logs folder
+	expect_equal(res$value$verdict, "differs")
+	expect_true(file.exists(md))
+	txt <- readLines(md)
+	expect_true("# Comparison report: dw_gn.csv" %in% txt)
+	expect_true("| countries | 1 | 1 | 2 | 0 | 0 | 0 |" %in% txt)
+	expect_true("| aggregates | 1 | 1 | 1 | 1 | 0 | 0 |" %in% txt)
+	expect_true("| BBB | changed | GN_A | 1 | 33.3% | 33.3% |" %in% txt)
+	expect_true(file.exists(file.path(dirname(md), "dw_gn.csv_changed_rows.csv")))
+	rec <- res$value$records[["gn"]]$comparisons[[1]]
+	expect_equal(normalizePath(rec$report, winslash = "/"), normalizePath(md, winslash = "/"))
+	expect_match(res$messages, "report: ", all = FALSE, fixed = TRUE)
+
+	# refresh: false keeps the report that is there; without it each run writes it again (#615)
+	writeLines("kept", md)
+	writeLines(sub("report: true,", "report: true, refresh: false,", plan, fixed = TRUE), file.path(root, "run_plan.yml"))
+	res <- run(sector = "gn")
+	expect_identical(readLines(md), "kept")
+	expect_match(res$messages, "kept: `refresh` is FALSE", all = FALSE, fixed = TRUE)
+	writeLines(plan, file.path(root, "run_plan.yml"))
+	run(sector = "gn")
+	expect_true("# Comparison report: dw_gn.csv" %in% readLines(md))
+
+	# with a run log of one's own, the reports go beside it
+	res <- run(sector = "gn", log_file = "out/run.txt")
+	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
+
+	# a run with a folder of its own (the profile's dw_records_dir) keeps its reports there: compare/
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	kept <- function(res) file.path(dirname(res$value$log_file), "compare", "gn", "dw_gn.csv_compare.md")
+	res1 <- run(sector = "gn", log_file = NULL)
+	res2 <- run(sector = "gn", log_file = NULL)
+	expect_match(kept(res1), "/work/records/gn/runs/[0-9]{8}T[0-9]{6}Z_reviewer_tester(_[0-9]+)?/compare/gn/dw_gn.csv_compare.md$")
+	expect_true(file.exists(kept(res1)))
+	expect_true(file.exists(kept(res2)))
+	expect_false(identical(kept(res1), kept(res2)))
+	expect_true(file.exists(file.path(dirname(kept(res2)), "dw_gn.csv_changed_rows.csv")))
+	expect_equal(normalizePath(res2$value$records[["gn"]]$comparisons[[1]]$report, winslash = "/"),
+	             normalizePath(kept(res2), winslash = "/"))
+	expect_length(list.files(file.path(root, "work", "records", "gn", "runs")), 2L)
+	# with the setting, a log of one's own still has its reports beside it, and no log the default folder
+	unlink(file.path(root, "out"), recursive = TRUE)
+	unlink(file.path(root, "logs"), recursive = TRUE)
+	run(sector = "gn", log_file = "out/run.txt")
+	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
+	run(sector = "gn")
+	expect_true(file.exists(md))
+	expect_length(list.files(file.path(root, "work", "records", "gn", "runs")), 2L)
+	rm("dw_records_dir", envir = globalenv())
+
+	# a pattern in place of the codes
+	writeLines(with_report("report: true, unit_col: REF_AREA, base_units_pattern: \"^A\""), file.path(root, "run_plan.yml"))
+	unlink(file.path(root, "logs"), recursive = TRUE)
+	run(sector = "gn")
+	expect_true("| units | 1 | 1 | 2 | 0 | 0 | 0 |" %in% readLines(md))
+
+	# the plan rules: the settings are checked before anything runs
+	bad <- function(extra, pattern) {
+		writeLines(with_report(extra), file.path(root, "run_plan.yml"))
+		reset_trail()
+		e <- expect_error(.capture(dw_run(sector = "gn", on_error = "continue", quit_on_failure = FALSE, log_file = FALSE)),
+		                  pattern, fixed = TRUE)
+		expect_envelope(e, "dw_run")
+		expect_length(trail(), 0L)
+	}
+	bad("unit_col: REF_AREA", "gn: compare[1]: has settings of the report (unit_col) but no `report: true`")
+	bad("report: yes please", "gn: compare[1]: `report` must be true or false")
+	bad("report: true, unit_col: OBS_VALUE", "gn: compare[1]: the report: `unit_col` must be one of the `by` columns")
+	bad("report: true, base_units: [AAA]", "gn: compare[1]: the report: `base_units` and `group_col` need `unit_col`")
+	bad("report: true, unit_col: REF_AREA, base_units: [AAA], base_units_pattern: \"^A\"", "were both given")
+	bad("report: true, unit_col: REF_AREA, base_units_pattern: \"(\"", "`base_units_pattern` must be one regular expression")
+	bad("report: true, unit_col: REF_AREA, level_names: [a, a]", "`level_names` must be two different names")
+	bad("report: true, unit_col: REF_AREA, max_lines: 0", "gn: compare[1]: `max_lines` must be one whole number, 1 or more")
+	bad("report: true, refresh: sometimes", "gn: compare[1]: `refresh` must be true or false")
+	bad("refresh: false", "gn: compare[1]: has settings of the report (refresh) but no `report: true`")
+	bad("report: true, columns: [x]", "gn: compare[1]: unknown key \"columns\"")
 })
 
 test_that("an output that a node logged and did not compare makes it unverified, never clean", {
@@ -1071,7 +1479,7 @@ test_that("the register next to the plan: its findings warn and the run goes on;
 	reset_trail()
 	res <- run(sector = "gn")
 	expect_length(res$warnings, 1L)
-	expect_match(res$warnings, "^\\[cso_toolkit\\.dw_run\\] 1 required_fields finding: ")
+	expect_match(res$warnings, "^\\[cso_toolkit\\.dw_run\\] REGISTER_FINDINGS: 1 required_fields finding: ")
 	expect_match(res$warnings, "GN_B: `name` is required and is not set", fixed = TRUE)
 	expect_match(res$warnings, "under `enforcement:` in register/_schema.yml, or pass strict = TRUE", fixed = TRUE)
 	expect_equal(ran(), c("gn/01", "gn/02"))
@@ -1105,6 +1513,49 @@ test_that("the register next to the plan: its findings warn and the run goes on;
 	# no register beside the plan: the run reads the plan alone
 	unlink(file.path(root, "register"), recursive = TRUE)
 	expect_length(run(sector = "gn")$warnings, 0L)
+})
+
+test_that("the run reads a register in _system/ next to the plan, and names it there", {
+	root <- local_project()
+	put_register(root, masters = list(gn = .REG_GN_NO_NAME, cpd = .REG_CPD))
+	dir.create(file.path(root, "_system"))
+	for (f in c("register", "generated")) stopifnot(file.rename(file.path(root, f), file.path(root, "_system", f)))
+	suppressWarnings(dw_indicator_register(root, write = TRUE, verbose = FALSE))
+	res <- run(sector = "gn")
+	expect_length(res$warnings, 1L)
+	expect_match(res$warnings, "GN_B: `name` is required and is not set", fixed = TRUE)
+	expect_match(res$warnings, "under `enforcement:` in _system/register/_schema.yml", fixed = TRUE)
+	expect_error(run(sector = "gn", strict = TRUE), class = "dw_register_error")
+	# two registers: the run stops, and does not choose
+	dir.create(file.path(root, "register"))
+	writeLines(.REG_SCHEMA, file.path(root, "register", "_schema.yml"))
+	expect_error(run(sector = "gn"), "[cso_toolkit.dw_run] There are two registers", fixed = TRUE)
+})
+
+test_that("the run reads a register laid out by the schema's layout:", {
+	root <- local_project()
+	put_register(root)
+	lay <- c("layout:", "  master: \"{sector}/register.yml\"", "  deep_dive: \"{sector}/indicators/{code}.yml\"")
+	move_masters <- function(masters) {
+		for (s in names(masters)) {
+			dir.create(file.path(root, s), showWarnings = FALSE)
+			writeLines(masters[[s]], file.path(root, s, "register.yml"))
+			unlink(file.path(root, "register", paste0(s, ".yml")))
+		}
+	}
+	move_masters(list(gn = .REG_GN, cpd = .REG_CPD))
+	writeLines(c(.REG_SCHEMA, lay), file.path(root, "register", "_schema.yml"))
+	suppressWarnings(dw_indicator_register(root, write = TRUE, verbose = FALSE))
+	res <- run(sector = "gn")
+	expect_length(res$warnings, 0L)
+	expect_equal(res$value$verdict, "clean")
+	expect_equal(ran(), c("gn/01", "gn/02"))
+	# A finding in a master that is not in register/ reaches the run
+	move_masters(list(gn = .REG_GN_NO_NAME))
+	reset_trail()
+	res <- run(sector = "gn")
+	expect_match(paste(res$warnings, collapse = "\n"), "GN_B: `name` is required and is not set", fixed = TRUE)
+	expect_equal(res$value$verdict, "clean")
 })
 
 test_that("the register's warnings are counted by kind in the result and beside the verdict, which they do not change", {
@@ -1324,4 +1775,84 @@ test_that("in producer mode, a code whose node the register found is refused, as
 	run(indicator = "A")
 	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A"))
 	expect_equal(readLines(dep), before)
+})
+
+test_that("a run keeps its coded warnings in its folder and counts them in the summary", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project(mode = "producer")
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	assign("dw_records_mirror", "off", envir = globalenv())
+	withr::local_envvar(CSO_RUN_DIR = NA)
+	raise <- function(code) sprintf('%s("%s", "dw_api_fetch", "A finding.", why = "w", fix = "f")',
+	                                "get('.dw_warn', envir = asNamespace('csotoolkit'))", code)
+	put_script(root, "gn/01.R", .step("gn/01", extra = c(raise("FETCH_NO_RECORD"), raise("FETCH_NEW"), raise("FETCH_NO_RECORD"))))
+	res <- run(sector = "gn", log_file = NULL)
+	dir <- dirname(res$value$log_file)
+	lines <- lapply(readLines(file.path(dir, "warnings.jsonl")), jsonlite::fromJSON)
+	expect_identical(vapply(lines, `[[`, "", "code"), c("FETCH_NO_RECORD", "FETCH_NEW", "FETCH_NO_RECORD"))
+	expect_match(res$messages, "Warnings with a code: FETCH_NO_RECORD 2", all = FALSE, fixed = TRUE)
+	expect_match(res$messages, "Notes with a code: FETCH_NEW 1", all = FALSE, fixed = TRUE)
+	files <- vapply(jsonlite::read_json(file.path(dir, "run.json"))$files, `[[`, "", "file")
+	expect_true("warnings.jsonl" %in% files)
+	expect_identical(Sys.getenv("CSO_RUN_DIR", unset = NA), NA_character_)
+	# the next run counts its own only
+	put_script(root, "gn/01.R", .step("gn/01"))
+	expect_false(any(grepl("with a code", run(sector = "gn", log_file = NULL)$messages, fixed = TRUE)))
+})
+
+test_that("a run lists the files its steps read, by node: in inputs.jsonl, in run.json and in the summary", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project(mode = "producer")
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	assign("dw_records_mirror", "off", envir = globalenv())
+	withr::local_envvar(CSO_RUN_DIR = NA, CSO_RUN_NODE = NA)
+	f <- file.path(root, "in.csv")
+	writeBin(charToRaw("id,v\nx,1\n"), f)
+	read <- sprintf('get("dw_use", envir = asNamespace("csotoolkit"))("%s", verbose = FALSE)', f)
+	put_script(root, "gn/01.R", .step("gn/01", extra = c(read, read)))
+	res <- run(sector = "gn", log_file = NULL)
+	j <- jsonlite::read_json(file.path(dirname(res$value$log_file), "run.json"))
+	expect_length(j$inputs, 1L)
+	expect_identical(j$inputs[[1]]$node, "gn")
+	expect_identical(j$inputs[[1]]$bytes, 9L)
+	expect_true("inputs.jsonl" %in% vapply(j$files, `[[`, "", "file"))
+	expect_true(any(grepl("Files read with dw_use: 1", res$messages, fixed = TRUE)))
+	expect_true(any(grepl(sprintf("in.csv: SHA-256 %s, with no record of when it was saved", substr(.dw_sha256_file(f), 1, 12)), res$messages, fixed = TRUE)))
+	expect_identical(Sys.getenv("CSO_RUN_NODE", unset = NA), NA_character_)
+})
+
+test_that("a run lists the frozen fetches it read: in fetches.jsonl, in run.json and in the summary (#603)", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project(mode = "producer")
+	raw <- file.path(root, "raw")
+	csv <- file.path(raw, "_apis", "csv")
+	dir.create(csv, recursive = TRUE)
+	local_state(teamsRawData = raw, teamsRawDataCanonical = raw)
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	assign("dw_records_mirror", "off", envir = globalenv())
+	withr::local_envvar(CSO_RUN_DIR = NA)
+	at <- format(Sys.time() - 10 * 86400 - 300, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+	for (k in c("b", "a")) {
+		writeLines(c("id,v", "x,1"), file.path(csv, paste0(k, ".csv")))
+		writeLines(sprintf('{"sha256": "%s", "user": "ana", "metadata": {%s}}', .dw_sha256_file(file.path(csv, paste0(k, ".csv"))),
+		                   if (k == "b") sprintf('"fetched_at": "%s"', at) else ""), file.path(csv, paste0(k, ".csv.provenance.json")))
+	}
+	read <- function(k) sprintf('get("dw_api_fetch", envir = asNamespace("csotoolkit"))("csv", "%s")', k)
+	put_script(root, "gn/01.R", .step("gn/01", extra = c(read("b"), read("a"), read("b"))))
+	res <- run(sector = "gn", log_file = NULL)
+	j <- jsonlite::read_json(file.path(dirname(res$value$log_file), "run.json"))
+	expect_identical(names(j)[match("steps", names(j)) + 1:2], c("inputs", "fetches"))
+	expect_identical(vapply(j$fetches, `[[`, "", "fetch_key"), c("b", "a"))
+	expect_identical(j$fetches[[1]]$age_days, 10L)
+	expect_true("fetches.jsonl" %in% vapply(j$files, `[[`, "", "file"))
+	said <- grep("Files fetched|csv/[ab]:", res$messages, value = TRUE)
+	expect_length(said, 3L)
+	expect_match(said[[1]], "Files fetched, or read from a frozen copy: 2", fixed = TRUE)
+	expect_match(said[[2]], "csv/a: fetch time not known, by ana", fixed = TRUE)
+	expect_match(said[[3]], sprintf("csv/b: fetched at %s, 10 days old, by ana", at), fixed = TRUE)
+	# a run that reads none says nothing, and its record has an empty list
+	put_script(root, "gn/01.R", .step("gn/01"))
+	res <- run(sector = "gn", log_file = NULL)
+	expect_false(any(grepl("Files fetched|Files read", res$messages)))
+	expect_identical(jsonlite::read_json(file.path(dirname(res$value$log_file), "run.json"))$fetches, list())
 })

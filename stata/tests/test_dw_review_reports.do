@@ -62,7 +62,7 @@ string scalar _t_get(string scalar f)
 end
 
 *------------------------------------------------------------------
-* 1. dw_profile_create: the file, its refusal, replace, the sentinel
+* DET-01. dw_profile_create: the file, its refusal, overwrite, the sentinel
 *------------------------------------------------------------------
 dw_profile_create certproj, outputpath("`d'/repo")
 local p "`r(path)'"
@@ -70,18 +70,22 @@ confirm file "`p'"
 assert substr("`p'", -19, .) == "profile_certproj.do"
 _run "`lf'" dw_profile_create certproj, outputpath("`d'/repo")
 assert r(rc) == 602
-_log_has "`lf'" "[cso_toolkit.dw_profile_create] File already exists"
+_log_has "`lf'" "[cso_toolkit.dw_profile_create] FILE_EXISTS: File already exists"
 assert "`r(found)'" == "1"
-dw_profile_create certproj, outputpath("`d'/repo") title("Cert Project") author("someone") replace
+dw_profile_create certproj, outputpath("`d'/repo") title("Cert Project") author("someone") overwrite
 mata: st_local("ok", strofreal(strpos(_t_get(st_local("p")), "* Project: Cert Project") & strpos(_t_get(st_local("p")), "* Author : someone")))
 assert `ok'
+_run "`lf'" dw_profile_create certproj, outputpath("`d'/repo") replace
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_profile_create] ARGUMENT_RENAMED: The option replace was renamed overwrite in v0.21.0."
+assert "`r(found)'" == "1"
 dw_profile_create My-Sector.Proj, outputpath("`d'/new/deep") nodwmode zdrivecheck
 local p2 "`r(path)'"
 mata: st_local("ok", strofreal(strpos(_t_get(st_local("p2")), "global profile_My_Sector_Proj 1") > 0))
 assert `ok'
 
 *------------------------------------------------------------------
-* 2. The generated profile runs, against a synthetic config
+* DET-02. The generated profile runs, against a synthetic config
 *------------------------------------------------------------------
 mata: _t_put(st_local("d") + "/user_config.yml", "tester:" + char(10) + "  dw_mode: " + char(34) + "producer" + char(34) + char(10))
 mata: _t_put(st_local("d") + "/repo/run_profile.do", subinstr(_t_get(st_local("p")), "dw_load_config, project(", "dw_load_config, filepath(" + char(34) + st_local("d") + "/user_config.yml" + char(34) + ") user(tester) project("))
@@ -99,7 +103,7 @@ foreach g in profile_certproj dw_mode dw_apis_allowed repo_name rootFolder proje
 }
 
 *------------------------------------------------------------------
-* 3. dw_profile_review: the generated profile, the variants, the globals
+* DET-03. dw_profile_review: the generated profile, the variants, the globals
 *------------------------------------------------------------------
 dw_profile_review "`p'"
 assert r(n) == 10 & r(nfail) == 0 & r(nwarn) == 1
@@ -130,6 +134,7 @@ assert "`r(status9)'" == "warn" & strpos("`r(detail9)'", "cannot be read") > 0
 foreach g in dw_collaboration_model dw_project_file dw_session_start {
     global `g' ""
 }
+* ERR-01. dw_profile_review: a file that is not UTF-8 stops with 610
 * A file that is not UTF-8.
 mata: _t_put(st_local("d") + "/latin1.do", "* caf" + char(233) + char(10))
 _run "`lf'" dw_profile_review "`d'/latin1.do"
@@ -138,7 +143,7 @@ _log_has "`lf'" "is not UTF-8"
 assert "`r(found)'" == "1"
 
 *------------------------------------------------------------------
-* 4. dw_test_scripts: comments, strings, prefixes, URLs, options
+* DET-04. dw_test_scripts: comments, strings, prefixes, URLs, options
 *------------------------------------------------------------------
 local s "`d'/scripts"
 mata: _t_put(st_local("s") + "/a.do", ///
@@ -183,6 +188,30 @@ dw_test_scripts "`s'/sub", clear
 assert _N == 2 & line[1] == 1 & rule[2] == "io-export-delimited"
 confirm string variable file rule family message suggest snippet
 confirm numeric variable line
+* The commands of #570, one line each; then what is not flagged (~ is written for a double quote).
+local t "`d'/more"
+_dw_files mkdir "`t'/.h"
+mata: _t_put(st_local("t") + "/bad.do", subinstr("merge 1:1 id using ~x~" + char(10) + "qui mer m:1 id using ~x~" + char(10) + ///
+    "joinby id using ~x~" + char(10) + "append using ~x~" + char(10) + "import spss using ~x.sav~" + char(10) + ///
+    "infile a b using ~x.raw~" + char(10) + "infix a 1-2 using ~x.raw~" + char(10) + "file open fh using ~x~, write" + char(10) + ///
+    "global dw_mode producer" + char(10) + "glo dw_mode = ~producer~" + char(10) + "global dw_apis_allowed ~true~" + char(10) + ///
+    "use ~// cso-allow: io-use~, clear" + char(10) + "use ~x~ * cso-allow: io-use" + char(10), "~", char(34)))
+dw_test_scripts "`t'"
+local got ""
+forvalues i = 1/`r(N)' {
+    local got "`got' `r(line`i')':`r(rule`i')'"
+}
+assert "`got'" == " 1:io-merge 2:io-merge 3:io-merge 4:io-append 5:io-import-other 6:io-import-other 7:io-import-other 8:io-file-open 9:api-mode 10:api-mode 11:api-mode 12:io-use 13:io-use"
+mata: _t_put(st_local("t") + "/bad.do", subinstr("file close fh" + char(10) + "global dw_mode reviewer" + char(10) + "global dw_mode ~reviewer~" + char(10) + ///
+    "global dw_apis_allowed ~false~" + char(10) + "global dw_apis_allowed" + char(10) + "display ~global dw_mode producer~" + char(10) + ///
+    "local m merge" + char(10) + "mergeall x" + char(10) + "appendix" + char(10) + ///
+    "use ~x~ /" + "* cso-allow: io-use *" + "/" + char(10) + "global dw_mode producer // cso-allow: api-mode" + char(10), "~", char(34)))
+mata: _t_put(st_local("t") + "/profile_repo.do", "global dw_mode producer" + char(10))
+mata: _t_put(st_local("t") + "/.hidden.do", "use x" + char(10))
+mata: _t_put(st_local("t") + "/.h/a.do", "use x" + char(10))
+dw_test_scripts "`t'"
+assert r(N) == 0 & r(nfiles) == 2
+* ERR-02. dw_test_scripts: erroronviolation stops with 459 and names the files; a malformed custom rule stops with 198
 _run "`lf'" dw_test_scripts "`s'", erroronviolation
 assert r(rc) == 459
 _log_has "`lf'" "Contract audit failed: 12 io/api violation(s) across 3 file(s)."
@@ -197,7 +226,7 @@ _run "`lf'" dw_test_scripts "`s'", customrules(("id" "style" "x" "y" "z" "notraw
 assert r(rc) == 198
 
 *------------------------------------------------------------------
-* 5. The report: formats, absent columns, a missing key, the data kept
+* META-01. The report: formats, absent columns, a missing key, the data kept
 *------------------------------------------------------------------
 local c "`d'/csv"
 mata: _t_put(st_local("c") + "/in/fmt.csv", "REF_AREA,TIME_PERIOD,OBS_VALUE" + char(10) + ///
@@ -230,6 +259,7 @@ quietly cd "`c'"
 dw_generate_markdown_report "in/fmt.csv", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE)
 confirm file "`c'/fmt.md"
 quietly cd "`here'"
+* META-02. dw_process_all_csv_files: one report per CSV, none for an empty folder, 601 for a missing folder
 * dw_process_all_csv_files: the CSVs only; an empty folder; a missing one.
 dw_process_all_csv_files "`c'/in", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) ///
     value(OBS_VALUE) outputpath("`c'/all")

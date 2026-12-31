@@ -23,6 +23,10 @@ python/src/templates/** text eol=lf
 pre-push                text eol=lf
 .githooks/**            text eol=lf
 
+# Appended to, never edited (stata/qa/TESTING_GUIDE.md): two branches that
+# each add a stanza keep both when merged, instead of a conflict.
+stata/qa/test_history.txt merge=union
+
 # Binary: never converted. Last, so these win over the rules above.
 *.png     binary
 *.jpg     binary
@@ -41,6 +45,7 @@ pre-push                text eol=lf
 *.sav     binary
 *.parquet binary
 *.xlsx    binary
+*.xlsm    binary
 *.xls     binary
 *.zip     binary
 *.gz      binary

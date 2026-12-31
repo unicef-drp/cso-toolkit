@@ -1,6 +1,6 @@
 {
   "id": "api_inventory",
-  "title": "dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, cache_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_cached",
+  "title": "dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, fetch_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_fetch",
   "surface": [
     "dw_api_inventory"
   ],
@@ -10,7 +10,7 @@
     "all": [
       {
         "api": "un",
-        "cache_key": "rates.pkl_2024",
+        "fetch_key": "rates.pkl_2024",
         "ext": "csv",
         "size_bytes": 5,
         "fetched_at": null,
@@ -18,7 +18,7 @@
       },
       {
         "api": "un",
-        "cache_key": "un.csv.v2",
+        "fetch_key": "un.csv.v2",
         "ext": "csv",
         "size_bytes": 4,
         "fetched_at": null,
@@ -26,7 +26,7 @@
       },
       {
         "api": "wb",
-        "cache_key": "old",
+        "fetch_key": "old",
         "ext": "csv",
         "size_bytes": 7,
         "fetched_at": "2025-06-07T08:09:10+0000",
@@ -34,7 +34,7 @@
       },
       {
         "api": "wb",
-        "cache_key": "pop",
+        "fetch_key": "pop",
         "ext": "csv",
         "size_bytes": 6,
         "fetched_at": "2026-01-02T03:04:05+0000",
@@ -43,11 +43,13 @@
     ],
     "columns": [
       "api",
-      "cache_key",
+      "fetch_key",
       "ext",
       "size_bytes",
       "mtime",
-      "fetched_at"
+      "fetched_at",
+      "age_days",
+      "path"
     ],
     "wb_only": [
       "old",
@@ -62,6 +64,6 @@
     "stata"
   ],
   "gaps": {},
-  "notes": "Cache files un/un.csv.v2.csv, un/rates.pkl_2024.csv, un/.gitkeep, wb/pop.csv (sidecar with metadata.fetched_at) and wb/old.csv (sidecar with written_at only). Rows are sorted by api and cache_key before they are written; mtime is left out because it is the time the case ran. An unset root and an api with no folder give no rows.",
+  "notes": "Cache files un/un.csv.v2.csv, un/rates.pkl_2024.csv, un/.gitkeep, wb/pop.csv (sidecar with metadata.fetched_at) and wb/old.csv (sidecar with written_at only). Rows are sorted by api and fetch_key before they are written; mtime is left out because it is the time the case ran. An unset root and an api with no folder give no rows.",
   "divergences": {}
 }

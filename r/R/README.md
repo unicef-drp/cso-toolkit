@@ -22,12 +22,16 @@ sector pipeline you are vendoring into.
   `dw_run_indicators()` and `dw_run_scope()` give a step its selection.
   It reads the indicator register next to the plan (`dw_indicator_register.R`):
   its findings, the plan against it, and the node of a code that shared
-  steps make. New in #462; DW-Production adopts it after a pilot.
+  steps make. New in #462; DW-Production runs its sectors with it.
 - [`dw_indicator_register.R`](dw_indicator_register.R) — the indicator
   register: `dw_indicator_register()` reads each sector's master and deep
   dives in the metadata folder's `register/`, merges the defaults, types
   every value from `register/_schema.yml`, reports what it finds by kind,
-  and with `write = TRUE` rebuilds the tables in `generated/` (#462).
+  and with `write = TRUE` rebuilds the tables in `generated/` (#462)
+  and, when the schema's `layout:` asks, a comparison table per sector
+  (`register/` and `generated/` may sit in a `_system/` folder);
+  `dw_indicator_register_seed()` writes a sector's deep dives from a
+  reference, RDM by default (#500).
 - [`cso_toolkit_sync.R`](cso_toolkit_sync.R) — the vintage helpers:
   `cso_toolkit_check()` (am I behind?), `cso_toolkit_diff()`,
   `cso_toolkit_pull()` and the one-call `cso_toolkit_sync()` (latest tag,
@@ -44,9 +48,10 @@ sector pipeline you are vendoring into.
 - [`aggregate_data_v2.R`](aggregate_data_v2.R) — `dw_aggregate_data_v2()` with
   `weighted_mean`, `mean`, `sum`, `proportion`, `total`; coverage threshold;
   metadata columns. Also ships `dw_generate_agg_footnote()` and
-  `dw_apply_time_window()`, and the deprecated old names
+  `dw_apply_time_window()`, and stubs for the old names
   `aggregate_data_v2()`, `generate_agg_footnote()` and
-  `apply_time_window()`, which warn once a session.
+  `apply_time_window()`, removed in v0.20.0, which stop with a message
+  naming the new ones.
 - [`generate_markdown_report.R`](generate_markdown_report.R) — turn a CSV (or
   a folder of CSVs) into a Markdown descriptive-statistics report with
   variable details and optional country / year / indicator summaries.
@@ -71,16 +76,17 @@ sector pipeline you are vendoring into.
 
 ## How a consumer vendors these
 
-In the consumer repo's `00_functions/`:
+In the consumer repo's `00_functions/R/` (Python's and Stata's copies have
+their own folders beside it):
 
 ```r
-source(file.path(rootFolder, "00_functions", "zzz.R"))
-source(file.path(rootFolder, "00_functions", "dw_io.R"))
-source(file.path(rootFolder, "00_functions", "dw_api.R"))
-source(file.path(rootFolder, "00_functions", "cso_toolkit_sync.R"))
+source(file.path(rootFolder, "00_functions/R", "zzz.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_io.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_api.R"))
+source(file.path(rootFolder, "00_functions/R", "cso_toolkit_sync.R"))
 ```
 
-The consumer pins a version in `00_functions/.toolkit_manifest.yml`:
+The consumer pins a version in `00_functions/R/.toolkit_manifest.yml`:
 
 ```yaml
 source: "unicef-drp/cso-toolkit"
@@ -104,7 +110,7 @@ Every file here calls small internals defined in two others: `dw_io.R`
 `zzz.R` (the check that a package is installed). Vendor those two with
 any file and source them first, `zzz.R` before `dw_io.R`. A few files
 also call functions in other files, listed below; vendor those too. The
-profile a scaffolder writes sources every `.R` file in `00_functions/`,
+profile a scaffolder writes sources every `.R` file in `00_functions/R/`,
 so a repository that vendors a file's row is covered. A script or unit
 test that sources one file on its own must source the files in its row
 as well.
@@ -119,6 +125,7 @@ as well.
 | [`dw_aggregate_groupings.R`](dw_aggregate_groupings.R) | `dw_groupings.R`, `dw_pop.R`, `dw_api.R`, `aggregate_data_v2.R` |
 | [`dw_api.R`](dw_api.R) | — |
 | [`dw_deposit.R`](dw_deposit.R) | — |
+| [`dw_download.R`](dw_download.R) | `dw_run.R` |
 | [`dw_groupings.R`](dw_groupings.R) | — |
 | [`dw_indicator_register.R`](dw_indicator_register.R) | — |
 | [`dw_io.R`](dw_io.R) | — |
@@ -126,12 +133,14 @@ as well.
 | [`dw_map_drive.R`](dw_map_drive.R) | — |
 | [`dw_mkdir.R`](dw_mkdir.R) | — |
 | [`dw_nestweight.R`](dw_nestweight.R) | — |
+| [`dw_places.R`](dw_places.R) | — |
 | [`dw_pop.R`](dw_pop.R) | `dw_api.R` |
 | [`dw_project.R`](dw_project.R) | — |
 | [`dw_provenance.R`](dw_provenance.R) | — |
 | [`dw_publish.R`](dw_publish.R) | — |
 | [`dw_run.R`](dw_run.R) | `dw_log.R`, `dw_indicator_register.R` |
 | [`dw_require_no_api.R`](dw_require_no_api.R) | — |
+| [`dw_review.R`](dw_review.R) | — |
 | [`generate_markdown_report.R`](generate_markdown_report.R) | — |
 | [`profile_helpers.R`](profile_helpers.R) | — |
 | [`test_scripts.R`](test_scripts.R) | — |
@@ -141,6 +150,11 @@ A test, `r/tests/testthat/test-vendored-file-deps.R`, reads this table.
 It sources each file into a clean R session with only `zzz.R`, `dw_io.R`
 and the files in its row, and makes one call with synthetic data. A file
 added here without a row, or a row that misses a file, fails it.
+
+One file is used by `dw_io.R` when it is there: in reviewer mode
+`dw_save()` checks the file it wrote against the deposit with
+`dw_review.R`. Without that file `dw_save()` writes as before and says
+once that the check was skipped.
 
 ## See also
 

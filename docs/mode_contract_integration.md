@@ -10,11 +10,11 @@ profile and its conductor scripts. This is the operational counterpart to
 Each user keeps a personal block in `~/.config/user_config.yml`:
 
 ```yaml
-jpazevedo:
+jdoe:
   githubFolder: "C:/GitHub/mytasks"
-  teamsRoot: "C:/Users/jpazevedo/UNICEF/Chief Statistician Office - Documents"
-  dw_mode: "reviewer"                                  # producer | reviewer
-  sandboxRoot: "C:/Users/jpazevedo/dw-repro"           # only used when dw_mode = reviewer
+  teamsRoot: "C:/Users/jdoe/UNICEF/Chief Statistician Office - Documents"
+  dw_mode: "reviewer"                                  # producer | reviewer | publisher
+  sandboxRoot: "C:/Users/jdoe/dw-repro"                # only used when dw_mode = reviewer
 ```
 
 `dw_mode` is **required**. Profile loading must hard-fail if it is absent —
@@ -105,11 +105,12 @@ dw_require_no_api(context = "UIS bulk download")  # stops in reviewer mode
 ```
 
 It stops with a `[cso_toolkit.dw_require_no_api]` envelope when
-`dw_mode == "reviewer"` and returns silently otherwise. `dw_api_fetch()`
-needs no such call: it reads the sandbox or canonical cache first, and
+the session may not call an API: it returns only when `dw_mode` is
+`producer` and `dw_apis_allowed` is `TRUE`. `dw_api_fetch()`
+needs no such call: it reads the sandbox's or the canonical frozen copy first, and
 stops with `[cso_toolkit.dw_api] Reviewer mode forbids live API calls`
-only when it would fetch (a cache miss, or `refresh = TRUE`) and
-`dw_apis_allowed` is not TRUE. Any sector-internal script that talks
+only when it would fetch (there is no frozen copy, or `overwrite = TRUE`), by
+the same rule. Any sector-internal script that talks
 to a remote outside `dw_api_fetch()` should call `dw_require_no_api()`
 first.
 
@@ -132,7 +133,7 @@ committed, so it is the same for every collaborator:
 schema: cso_project/1
 collaboration: multi-producer      # single-producer | multi-producer
 collaboration_since: 2026-11-20
-members: [jpazevedo, kbarnes]      # optional, informational
+members: [jdoe, kbarnes]           # optional, informational
 ```
 
 No file means `single-producer`: one Database Manager owns the deposit and
@@ -144,7 +145,7 @@ could not guarantee that every collaborator runs under the same rules.
 Wiring:
 
 1. **Profile.** `dw_profile_create()` emits a block that calls
-   `dw_collaboration(root = rootFolder, refresh = TRUE)` and prints the
+   `dw_collaboration(root = rootFolder, reload = TRUE)` and prints the
    model at load; `dw_profile_review()` warns when the repository is
    multi-producer and the profile lacks the block. `dw_collaboration()`
    caches `dw_collaboration_model`, `dw_project_file` and
@@ -162,8 +163,8 @@ Wiring:
    a version that is committed and unchanged: it came with a `git pull`),
    unless `takeover = TRUE`; it records `previous_sha256`, `previous_user`,
    `previous_written_at`, `git_branch` and `git_commit` in every sidecar.
-   `dw_api_fetch()` replaces another user's cache only with
-   `refresh = TRUE` and keeps the previous fetch in the new provenance.
+   `dw_api_fetch()` replaces another user's frozen copy only with
+   `overwrite = TRUE` and keeps the previous fetch in the new provenance.
 4. **New co-authors** set `dw_mode: reviewer` in their own
    `user_config.yml` until they start producing; the project file decides
    the rest.

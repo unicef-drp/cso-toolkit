@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_provenance_read -- read the provenance sidecar of an output.
@@ -52,12 +52,12 @@ program define   dw_provenance_read, rclass
     foreach k of local meta {
         local keys "`keys' metadata.`k'"
     }
-    local keys "`keys' metadata.`inputskey'"
-    quietly _dw_json using `"`sidecar'"', keys(`keys')
+    local keys "`keys' metadata.`inputskey' written_with.language written_with.version written_with.toolkit"
+    quietly _dw_json using `"`sidecar'"', keys(`keys') any
     if r(ok) != 1 {
-        noi di as error `"{phang}[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON: `sidecar'{p_end}"'
-        noi di as error "{phang}  Fix: rewrite the output with dw_save to regenerate its sidecar, or restore the sidecar from version control.{p_end}"
-        error 610
+        _dw_warn RECORD_NOT_READABLE, fn(dw_provenance_read) rc(610) ///
+            message(`"The provenance sidecar is not valid JSON: `sidecar'"') ///
+            fix("rewrite the output with dw_save to regenerate its sidecar, or restore the sidecar from version control.")
     }
     local i 0
     foreach k of local top {
@@ -77,6 +77,10 @@ program define   dw_provenance_read, rclass
     local ++i
     local t_in "`r(t`i')'"
     local n_in = cond("`t_in'" == "array", real("`r(v`i')'"), 0)
+    foreach k in language version toolkit {
+        local ++i
+        local w_`k' `"`r(v`i')'"'
+    }
 
     * The id variables and the input records, in one more read.
     local keys ""
@@ -93,7 +97,7 @@ program define   dw_provenance_read, rclass
     * string, as R and Python need both columns; an empty one is not.
     local has_in = `n_in' > 0
     if "`keys'" != "" {
-        quietly _dw_json using `"`sidecar'"', keys(`keys')
+        quietly _dw_json using `"`sidecar'"', keys(`keys') any
         local i 0
         forvalues k = 1/`n_isid' {
             local ++i
@@ -133,6 +137,9 @@ program define   dw_provenance_read, rclass
     return scalar found = 1
     foreach k of local top {
         return local `k' `"`r_`k''"'
+    }
+    foreach k in language version toolkit {
+        return local written_with_`k' `"`w_`k''"'
     }
     if "`rows'" != "" return scalar rows = real("`rows'")
     if "`cols'" != "" return scalar cols = real("`cols'")

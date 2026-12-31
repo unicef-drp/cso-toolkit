@@ -24,11 +24,15 @@ if (!dir.exists(teamsFolderCanonical)) {
   message("[!] profile: the deposit ", teamsFolderCanonical, " is not here (Teams not synced?). ",
           "Reads from it will fail; nothing is written there unless you are a producer.")
 }
-if (identical(dw_mode, "producer")) {
+if (dw_mode %in% c("producer", "publisher")) {
   teamsFolder  <- teamsFolderCanonical
   teamsRawData <- teamsRawDataCanonical
   teamsWrkData <- teamsWrkDataCanonical
-  message("[!] PRODUCER mode: writes go to the canonical deposit, ", teamsFolder)
+  if (identical(dw_mode, "producer")) {
+    message("[!] PRODUCER mode: writes go to the canonical deposit, ", teamsFolder)
+  } else {
+    message("[OK] PUBLISHER mode: the deposit is read only; dw_publish() keeps its record in the project.")
+  }
 } else {
   sandboxRoot <- user_setting("sandboxRoot")
   if (!(is.character(sandboxRoot) && length(sandboxRoot) == 1 && nzchar(sandboxRoot))) {
@@ -43,7 +47,7 @@ if (identical(dw_mode, "producer")) {
 }
 
 # This repository's stages (01_dw_prep/README.md): 011_rawdata and
-# 013_wrkdata here hold local copies only and never reach git.
+# 013_wrkdata here hold local copies only; their data never reach git.
 dwMetaData <- file.path(rootFolder, "01_dw_prep", "010_metadata")
 dwCodes    <- file.path(rootFolder, "01_dw_prep", "012_codes")
 dwWrkData  <- file.path(rootFolder, "01_dw_prep", "013_wrkdata")

@@ -19,12 +19,12 @@
 #   4. Concatenate the original country-level rows with the new
 #      group rows so downstream consumers see a single tibble.
 #
-# `dw_regions()`, the name this function had from v0.4.0 to v0.14.0, is
-# kept at the foot of this file as an alias that warns once a session
-# (naming scheme: issue #363).
+# `dw_regions()`, the name this function had from v0.4.0 to v0.14.0, was
+# removed in v0.20.0: it is kept at the foot of this file as a stub that
+# stops with a message naming this function (naming scheme: issue #363).
 #
 # Python sibling: python/src/dw_groupings.py (dw_aggregate_groupings;
-# no dw_regions alias).  Stata sibling: stata/src/dw_aggregate_groupings.ado
+# Python never had dw_regions).  Stata sibling: stata/src/dw_aggregate_groupings.ado
 # (weight(population) reads the cached population with Stata's dw_pop).
 # Issue #18 shipped the R version, in v0.4.0.  The source was redesigned in issue #40: the map now
 # comes from the pinned release, not from one taxonomy file per call.
@@ -59,9 +59,9 @@
 #' different string (matching a column already present in `data`) to
 #' use a sector-specific weight instead.
 #'
-#' `dw_regions()` is the name this function had up to v0.14.0.  It is
-#' deprecated: it warns once a session, passes `taxonomy` on as
-#' `groupings`, and will be removed in a later minor release.
+#' `dw_regions()` is the name this function had up to v0.14.0.  It was
+#' removed in v0.20.0 and now stops with a message naming this
+#' function; pass `groupings` where it took `taxonomy`.
 #'
 #' @param data A country-level tibble that includes at least
 #'   `REF_AREA` (ISO3) and the column named in `value`.  May also
@@ -74,17 +74,19 @@
 #' @param method Character.  Aggregation method forwarded to
 #'   [dw_aggregate_data_v2()].  Default `"weighted_mean"`.
 #' @param groupings Character vector of grouping codes to aggregate to
-#'   (for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
+#'   (for example `"WB_INCOME"`), or `NULL` (default) for
 #'   every grouping of the release.  See [dw_groupings()].
 #' @param by Character vector.  Columns of `data` that survive the
 #'   aggregate inside each group (typically `INDICATOR` and
 #'   `TIME_PERIOD`).  Default `c("INDICATOR", "TIME_PERIOD")`.
-#' @param refresh_metadata Logical.  When `TRUE` and the session is
+#' @param overwrite Logical.  When `TRUE` and the session is
 #'   in producer mode, fetch the release file again and overwrite
 #'   the frozen copy.  Default `FALSE` (read the frozen copy).
 #' @param ref Character.  Full commit hash of the release to read.
 #'   `NULL` (default) reads the toolkit's default release.  See
 #'   [dw_groupings()].
+#' @param refresh_metadata Renamed `overwrite` in v0.21.0; a call that uses
+#'   it stops.
 #'
 #' @return A tibble containing the original country-level rows of
 #'   `data` plus one row per group per `by` tuple.  Group rows carry
@@ -125,8 +127,8 @@
 #' # With the default release and World Bank population weights
 #' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 #' enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE")
-#' unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
-#'                                  groupings = "UNICEF_REP_REG_GLOBAL")
+#' income <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+#'                                  groupings = "WB_INCOME")
 #' }
 #' @seealso [dw_groupings()] (the map of groups and countries); [dw_pop()]
 #'   (population denominators); [dw_aggregate_data_v2()] (the underlying
@@ -145,19 +147,22 @@ dw_aggregate_groupings <- function(data,
                                    method           = "weighted_mean",
                                    groupings        = NULL,
                                    by               = c("INDICATOR", "TIME_PERIOD"),
-                                   refresh_metadata = FALSE,
+                                   overwrite        = FALSE,
                                    verbose          = NULL,
                                    debug            = NULL,
-                                   ref              = NULL) {
+                                   ref              = NULL,
+                                   refresh_metadata) {
 
+	.dw_args_renamed("dw_aggregate_groupings", c(refresh_metadata = "overwrite"), !missing(refresh_metadata))
 	.cso_require(c("dplyr"), where = "dw_aggregate_groupings")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!is.null(groupings) &&
 	    (!is.character(groupings) || length(groupings) == 0L || anyNA(groupings))) {
-		stop("[cso_toolkit.dw_aggregate_groupings] `groupings` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, groupings = \"UNICEF_REP_REG_GLOBAL\", or leave it out for every grouping.",
+		stop("[cso_toolkit.dw_aggregate_groupings] `groupings` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, groupings = \"WB_INCOME\", or leave it out for every grouping.",
 		     call. = FALSE)
 	}
-	refresh_metadata <- .dw_grouping_flag(refresh_metadata, "refresh_metadata", fn = "dw_aggregate_groupings")
+	overwrite <- .dw_grouping_flag(overwrite, "overwrite", fn = "dw_aggregate_groupings")
+	.dw_reviewer_no_overwrite("dw_aggregate_groupings", "the frozen region release", overwrite)
 	scope <- if (is.null(groupings)) "every grouping" else paste(groupings, collapse = ", ")
 	scope_any <- if (is.null(groupings)) "any grouping" else paste("grouping(s)", scope)
 	.dw_msg("dw_aggregate_groupings", "aggregating value=", value, " | groupings=", scope, " | method=", method, v = v)
@@ -207,7 +212,7 @@ dw_aggregate_groupings <- function(data,
 	region_map <- dw_groupings(
 		groupings = groupings,
 		ref       = ref,
-		refresh   = refresh_metadata,
+		overwrite = overwrite,
 		verbose   = v,
 		debug     = d
 	)
@@ -292,11 +297,11 @@ dw_aggregate_groupings <- function(data,
 	# silently drop them.
 	missing_region <- unique(joined$REF_AREA[is.na(joined$GROUP)])
 	if (length(missing_region) > 0) {
-		warning(sprintf(
-			"[cso_toolkit.dw_aggregate_groupings] %d country code(s) in no group of %s -- excluded from the group aggregates: %s\n  Fix: if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); otherwise nothing to do -- they stay in the output as country rows.",
-			length(missing_region), scope_any,
-			paste(utils::head(missing_region, 10), collapse = ", ")
-		), call. = FALSE)
+		.dw_warn("GROUP_COUNTRY_OUTSIDE", "dw_aggregate_groupings",
+			sprintf("%d country code(s) in no group of %s -- excluded from the group aggregates: %s",
+			        length(missing_region), scope_any, paste(utils::head(missing_region, 10), collapse = ", ")),
+			why = "the map of groups has no row for them, so no group can count them.",
+			fix = "if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); otherwise nothing to do -- they stay in the output as country rows.")
 		joined <- joined[!is.na(joined$GROUP), , drop = FALSE]
 	}
 
@@ -348,68 +353,24 @@ dw_aggregate_groupings <- function(data,
 	out
 }
 
-# The helper the old names call is defined in dw_io.R. Every file with an
-# old name carries this same guarded copy, so the old names also work when
-# the file is sourced on its own, without dw_io.R; when dw_io.R or another
-# such file was loaded first, these lines change nothing. A test checks
-# that the copies match dw_io.R.
-if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
-if (!exists(".dw_deprecate_once", mode = "function", inherits = FALSE)) {
-	.dw_deprecate_once <- function(old, new) {
-		if (!isTRUE(.dw_deprecated_seen[[old]])) {
-			assign(old, TRUE, envir = .dw_deprecated_seen)
-			warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
-			                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
-			                old, old, new, new, old), call. = FALSE)
-		}
-		invisible(NULL)
+# The helper the old-name stubs call is defined in dw_io.R. Every file with
+# a stub carries this same guarded copy, so a stub also stops with its
+# message when the file is sourced on its own, without dw_io.R; when
+# dw_io.R or another such file was loaded first, these lines change
+# nothing. A test checks that the copies match dw_io.R.
+if (!exists(".dw_defunct", mode = "function", inherits = FALSE)) {
+	.dw_defunct <- function(old, new, fix = NULL, since = "v0.20.0", same = TRUE) {
+		if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
+		stop(structure(class = c("defunctError", "error", "condition"), list(
+			message = sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.
+  Fix: %s",
+			                  old, old, since, new, if (same) ", the same function under its new name" else "", fix),
+			call = NULL)))
 	}
 }
 
-#' Deprecated name of dw_aggregate_groupings()
-#'
-#' `dw_regions()` is the name [dw_aggregate_groupings()] had from v0.4.0
-#' to v0.14.0.  It still works: it warns once a session, passes
-#' `taxonomy` on as `groupings`, and returns what
-#' [dw_aggregate_groupings()] returns.  It will be removed in a later
-#' minor release.  The groups it aggregates to are not all regions
-#' (income groups, small island developing States), hence the new name.
-#'
-#' @inheritParams dw_aggregate_groupings
-#' @param taxonomy The old name of `groupings`: grouping codes to
-#'   aggregate to, or `NULL` (default) for every grouping.
-#' @return As [dw_aggregate_groupings()].
-#' @seealso [dw_aggregate_groupings()], the function to call.
-#' @family demographics
-#' @examples
-#' \dontrun{
-#' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
-#'
-#' # Old name: still works, and warns once a session
-#' out <- dw_regions(national, value = "OBS_VALUE",
-#'                   taxonomy = "UNICEF_REP_REG_GLOBAL")
-#'
-#' # The call to write instead
-#' out <- dw_aggregate_groupings(national, value = "OBS_VALUE",
-#'                               groupings = "UNICEF_REP_REG_GLOBAL")
-#' }
+#' @rdname csotoolkit-defunct
+#' @usage NULL
 #' @export
-dw_regions <- function(data,
-                       value,
-                       weight           = "population",
-                       method           = "weighted_mean",
-                       taxonomy         = NULL,
-                       by               = c("INDICATOR", "TIME_PERIOD"),
-                       refresh_metadata = FALSE,
-                       verbose          = NULL,
-                       debug            = NULL,
-                       ref              = NULL) {
-	if (!isTRUE(.dw_deprecated_seen$dw_regions)) {
-		.dw_deprecated_seen$dw_regions <- TRUE
-		warning("[cso_toolkit.dw_regions] dw_regions() is deprecated; use dw_aggregate_groupings().\n  Fix: call dw_aggregate_groupings() and pass `groupings` where you passed `taxonomy`. dw_regions() will be removed in a later minor release.",
-		        call. = FALSE)
-	}
-	dw_aggregate_groupings(data = data, value = value, weight = weight, method = method,
-	                       groupings = taxonomy, by = by, refresh_metadata = refresh_metadata,
-	                       verbose = verbose, debug = debug, ref = ref)
-}
+dw_regions <- function(...) .dw_defunct("dw_regions", "dw_aggregate_groupings",
+                                        fix = "call dw_aggregate_groupings() and pass `groupings` where you passed `taxonomy`.")

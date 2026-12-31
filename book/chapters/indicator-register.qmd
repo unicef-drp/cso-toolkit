@@ -38,6 +38,33 @@ The register sits in the metadata folder, next to the run plan. In DW-Production
 
 The three folders split the files by who changes them and how: people edit `register/`, a script refreshes `reference/`, and the toolkit writes `generated/`.
 
+Those are the places by default. A repository whose code sits in a folder per sector may want its metadata to mirror it, with each sector's master and deep dives beside the sector's other reference files. The schema's `layout:` says where the masters and the deep dives are, relative to the metadata folder, with `{sector}` standing for the sector and `{code}` for the indicator's code, which names the file:
+
+```yaml
+layout:
+  master:    "{sector}/register.yml"            # the default: register/{sector}.yml
+  deep_dive: "{sector}/indicators/{code}.yml"   # the default: register/{sector}/{code}.yml
+```
+
+The templates do not move the schema, `reference/` or `generated/`. The check's findings name the files where they are. A master whose sector would start with `_` is not read, so `register/_schema.yml` is never a sector and neither is a folder such as `_archive/`; deep dives under such a folder are reported as having no master, as any deep dives without one are. The names a template fixes, such as `register.yml` or `indicators/`, are matched as they are spelled on every file system: Windows and macOS would open `register.yml` for `REGISTER.YML` and Linux would not, and the register must be the same on all three.
+
+Quote each template, because an unquoted `{` starts a YAML map. Each must be a relative path ending in `.yml`, with `{sector}` once and, in the deep dive's file name, `{code}` once, in a different part of the path from `{sector}`. It must have no character that a file name cannot have on every system (`< > : " | ? *`), and it must not fit `register/_schema.yml` or `run_plan.yml`; the deep dive's must not fit a master's path either. A template that breaks one of these rules is a broken schema, which stops the call. Two templates can still fit one path for some sector's name; that file is read as the master, and a `register_files` finding says so. When a register moves to a new layout, move every file: one left in its old place is not read, and nothing reports it.
+
+### Keeping the shared files in `_system/`
+
+When the metadata folder has a folder for each sector, `register/` and `generated/` sit among them. They can be moved together into `_system/`:
+
+```
+<metadata folder>/
+  _system/
+    register/                  # the schema, and the masters unless the layout puts them elsewhere
+    generated/                 # written by the toolkit
+  reference/                   # or _system/reference/: the schema's `references:` say where
+  <sector>/                    # the sector's own files
+```
+
+There is nothing to set. The toolkit looks for the schema at `register/_schema.yml`, then at `_system/register/_schema.yml`. A schema in both places stops the call, because reading one would hide the other; an empty `register/` left behind does not matter. Every path in the schema stays relative to the metadata folder: a reference moved into `_system/reference/` is written `file: _system/reference/codelist.csv`. The default places of the masters and deep dives become `_system/register/<sector>.yml` and `_system/register/<sector>/<CODE>.yml`. After the move, change the `$schema=` line at the top of any file that is no longer the same number of folders away from `generated/`, then run `dw_indicator_register(write = TRUE)`. The run plan, `run_plan.yml`, stays in the metadata folder, not in `_system/`: `dw_run()` looks for the register from the plan's folder. If `generated/` was not moved with `register/`, the old one is left unread; delete it. Elsewhere this chapter writes `register/` and `generated/` for either place.
+
 ## A sector master
 
 Each sector has one **master**, `register/<sector>.yml`. The sector is the file's name. It holds what DW makes and how: each indicator's name, status and domain, the label DW writes, and the `production` fields. The run reads only the masters.
@@ -145,6 +172,8 @@ fields:
 
 A reference is a CSV file, or a YAML file of records keyed by code, such as unicefdata's `_unicefdata_indicators.yaml`. The toolkit knows nothing about RDM or the codelist beyond that: the references named `codelist` and `pending` are the ones its codelist checks use.
 
+A reference must be UTF-8 text, like every file of the register. A CSV that a spreadsheet saved in another encoding, such as Latin-1, stops the call with the broken-schema error (below), which names the file and its first line that is not UTF-8: save it again as UTF-8.
+
 The toolkit's template, `templates/metadata/register/_schema.yml`, has every field of the plan: the owners; the name, status, domain and the fields of a request; the production fields (dataflow, output, label, unit, source, aggregation); and the metadata, RBM and flag fields of the deep dive, with RDM's names. The RBM fields are optional.
 
 ## Reading and checking the register: `dw_indicator_register()` {#dw-indicator-register}
@@ -198,7 +227,7 @@ Everything about the register files is a **finding** of a kind. Every kind warns
 
 ## The generated tables
 
-Only `dw_indicator_register(write = TRUE)` writes, and only the four tables in `generated/`. They are committed, so that a pull request shows what changed: a new indicator's row, or a refreshed reference's differences.
+Only `dw_indicator_register(write = TRUE)` writes, and only the four tables in `generated/` and, when the layout asks for them, the sectors' comparison tables. They are committed, so that a pull request shows what changed: a new indicator's row, or a refreshed reference's differences.
 
 | Table | What it holds |
 |---|---|
@@ -209,7 +238,30 @@ Only `dw_indicator_register(write = TRUE)` writes, and only the four tables in `
 
 The tables are written UTF-8 with LF line ends by a plain writer, not `dw_save()`, which adds sidecars and can ask before overwriting. They are made from the register and `reference/` alone, sorted by code, with no date, user or path in them, so the same files always give the same bytes, on any computer. A table is rewritten only when its bytes change. Without `write = TRUE`, a committed table that is out of date is a `generated` finding.
 
-**Help as you type.** With the YAML extension of VS Code, a first line `# yaml-language-server: $schema=../generated/register.schema.json` in a master (`../../` in a deep dive) gives each field's label and meaning, the lists of allowed values, and an error for a field that is not in the schema, as you type.
+Git for Windows turns line ends into CRLF by default (`core.autocrlf`), and a fresh checkout would then report every table as out of date. Keep them LF in the `.gitattributes` at the root of the repository: `**/generated/** text eol=lf` and, for the comparison tables below, `**/compare_with_sources.csv text eol=lf`.
+
+**A comparison table for each sector.** `downstream_differences.csv` has every sector's differences in one file, and nothing on the values that agree. For a table each sector can open and read through, give the layout a third path, with `{sector}` once and ending in `.csv`:
+
+```yaml
+layout:
+  compare: "{sector}/compare_with_sources.csv"
+```
+
+`write = TRUE` then also writes that file for each sector: one row per indicator and column a field is compared with: `INDICATOR`, `FIELD`, `TARGET` (`<reference>.<column>`), `REGISTER_VALUE`, `TARGET_VALUE` and `RESULT`:
+
+| `RESULT` | What it means |
+|---|---|
+| `same` | the two agree, white space aside |
+| `differs` | both are set, and they differ |
+| `register only` | the published copy has no value |
+| `target only` | the register has no value |
+| `not set` | neither has one |
+| `cut short` | the published text is cut, and the register's starts with what is left of it |
+| `not published` | the code is `pending`, and the published copy does not have it yet |
+
+The table is checked with the others. It is never written over a file that is not a comparison table, and a sector whose master cannot be read keeps the table it has. When a sector's master is removed, its table is reported, for you to delete. A new `compare:` path leaves the old tables where they were: delete them too.
+
+**Help as you type.** With the YAML extension of VS Code, a first line `# yaml-language-server: $schema=../generated/register.schema.json` in a master (`../../` in a deep dive: as many `../` as the file is deep) gives each field's label and meaning, the lists of allowed values, and an error for a field that is not in the schema, as you type.
 
 ## The owners and the published copies
 
@@ -221,14 +273,42 @@ Copy `templates/metadata/` from the toolkit into the metadata folder. It holds a
 
 1. replace the example references with frozen copies of the real codelist, pending list and RDM records;
 2. rename `xx.yml` after a sector, and list its indicators;
-3. run `dw_indicator_register(write = TRUE)` and commit `register/`, `reference/` and `generated/` together.
+3. seed the sector's deep dives from RDM with `dw_indicator_register_seed()` (below), or write them by hand;
+4. run `dw_indicator_register(write = TRUE)` and commit `register/`, `reference/` and `generated/` together.
 
 The template register reads with no finding, even with `strict = TRUE`; the toolkit's tests check that.
+
+## Seeding the deep dives: `dw_indicator_register_seed()` {#dw-indicator-register-seed}
+
+{{< include ../_generated/badges/dw_indicator_register_seed.md >}}
+
+```r
+s <- dw_indicator_register_seed("xx")                     # from RDM, into register/xx/
+s <- dw_indicator_register_seed("xx", overwrite = TRUE)   # also replace the deep dives that exist
+reg <- dw_indicator_register(write = TRUE)                # then check, and rebuild generated/
+```
+
+A sector's deep dives need not be typed from scratch: RDM already publishes most of what they hold. `dw_indicator_register_seed()` writes `register/<sector>/<CODE>.yml` for each code of the sector's master that a reference has: by default `rdm`, read from its frozen copy in `reference/`. After the seed, the register and the published copy agree on every value it copied. The downstream check starts clean, and from then on it shows what the owners change.
+
+- **Which fields.** The deep-dive fields whose `compare:` names the reference: `compare: rdm.definition` seeds `metadata.definition` from RDM's `definition`. A master's field is never written. A field compared with another reference is left for a seed from that one (`reference = "codelist"`). A field compared with two columns of the reference is copied only when both hold the same value, since the register compares it with each.
+- **As written.** A text is copied as it is, in double quotes with JSON's escapes, so `1.10` and `Yes` stay texts. A quote, a line break, a control character and the few characters YAML folds or does not allow in a file are written as escapes, so the register reads back the same text. A `logical` field is written `true` or `false` (the reference may write `1` and `0`), an `integer` in digits, a `date` as `"YYYY-MM-DD"`. A value outside a field's `values` is copied as it is, and the check's `allowed_values` shows it.
+- **Cut texts.** A text that ends in "..." or "…" is cut short. It is not copied, and a comment where it would be says so, for the owners to set the full text.
+- **Never over the owners' files.** A deep dive that exists is kept. `overwrite = TRUE` replaces the whole file, values written by hand included (git keeps the old one); a file whose bytes would not change is left alone. A code the reference does not have, or for which it has nothing to copy, gets no file, and a deep dive it has already is left as it is.
+- **A header.** Each file starts with the schema hint, then says that it was seeded, on which day (`date`, by default today), from which reference and record, and that the sector's owners keep it from then on.
+- **It stops before writing.** A value that does not read as its field's type stops the call and lists every such value, and nothing is written. A reference column that does not hold what the schema says should be put right first.
+
+It returns, invisibly:
+
+- `files`: one row per code of the master, with its deep dive and its status (`written`, `overwritten`, `unchanged`, `kept` or `skipped`), the number of values copied, and why a file was kept or skipped;
+- `values`: one row per field for each code the reference has, with the reference's value, whether it was copied, and why not;
+- `written` and `dir`.
+
+The same register, reference and `date` give the same bytes.
 
 ## Prefilling the register {#prefilling-the-register}
 
 ::: {.callout-note}
-Coming in the next step of #462. A seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata's RDM records), and `dw_indicator_seed()` writes the masters and deep dives from it. Every field the schema lists is written, as `~` where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only `key: ~` lines, and leaves comments, layout and the teams' values as they were.
+`dw_indicator_register_seed()` (above) already seeds the deep dives from one reference. Coming in the next step of #462: a seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata's RDM records), and `dw_indicator_seed()` writes the masters and deep dives from it. Every field the schema lists is written, as `~` where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only `key: ~` lines, and leaves comments, layout and the teams' values as they were.
 :::
 
 ## Checking the register {#checking-the-register}

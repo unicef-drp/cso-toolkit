@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -425,6 +425,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../appendices/f-third-party-functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
   </div>
 </li>
       </ul>
@@ -567,7 +573,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="research-projects-and-official-statistics" class="level3" data-number="14.1.1">
 <h3 data-number="14.1.1" class="anchored" data-anchor-id="research-projects-and-official-statistics"><span class="header-section-number">14.1.1</span> Research projects and official statistics</h3>
 <p>The two templates differ in where results live. In a research project git is the canonical store for results: the small tables and figures a reader checks the paper against are tracked, each with its sidecar.</p>
-<p>In an official-statistics repository (a DW sector pipeline, an SDMX or data.unicef.org publication pipeline, a survey-processing repository) the canonical store is the deposit, then SDMX and data.unicef.org, and <strong>pre-release figures are embargoed</strong>. Access to the repository is not authorization to release what is in it, and git history keeps whatever was committed. So <code>official-stats.gitignore</code> ignores output folders outright (<code>**/output/**</code>, <code>**/outputs/**</code>, <code>**/results/**</code>, <code>**/wrk/**</code>, and <code>**/013_wrkdata/**</code>, the work-data stage of the deposit layout), sidecars included, and a small pre-release CSV cannot be committed by accident. The raw-data stage, <code>**/011_rawdata/**</code>, keeps only its READMEs, sidecars and manifests, like <code>inputs/</code>.</p>
+<p>In an official-statistics repository (a DW sector pipeline, an SDMX or data.unicef.org publication pipeline, a survey-processing repository) the canonical store is the deposit, then SDMX and data.unicef.org, and <strong>pre-release figures are embargoed</strong>. Access to the repository is not authorization to release what is in it, and git history keeps whatever was committed. So <code>official-stats.gitignore</code> ignores output folders outright (<code>**/output/**</code>, <code>**/outputs/**</code>, <code>**/results/**</code>, <code>**/wrk/**</code>, and <code>**/013_wrkdata/**</code>, the work-data stage of the deposit layout), sidecars included, and a small pre-release CSV cannot be committed by accident. A private repository can choose to commit the sidecars of its work data as soon as they are saved, because everybody who can read it works on the figures: take the comment marks off three lines of its <code>.gitignore</code> and set <code>OUTPUT_ALLOW</code> in <code>tools/check.R</code>. A public repository never does. The raw-data stage, <code>**/011_rawdata/**</code>, keeps only its READMEs, sidecars and manifests, like <code>inputs/</code>.</p>
 <p>What such a repository commits instead is a release record. After publication, as part of the release pull request, it adds <code>releases/&lt;vintage&gt;/output_manifest.csv</code> (one row per deposited file with <code>file</code>, <code>sha256</code>, <code>bytes</code>, <code>deposited_at</code> and the path relative to the deposit root) and copies of the deposited files’ <code>.provenance.json</code> sidecars. The template re-includes exactly those files under <code>releases/</code>. A release record is never committed before the publication date: its hashes describe embargoed figures.</p>
 <table class="caption-top table">
 <colgroup>
@@ -646,7 +652,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Default checks are fast, under ten minutes.</strong> A check people wait for gets skipped, and a pre-push hook that takes too long gets bypassed.</li>
 <li><strong>Merges are gated by the check record.</strong> The gate is a committed record that <code>check.R</code> passed on the pull request’s exact content, verified on GitHub without running R (<a href="#check-records">Check records</a>) and required by branch protection. A check that can be merged around is advice, not a gate.</li>
 <li><strong>Every bug fix ships a regression test</strong> that fails on the old code and names the issue. The bug cannot return silently, and the test records what went wrong.</li>
-<li><strong>Least privilege, pinned actions.</strong> Workflows start from <code>permissions: contents: read</code>, and actions are pinned to a version. A compromised dependency should not be able to write to the repository or alter results unnoticed.</li>
+<li><strong>Least privilege, pinned actions.</strong> Workflows start from <code>permissions: contents: read</code>, and actions are pinned: the templates in <code>templates/workflows/</code> pin each one to a commit SHA, with its release in a comment, so a moved tag cannot change what a job runs. A compromised dependency should not be able to write to the repository or alter results unnoticed.</li>
 <li><strong>No secrets in logs.</strong> Prefer checks that need no secret; scanners redact. Logs, and check output pasted into a pull request, are readable by everyone with access to the repository.</li>
 <li><strong>Fail with an actionable message</strong>, in the toolkit’s WHAT / Why / Fix envelope (<a href="../chapters/23-provenance-and-errors.html">Provenance and errors</a>). A red check that says how to turn it green costs minutes.</li>
 <li><strong>Spend minutes where they buy something.</strong> When Actions run, default to <code>ubuntu-latest</code> and few jobs, since each is billed by the started minute; run Windows and macOS on a schedule or on release. Private repositories pay for minutes, and Windows minutes count double and macOS minutes ten times.</li>
@@ -708,31 +714,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Embargoed output folders that must hold nothing tracked (<code>releases/</code> is always exempt).</td>
 </tr>
 <tr class="even">
+<td><code>OUTPUT_ALLOW</code></td>
+<td>empty</td>
+<td>File-name globs allowed inside <code>OUTPUT_DIRS</code>. A private repository that commits the sidecars of its work data sets <code>*.provenance.json</code>.</td>
+</tr>
+<tr class="odd">
 <td><code>ALLOW_PATHS</code></td>
 <td><code>tests/</code> and <code>_config_template/</code> at the root</td>
 <td>Paths exempt from <code>tracked-data</code> and <code>large-files</code>, as one extended regex.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>MAX_FILE_MB</code></td>
 <td><code>50</code></td>
 <td>Size limit for <code>large-files</code>.</td>
 </tr>
-<tr class="even">
-<td><code>TOOLKIT_DIR</code></td>
-<td><code>00_functions</code></td>
-<td>Where the vendored helpers live.</td>
-</tr>
 <tr class="odd">
+<td><code>TOOLKIT_DIR</code></td>
+<td><code>00_functions/R</code></td>
+<td>Where the vendored helpers live. With more than one language, name each folder: <code>00_functions/R 00_functions/python</code>. In a flat layout, <code>00_functions</code>.</td>
+</tr>
+<tr class="even">
 <td><code>AUDIT_PATHS</code></td>
 <td><code>R</code></td>
 <td>Folders the contract audit reads.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>AUDIT_MODE</code></td>
 <td><code>blocking</code></td>
 <td><code>blocking</code> fails the run on a violation; <code>advisory</code> reports it as <code>WARN</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>PAPER_DIR</code>, <code>ROOT_FILE</code>, <code>MAX_PAGES</code></td>
 <td><code>paper</code>, <code>main.tex</code>, <code>40</code></td>
 <td>The manuscript check.</td>
@@ -823,12 +834,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <ul>
-<li><strong><code>tracked-data</code></strong> lists every tracked file outside <code>ALLOW_PATHS</code> that sits in a <code>DATA_DIRS</code> folder without matching <code>DATA_ALLOW</code>, has a <code>DATA_EXTS</code> extension, is a secret or personal configuration file (<code>.env</code>, <code>.env.*</code> but not <code>.env.example</code>, <code>*.pem</code>, <code>*.key</code>, <code>*.p12</code>, <code>*.pfx</code>, <code>.netrc</code>, <code>.Renviron</code>, <code>user_config.yml</code>), or sits in an <code>OUTPUT_DIRS</code> folder outside <code>releases/</code>. The fix it prints is <code>git rm --cached -- &lt;path&gt;</code>, which keeps the file on disk, plus the matching <code>.gitignore</code> rule.</li>
+<li><strong><code>tracked-data</code></strong> lists every tracked file outside <code>ALLOW_PATHS</code> that sits in a <code>DATA_DIRS</code> folder without matching <code>DATA_ALLOW</code>, has a <code>DATA_EXTS</code> extension, is a secret or personal configuration file (<code>.env</code>, <code>.env.*</code> but not <code>.env.example</code>, <code>*.pem</code>, <code>*.key</code>, <code>*.p12</code>, <code>*.pfx</code>, <code>.netrc</code>, <code>.Renviron</code>, <code>user_config.yml</code>), or sits in an <code>OUTPUT_DIRS</code> folder outside <code>releases/</code> without matching <code>OUTPUT_ALLOW</code>. The fix it prints is <code>git rm --cached -- &lt;path&gt;</code>, which keeps the file on disk, plus the matching <code>.gitignore</code> rule.</li>
 <li><strong><code>large-files</code></strong> fails on any tracked file over <code>MAX_FILE_MB</code>. Git keeps every version forever, and GitHub rejects files over 100 MB. Move the file to the deposit and commit its sidecar instead.</li>
 <li><strong><code>secret-scan</code></strong> runs <code>gitleaks git --redact</code> over the full history. Locally it is skipped when gitleaks is not installed; in CI (<code>CI=true</code>) a missing gitleaks is a failure. A finding means the secret is compromised: rotate it first, then remove it from the code. A known false positive goes in <code>.gitleaksignore</code>, by the fingerprint from the report, with a comment saying why.</li>
-<li><strong><code>sidecars</code></strong> parses every tracked <code>*.provenance.json</code> and checks the shape <a href="../appendices/b-provenance-schema.html">Appendix B</a> documents: <code>path</code>, <code>format</code>, <code>written_at</code>, <code>dw_mode</code> and a 64-character hex <code>sha256</code> for an R or Python sidecar; <code>datasignature</code> in place of the hash for a Stata one (<code>format</code> <code>dw_save.provenance/1</code>); <code>url</code>, <code>fetched_at</code>, <code>dw_mode</code> and <code>sha256</code> for an API-fetch or frozen-URL sidecar. It does not re-compute hashes: the data are not in the repository, so the bytes are checked locally or in reviewer mode, where <code>dw_provenance_read()</code>, <code>dw_check_deposit()</code> and <code>dw_provenance_diff()</code> have the files to hash. An R sidecar with no <code>sha256</code> usually means the digest package was missing when it was written.</li>
-<li><strong><code>contract-audit</code></strong> loads <code>dw_io.R</code> and <code>test_scripts.R</code> from <code>TOOLKIT_DIR</code>, in reviewer mode, and runs <code>dw_test_scripts()</code> over each folder in <code>AUDIT_PATHS</code>, skipping the vendored folder itself. It audits with the exact code and vintage the repository runs, not a fresh install. It fails when the vendored files or every <code>AUDIT_PATHS</code> folder are missing, or when <code>AUDIT_MODE</code> is neither <code>blocking</code> nor <code>advisory</code>. The auditor itself is described <a href="#contract-auditor">below</a>.</li>
-<li><strong><code>vintage</code></strong> reads <code>00_functions/.toolkit_manifest.yml</code>, requires <code>source</code>, <code>pulled_version</code> and <code>vendored</code>, confirms every <code>vendored:</code> file is present, and runs the vendored <code>cso_toolkit_check()</code> in reviewer mode, which compares against <code>target_version</code> offline. It fails when <code>pulled_version</code> is behind <code>target_version</code>. A newer upstream tag is not a failure: refreshing remains the producer’s decision (<a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>).</li>
+<li><strong><code>sidecars</code></strong> parses every tracked <code>*.provenance.json</code> and checks the shape <a href="../appendices/b-provenance-schema.html">Appendix B</a> documents: <code>path</code>, <code>format</code>, <code>written_at</code>, <code>dw_mode</code> and a 64-character hex <code>sha256</code> for an R or Python sidecar; <code>path</code>, <code>format</code>, <code>written_at</code>, <code>dw_mode</code> and <code>datasignature</code> for a Stata one (<code>format</code> <code>dw_save.provenance/1</code>), with its <code>sha256</code> checked the same way whenever the key is there (Stata leaves it out when no hasher worked); <code>url</code>, <code>fetched_at</code>, <code>dw_mode</code> and <code>sha256</code> for an API-fetch or frozen-URL sidecar. It does not re-compute hashes: the data are not in the repository, so the bytes are checked locally or in reviewer mode, where <code>dw_provenance_read()</code>, <code>dw_check_deposit()</code> and <code>dw_provenance_diff()</code> have the files to hash. An R sidecar with no <code>sha256</code> usually means the digest package was missing when it was written.</li>
+<li><strong><code>contract-audit</code></strong> loads <code>dw_io.R</code> and <code>test_scripts.R</code> from the <code>TOOLKIT_DIR</code> folder that has them, in reviewer mode, and runs <code>dw_test_scripts()</code> over each folder in <code>AUDIT_PATHS</code>, skipping the vendored folders themselves. It reads <code>.R</code> files only: the <code>.py</code>, <code>.do</code> and <code>.ado</code> files under <code>AUDIT_PATHS</code> are listed in a warning, not audited. It audits with the exact code and vintage the repository runs, not a fresh install. It fails when the vendored files or every <code>AUDIT_PATHS</code> folder are missing, or when <code>AUDIT_MODE</code> is neither <code>blocking</code> nor <code>advisory</code>. The auditor itself is described <a href="#contract-auditor">below</a>.</li>
+<li><strong><code>vintage</code></strong> reads the <code>.toolkit_manifest.yml</code> of each <code>TOOLKIT_DIR</code> folder, requires <code>source</code>, <code>pulled_version</code> and <code>vendored</code>, confirms every <code>vendored:</code> file is present, and runs the vendored <code>cso_toolkit_check()</code> in reviewer mode, which compares against <code>target_version</code> offline. It fails when <code>pulled_version</code> is behind <code>target_version</code>, and when two folders are pinned to different releases. A newer upstream tag is not a failure: refreshing remains the producer’s decision (<a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>).</li>
 <li><strong><code>tests</code></strong> runs <code>tests/testthat.R</code> in a fresh R process (through renv when the repository has it), so the runner’s reviewer-mode globals do not leak into the check run. In an R package (a <code>DESCRIPTION</code> at the root) it is skipped with a pointer to <code>R CMD check</code>.</li>
 <li><strong><code>lint</code></strong> runs <code>lintr::lint_dir()</code>, excluding the vendored folder, <code>renv</code> and the test fixtures. It only ever warns, and is skipped when lintr is not installed.</li>
 <li><strong><code>manuscript</code></strong> builds <code>PAPER_DIR/ROOT_FILE</code> with <code>latexmk</code> from the committed tables and figures and fails when the PDF is over <code>MAX_PAGES</code> (<code>0</code> turns the limit off). Without latexmk it is skipped locally and fails in CI; without <code>pdfinfo</code> the page count is not checked.</li>
@@ -878,8 +889,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Local-first checks leave one gap: nothing proves they were run on what gets merged. A forgotten hook, <code>git push --no-verify</code>, or a co-author who never enabled the hook all go unnoticed. Required status checks close that gap only by running the full checks on GitHub, which is what local-first avoids. A <strong>check record</strong> closes it at almost no Actions cost.</p>
 <ul>
 <li><strong>The record.</strong> <code>sh tools/check --record</code> runs the checks and, when none fails, writes <code>.checks/&lt;content-hash&gt;.json</code> and commits it, alone, with the message <code>Check record &lt;hash&gt;</code>. It needs a clean working tree on a commit (untracked files do not count), because a record certifies committed content: commit your changes first, and do not stash them, since worktrees share one stash list. <code>--record</code> refuses <code>--only</code> and <code>--skip</code>: a record never certifies a partial run. If a passing record for the content already exists, it says so and writes nothing.</li>
-<li><strong>What it holds.</strong> <code>schema</code> (<code>check_record/1</code>), <code>content_hash</code>, the <code>commit</code> and <code>branch</code> checked, <code>result</code> (<code>pass</code>), each check’s result in <code>checks</code> (<code>pass</code>; <code>advisory</code> for a <code>WARN</code>, such as an advisory contract audit or lint; <code>skipped</code>), <code>toolkit</code> (the manifest’s <code>pulled_version</code>), <code>r_version</code>, <code>platform</code>, <code>user</code> (git’s <code>user.name</code>; without one, the toolkit’s order: <code>USERNAME</code>, <code>LOGNAME</code>, <code>USER</code>, <code>LNAME</code>, then the system user), <code>checked_at</code> in UTC, and <code>check_script_sha</code>, the git hash of <code>tools/check.R</code> itself.</li>
-<li><strong>The content hash</strong> is git’s tree ID of the repository with <code>.checks/</code> left out: <code>git ls-tree HEAD | grep -v '\t.checks$' | git mktree</code>. A record certifies content, not a commit ID, so the commit that adds the record keeps the same content hash, which avoids the chicken-and-egg problem. Computed from git objects, the hash is the same on Windows and Linux.</li>
+<li><strong>What it holds.</strong> <code>schema</code> (<code>check_record/1</code>), <code>content_hash</code>, the <code>commit</code> and <code>branch</code> checked, <code>result</code> (<code>pass</code>), each check’s result in <code>checks</code> (<code>pass</code>; <code>advisory</code> for a <code>WARN</code>, such as an advisory contract audit or lint; <code>skipped</code>), <code>toolkit</code> (the manifest’s <code>pulled_version</code>), <code>r_version</code>, <code>platform</code>, <code>user</code> (git’s <code>user.name</code>; without one, <code>CSO_USER_ID</code>, then the login: <code>USERNAME</code>, <code>LOGNAME</code>, <code>USER</code>, <code>LNAME</code>, then the system user), <code>checked_at</code> in UTC, and <code>check_script_sha</code>, the git hash of <code>tools/check.R</code> itself.</li>
+<li><strong>The content hash</strong> is git’s tree ID of the repository with <code>.checks/</code> left out: <code>git ls-tree HEAD | grep -v -P '\t\.checks$' | git mktree</code>, as the check-record workflow runs it (GNU grep; macOS grep has no <code>-P</code>, so there a real tab goes in place of <code>\t</code>, as the pre-push hook writes it). A record certifies content, not a commit ID, so the commit that adds the record keeps the same content hash, which avoids the chicken-and-egg problem. Computed from git objects, the hash is the same on Windows and Linux.</li>
 <li><strong>One file per checked state,</strong> about 1 KB each: records never conflict between branches, and history keeps every checked state.</li>
 <li><strong>Merging <code>develop</code> into a branch</strong> changes its content, so record again before pushing. A pull request whose content is identical to an already recorded state, such as the release pull request <code>develop</code> → <code>main</code> right after a feature merge, reuses that record.</li>
 <li><strong>Limits.</strong> A record can be written by hand. It prevents forgotten checks, not forgery, like any honour-based gate. Shared or mirrored repositories with different content need their own records.</li>
@@ -933,7 +944,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>ci-r-tests.yml</code></td>
 <td><code>tests</code></td>
-<td>Restores <code>renv.lock</code> when there is one, otherwise installs testthat, withr, yaml and jsonlite (add your project’s packages). An advisory lintr job runs on manual runs only, with <code>continue-on-error</code>. A commented <code>r-package</code> job runs <code>R CMD check</code> instead, for a repository that is an R package.</td>
+<td>Restores <code>renv.lock</code> when there is one, otherwise installs testthat, withr, yaml and jsonlite (add your project’s packages). An advisory lintr job runs the <code>lint</code> check (<code>tools/check.R --only lint</code>) on manual runs only, with <code>continue-on-error</code>. A commented <code>r-package</code> job runs <code>R CMD check</code> instead, for a repository that is an R package.</td>
 </tr>
 <tr class="even">
 <td><code>ci-manuscript.yml</code></td>
@@ -949,12 +960,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 data-number="14.7" class="anchored" data-anchor-id="contract-auditor"><span class="header-section-number">14.7</span> The contract auditor: <code>dw_test_scripts()</code></h2>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
-<p>The contract says that file and network access go through a small set of wrappers: file IO through <code>dw_save()</code> / <code>dw_use()</code> / <code>dw_compare()</code> / <code>dw_merge()</code> (<a href="../chapters/31-io.html">The IO contract</a>), external APIs through <code>dw_api_fetch()</code> / <code>dw_api_cached()</code> (<a href="../chapters/32-external-api.html">External APIs</a>). A contract that is only documented decays. New scripts reach for <code>read_csv()</code> out of habit, a quick <code>httr::GET()</code> slips into a one-off fetch, and a reviewer approves the pull request without noticing either.</p>
+<p>The contract says that file and network access go through a small set of wrappers: file IO through <code>dw_save()</code> / <code>dw_use()</code> / <code>dw_compare()</code> / <code>dw_merge()</code> (<a href="../chapters/31-io.html">The IO contract</a>), external APIs through <code>dw_api_fetch()</code> (<a href="../chapters/32-external-api.html">External APIs</a>). A contract that is only documented decays. New scripts reach for <code>read_csv()</code> out of habit, a quick <code>httr::GET()</code> slips into a one-off fetch, and a reviewer approves the pull request without noticing either.</p>
 <p><code>dw_test_scripts()</code> closes that gap. It walks a directory of analysis scripts and flags every line that calls a raw IO or HTTP function the toolkit wraps, together with the wrapper to use instead. Run interactively it is a code-review aid; with <code>error_on_violation = TRUE</code> it is a build gate.</p>
 <p>The auditor and the wrappers are two layers of the same defence. The wrappers enforce the contract at the call site: once you call <code>dw_save()</code>, mode routing and provenance happen. The auditor enforces it at review time, catching the calls that never reached a wrapper at all.</p>
 <section id="what-it-does" class="level3" data-number="14.7.1">
 <h3 data-number="14.7.1" class="anchored" data-anchor-id="what-it-does"><span class="header-section-number">14.7.1</span> What it does</h3>
-<p>For each file whose name matches <code>pattern</code>, the auditor reads the file line by line. Before matching, it replaces string literals with empty strings (so a URL or file name inside quotes does not trigger a rule) and strips trailing comments (so commented-out code is not flagged), while keeping any <code># cso-allow:</code> directive, which it reads from the raw line. It then tests the line against every rule. A match is a violation.</p>
+<p>For each file whose name matches <code>pattern</code>, the auditor reads the file line by line. Before matching, it replaces string literals with empty strings (so a URL or file name inside quotes does not trigger a rule) and strips trailing comments (so commented-out code is not flagged), after reading any <code># cso-allow:</code> directive in the comment. It then tests the line against every rule. A match is a violation. Files and folders whose name starts with a dot are not read, unless <code>path</code> names the file.</p>
 <p>It is a lexical check, not a parser: fast, with no dependencies beyond base R or pandas, but it sees text, not an abstract syntax tree. The <a href="#false-positives-and-limits">false positives</a> section says what that costs.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
@@ -1074,6 +1085,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct Rilostat::get_ilostat call.</td>
 </tr>
 <tr class="odd">
+<td><code>api-mode</code></td>
+<td>api</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>A script sets the session’s mode, or switches live API calls on.</td>
+</tr>
+<tr class="even">
 <td><code>api-requests</code></td>
 <td>api</td>
 <td>—</td>
@@ -1081,7 +1100,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct HTTP call via requests.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>api-sdmx</code></td>
 <td>api</td>
 <td>Yes</td>
@@ -1089,7 +1108,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>R: Direct rsdmx::readSDMX call. Python: Direct sdmx.Client call. Stata: Direct sdmxuse call.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>api-url-read</code></td>
 <td>api</td>
 <td>—</td>
@@ -1097,7 +1116,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>File read from a URL bypasses the frozen copy.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>api-urllib</code></td>
 <td>api</td>
 <td>—</td>
@@ -1105,7 +1124,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct HTTP call via urllib.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>api-urlretrieve</code></td>
 <td>api</td>
 <td>—</td>
@@ -1113,7 +1132,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct file download bypasses the cache.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>api-wbdata</code></td>
 <td>api</td>
 <td>—</td>
@@ -1121,7 +1140,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct wbdata call.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>api-wbgapi</code></td>
 <td>api</td>
 <td>—</td>
@@ -1129,7 +1148,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct wbgapi call.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>api-wbopendata</code></td>
 <td>api</td>
 <td>—</td>
@@ -1137,13 +1156,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>Direct wbopendata call.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>api-wbstats</code></td>
 <td>api</td>
 <td>Yes</td>
 <td>—</td>
 <td>—</td>
 <td>Direct wbstats call.</td>
+</tr>
+<tr class="odd">
+<td><code>io-append</code></td>
+<td>io</td>
+<td>—</td>
+<td>—</td>
+<td>Yes</td>
+<td>Direct read of the file to append.</td>
 </tr>
 <tr class="even">
 <td><code>io-dta</code></td>
@@ -1162,6 +1189,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct CSV write.</td>
 </tr>
 <tr class="even">
+<td><code>io-file-open</code></td>
+<td>io</td>
+<td>—</td>
+<td>—</td>
+<td>Yes</td>
+<td>Raw file open.</td>
+</tr>
+<tr class="odd">
 <td><code>io-fread</code></td>
 <td>io</td>
 <td>Yes</td>
@@ -1169,13 +1204,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct data.table fread / fwrite.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-import-delimited</code></td>
 <td>io</td>
 <td>—</td>
 <td>—</td>
 <td>Yes</td>
 <td>Direct CSV read.</td>
+</tr>
+<tr class="odd">
+<td><code>io-import-other</code></td>
+<td>io</td>
+<td>—</td>
+<td>—</td>
+<td>Yes</td>
+<td>Direct read / write of a SAS, SPSS, dBase or fixed-format file.</td>
 </tr>
 <tr class="even">
 <td><code>io-json</code></td>
@@ -1194,12 +1237,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct JSON file read / write.</td>
 </tr>
 <tr class="even">
+<td><code>io-lines</code></td>
+<td>io</td>
+<td>Yes</td>
+<td>—</td>
+<td>—</td>
+<td>Direct read / write of a file’s lines.</td>
+</tr>
+<tr class="odd">
 <td><code>io-load-save</code></td>
 <td>io</td>
 <td>Yes</td>
 <td>—</td>
 <td>—</td>
 <td>Direct save() / load() for .RData.</td>
+</tr>
+<tr class="even">
+<td><code>io-merge</code></td>
+<td>io</td>
+<td>—</td>
+<td>—</td>
+<td>Yes</td>
+<td>Direct read of the other file of a merge.</td>
 </tr>
 <tr class="odd">
 <td><code>io-open</code></td>
@@ -1250,6 +1309,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct Excel read.</td>
 </tr>
 <tr class="odd">
+<td><code>io-read-other</code></td>
+<td>io</td>
+<td>—</td>
+<td>Yes</td>
+<td>—</td>
+<td>Direct read via pandas.</td>
+</tr>
+<tr class="even">
 <td><code>io-read-parquet</code></td>
 <td>io</td>
 <td>—</td>
@@ -1257,7 +1324,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct Parquet read.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io-read-stata</code></td>
 <td>io</td>
 <td>—</td>
@@ -1265,13 +1332,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct Stata .dta read.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-save</code></td>
 <td>io</td>
 <td>—</td>
 <td>—</td>
 <td>Yes</td>
 <td>Direct .dta write.</td>
+</tr>
+<tr class="odd">
+<td><code>io-table</code></td>
+<td>io</td>
+<td>Yes</td>
+<td>—</td>
+<td>—</td>
+<td>Direct text-table read / write.</td>
 </tr>
 <tr class="even">
 <td><code>io-to-csv</code></td>
@@ -1290,6 +1365,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Direct Excel write.</td>
 </tr>
 <tr class="even">
+<td><code>io-to-other</code></td>
+<td>io</td>
+<td>—</td>
+<td>Yes</td>
+<td>—</td>
+<td>Direct write via a pandas .to_*() method.</td>
+</tr>
+<tr class="odd">
 <td><code>io-to-parquet</code></td>
 <td>io</td>
 <td>—</td>
@@ -1297,7 +1380,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct Parquet write.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-to-stata</code></td>
 <td>io</td>
 <td>—</td>
@@ -1305,7 +1388,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct Stata .dta write.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io-use</code></td>
 <td>io</td>
 <td>—</td>
@@ -1313,7 +1396,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>Direct .dta read.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-write-csv</code></td>
 <td>io</td>
 <td>Yes</td>
@@ -1321,7 +1404,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>—</td>
 <td>Direct CSV write.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io-xlsx</code></td>
 <td>io</td>
 <td>Yes</td>
@@ -1329,7 +1412,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>R: Direct Excel read / write / sheet-enumeration. Stata: Direct Excel read / write.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io-yaml</code></td>
 <td>io</td>
 <td>Yes</td>
@@ -1339,10 +1422,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>R has 16 rules, Python 19 and Stata 11; ids are shared where the call is the same in spirit, so a <code>cso-allow:</code> directive reads the same in each (<code>#</code> in R and Python, <code>//</code> or <code>*</code> in Stata).</p>
-<p>The registries differ because the raw calls differ by ecosystem. The R rules target base R and the tidyverse, data.table, haven, readxl / openxlsx / writexl, arrow, jsonlite, yaml, httr / httr2, rsdmx, wbstats, Rilostat and curl. They catch both the bare and the namespaced form of a call (<code>read_csv(</code> and <code>readr::read_csv(</code>), and use a negative lookbehind so that <code>my_read_csv(</code> or <code>dw_save(</code> does not match. A few rules reach further than their names suggest: <code>io-xlsx</code> also flags sheet enumeration (<code>getSheetNames</code>, <code>excel_sheets</code>, <code>loadWorkbook</code>), because <code>dw_use(sheet = NULL)</code> reads all sheets; <code>io-load-save</code> flags any <code>save(</code> or <code>load(</code>; <code>api-httr</code> flags <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code> and httr2’s <code>request</code>; and <code>api-download</code> flags <code>download.file</code> and curl’s <code>curl_download</code>, <code>curl_fetch_memory</code> and <code>curl_fetch_disk</code>.</p>
-<p>The Python rules target pandas (<code>read_*</code> and the <code>.to_*</code> methods), pickle, json, yaml, requests, httpx (including <code>Client</code> and <code>AsyncClient</code>), urllib, sdmx, wbgapi and wbdata. <code>io-json</code> flags <code>json.dump</code> and <code>json.load</code> on file handles, not <code>json.dumps</code> or <code>json.loads</code> on strings. <code>io-open</code> is a heuristic: it flags <code>open()</code> called with an explicit mode, read or write, as <code>open(&lt;path&gt;, "&lt;mode&gt;")</code> or <code>open(..., mode="&lt;mode&gt;")</code>, and leaves <code>open(path)</code> with no mode alone; its suggestion notes that a raw <code>open()</code> is fine for scratch files but should not touch warehouse paths. It cannot tell a read mode from a write mode, because the mode is a string literal and literals are blanked before matching. Up to v0.13.0 it was called <code>io-open-write</code>; <code># cso-allow: io-open-write</code> still silences it.</p>
-<p>The Stata rules scan <code>.do</code> and <code>.ado</code> files. A command counts when it is the first word of a line, after any <code>quietly</code>, <code>noisily</code> or <code>capture</code> prefix, so <code>local msg "use x"</code> or <code>my_import delimited x</code> does not match: <code>io-use</code> and <code>io-save</code> (<code>save</code>, <code>saveold</code>), <code>io-import-delimited</code> (<code>import delimited</code>, <code>insheet</code>), <code>io-export-delimited</code> (<code>export delimited</code>, <code>outsheet</code>), <code>io-xlsx</code> (<code>import excel</code>, <code>export excel</code>), <code>api-download</code> (<code>shell</code>, <code>winexec</code> or <code>!</code> running <code>curl</code>, <code>wget</code> or <code>Invoke-WebRequest</code>), and two rules matched against the raw line because the URL is a string literal: <code>api-copy-url</code> (<code>copy</code> from an <code>http(s)</code> or <code>ftp</code> URL) and <code>api-url-read</code> (<code>use</code>, <code>import</code> or <code>infile</code> of a URL). Three match a name anywhere on the line: <code>io-yaml</code> (<code>yaml read</code>, <code>yaml write</code>), <code>api-sdmx</code> (<code>sdmxuse</code>) and <code>api-wbopendata</code>. Comments are stripped first: a line starting with <code>*</code>, everything after <code>//</code>, and block comments, nested or spread over several lines.</p>
+<p>R has 19 rules, Python 22 and Stata 16; ids are shared where the call is the same in spirit, so a <code>cso-allow:</code> directive reads the same in each (<code>#</code> in R and Python, <code>//</code> or <code>*</code> in Stata).</p>
+<p>The registries differ because the raw calls differ by ecosystem. The R rules target base R and the tidyverse, data.table, haven, readxl / openxlsx / writexl, arrow, jsonlite, yaml, httr / httr2, rsdmx, wbstats, Rilostat and curl. They catch both the bare and the namespaced form of a call (<code>read_csv(</code> and <code>readr::read_csv(</code>), and use a negative lookbehind so that <code>my_read_csv(</code> or <code>dw_save(</code> does not match. A few rules reach further than their names suggest: <code>io-xlsx</code> also flags sheet enumeration (<code>getSheetNames</code>, <code>excel_sheets</code>, <code>loadWorkbook</code>), because <code>dw_use(sheet = NULL)</code> reads all sheets; <code>io-load-save</code> flags any <code>save(</code> or <code>load(</code>; <code>api-httr</code> flags <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code> and httr2’s <code>request</code>; and <code>api-download</code> flags <code>download.file</code> and curl’s <code>curl_download</code>, <code>curl_fetch_memory</code> and <code>curl_fetch_disk</code>. <code>io-lines</code> flags <code>readLines()</code>, and <code>writeLines()</code> when it has a second argument other than <code>sep</code>: <code>writeLines(x)</code> prints to the console, which is no file.</p>
+<p>The Python rules target pandas (<code>read_*</code> and the <code>.to_*</code> methods, the less common ones under <code>io-read-other</code> and <code>io-to-other</code>), pickle, json, yaml, requests, httpx (including <code>Client</code> and <code>AsyncClient</code>), urllib, sdmx, wbgapi and wbdata. <code>io-json</code> flags <code>json.dump</code> and <code>json.load</code> on file handles, not <code>json.dumps</code> or <code>json.loads</code> on strings. In the same way, <code>.to_json()</code>, <code>.to_html()</code> and <code>.to_xml()</code> count only when they are given a path; without one they return text. <code>io-open</code> is a heuristic: it flags <code>open()</code> called with an explicit mode, read or write, as <code>open(&lt;path&gt;, "&lt;mode&gt;")</code> or <code>open(..., mode="&lt;mode&gt;")</code>, and leaves <code>open(path)</code> with no mode alone; its suggestion notes that a raw <code>open()</code> is fine for scratch files but should not touch warehouse paths. It cannot tell a read mode from a write mode, because the mode is a string literal and literals are blanked before matching. <code>gzip.open()</code> and a path’s own <code>.open()</code> are not flagged. Up to v0.13.0 it was called <code>io-open-write</code>; <code># cso-allow: io-open-write</code> still silences it.</p>
+<p>The Stata rules scan <code>.do</code> and <code>.ado</code> files. A command counts when it is the first word of a line, after any <code>quietly</code>, <code>noisily</code> or <code>capture</code> prefix, so <code>local msg "use x"</code> or <code>my_import delimited x</code> does not match: <code>io-use</code> and <code>io-save</code> (<code>save</code>, <code>saveold</code>), <code>io-merge</code> (<code>merge</code>, <code>joinby</code>, <code>cross</code>), <code>io-append</code>, <code>io-import-delimited</code> (<code>import delimited</code>, <code>insheet</code>), <code>io-export-delimited</code> (<code>export delimited</code>, <code>outsheet</code>), <code>io-xlsx</code> (<code>import excel</code>, <code>export excel</code>), <code>io-import-other</code> (<code>import</code> or <code>export</code> of SAS, SPSS and dBase files, <code>infile</code>, <code>infix</code>), <code>io-file-open</code> (<code>file open</code>), <code>api-download</code> (<code>shell</code>, <code>winexec</code> or <code>!</code> running <code>curl</code>, <code>wget</code> or <code>Invoke-WebRequest</code>), and two rules matched against the raw line because the URL is a string literal: <code>api-copy-url</code> (<code>copy</code> from an <code>http(s)</code> or <code>ftp</code> URL) and <code>api-url-read</code> (<code>use</code>, <code>import</code> or <code>infile</code> of a URL). Three match a name anywhere on the line: <code>io-yaml</code> (<code>yaml read</code>, <code>yaml write</code>), <code>api-sdmx</code> (<code>sdmxuse</code>) and <code>api-wbopendata</code>. Comments are stripped first: a line starting with <code>*</code>, everything after <code>//</code>, and block comments, nested or spread over several lines. A merge or an append reads a file as <code>use</code> does, so it is flagged even when the file is a tempfile the script has just written; mark that line with <code>// cso-allow: io-merge</code>.</p>
+<p>One rule is about the session, and is the same in the three languages. <code>api-mode</code> flags a script that sets <code>dw_mode</code>, or sets <code>dw_apis_allowed</code> to anything but false: such a script would call an API or write to the deposit in a session that is only meant to check. Setting the mode to <code>reviewer</code>, or <code>dw_apis_allowed</code> to false, only takes something away, so neither is flagged. Nor is a file whose name starts with <code>profile</code>, because the profile is where the mode is set (<a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>).</p>
 </section>
 <section id="extending-the-rule-set" class="level3" data-number="14.7.3">
 <h3 data-number="14.7.3" class="anchored" data-anchor-id="extending-the-rule-set"><span class="header-section-number">14.7.3</span> Extending the rule set</h3>
@@ -1356,7 +1440,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>       <span class="at">family  =</span> <span class="st">"api"</span>,</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>       <span class="at">pattern =</span> <span class="st">"(?&lt;![a-zA-Z0-9_.])mysource_fetch</span><span class="sc">\\</span><span class="st">s*</span><span class="sc">\\</span><span class="st">("</span>,</span>
 <span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>       <span class="at">message =</span> <span class="st">"Direct mysource_fetch call bypasses the cache."</span>,</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>       <span class="at">suggest =</span> <span class="st">"dw_api_fetch(api = 'mysource', cache_key = ...)"</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>       <span class="at">suggest =</span> <span class="st">"dw_api_fetch(api = 'mysource', fetch_key = ...)"</span>)</span>
 <span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_test_scripts</span>(<span class="st">"01_dw_prep"</span>, <span class="at">custom_rules =</span> my_rules)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -1368,7 +1452,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">"api-mysource"</span>, family<span class="op">=</span><span class="st">"api"</span>,</span>
 <span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        pattern<span class="op">=</span><span class="vs">r"</span><span class="dv">\b</span><span class="vs">mysource_fetch</span><span class="dv">\s</span><span class="op">*</span><span class="ch">\(</span><span class="vs">"</span>,</span>
 <span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>        message<span class="op">=</span><span class="st">"Direct mysource_fetch call bypasses the cache."</span>,</span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        suggest<span class="op">=</span><span class="st">"dw_api_fetch(api='mysource', cache_key=...)"</span>,</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        suggest<span class="op">=</span><span class="st">"dw_api_fetch(api='mysource', fetch_key=...)"</span>,</span>
 <span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>]</span>
 <span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>dw_test_scripts(<span class="st">"01_dw_prep"</span>, custom_rules<span class="op">=</span>my_rules)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1379,7 +1463,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>dw_test_scripts <span class="st">"01_dw_prep"</span>, customrules((<span class="st">"api-mysource"</span> <span class="st">"api"</span> <span class="co">///</span></span>
 <span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"(?&lt;![A-Za-z0-9_.])mysource_fetch</span><span class="ch">\b</span><span class="st">"</span> <span class="co">///</span></span>
 <span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Direct mysource_fetch call bypasses the cache."</span> <span class="co">///</span></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"dw_api_fetch mysource, cachekey(...)"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"dw_api_fetch mysource, fetchkey(...)"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1398,7 +1482,7 @@ Violations    : 1
   &gt; df &lt;- read_csv("raw/nt.csv")
   -&gt; dw_use(name = ..., sector = ..., kind = ...)
 ------------------------------------------------------------------------</code></pre>
-<p>By default the function only reports. The gate is <code>error_on_violation</code>. When it is <code>TRUE</code> and at least one violation belongs to the <code>io</code> or <code>api</code> family, the function raises after printing, with the toolkit’s error envelope: the <code>[cso_toolkit.dw_test_scripts]</code> prefix, the number of violations and files, up to five offending files (with “and N more”), and a <code>Fix:</code> line that says to replace the raw call with its wrapper or annotate a legitimate exception with <code># cso-allow:</code>. In R this is a <code>stop()</code>, in Python a <code>RuntimeError</code>, in Stata error 459 (<code>erroronviolation</code>), with <code>// cso-allow:</code> in the <code>Fix:</code> line; either way the process exits non-zero, which is what a CI runner needs to mark the step failed.</p>
+<p>By default the function only reports. The gate is <code>error_on_violation</code>. When it is <code>TRUE</code> and at least one violation belongs to the <code>io</code> or <code>api</code> family, the function raises after printing, with the toolkit’s error envelope: the <code>[cso_toolkit.dw_test_scripts]</code> prefix, the number of <code>io</code> and <code>api</code> violations and of the files that have them, up to five offending files (with “and N more”), and a <code>Fix:</code> line that says to replace the raw call with its wrapper or annotate a legitimate exception with <code># cso-allow:</code>. In R this is a <code>stop()</code>, in Python a <code>RuntimeError</code>, in Stata error 459 (<code>erroronviolation</code>), with <code>// cso-allow:</code> in the <code>Fix:</code> line; either way the process exits non-zero, which is what a CI runner needs to mark the step failed.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
@@ -1429,7 +1513,7 @@ Violations    : 1
 <section id="exceptions-cso-allow" class="level3" data-number="14.7.5">
 <h3 data-number="14.7.5" class="anchored" data-anchor-id="exceptions-cso-allow"><span class="header-section-number">14.7.5</span> Exceptions: <code># cso-allow:</code></h3>
 <p>The contract has principled exceptions. The canonical one is the profile’s own configuration read: a profile reads <code>user_config.yml</code> with a raw <code>yaml::read_yaml()</code> / <code>yaml.safe_load()</code> because it bootstraps the configuration before any toolkit path resolution exists, and forcing it through <code>dw_use()</code> would be circular (<a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>).</p>
-<p>For those, append <code># cso-allow: &lt;rule-id&gt;</code> to the line (in Stata a comment: <code>// cso-allow: &lt;rule-id&gt;</code>, or <code>/* cso-allow: &lt;rule-id&gt; */</code>). The auditor skips exactly the named rules on that one line; every other rule still applies to it, and every other line is still scanned. Several ids can be listed, comma-separated.</p>
+<p>For those, append <code># cso-allow: &lt;rule-id&gt;</code> to the line (in Stata a comment: <code>// cso-allow: &lt;rule-id&gt;</code>, or <code>/* cso-allow: &lt;rule-id&gt; */</code>). The auditor skips exactly the named rules on that one line; every other rule still applies to it, and every other line is still scanned. Several ids can be listed, comma-separated. A <code>cso-allow:</code> inside a string literal does nothing.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-5-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-1" role="tab" aria-controls="tabset-5-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-2" role="tab" aria-controls="tabset-5-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-3" role="tab" aria-controls="tabset-5-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
@@ -1499,7 +1583,7 @@ Violations    : 1
 <span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a><span class="co">      # dw_test_scripts() needs base R only; the vendored copy is the one the repo runs.</span></span>
 <span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Run contract auditor (vendored helpers)</span></span>
 <span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a><span class="fu">        run</span><span class="kw">: </span><span class="ch">|</span></span>
-<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>          Rscript --no-init-file -e 'for (f in c("dw_io.R", "test_scripts.R")) sys.source(file.path("00_functions", f), envir = globalenv()); dw_test_scripts("01_dw_prep", error_on_violation = TRUE)'</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>          Rscript --no-init-file -e 'for (f in c("dw_io.R", "test_scripts.R")) sys.source(file.path("00_functions/R", f), envir = globalenv()); dw_test_scripts("01_dw_prep", error_on_violation = TRUE)'</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-6-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-6-2-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">name</span><span class="kw">:</span><span class="at"> contract-audit</span></span>
@@ -1523,11 +1607,11 @@ Violations    : 1
 <span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">run</span><span class="kw">:</span><span class="at"> pip install pandas numpy</span></span>
 <span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Run contract auditor (vendored helpers)</span></span>
 <span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a><span class="fu">        run</span><span class="kw">: </span><span class="ch">|</span></span>
-<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a>          python -c "import sys; sys.path.insert(0, '00_functions'); from cso_toolkit import dw_test_scripts; dw_test_scripts('01_dw_prep', error_on_violation=True)"</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a>          python -c "import sys; sys.path.insert(0, '00_functions/python'); from cso_toolkit import dw_test_scripts; dw_test_scripts('01_dw_prep', error_on_violation=True)"</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
-<p>The R job sources <code>dw_io.R</code> before <code>test_scripts.R</code>, as <code>tools/check.R</code> does, because the auditor uses internals defined there. The Python job installs only the package’s own dependencies, pandas and numpy; the vendored package (in <code>00_functions/cso_toolkit/</code>; see <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>) imports as <code>cso_toolkit</code> once <code>00_functions/</code> is on the path. Installed rather than vendored, the R package is named <code>csotoolkit</code> and the Python distribution <code>cso-toolkit</code>.</p>
+<p>The R job sources <code>dw_io.R</code> before <code>test_scripts.R</code>, as <code>tools/check.R</code> does, because the auditor uses internals defined there. The Python job installs only the package’s own dependencies, pandas and numpy; the vendored package (in <code>00_functions/python/cso_toolkit/</code>; see <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>) imports as <code>cso_toolkit</code> once <code>00_functions/python/</code> is on the path. Installed rather than vendored, the R package is named <code>csotoolkit</code> and the Python distribution <code>cso-toolkit</code>.</p>
 <p>A few practical notes:</p>
 <ul>
 <li><strong>Keep the audit job separate</strong> from the test or build job, so a contract violation shows as a clearly labelled red check rather than hiding inside a larger failure.</li>
@@ -1543,11 +1627,11 @@ Violations    : 1
 <h2 data-number="14.8" class="anchored" data-anchor-id="a-first-look-at-a-csv-dw_generate_markdown_report"><span class="header-section-number">14.8</span> A first look at a CSV: <code>dw_generate_markdown_report()</code></h2>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
-<p>Before a new extract goes into a pipeline, it helps to see what is in it. <code>dw_generate_markdown_report(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL)</code> reads one CSV and writes <code>&lt;name&gt;.md</code> in <code>output_path</code>, or in the working directory when that is <code>NULL</code>: a preamble (file, time, user, observations, and the number of countries, years, indicators and variables), a table of every variable (type, distinct values, and mean, SD, minimum and maximum for numbers), and summaries of <code>value_column</code> by country, by year and by indicator, each only when that column exists. The three languages print the statistics alike: two decimals with a thousands separator (<code>1,234.25</code>), three significant digits below 1 (<code>0.004</code>), <code>inf</code> and <code>-inf</code> for an infinite value, and a blank for a statistic with too few values, such as the SD of one value. A missing value is not counted as a distinct value, and a summary’s N counts the non-missing values; text in <code>value_column</code> (<code>"&lt;5"</code>) counts as missing there. A mean or SD below 1e-9 of the column’s largest absolute value prints as <code>0.00</code>, so floating-point noise, which R and pandas leave differently, does not show. The reports are not identical, though. The tables’ separator rows differ between R and Python (Stata writes Python’s). A missing key prints as <code>NA</code> in R, <code>nan</code> in Python and an empty cell in Stata, and a year column with a missing year prints its years as decimals in Python (<code>2020.0</code>). Text such as <code>N/A</code> or <code>NULL</code> is missing for pandas but text for R and Stata, so the distinct-value counts can differ. A <code>TRUE</code>/<code>FALSE</code> column is a string in R and Stata but a number with a mean in Python. And Stata has no infinity: a column holding <code>inf</code> is read as text, so its summaries count it as missing. <code>dw_process_all_csv_files(folder_path, ...)</code> does the same for every <code>.csv</code> in a folder (not its subfolders). R also takes <code>verbose</code> and <code>debug</code>.</p>
-<p>In Stata the columns are options: <code>dw_generate_markdown_report "data.csv", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE) outputpath(reports)</code>, and <code>dw_process_all_csv_files "folder", ...</code> with the same options. The CSV is read with <code>import delimited</code>; the data in memory are kept. The file’s path is in <code>r(file)</code>.</p>
+<p>Before a new extract goes into a pipeline, it helps to see what is in it. <code>dw_generate_markdown_report(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL, refresh = TRUE)</code> reads one CSV and writes <code>&lt;name&gt;.md</code> in <code>output_path</code>, or in the working directory when that is <code>NULL</code>: a header (who produced the file and who reviewed it, as in the report of <code>dw_compare()</code>, chapter “The IO contract”), a preamble (file, time, user, observations, and the number of countries, years, indicators and variables), a table of every variable (type, distinct values, and mean, SD, minimum and maximum for numbers), and summaries of <code>value_column</code> by country, by year and by indicator, each only when that column exists. The three languages print the statistics alike: two decimals with a thousands separator (<code>1,234.25</code>), three significant digits below 1 (<code>0.004</code>), <code>inf</code> and <code>-inf</code> for an infinite value, and a blank for a statistic with too few values, such as the SD of one value. A missing value is not counted as a distinct value, and a summary’s N counts the non-missing values; text in <code>value_column</code> (<code>"&lt;5"</code>) counts as missing there. A mean or SD below 1e-9 of the column’s largest absolute value prints as <code>0.00</code>, so floating-point noise, which R and pandas leave differently, does not show. A missing key prints as an empty cell. Below the header, and but for the date and the user, the three languages write the same bytes (parity case <code>report_header</code>), except in three cases. Text such as <code>N/A</code> or <code>NULL</code> is missing for pandas but text for R and Stata, so the distinct-value counts can differ. A <code>TRUE</code>/<code>FALSE</code> column is a string in R and Stata but a number with a mean in Python. Stata has no infinity: a column holding <code>inf</code> is read as text, so its summaries count it as missing. <code>dw_process_all_csv_files(folder_path, ...)</code> does the same for every <code>.csv</code> in a folder (not its subfolders). R also takes <code>verbose</code> and <code>debug</code>.</p>
+<p>In Stata the columns are options: <code>dw_generate_markdown_report "data.csv", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE) outputpath(reports)</code>, with <code>norefresh</code> to keep a report that is there, and <code>dw_process_all_csv_files "folder", ...</code> with the same options. The CSV is read with <code>import delimited</code>; the data in memory are kept. The file’s path is in <code>r(file)</code>.</p>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
-<p>They are a reading aid, not part of the contract. They read and write the paths you give them directly, not through <code>dw_use</code> and <code>dw_save</code>, so the reviewer guard does not apply, the report has no provenance sidecar, and an existing report is replaced. Point <code>output_path</code> at a scratch or sandbox folder.</p>
+<p>They are a reading aid, not part of the contract. They read and write the paths you give them directly, not through <code>dw_use</code> and <code>dw_save</code>, so the reviewer guard does not apply, the report has no provenance sidecar, and an existing report is written again; <code>refresh = FALSE</code> (Stata: <code>norefresh</code>) keeps it and says so. Point <code>output_path</code> at a scratch or sandbox folder.</p>
 <div class="callout callout-style-simple callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">

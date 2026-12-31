@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import datetime as _dt
 import os
-import warnings
 from pathlib import Path
 from typing import List, Optional, Union
 
 import numpy as np
 import pandas as pd
 
-from .dw_project import _current_user
+from .dw_project import _current_user, _report_header
+from .dw_warnings import _stop, _warn
 
 
 def _fmt(x: float) -> str:
@@ -69,13 +69,12 @@ def _summarize(data: pd.DataFrame, group_var: str,
                value_var: str) -> Optional[pd.DataFrame]:
     """Summarise ``value_var`` grouped by ``group_var``."""
     if value_var not in data.columns:
-        warnings.warn(
-            f"[cso_toolkit.dw_generate_markdown_report] Column '{value_var}' not found in data. "
-            f"Skipping summary statistics for '{group_var}'.\n"
-            f"  Data columns: {', '.join(map(str, data.columns))}\n"
-            "  Fix: pass value_column as one of the data columns; the preamble "
-            "and the variable table are still written.",
-            stacklevel=2,
+        _warn(
+            "REPORT_COLUMN_NOT_FOUND", "dw_generate_markdown_report",
+            f"Column '{value_var}' not found in data. Skipping summary statistics for '{group_var}'.",
+            why=f"the data have these columns: {', '.join(map(str, data.columns))}.",
+            fix="pass value_column as one of the data columns; the preamble and the variable table "
+                "are still written.",
         )
         return None
     val = pd.to_numeric(data[value_var], errors="coerce")
@@ -94,13 +93,32 @@ def _summarize(data: pd.DataFrame, group_var: str,
     return grouped
 
 
+def _cell(v: object) -> str:
+    """A cell as text: blank for a missing key, a whole number without decimals."""
+    if pd.isna(v):
+        return ""
+    if isinstance(v, float) and v.is_integer() and abs(v) < 1e15:
+        return str(int(v))
+    return str(v)
+
+
+def _refresh_ok(fn: str, refresh: object) -> None:
+    """Stop unless ``refresh`` is ``True`` or ``False``."""
+    if not isinstance(refresh, bool):
+        raise ValueError(
+            f"[cso_toolkit.{fn}] `refresh` must be `True` or `False`.\n"
+            "  Why: it says whether a report that exists is written again.\n"
+            "  Fix: leave it out to write the report again, or pass `refresh=False` to keep it."
+        )
+
+
 def _md_table(df: pd.DataFrame) -> str:
     """Render a DataFrame as a GitHub-flavored Markdown table."""
     if df is None or len(df) == 0:
         return ""
     header = "| " + " | ".join(df.columns) + " |"
     sep = "|" + "|".join(["---"] * len(df.columns)) + "|"
-    rows = ["| " + " | ".join(str(v) for v in row) + " |"
+    rows = ["| " + " | ".join(_cell(v) for v in row) + " |"
             for row in df.itertuples(index=False, name=None)]
     return "\n".join([header, sep, *rows])
 
@@ -112,6 +130,7 @@ def dw_generate_markdown_report(
     indicator_column: str,
     value_column: str,
     output_path: Optional[Union[str, Path]] = None,
+    refresh: bool = True,
 ) -> None:
     """Generate a descriptive-statistics Markdown report from one CSV.
 
@@ -134,6 +153,16 @@ def dw_generate_markdown_report(
         Directory to write ``<basename>.md`` into; a missing folder is
         created.  ``None`` writes to
         the current working directory.
+    refresh
+        ``True``, the default, writes the report again; ``False`` keeps a
+        report that is there, and says so.
+
+    Notes
+    -----
+    Below the title, a header says who produced the CSV and when, in which
+    language and with which version of the toolkit, read from the record
+    :func:`dw_save` writes beside the file (``not recorded`` without one);
+    in a reviewer's session, who reviewed it and when; and the mode.
 
     Examples
     --------
@@ -153,12 +182,19 @@ def dw_generate_markdown_report(
     """
     csv_file_path = Path(csv_file_path)
     if not csv_file_path.exists():
-        raise FileNotFoundError(
+        raise _stop("FILE_NOT_FOUND", FileNotFoundError,
             f"[cso_toolkit.dw_generate_markdown_report] Input CSV not found: "
             f"{csv_file_path}\n"
             "  Fix: confirm the path; relative paths are resolved against "
-            f"the current working directory ({os.getcwd()})."
+            f"the current working directory ({os.getcwd()}).", path=csv_file_path
         )
+    _refresh_ok("dw_generate_markdown_report", refresh)
+    out_name = csv_file_path.stem + ".md"
+    out_file = Path(output_path) / out_name if output_path else Path(out_name)
+    if not refresh and out_file.is_file():
+        print("[cso_toolkit.dw_generate_markdown_report] `refresh` is False: kept the report "
+              f"that was there: {out_file}")
+        return
     try:
         data = pd.read_csv(csv_file_path)  # cso-allow: io-read-csv
     except pd.errors.ParserError as exc:
@@ -199,6 +235,8 @@ def dw_generate_markdown_report(
     lines = [
         "# Descriptive Statistics Report",
         "",
+        *_report_header(csv_file_path),
+        "",
         "## General Preamble",
         "",
         f"- **Filename**: {filename}",
@@ -228,10 +266,9 @@ def dw_generate_markdown_report(
         lines.append(_md_table(df))
         lines.append("")
 
-    out_name = csv_file_path.stem + ".md"
-    out_file = Path(output_path) / out_name if output_path else Path(out_name)
     out_file.parent.mkdir(parents=True, exist_ok=True)
-    out_file.write_text("\n".join(lines), encoding="utf-8")
+    # The same bytes on every system: UTF-8, line feeds.
+    out_file.write_bytes("\n".join(lines).encode("utf-8"))
     print(f"Markdown report saved to {out_file}")
 
 
@@ -242,6 +279,7 @@ def dw_process_all_csv_files(
     indicator_column: str,
     value_column: str,
     output_path: Optional[Union[str, Path]] = None,
+    refresh: bool = True,
 ) -> None:
     """Generate descriptive-statistics reports for every CSV in a folder.
 
@@ -256,6 +294,8 @@ def dw_process_all_csv_files(
         Forwarded to :func:`dw_generate_markdown_report`.
     output_path
         Output directory for ``.md`` files.
+    refresh
+        Forwarded to :func:`dw_generate_markdown_report`.
 
     Examples
     --------
@@ -276,10 +316,11 @@ def dw_process_all_csv_files(
     >>> sorted(p.name for p in (d / "reports").iterdir())
     ['ed.md', 'nt.md']
     """
+    _refresh_ok("dw_process_all_csv_files", refresh)
     folder = Path(folder_path)
     for csv_file in sorted(folder.glob("*.csv")):
         print(f"Processing file: {csv_file}")
         dw_generate_markdown_report(
             csv_file, country_column, year_column,
-            indicator_column, value_column, output_path,
+            indicator_column, value_column, output_path, refresh,
         )

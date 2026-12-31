@@ -65,7 +65,7 @@ mata: _t_put("`d'/.git/objects/g.provenance.json", `"{"path": "g"}"' + char(10))
 mata: _t_put("`d'/cso_project.yml", "schema: cso_project/1" + char(10) + "collaboration: single-producer" + char(10) + "collaboration_since: 2020-01-01" + char(10) + "members:" + char(10) + "  - zoe" + char(10) + "notes: keep me" + char(10) + "review:" + char(10) + "  every: week" + char(10))
 
 *------------------------------------------------------------------
-* 1. A new model: file rewritten, members kept, other keys kept
+* DET-01. A new model: file rewritten, members kept, other keys kept
 *------------------------------------------------------------------
 dw_set_collaboration multi-producer, root("`d'")
 assert r(project_file_changed) == 1 & "`r(collaboration)'" == "multi-producer"
@@ -77,6 +77,7 @@ mata: st_local("y", _t_bytes("`d'/cso_project.yml"))
 local today = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD")
 assert strpos(`"`y'"', "collaboration: multi-producer`nl'collaboration_since: `today'`nl'members:`nl'  - zoe`nl'notes: keep me`nl'review:`nl'  every: week`nl'")
 assert !strpos(`"`y'"', "`cr'")
+* META-01. the baseline written to the sidecars: a CRLF sidecar keeps CRLF and every field; baselined, unparsable and .git ones are untouched
 * The CRLF sidecar keeps CRLF and every field; the others are untouched.
 mata: st_local("a", _t_bytes("`d'/out/a.csv.provenance.json"))
 assert strpos(`"`a'"', `""sha256": "aaa",`cr'`nl'  "baseline": {`cr'`nl'    "collaboration": "multi-producer","')
@@ -94,7 +95,7 @@ capture confirm file "`d'/out/a.csv.provenance.json.tmp"
 assert _rc != 0
 
 *------------------------------------------------------------------
-* 2. The same model: unchanged; new members: rewritten, since kept
+* DET-02. The same model: unchanged; new members: rewritten, since kept
 *------------------------------------------------------------------
 dw_set_collaboration multi-producer, root("`d'")
 assert r(project_file_changed) == 0 & r(sidecars_updated) == 0
@@ -114,7 +115,7 @@ dw_collaboration, root("`d'/out/sub")
 assert "`r(model)'" == "single-producer"
 
 *------------------------------------------------------------------
-* 3. nobaseline; $rootFolder as the default root
+* DET-03. nobaseline; $rootFolder as the default root
 *------------------------------------------------------------------
 mata: _t_put("`d'/out/f.csv.provenance.json", `"{"path": "f.csv"}"' + char(10))
 global rootFolder "`d'"
@@ -125,7 +126,22 @@ assert !strpos(`"`f'"', "baseline")
 global rootFolder ""
 
 *------------------------------------------------------------------
-* 4. Refusals
+* META-02. A record that cannot be replaced is left as it was, with a warning (#602)
+*------------------------------------------------------------------
+if "`c(os)'" == "Windows" {
+    local ro = subinstr("`d'/out/f.csv.provenance.json", "/", "\", .)
+    quietly shell attrib +R "`ro'"
+    dw_set_collaboration multi-producer, root("`d'")
+    local wc "`r(warning_codes)'"
+    local nu = r(sidecars_updated)
+    quietly shell attrib -R "`ro'"
+    assert "`wc'" == "PROJECT_RECORD_NOT_UPDATED" & `nu' == 0
+    mata: st_local("f2", _t_bytes("`d'/out/f.csv.provenance.json"))
+    assert `"`f2'"' == `"`f'"'
+}
+
+*------------------------------------------------------------------
+* ERR-01. Refusals
 *------------------------------------------------------------------
 _run "`lf'" dw_set_collaboration solo, root("`d'")
 assert r(rc) == 198
@@ -136,7 +152,7 @@ assert r(rc) == 601
 global dw_mode "reviewer"
 _run "`lf'" dw_set_collaboration single-producer, root("`d'")
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change"
+_log_has "`lf'" "[cso_toolkit.dw_set_collaboration] WRITE_NOT_ALLOWED: Reviewer mode cannot change"
 assert r(found) == "1"
 
 foreach g in dw_mode dw_verbose dw_collaboration_model dw_project_file dw_session_start {

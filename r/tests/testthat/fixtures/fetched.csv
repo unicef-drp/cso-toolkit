@@ -1,0 +1,6 @@
+id,code,word,number,mixed
+1,01,None,1.50,1
+2,02,N/A,NaN,x
+3,010,null,3,
+4,99,NA,#N/A,02
+5,100,,5,#N/A

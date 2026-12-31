@@ -62,7 +62,7 @@ def test_an_absent_value_column_warns_with_the_envelope_and_skips_the_summaries(
     assert len(msgs) == 3
     assert all(m.startswith("[cso_toolkit.dw_generate_markdown_report] ") and "Fix:" in m for m in msgs)
     assert "Column 'nope' not found in data. Skipping summary statistics for 'REF_AREA'." in msgs[0]
-    assert "Data columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE" in msgs[0]
+    assert "the data have these columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE" in msgs[0]
     assert "- **Number of Observations**: 3" in md
     assert not any(ln.startswith("## Summary") for ln in md)
 
@@ -76,7 +76,7 @@ def test_default_working_folder_and_a_missing_output_folder_is_created(tmp_path,
 
 
 def test_a_missing_unparseable_or_non_utf8_csv_is_refused_with_the_envelope(tmp_path):
-    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] Input CSV not found"):
+    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] FILE_NOT_FOUND: Input CSV not found"):
         dw_generate_markdown_report(tmp_path / "absent.csv", *COLS, output_path=tmp_path)
     assert not (tmp_path / "absent.md").exists()
     bad = tmp_path / "bad.csv"
@@ -119,3 +119,41 @@ def test_an_infinite_value_prints_as_inf_and_minus_inf(tmp_path):
     md = _report(tmp_path, *COLS, csv=csv)
     assert "| AAA | 2 | inf |  | 1.50 | inf |" in md
     assert "| BBB | 1 | -inf |  | -inf | -inf |" in md
+
+
+def test_refresh_false_keeps_a_report_that_is_there(tmp_path, capsys):
+    """For one file and for a folder (#615)."""
+    for n in ("a", "b"):
+        (tmp_path / f"{n}.csv").write_text("REF_AREA,OBS_VALUE\nAAA,1\n", encoding="utf-8")
+    cols = ("REF_AREA", "Y", "I", "OBS_VALUE")
+    a = tmp_path / "a.md"
+    a.write_text("kept", encoding="utf-8")
+    dw_generate_markdown_report(tmp_path / "a.csv", *cols, output_path=tmp_path, refresh=False)
+    assert "`refresh` is False: kept the report" in capsys.readouterr().out
+    dw_process_all_csv_files(tmp_path, *cols, output_path=tmp_path, refresh=False)
+    assert a.read_text(encoding="utf-8") == "kept"
+    assert (tmp_path / "b.md").is_file()                      # not there: written
+    dw_generate_markdown_report(tmp_path / "a.csv", *cols, output_path=tmp_path)
+    assert a.read_text(encoding="utf-8").splitlines()[:3] == [
+        "# Descriptive Statistics Report", "", "> - **Produced by:** not recorded"]
+    with pytest.raises(ValueError, match=r"dw_generate_markdown_report\] `refresh` must be"):
+        dw_generate_markdown_report(tmp_path / "a.csv", *cols, output_path=tmp_path, refresh="no")
+    with pytest.raises(ValueError, match=r"dw_process_all_csv_files\] `refresh` must be"):
+        dw_process_all_csv_files(tmp_path, *cols, refresh=None)
+
+
+def test_a_key_is_blank_when_missing_and_a_whole_number_has_no_decimals(tmp_path):
+    (tmp_path / "k.csv").write_text("K,OBS_VALUE\n1,1\n2.5,2\n,3\n", encoding="utf-8")
+    dw_generate_markdown_report(tmp_path / "k.csv", "K", "Y", "I", "OBS_VALUE", output_path=tmp_path)
+    raw = (tmp_path / "k.md").read_bytes()
+    assert b"\r" not in raw
+    txt = raw.decode("utf-8").split("\n")
+    for line in ("| 1 | 1 | 1.00 |  | 1.00 | 1.00 |", "| 2.5 | 1 | 2.00 |  | 2.00 | 2.00 |",
+                 "|  | 1 | 3.00 |  | 3.00 | 3.00 |"):
+        assert line in txt
+
+
+def test_a_csv_with_no_rows_gives_a_report(tmp_path):
+    (tmp_path / "e.csv").write_text("K,OBS_VALUE\n", encoding="utf-8")
+    dw_generate_markdown_report(tmp_path / "e.csv", "K", "Y", "I", "OBS_VALUE", output_path=tmp_path)
+    assert "- **Number of Observations**: 0" in (tmp_path / "e.md").read_text(encoding="utf-8")

@@ -17,8 +17,8 @@
 # requires only data.table (already in DESCRIPTION Imports) -- no
 # skip_if_not_installed() guard is needed.
 
-test_that("dw_toolkit_version() returns the current v0.16.0 stamp", {
-  expect_identical(dw_toolkit_version(), "0.16.0")
+test_that("dw_toolkit_version() returns the current v0.23.0 stamp", {
+  expect_identical(dw_toolkit_version(), "0.23.0")
 })
 
 test_that("reviewer mode forbids canonical writes (v0.3.0 preserved)", {
@@ -270,7 +270,7 @@ test_that("reviewer-mode local fallback emits a provenance warning", {
   expect_warning(
     df <- dw_use(path = file.path(primary_root, "sec", "x.csv"),
                  verify_z = FALSE),
-    regexp = "(provenance|unverified|local)"
+    class = "USE_LOCAL_COPY"
   )
   expect_equal(as.integer(df$value), 99L)
 })
@@ -294,4 +294,29 @@ test_that("reviewer-mode read hard-stops when file is missing everywhere", {
   expect_s3_class(err, "error")
   expect_envelope(err, function_name = "dw_use")
   expect_match(conditionMessage(err), "(missing|not found|producer)")
+})
+
+test_that("a publisher's read is not called a reviewer's, and a read from Z: says so", {
+  d <- normalizePath(local_tempdir(), winslash = "/")
+  for (p in c("t/sec", "z/sec")) dir.create(file.path(d, p), recursive = TRUE)
+  writeLines("a\n1", file.path(d, "z/sec/x.csv"))
+  local_state(dw_mode = "publisher", teamsWrkData = file.path(d, "t"), teamsWrkDataCanonical = file.path(d, "t"),
+              teamsFolderCanonical = file.path(d, "t"), dwZDrive = file.path(d, "z"), dw_z_available = TRUE)
+  err <- tryCatch(dw_use(file.path(d, "t/sec/no.csv")), error = identity)
+  expect_match(conditionMessage(err), "Publisher-mode read")
+  w <- tryCatch(dw_use(file.path(d, "t/sec/x.csv")), USE_Z_COPY = identity)
+  expect_match(conditionMessage(w), "The deposit does not have x[.]csv.*\n  File: .*z/sec/x[.]csv\n  Why: .*\n  Fix: ")
+})
+
+test_that("a producer does not save straight on Z:, and is told why a file has no place", {
+  d <- normalizePath(local_tempdir(), winslash = "/")
+  for (p in c("t", "z")) dir.create(file.path(d, p))
+  local_state(dw_mode = "producer", teamsWrkData = file.path(d, "t"), teamsWrkDataCanonical = file.path(d, "t"),
+              teamsFolderCanonical = file.path(d, "t"), dwZDrive = file.path(d, "z"), dw_z_available = TRUE)
+  err <- tryCatch(dw_save(data.frame(a = 1), file.path(d, "z/x.csv")), error = identity)
+  expect_envelope(err, function_name = "dw_save")
+  expect_match(conditionMessage(err), "not saved straight on the Z: drive")
+  err <- tryCatch(dw_save(data.frame(a = 1), file.path(d, "x.csv")), error = identity)
+  expect_match(conditionMessage(err), "neither has a place for")
+  expect_identical(list.files(d, recursive = TRUE), character(0))
 })

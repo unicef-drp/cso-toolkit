@@ -5,15 +5,15 @@ reading, writing and comparing files, paths and keys, the collaboration
 model, the reviewer no-API gate, config loading, and aggregation with the
 map of country groups. It is a scoped subset of the
 [R](../r/) and [Python](../python/) siblings. Stata reads any API
-cache stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
+frozen copy stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
 `dw_pop` reads the World Bank population a producer fetched with R or
 Python), and has no Parquet or RDS formats.
 
 ## Status
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
-- **Current release** — `v0.16.0`.
-- **Public commands** — the 50 `.ado` files in [`src/`](src/) whose
+- **Current release** — `v0.23.0`.
+- **Public commands** — the 53 `.ado` files in [`src/`](src/) whose
   names do not start with `_`, each with a `.sthlp` help file.
   [`src/README.md`](src/README.md) describes each one.
   - Reading, writing and comparing: `dw_use`, `dw_save`, `dw_compare`,
@@ -27,8 +27,9 @@ Python), and has no Parquet or RDS formats.
   - Provenance and the deposit: `dw_provenance_read`,
     `dw_provenance_diff`, `dw_profile_diff`, `dw_fetch_inputs`,
     `dw_check_deposit`, `dw_stage`.
-  - API caches, fetches and publishing: `dw_api_cached`,
-    `dw_api_inventory`, `dw_api_fetch`, `dw_default_unicef_allowlist`,
+  - Data in the repository first: `dw_sync_places`, `dw_commit_manifests`.
+  - Frozen API fetches and publishing: `dw_api_inventory`, `dw_api_fetch`, `dw_use_fetch`,
+    `dw_default_unicef_allowlist`,
     `dw_publish` (dry run).
   - Aggregation and groupings: `dw_aggregate_data_v2`,
     `dw_aggregate_data`, `dw_apply_time_window`,
@@ -42,6 +43,8 @@ Python), and has no Parquet or RDS formats.
   - Starting a repository and sector scripts:
     `create_research_project`, `create_official_stats_project`,
     `dw_create_sector_script`, `create_dw_sector_script`.
+  - Running the pipeline from the run plan: `dw_run`,
+    `dw_run_indicators`, `dw_run_scope`.
 - **Internal helpers** — the 18 `_dw_*.ado` and `_cso_*.ado` files, with
   no help files. They compute the hash, the UTC time and the git checks,
   read JSON sidecars, compare paths, write CSV, list files, freeze URLs,
@@ -74,22 +77,34 @@ adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 which dw_save
 ```
 
-### Option B — copy into the project's personal adopath (production)
+### Option B — vendor into the project (production)
 
-Copy the contents of [`src/`](src/) into the consumer's `ado/` (or
-`PERSONAL` adopath). Stata picks them up automatically; pin the vintage
-in `.toolkit_manifest.yml`:
+Copy the `.ado` and `.sthlp` files of [`src/`](src/) into the consumer's
+`00_functions/stata/`, and put that folder on the adopath in the do-file
+every session runs first:
+
+```stata
+adopath ++ "$rootFolder/00_functions/stata"
+```
+
+Pin the vintage in `00_functions/stata/.toolkit_manifest.yml`. A repository
+that also runs R or Python has a folder and a manifest for each, at the same
+release:
 
 ```yaml
 source: "unicef-drp/cso-toolkit"
 pulled_version: "vX.Y.Z"
 pulled_date: "YYYY-MM-DD"
+vendored: []              # the .ado files are copied by hand
 ```
 
-To update, `cso_toolkit_check` compares the pin with the latest release,
-and `cso_toolkit_update` (or `cso_toolkit_pull`) rewrites the vendored
-files and the pin from a local clone of the toolkit, as the R and Python
-sync helpers do. A write by `cso_toolkit_pull` or `cso_toolkit_sync`
+`cso_toolkit_check` compares the pin with the latest release and with the
+pins of the other languages' folders. To update, copy the `.ado` and
+`.sthlp` files of the new release again and edit the pin.
+`cso_toolkit_update` (or `cso_toolkit_pull`) does this for a vendored R or
+Python copy only: with `$dwFunct` set to its folder, it rewrites the files
+and the pin from a local clone of the toolkit, as the R and Python sync
+helpers do. A write by `cso_toolkit_pull` or `cso_toolkit_sync`
 needs `noconfirm`; `cso_toolkit_update` writes, and makes the commit,
 without it.
 
@@ -118,7 +133,7 @@ stata/
 │   └── field_check.do
 ├── src/
 │   ├── README.md               # per-command catalogue + lineage table
-│   ├── <command>.ado           # the 50 public commands
+│   ├── <command>.ado           # the 53 public commands
 │   ├── <command>.sthlp         # one help file for each
 │   └── _dw_*.ado, _cso_*.ado   # the 18 internal helpers (no help files)
 └── tests/
@@ -134,7 +149,7 @@ adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 dw_load_config                                          // reads ~/.config/user_config.yml
                                                         // -> sets $dw_mode + team* globals
 
-* 2. (optional) Refuse live API calls in reviewer mode
+* 2. (optional) Before a network call of your own: only a producer's session goes on
 dw_require_no_api , context("ed/06_pull_uis")
 
 * 3. Read with the mode-branched resolver
@@ -213,11 +228,11 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 ## Known limitations
 
 - **Stata fetches only the `csv` and `github_raw` sources.**
-  `dw_api_fetch` reads any source's CSV cache, but the other sources (UIS,
+  `dw_api_fetch` reads any source's frozen table, but the other sources (UIS,
   the World Bank, SDMX and the rest) are fetched with R or Python, which
-  write the cache that Stata reads. `dw_require_no_api` refuses a live
-  fetch in reviewer sessions.
-- **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the cached
+  freeze the table that Stata reads. `dw_require_no_api` stops a
+  live call of your own outside a producer's session.
+- **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the frozen
   World Bank population, which `dw_aggregate_groupings` uses as its
   default weight, and `dw_groupings` reads the frozen release file. A
   producer fetches both with R or Python; when a file is missing the
@@ -237,11 +252,23 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 
 ## Testing
 
-The suites are the 22 [`tests/test_*.do`](tests/) files, one per area,
+The suites are the [`tests/test_*.do`](tests/) files, one per area,
 from the `dw_save` contract and its guards to aggregation, vendoring,
 scaffolding and the worked examples. A suite stops at its first failed
 `assert`. Each ends with the line `global cert_suite_done 1`, which
 shows that it ran to the end.
+
+To run them all from Stata, from the repository root:
+
+```stata
+do stata/qa/run_tests.do          // every suite; appends qa/test_history.txt
+do stata/qa/run_tests.do LIST     // the suites and what each asks
+```
+
+Each suite runs in a batch Stata of its own, and a full run adds one
+stanza to [`qa/test_history.txt`](qa/test_history.txt). The protocol for
+a change and for a release is in [`qa/`](qa/): `README.md`,
+`TESTING_GUIDE.md` and `test_protocol.md`.
 
 GitHub's runners have no Stata licence, so the suites do not run in CI.
 `sh tools/certify`, on a computer with Stata, runs every suite in its
@@ -252,7 +279,8 @@ See [How the three languages stay in step](../book/chapters/parity.qmd).
 To run one suite by hand, from the repository root:
 
 ```stata
-do stata/tests/test_dw_compare.do
+do stata/qa/run_tests.do dw_compare     // in a Stata of its own, with a verdict
+do stata/tests/test_dw_compare.do       // in this session, line by line
 ```
 
 [`field_check/`](field_check/) is not a suite. It holds one do-file that

@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -45,7 +45,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -371,7 +371,7 @@ ul.task-list li input[type="checkbox"] {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -392,6 +392,12 @@ ul.task-list li input[type="checkbox"] {
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
     </ul>
@@ -406,7 +412,7 @@ ul.task-list li input[type="checkbox"] {
   <ul>
   <li><a href="#adaptation-vintage" id="toc-adaptation-vintage" class="nav-link active" data-scroll-target="#adaptation-vintage"><span class="header-section-number">E.1</span> Adaptation (vintage)</a></li>
   <li><a href="#aggregation-contract" id="toc-aggregation-contract" class="nav-link" data-scroll-target="#aggregation-contract"><span class="header-section-number">E.2</span> Aggregation contract</a></li>
-  <li><a href="#cache-key" id="toc-cache-key" class="nav-link" data-scroll-target="#cache-key"><span class="header-section-number">E.3</span> Cache key</a></li>
+  <li><a href="#fetch-key" id="toc-fetch-key" class="nav-link" data-scroll-target="#fetch-key"><span class="header-section-number">E.3</span> Fetch key</a></li>
   <li><a href="#canonical-deposit" id="toc-canonical-deposit" class="nav-link" data-scroll-target="#canonical-deposit"><span class="header-section-number">E.4</span> Canonical deposit</a></li>
   <li><a href="#check-record" id="toc-check-record" class="nav-link" data-scroll-target="#check-record"><span class="header-section-number">E.5</span> Check record</a></li>
   <li><a href="#collaboration-model" id="toc-collaboration-model" class="nav-link" data-scroll-target="#collaboration-model"><span class="header-section-number">E.6</span> Collaboration model</a></li>
@@ -422,32 +428,34 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#dw_mode" id="toc-dw_mode" class="nav-link" data-scroll-target="#dw_mode"><span class="header-section-number">E.16</span> <code>dw_mode</code></a></li>
   <li><a href="#error-envelope" id="toc-error-envelope" class="nav-link" data-scroll-target="#error-envelope"><span class="header-section-number">E.17</span> Error envelope</a></li>
   <li><a href="#external-api-contract" id="toc-external-api-contract" class="nav-link" data-scroll-target="#external-api-contract"><span class="header-section-number">E.18</span> External-API contract</a></li>
-  <li><a href="#frozen-cache" id="toc-frozen-cache" class="nav-link" data-scroll-target="#frozen-cache"><span class="header-section-number">E.19</span> Frozen cache</a></li>
-  <li><a href="#https-url-freeze" id="toc-https-url-freeze" class="nav-link" data-scroll-target="#https-url-freeze"><span class="header-section-number">E.20</span> HTTPS-URL freeze</a></li>
-  <li><a href="#ihsn-convention" id="toc-ihsn-convention" class="nav-link" data-scroll-target="#ihsn-convention"><span class="header-section-number">E.21</span> IHSN convention</a></li>
-  <li><a href="#input-manifest" id="toc-input-manifest" class="nav-link" data-scroll-target="#input-manifest"><span class="header-section-number">E.22</span> Input manifest</a></li>
-  <li><a href="#io-contract" id="toc-io-contract" class="nav-link" data-scroll-target="#io-contract"><span class="header-section-number">E.23</span> IO contract</a></li>
-  <li><a href="#isid" id="toc-isid" class="nav-link" data-scroll-target="#isid"><span class="header-section-number">E.24</span> <code>isid</code></a></li>
-  <li><a href="#manifest-.toolkit_manifest.yml" id="toc-manifest-.toolkit_manifest.yml" class="nav-link" data-scroll-target="#manifest-.toolkit_manifest.yml"><span class="header-section-number">E.25</span> Manifest (<code>.toolkit_manifest.yml</code>)</a></li>
-  <li><a href="#master-vintage" id="toc-master-vintage" class="nav-link" data-scroll-target="#master-vintage"><span class="header-section-number">E.26</span> Master vintage</a></li>
-  <li><a href="#microdata-archive" id="toc-microdata-archive" class="nav-link" data-scroll-target="#microdata-archive"><span class="header-section-number">E.27</span> Microdata archive</a></li>
-  <li><a href="#microdata-catalogue" id="toc-microdata-catalogue" class="nav-link" data-scroll-target="#microdata-catalogue"><span class="header-section-number">E.28</span> Microdata catalogue</a></li>
-  <li><a href="#mode-contract" id="toc-mode-contract" class="nav-link" data-scroll-target="#mode-contract"><span class="header-section-number">E.29</span> Mode contract</a></li>
-  <li><a href="#module" id="toc-module" class="nav-link" data-scroll-target="#module"><span class="header-section-number">E.30</span> Module</a></li>
-  <li><a href="#producer" id="toc-producer" class="nav-link" data-scroll-target="#producer"><span class="header-section-number">E.31</span> Producer</a></li>
-  <li><a href="#provenance-sidecar" id="toc-provenance-sidecar" class="nav-link" data-scroll-target="#provenance-sidecar"><span class="header-section-number">E.32</span> Provenance sidecar</a></li>
-  <li><a href="#publisher" id="toc-publisher" class="nav-link" data-scroll-target="#publisher"><span class="header-section-number">E.33</span> Publisher</a></li>
-  <li><a href="#review-gate" id="toc-review-gate" class="nav-link" data-scroll-target="#review-gate"><span class="header-section-number">E.34</span> Review gate</a></li>
-  <li><a href="#reviewer" id="toc-reviewer" class="nav-link" data-scroll-target="#reviewer"><span class="header-section-number">E.35</span> Reviewer</a></li>
-  <li><a href="#sandbox-sandboxroot" id="toc-sandbox-sandboxroot" class="nav-link" data-scroll-target="#sandbox-sandboxroot"><span class="header-section-number">E.36</span> Sandbox / <code>sandboxRoot</code></a></li>
-  <li><a href="#scaffolding" id="toc-scaffolding" class="nav-link" data-scroll-target="#scaffolding"><span class="header-section-number">E.37</span> Scaffolding</a></li>
-  <li><a href="#sentinel-object" id="toc-sentinel-object" class="nav-link" data-scroll-target="#sentinel-object"><span class="header-section-number">E.38</span> Sentinel object</a></li>
-  <li><a href="#staging-area" id="toc-staging-area" class="nav-link" data-scroll-target="#staging-area"><span class="header-section-number">E.39</span> Staging area</a></li>
-  <li><a href="#stock-and-flow" id="toc-stock-and-flow" class="nav-link" data-scroll-target="#stock-and-flow"><span class="header-section-number">E.40</span> Stock and flow</a></li>
-  <li><a href="#vendoring" id="toc-vendoring" class="nav-link" data-scroll-target="#vendoring"><span class="header-section-number">E.41</span> Vendoring</a></li>
-  <li><a href="#vintage" id="toc-vintage" class="nav-link" data-scroll-target="#vintage"><span class="header-section-number">E.42</span> Vintage</a></li>
-  <li><a href="#vintage-sync" id="toc-vintage-sync" class="nav-link" data-scroll-target="#vintage-sync"><span class="header-section-number">E.43</span> Vintage sync</a></li>
-  <li><a href="#z-mirror" id="toc-z-mirror" class="nav-link" data-scroll-target="#z-mirror"><span class="header-section-number">E.44</span> Z: mirror</a></li>
+  <li><a href="#frozen-copy" id="toc-frozen-copy" class="nav-link" data-scroll-target="#frozen-copy"><span class="header-section-number">E.19</span> Frozen copy</a></li>
+  <li><a href="#home-of-a-file" id="toc-home-of-a-file" class="nav-link" data-scroll-target="#home-of-a-file"><span class="header-section-number">E.20</span> Home (of a file)</a></li>
+  <li><a href="#https-url-freeze" id="toc-https-url-freeze" class="nav-link" data-scroll-target="#https-url-freeze"><span class="header-section-number">E.21</span> HTTPS-URL freeze</a></li>
+  <li><a href="#ihsn-convention" id="toc-ihsn-convention" class="nav-link" data-scroll-target="#ihsn-convention"><span class="header-section-number">E.22</span> IHSN convention</a></li>
+  <li><a href="#input-manifest" id="toc-input-manifest" class="nav-link" data-scroll-target="#input-manifest"><span class="header-section-number">E.23</span> Input manifest</a></li>
+  <li><a href="#manifest-of-a-data-file" id="toc-manifest-of-a-data-file" class="nav-link" data-scroll-target="#manifest-of-a-data-file"><span class="header-section-number">E.24</span> Manifest (of a data file)</a></li>
+  <li><a href="#io-contract" id="toc-io-contract" class="nav-link" data-scroll-target="#io-contract"><span class="header-section-number">E.25</span> IO contract</a></li>
+  <li><a href="#isid" id="toc-isid" class="nav-link" data-scroll-target="#isid"><span class="header-section-number">E.26</span> <code>isid</code></a></li>
+  <li><a href="#manifest-.toolkit_manifest.yml" id="toc-manifest-.toolkit_manifest.yml" class="nav-link" data-scroll-target="#manifest-.toolkit_manifest.yml"><span class="header-section-number">E.27</span> Manifest (<code>.toolkit_manifest.yml</code>)</a></li>
+  <li><a href="#master-vintage" id="toc-master-vintage" class="nav-link" data-scroll-target="#master-vintage"><span class="header-section-number">E.28</span> Master vintage</a></li>
+  <li><a href="#microdata-archive" id="toc-microdata-archive" class="nav-link" data-scroll-target="#microdata-archive"><span class="header-section-number">E.29</span> Microdata archive</a></li>
+  <li><a href="#microdata-catalogue" id="toc-microdata-catalogue" class="nav-link" data-scroll-target="#microdata-catalogue"><span class="header-section-number">E.30</span> Microdata catalogue</a></li>
+  <li><a href="#mode-contract" id="toc-mode-contract" class="nav-link" data-scroll-target="#mode-contract"><span class="header-section-number">E.31</span> Mode contract</a></li>
+  <li><a href="#module" id="toc-module" class="nav-link" data-scroll-target="#module"><span class="header-section-number">E.32</span> Module</a></li>
+  <li><a href="#producer" id="toc-producer" class="nav-link" data-scroll-target="#producer"><span class="header-section-number">E.33</span> Producer</a></li>
+  <li><a href="#provenance-sidecar" id="toc-provenance-sidecar" class="nav-link" data-scroll-target="#provenance-sidecar"><span class="header-section-number">E.34</span> Provenance sidecar</a></li>
+  <li><a href="#publisher" id="toc-publisher" class="nav-link" data-scroll-target="#publisher"><span class="header-section-number">E.35</span> Publisher</a></li>
+  <li><a href="#review-gate" id="toc-review-gate" class="nav-link" data-scroll-target="#review-gate"><span class="header-section-number">E.36</span> Review gate</a></li>
+  <li><a href="#reviewer" id="toc-reviewer" class="nav-link" data-scroll-target="#reviewer"><span class="header-section-number">E.37</span> Reviewer</a></li>
+  <li><a href="#sandbox-sandboxroot" id="toc-sandbox-sandboxroot" class="nav-link" data-scroll-target="#sandbox-sandboxroot"><span class="header-section-number">E.38</span> Sandbox / <code>sandboxRoot</code></a></li>
+  <li><a href="#scaffolding" id="toc-scaffolding" class="nav-link" data-scroll-target="#scaffolding"><span class="header-section-number">E.39</span> Scaffolding</a></li>
+  <li><a href="#sentinel-object" id="toc-sentinel-object" class="nav-link" data-scroll-target="#sentinel-object"><span class="header-section-number">E.40</span> Sentinel object</a></li>
+  <li><a href="#staging-area" id="toc-staging-area" class="nav-link" data-scroll-target="#staging-area"><span class="header-section-number">E.41</span> Staging area</a></li>
+  <li><a href="#stock-and-flow" id="toc-stock-and-flow" class="nav-link" data-scroll-target="#stock-and-flow"><span class="header-section-number">E.42</span> Stock and flow</a></li>
+  <li><a href="#vendoring" id="toc-vendoring" class="nav-link" data-scroll-target="#vendoring"><span class="header-section-number">E.43</span> Vendoring</a></li>
+  <li><a href="#vintage" id="toc-vintage" class="nav-link" data-scroll-target="#vintage"><span class="header-section-number">E.44</span> Vintage</a></li>
+  <li><a href="#vintage-sync" id="toc-vintage-sync" class="nav-link" data-scroll-target="#vintage-sync"><span class="header-section-number">E.45</span> Vintage sync</a></li>
+  <li><a href="#z-mirror" id="toc-z-mirror" class="nav-link" data-scroll-target="#z-mirror"><span class="header-section-number">E.46</span> Z: mirror</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/appendices/e-glossary.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -473,7 +481,7 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>This glossary defines the terms the handbook uses with a precise meaning, as of <code>cso-toolkit</code> <strong>v0.16.0</strong> (2026-12-14). Some carry contractual weight: a <em>canonical deposit</em>, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<p>This glossary defines the terms the handbook uses with a precise meaning, as of <code>cso-toolkit</code> <strong>v0.23.0</strong> (2026-12-31). Some carry contractual weight: a <em>canonical deposit</em>, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
 <hr>
 <section id="adaptation-vintage" class="level2" data-number="E.1">
 <h2 data-number="E.1" class="anchored" data-anchor-id="adaptation-vintage"><span class="header-section-number">E.1</span> Adaptation (vintage)</h2>
@@ -483,9 +491,9 @@ ul.task-list li input[type="checkbox"] {
 <h2 data-number="E.2" class="anchored" data-anchor-id="aggregation-contract"><span class="header-section-number">E.2</span> Aggregation contract</h2>
 <p>The capability family that turns country-level observations into regional and global figures while accounting for the share of population the data cover. Its core is <code>dw_aggregate_data_v2()</code>, with helpers for time windows, coverage footnotes and survey weights. See <a href="../chapters/33-aggregation.html">Aggregation</a>.</p>
 </section>
-<section id="cache-key" class="level2" data-number="E.3">
-<h2 data-number="E.3" class="anchored" data-anchor-id="cache-key"><span class="header-section-number">E.3</span> Cache key</h2>
-<p>The short snake_case name under which <code>dw_api_fetch()</code> stores a response, chosen to encode what makes it distinct; it becomes the file name <code>&lt;cache_key&gt;.&lt;ext&gt;</code> in the frozen cache, so a reviewer can find the exact response a producer fetched. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
+<section id="fetch-key" class="level2" data-number="E.3">
+<h2 data-number="E.3" class="anchored" data-anchor-id="fetch-key"><span class="header-section-number">E.3</span> Fetch key</h2>
+<p>The short snake_case name under which <code>dw_api_fetch()</code> stores a response, chosen to encode what makes it distinct; it becomes the file name <code>&lt;fetch_key&gt;.&lt;ext&gt;</code> under <code>_apis/</code>, so a reviewer can find the exact response a producer fetched. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
 </section>
 <section id="canonical-deposit" class="level2" data-number="E.4">
 <h2 data-number="E.4" class="anchored" data-anchor-id="canonical-deposit"><span class="header-section-number">E.4</span> Canonical deposit</h2>
@@ -533,11 +541,11 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="dw_apis_allowed" class="level2" data-number="E.15">
 <h2 data-number="E.15" class="anchored" data-anchor-id="dw_apis_allowed"><span class="header-section-number">E.15</span> <code>dw_apis_allowed</code></h2>
-<p>The session flag that gates external network calls: <code>TRUE</code> in producer mode, <code>FALSE</code> in reviewer mode, derived from <code>dw_mode</code> when the profile loads. When <code>dw_api_fetch()</code> finds no cached response and the flag is not <code>TRUE</code>, it stops before any request. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
+<p>The session flag that gates external network calls: <code>TRUE</code> in producer mode, <code>FALSE</code> in reviewer and publisher mode, derived from <code>dw_mode</code> when the profile loads. When <code>dw_api_fetch()</code> finds no frozen response and the flag is not <code>TRUE</code>, it stops before any request. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
 <section id="dw_mode" class="level2" data-number="E.16">
 <h2 data-number="E.16" class="anchored" data-anchor-id="dw_mode"><span class="header-section-number">E.16</span> <code>dw_mode</code></h2>
-<p>The session property, <code>"producer"</code> or <code>"reviewer"</code>, that decides which side of the mode contract a session is on. The profile reads it once from the user’s block in <code>~/.config/user_config.yml</code>, where a <code>dw_mode_by_project</code> entry takes precedence; there is no default, and it is never a per-call argument. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
+<p>The session property, <code>"producer"</code>, <code>"reviewer"</code> or <code>"publisher"</code>, that decides what a session may do. The profile reads it once from the user’s block in <code>~/.config/user_config.yml</code>, where a <code>dw_mode_by_project</code> entry takes precedence; there is no default, and it is never a per-call argument. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
 <section id="error-envelope" class="level2" data-number="E.17">
 <h2 data-number="E.17" class="anchored" data-anchor-id="error-envelope"><span class="header-section-number">E.17</span> Error envelope</h2>
@@ -545,110 +553,118 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="external-api-contract" class="level2" data-number="E.18">
 <h2 data-number="E.18" class="anchored" data-anchor-id="external-api-contract"><span class="header-section-number">E.18</span> External-API contract</h2>
-<p>The capability family that puts external data sources behind one mode-aware function, <code>dw_api_fetch()</code>, with the source chosen by <code>api =</code>. A producer fetches live and caches the response; a reviewer reads only the cache. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
+<p>The capability family that puts external data sources behind one mode-aware function, <code>dw_api_fetch()</code>, with the source chosen by <code>api =</code>. A producer fetches live and freezes the response; a reviewer reads only the frozen copy. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
 </section>
-<section id="frozen-cache" class="level2" data-number="E.19">
-<h2 data-number="E.19" class="anchored" data-anchor-id="frozen-cache"><span class="header-section-number">E.19</span> Frozen cache</h2>
-<p>The store of upstream API responses, <code>&lt;rawdata&gt;/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code> with a sidecar each, that a reviewer re-runs against without the network; a missing response stops a reviewer’s call. “Frozen” means the response does not change under the reviewer, so a published figure can be reproduced later. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
+<section id="frozen-copy" class="level2" data-number="E.19">
+<h2 data-number="E.19" class="anchored" data-anchor-id="frozen-copy"><span class="header-section-number">E.19</span> Frozen copy</h2>
+<p>A response of an upstream API as a producer fetched it, kept at <code>&lt;rawdata&gt;/_apis/&lt;api&gt;/&lt;fetch_key&gt;.&lt;ext&gt;</code> with a sidecar. Every later run reads it instead of calling the API, after checking that it is unchanged and that it answers the same request; a reviewer never calls the API, so a missing copy stops the call. “Frozen” means the response does not change under the reviewer, so a published figure can be reproduced later. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
 </section>
-<section id="https-url-freeze" class="level2" data-number="E.20">
-<h2 data-number="E.20" class="anchored" data-anchor-id="https-url-freeze"><span class="header-section-number">E.20</span> HTTPS-URL freeze</h2>
-<p><code>dw_use()</code> accepting an HTTPS URL in place of a path: a producer’s first read saves the file as <code>&lt;host&gt;/&lt;path&gt;</code> under the frozen-cache root, with a sidecar, and later reads use that copy. Only URLs matching the profile’s <code>dw_url_allowlist</code> (empty by default) are accepted; a reviewer never downloads. See <a href="../chapters/31-io.html">The IO contract</a>.</p>
+<section id="home-of-a-file" class="level2" data-number="E.20">
+<h2 data-number="E.20" class="anchored" data-anchor-id="home-of-a-file"><span class="header-section-number">E.20</span> Home (of a file)</h2>
+<p>The place where the original of a data file is kept: the repository, Teams or Z:. The other places hold copies. A project sets it by folder, with <code>places</code> in <code>cso_project.yml</code>, from v0.23.0. See <a href="../chapters/31-io.html#sec-places">the setting <code>places</code></a>.</p>
 </section>
-<section id="ihsn-convention" class="level2" data-number="E.21">
-<h2 data-number="E.21" class="anchored" data-anchor-id="ihsn-convention"><span class="header-section-number">E.21</span> IHSN convention</h2>
+<section id="https-url-freeze" class="level2" data-number="E.21">
+<h2 data-number="E.21" class="anchored" data-anchor-id="https-url-freeze"><span class="header-section-number">E.21</span> HTTPS-URL freeze</h2>
+<p><code>dw_use()</code> accepting an HTTPS URL in place of a path: a producer’s first read saves the file as <code>&lt;host&gt;/&lt;path&gt;</code> under the frozen-copy root, with a sidecar, and later reads use that copy. Only URLs matching the profile’s <code>dw_url_allowlist</code> (empty by default) are accepted; a reviewer never downloads. The region release file is refused: <code>dw_groupings()</code> reads it. See <a href="../chapters/31-io.html">The IO contract</a>.</p>
+</section>
+<section id="ihsn-convention" class="level2" data-number="E.22">
+<h2 data-number="E.22" class="anchored" data-anchor-id="ihsn-convention"><span class="header-section-number">E.22</span> IHSN convention</h2>
 <p>The folder-naming grammar datalib encodes, after the International Household Survey Network’s shelving pattern: country, survey, master and adaptation vintages, each vintage holding <code>Data/</code>, <code>Doc/</code> and <code>Programs/</code>. Because the path names the vintage, contract v1 records where a file came from in its folder name and writes no sidecar; the draft Standard for promoted vintages (not ratified) proposes adding a checksum sidecar and a manifest. See <a href="../chapters/52-ihsn-grammar.html">The IHSN convention and the folder grammar</a>.</p>
 </section>
-<section id="input-manifest" class="level2" data-number="E.22">
-<h2 data-number="E.22" class="anchored" data-anchor-id="input-manifest"><span class="header-section-number">E.22</span> Input manifest</h2>
+<section id="input-manifest" class="level2" data-number="E.23">
+<h2 data-number="E.23" class="anchored" data-anchor-id="input-manifest"><span class="header-section-number">E.23</span> Input manifest</h2>
 <p>The table <code>dw_fetch_inputs()</code> returns, one row per input with its path, SHA-256 and origin. Stored in an output’s sidecar as <code>metadata.inputs</code>, it lets two runs be compared. See <a href="../chapters/31-io.html">The IO contract</a> and <a href="../appendices/b-provenance-schema.html">Appendix B</a>.</p>
 </section>
-<section id="io-contract" class="level2" data-number="E.23">
-<h2 data-number="E.23" class="anchored" data-anchor-id="io-contract"><span class="header-section-number">E.23</span> IO contract</h2>
+<section id="manifest-of-a-data-file" class="level2" data-number="E.24">
+<h2 data-number="E.24" class="anchored" data-anchor-id="manifest-of-a-data-file"><span class="header-section-number">E.24</span> Manifest (of a data file)</h2>
+<p>The <code>.provenance.json</code> record of a data file, as the repository keeps it. In a project that sets <code>places</code>, Git has the manifests and not the data, and <code>dw_commit_manifests()</code> commits them. See <a href="../chapters/31-io.html#sec-commit-manifests">Committing the manifests</a>. Contrast <em>Input manifest</em>.</p>
+</section>
+<section id="io-contract" class="level2" data-number="E.25">
+<h2 data-number="E.25" class="anchored" data-anchor-id="io-contract"><span class="header-section-number">E.25</span> IO contract</h2>
 <p>The capability family that gives every read and write one shape: <code>dw_save()</code> and <code>dw_use()</code> choose the format from the extension, route paths by mode, check uniqueness, write sidecars, mirror canonical writes and check canonical reads. See <a href="../chapters/31-io.html">The IO contract</a> and <a href="../appendices/d-function-reference.html">Appendix D</a>.</p>
 </section>
-<section id="isid" class="level2" data-number="E.24">
-<h2 data-number="E.24" class="anchored" data-anchor-id="isid"><span class="header-section-number">E.24</span> <code>isid</code></h2>
+<section id="isid" class="level2" data-number="E.26">
+<h2 data-number="E.26" class="anchored" data-anchor-id="isid"><span class="header-section-number">E.26</span> <code>isid</code></h2>
 <p>A uniqueness check named after the Stata command: it asserts that a set of columns identifies rows uniquely. The toolkit offers it as <code>dw_isid()</code> and as the <code>isid =</code> argument of <code>dw_save()</code>, where a failure blocks the write. See <a href="../chapters/31-io.html">The IO contract</a>.</p>
 </section>
-<section id="manifest-.toolkit_manifest.yml" class="level2" data-number="E.25">
-<h2 data-number="E.25" class="anchored" data-anchor-id="manifest-.toolkit_manifest.yml"><span class="header-section-number">E.25</span> Manifest (<code>.toolkit_manifest.yml</code>)</h2>
-<p>The committed YAML file in <code>00_functions/</code> that records which toolkit release a repository has vendored: the upstream repository, the pinned tag and the copied files, among other fields. See <a href="../chapters/vendoring-and-updates.html#toolkit-manifest">Vendoring and updates</a>.</p>
+<section id="manifest-.toolkit_manifest.yml" class="level2" data-number="E.27">
+<h2 data-number="E.27" class="anchored" data-anchor-id="manifest-.toolkit_manifest.yml"><span class="header-section-number">E.27</span> Manifest (<code>.toolkit_manifest.yml</code>)</h2>
+<p>The committed YAML file beside the vendored helpers, one per language folder of <code>00_functions/</code>, that records which toolkit release the repository has: the upstream repository, the pinned tag and the copied files, among other fields. See <a href="../chapters/vendoring-and-updates.html#toolkit-manifest">Vendoring and updates</a>.</p>
 </section>
-<section id="master-vintage" class="level2" data-number="E.26">
-<h2 data-number="E.26" class="anchored" data-anchor-id="master-vintage"><span class="header-section-number">E.26</span> Master vintage</h2>
+<section id="master-vintage" class="level2" data-number="E.28">
+<h2 data-number="E.28" class="anchored" data-anchor-id="master-vintage"><span class="header-section-number">E.28</span> Master vintage</h2>
 <p>A numbered vintage holding one release of a survey as received from the producer, the block <code>_v&lt;MM&gt;_M</code> after the survey stem. Vintages are integers, and “latest” is the numeric maximum, never the alphabetical one (<code>v10</code> is later than <code>v09</code>). See <a href="../chapters/52-ihsn-grammar.html">The IHSN convention and the folder grammar</a>.</p>
 </section>
-<section id="microdata-archive" class="level2" data-number="E.27">
-<h2 data-number="E.27" class="anchored" data-anchor-id="microdata-archive"><span class="header-section-number">E.27</span> Microdata archive</h2>
+<section id="microdata-archive" class="level2" data-number="E.29">
+<h2 data-number="E.29" class="anchored" data-anchor-id="microdata-archive"><span class="header-section-number">E.29</span> Microdata archive</h2>
 <p>The governed store of survey data files: datalib’s <code>Z:/datalib*</code> trees, a staging area and the deposit process. It is a different data layer from the indicator warehouse in <code>060.DW-MASTER</code>, and distinct from the catalogue and from datalib, the software. See <a href="../chapters/51-microdata-archive.html">The microdata archive</a>.</p>
 </section>
-<section id="microdata-catalogue" class="level2" data-number="E.28">
-<h2 data-number="E.28" class="anchored" data-anchor-id="microdata-catalogue"><span class="header-section-number">E.28</span> Microdata catalogue</h2>
+<section id="microdata-catalogue" class="level2" data-number="E.30">
+<h2 data-number="E.30" class="anchored" data-anchor-id="microdata-catalogue"><span class="header-section-number">E.30</span> Microdata catalogue</h2>
 <p>The planned metadata and discovery layer over the microdata archive, an IHSN/NADA-style index on the DDI model, to be seeded by datalib’s inventories. It is not yet built. See <a href="../chapters/51-microdata-archive.html">The microdata archive</a>.</p>
 </section>
-<section id="mode-contract" class="level2" data-number="E.29">
-<h2 data-number="E.29" class="anchored" data-anchor-id="mode-contract"><span class="header-section-number">E.29</span> Mode contract</h2>
-<p>The rules for what each mode may do at every wrapped call: a producer may call APIs and write canonical paths; a reviewer may do neither, so its writes go to the sandbox and its API calls stop. The code enforces it, at each <code>dw_save()</code>, <code>dw_use()</code> and <code>dw_api_fetch()</code>. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
+<section id="mode-contract" class="level2" data-number="E.31">
+<h2 data-number="E.31" class="anchored" data-anchor-id="mode-contract"><span class="header-section-number">E.31</span> Mode contract</h2>
+<p>The rules for what each mode may do at every wrapped call: a producer may call APIs and write canonical paths; a reviewer may do neither, so its writes go to the sandbox and its API calls stop; a publisher saves no data and calls no source, and checks the deposit with <code>dw_publish()</code>. The code enforces it at each wrapped call. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
 </section>
-<section id="module" class="level2" data-number="E.30">
-<h2 data-number="E.30" class="anchored" data-anchor-id="module"><span class="header-section-number">E.30</span> Module</h2>
+<section id="module" class="level2" data-number="E.32">
+<h2 data-number="E.32" class="anchored" data-anchor-id="module"><span class="header-section-number">E.32</span> Module</h2>
 <p>A single survey data file within a vintage (<code>household</code>, for example), stored under <code>Data/Stata/</code> as <code>&lt;vintage-folder&gt;_&lt;module&gt;.dta</code>. The collection’s registry gives each module’s level and merge keys. See <a href="../chapters/52-ihsn-grammar.html">The IHSN convention and the folder grammar</a>.</p>
 </section>
-<section id="producer" class="level2" data-number="E.31">
-<h2 data-number="E.31" class="anchored" data-anchor-id="producer"><span class="header-section-number">E.31</span> Producer</h2>
-<p>The role (DBM) that owns the deposit: it refreshes API caches, runs the pipeline and writes the canonical outputs, and is the only role allowed live network access. Set with <code>dw_mode: producer</code>. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
+<section id="producer" class="level2" data-number="E.33">
+<h2 data-number="E.33" class="anchored" data-anchor-id="producer"><span class="header-section-number">E.33</span> Producer</h2>
+<p>The role (DBM) that owns the deposit: it refreshes the frozen API fetches, runs the pipeline and writes the canonical outputs, and is the only role allowed live network access. Set with <code>dw_mode: producer</code>. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
 </section>
-<section id="provenance-sidecar" class="level2" data-number="E.32">
-<h2 data-number="E.32" class="anchored" data-anchor-id="provenance-sidecar"><span class="header-section-number">E.32</span> Provenance sidecar</h2>
+<section id="provenance-sidecar" class="level2" data-number="E.34">
+<h2 data-number="E.34" class="anchored" data-anchor-id="provenance-sidecar"><span class="header-section-number">E.34</span> Provenance sidecar</h2>
 <p>The <code>&lt;file&gt;.provenance.json</code> written next to each output, recording when, by whom and in which mode it was written, its SHA-256 and shape, and any caller-supplied metadata. It is what makes a deposit auditable. See <a href="../chapters/23-provenance-and-errors.html">Provenance sidecars and the error envelope</a> and <a href="../appendices/b-provenance-schema.html">Appendix B</a>.</p>
 </section>
-<section id="publisher" class="level2" data-number="E.33">
-<h2 data-number="E.33" class="anchored" data-anchor-id="publisher"><span class="header-section-number">E.33</span> Publisher</h2>
-<p>The role (DBP) that pushes deposits the producer has signed off and the reviewer has checked to downstream platforms such as Helix. It reads canonical and writes only outside the deposit; <code>dw_publish()</code> so far supports only a dry run. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
+<section id="publisher" class="level2" data-number="E.35">
+<h2 data-number="E.35" class="anchored" data-anchor-id="publisher"><span class="header-section-number">E.35</span> Publisher</h2>
+<p>The role (DBP) that pushes deposits the producer has signed off and the reviewer has checked to downstream platforms such as Helix. Set with <code>dw_mode: publisher</code>. A publisher’s session writes no data; <code>dw_publish()</code> checks that the deposit and Z: hold the same file and record, and so far submits nothing. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
 </section>
-<section id="review-gate" class="level2" data-number="E.34">
-<h2 data-number="E.34" class="anchored" data-anchor-id="review-gate"><span class="header-section-number">E.34</span> Review gate</h2>
+<section id="review-gate" class="level2" data-number="E.36">
+<h2 data-number="E.36" class="anchored" data-anchor-id="review-gate"><span class="header-section-number">E.36</span> Review gate</h2>
 <p>The seven-item checklist a microdata deposit must pass before promotion from staging into a canonical tree, covering naming, reproducibility, licence, access and de-identification among others. The Core Group decides; the Data Steward runs the checks. See <a href="../chapters/51-microdata-archive.html">The microdata archive</a>.</p>
 </section>
-<section id="reviewer" class="level2" data-number="E.35">
-<h2 data-number="E.35" class="anchored" data-anchor-id="reviewer"><span class="header-section-number">E.35</span> Reviewer</h2>
-<p>The role (DBR) that re-runs the pipeline from the canonical deposit, writing only to its sandbox, and compares its outputs with the deposit. It cannot write canonical paths or call external APIs; the vendored helpers and the frozen cache let it work offline. Set with <code>dw_mode: reviewer</code> and a <code>sandboxRoot</code>. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
+<section id="reviewer" class="level2" data-number="E.37">
+<h2 data-number="E.37" class="anchored" data-anchor-id="reviewer"><span class="header-section-number">E.37</span> Reviewer</h2>
+<p>The role (DBR) that re-runs the pipeline from the canonical deposit, writing only to its sandbox, and compares its outputs with the deposit. It cannot write canonical paths or call external APIs; the vendored helpers and the frozen copies let it work offline. Set with <code>dw_mode: reviewer</code> and a <code>sandboxRoot</code>. See <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>.</p>
 </section>
-<section id="sandbox-sandboxroot" class="level2" data-number="E.36">
-<h2 data-number="E.36" class="anchored" data-anchor-id="sandbox-sandboxroot"><span class="header-section-number">E.36</span> Sandbox / <code>sandboxRoot</code></h2>
+<section id="sandbox-sandboxroot" class="level2" data-number="E.38">
+<h2 data-number="E.38" class="anchored" data-anchor-id="sandbox-sandboxroot"><span class="header-section-number">E.38</span> Sandbox / <code>sandboxRoot</code></h2>
 <p>The per-user folder a reviewer session writes into instead of the canonical deposit, set as <code>sandboxRoot</code> in <code>~/.config/user_config.yml</code>. A profile that derives the write paths points them there in reviewer mode, so pipeline code needs no edits. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
-<section id="scaffolding" class="level2" data-number="E.37">
-<h2 data-number="E.37" class="anchored" data-anchor-id="scaffolding"><span class="header-section-number">E.37</span> Scaffolding</h2>
+<section id="scaffolding" class="level2" data-number="E.39">
+<h2 data-number="E.39" class="anchored" data-anchor-id="scaffolding"><span class="header-section-number">E.39</span> Scaffolding</h2>
 <p>The capability family that writes a project’s standard parts: a profile (<code>dw_profile_create()</code>), a sector script, or a whole repository with its checks, hooks and agent files (<code>create_official_stats_project()</code>, <code>create_research_project()</code>). See <a href="../chapters/40-new-repository.html">Starting a repository</a>.</p>
 </section>
-<section id="sentinel-object" class="level2" data-number="E.38">
-<h2 data-number="E.38" class="anchored" data-anchor-id="sentinel-object"><span class="header-section-number">E.38</span> Sentinel object</h2>
+<section id="sentinel-object" class="level2" data-number="E.40">
+<h2 data-number="E.40" class="anchored" data-anchor-id="sentinel-object"><span class="header-section-number">E.40</span> Sentinel object</h2>
 <p>The variable a generated profile sets last, <code>profile_&lt;repo&gt; &lt;- TRUE</code>, to show it loaded completely; a sector script can test it and refuse to run without it. See <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
-<section id="staging-area" class="level2" data-number="E.39">
-<h2 data-number="E.39" class="anchored" data-anchor-id="staging-area"><span class="header-section-number">E.39</span> Staging area</h2>
+<section id="staging-area" class="level2" data-number="E.41">
+<h2 data-number="E.41" class="anchored" data-anchor-id="staging-area"><span class="header-section-number">E.41</span> Staging area</h2>
 <p>The waypoint tree <code>Z:/staging-area/&lt;domain&gt;/&lt;team-folder-as-is&gt;/</code> where a microdata deposit waits for review, readable by default only by the depositing unit, the Data Steward and the Core Group. It is not an archive: each deposit is reviewed within a quarter of deposit, and once it is promoted or turned down its staging copy is retired, by agreement with the depositing unit. The draft Standard proposes a hold, under which a deposit whose terms no tier can honour stays in staging and is reviewed again each quarter (rule A4). See <a href="../chapters/51-microdata-archive.html">The microdata archive</a>.</p>
 </section>
-<section id="stock-and-flow" class="level2" data-number="E.40">
-<h2 data-number="E.40" class="anchored" data-anchor-id="stock-and-flow"><span class="header-section-number">E.40</span> Stock and flow</h2>
+<section id="stock-and-flow" class="level2" data-number="E.42">
+<h2 data-number="E.42" class="anchored" data-anchor-id="stock-and-flow"><span class="header-section-number">E.42</span> Stock and flow</h2>
 <p>The two microdata deposit modes. <strong>Stock</strong> is existing holdings, deposited exactly as they are so current scripts keep running; <strong>flow</strong> is new work, named by the IHSN grammar from the start. See <a href="../chapters/51-microdata-archive.html">The microdata archive</a>.</p>
 </section>
-<section id="vendoring" class="level2" data-number="E.41">
-<h2 data-number="E.41" class="anchored" data-anchor-id="vendoring"><span class="header-section-number">E.41</span> Vendoring</h2>
+<section id="vendoring" class="level2" data-number="E.43">
+<h2 data-number="E.43" class="anchored" data-anchor-id="vendoring"><span class="header-section-number">E.43</span> Vendoring</h2>
 <p>The toolkit’s production adoption model: a consumer repository copies the helper files into itself and pins the release in <code>.toolkit_manifest.yml</code>, instead of installing them or sourcing them over the network. A re-run then uses the helpers as they stood at release, offline if need be. See <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>.</p>
 </section>
-<section id="vintage" class="level2" data-number="E.42">
-<h2 data-number="E.42" class="anchored" data-anchor-id="vintage"><span class="header-section-number">E.42</span> Vintage</h2>
-<p>A dated snapshot of data or code: the <strong>data vintage</strong> in a deposit’s provenance metadata, or the <strong>toolkit vintage</strong> pinned in the manifest. <em>Vintage permanence</em> is the guarantee that a published vintage never changes, which frozen caches and vendoring exist to keep. See <a href="../chapters/why-and-architecture.html">Why a toolkit, and how it fits together</a>.</p>
+<section id="vintage" class="level2" data-number="E.44">
+<h2 data-number="E.44" class="anchored" data-anchor-id="vintage"><span class="header-section-number">E.44</span> Vintage</h2>
+<p>A dated snapshot of data or code: the <strong>data vintage</strong> in a deposit’s provenance metadata, or the <strong>toolkit vintage</strong> pinned in the manifest. <em>Vintage permanence</em> is the guarantee that a published vintage never changes, which frozen copies and vendoring exist to keep. See <a href="../chapters/why-and-architecture.html">Why a toolkit, and how it fits together</a>.</p>
 </section>
-<section id="vintage-sync" class="level2" data-number="E.43">
-<h2 data-number="E.43" class="anchored" data-anchor-id="vintage-sync"><span class="header-section-number">E.43</span> Vintage sync</h2>
-<p>The capability family that keeps a vendored copy from falling silently behind: <code>cso_toolkit_check()</code> warns when the pin is behind, and other helpers show the differences and refresh the copies. Updating is a producer’s step; reviewer mode makes no network call and refuses updates. See <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>.</p>
+<section id="vintage-sync" class="level2" data-number="E.45">
+<h2 data-number="E.45" class="anchored" data-anchor-id="vintage-sync"><span class="header-section-number">E.45</span> Vintage sync</h2>
+<p>The capability family that keeps a vendored copy from falling silently behind: <code>cso_toolkit_check()</code> warns when the pin is behind, and other helpers show the differences and refresh the copies. Updating is a producer’s step; the other modes make no network call and refuse updates. See <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>.</p>
 </section>
-<section id="z-mirror" class="level2" data-number="E.44">
-<h2 data-number="E.44" class="anchored" data-anchor-id="z-mirror"><span class="header-section-number">E.44</span> Z: mirror</h2>
+<section id="z-mirror" class="level2" data-number="E.46">
+<h2 data-number="E.46" class="anchored" data-anchor-id="z-mirror"><span class="header-section-number">E.46</span> Z: mirror</h2>
 <p>The copy of the canonical deposit on the UNICEF Azure file share, the <code>Z:</code> drive. A producer’s canonical write is copied there automatically, and a failed copy warns rather than undoing the write; canonical reads compare the Z: copy with Teams by size, or by SHA-256 on request. See <a href="../chapters/31-io.html">The IO contract</a>.</p>
 
 

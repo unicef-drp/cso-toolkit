@@ -7,3 +7,4 @@ added,1
 removed,1
 changed,1
 z_status,match_sha256
+coded_warnings,FETCH_NO_RECORD

@@ -1,0 +1,41 @@
+{
+  "id": "use_na_spellings",
+  "title": "dw_use reads None, NULL, N/A, nan and the like as text; only a cell that is exactly NA is missing",
+  "surface": [
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "na_spellings.csv"
+  ],
+  "expect": {
+    "s_missing": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ],
+    "s_kept": "None NULL null N/A n/a <NA> #NA nan NaN #N/A",
+    "numeric": [
+      false,
+      false,
+      false
+    ],
+    "rows": 11
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "na_spellings.csv: the text column s holds ten spellings that pandas reads as missing by default, then NA; the columns none, null and slash hold numbers and one cell None, NULL or N/A, so they are text. Python read all of them as missing, and the three columns as numbers, until v0.21.0 (#605). The case use_number_spellings covers nan and #N/A in a column of numbers.",
+  "gaps": {},
+  "divergences": {}
+}

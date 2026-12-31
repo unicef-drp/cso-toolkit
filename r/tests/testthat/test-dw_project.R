@@ -2,8 +2,8 @@
 # dw_set_collaboration(), the multi-producer dw_save() guards and lineage
 # fields, the API refresh rule and the profile checks.
 
-# Sidecar keys a single-producer dw_save() has always written (with metadata).
-.SINGLE_KEYS <- c("path", "format", "written_at", "user", "dw_mode", "vintage",
+# Sidecar keys a single-producer dw_save() writes (with metadata).
+.SINGLE_KEYS <- c("path", "format", "written_at", "user", "dw_mode", "written_with", "vintage",
                   "sha256", "isid", "schema", "metadata")
 .LINEAGE_KEYS <- c("collaboration", "previous_sha256", "previous_user",
                    "previous_written_at", "git_branch", "git_commit")
@@ -36,7 +36,7 @@ test_that("no cso_project.yml means single-producer", {
   expect_identical(dw_collaboration(root = d), "single-producer")
   expect_true(is.na(get("dw_project_file", envir = .GlobalEnv)))
   expect_match(get("dw_session_start", envir = .GlobalEnv),
-               "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+0000$")
+               "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")
 })
 
 test_that("the file is found by walking up and the model is cached", {
@@ -48,10 +48,10 @@ test_that("the file is found by walking up and the model is cached", {
               dw_session_start = NULL)
   expect_identical(dw_collaboration(root = sub), "multi-producer")
   expect_identical(get("dw_collaboration_model", envir = .GlobalEnv), "multi-producer")
-  # Cached: a later edit is not seen until refresh.
+  # Cached: a later edit is not seen until reload.
   write_project(d, "single-producer")
   expect_identical(dw_collaboration(), "multi-producer")
-  expect_identical(dw_collaboration(root = sub, refresh = TRUE), "single-producer")
+  expect_identical(dw_collaboration(root = sub, reload = TRUE), "single-producer")
 })
 
 test_that("the walk stops at the repository root", {
@@ -86,9 +86,9 @@ test_that("single-producer sidecars keep exactly today's key set", {
   save_as("karen", data.frame(a = 3:4), out, metadata = list(title = "t"))
   prov <- jsonlite::read_json(paste0(out, ".provenance.json"))
   expect_identical(names(prov), .SINGLE_KEYS)
-  # The concurrent-write guard parses written_at: ISO 8601, UTC, "+0000"
+  # The concurrent-write guard parses written_at: ISO 8601, UTC, ending in Z
   # (QA audit io-core gap 20; Stata's suite checks the same pattern).
-  expect_match(prov$written_at, "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+0000$")
+  expect_match(prov$written_at, "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$")
 })
 
 # --- dw_save(): multi-producer guards ----------------------------------------
@@ -103,7 +103,7 @@ test_that("multi-producer: a write over another producer's output only notes it"
     dw_save(data.frame(a = 3:4), path = out, overwrite = TRUE)))
   expect_true(any(grepl("\\[cso_toolkit\\.dw_save\\] note: x.csv was last written by karen", msgs)))
   prov <- jsonlite::read_json(paste0(out, ".provenance.json"))
-  expect_identical(names(prov)[seq_along(.LINEAGE_KEYS) + 9L], .LINEAGE_KEYS)
+  expect_identical(names(prov)[seq_along(.LINEAGE_KEYS) + 10L], .LINEAGE_KEYS)
   expect_identical(prov$collaboration, "multi-producer")
   expect_identical(prov$previous_sha256, karen$sha256)
   expect_identical(prov$previous_user, "karen")
@@ -279,16 +279,16 @@ test_that("#178: binary formats get no line-ending leniency", {
 
 test_that("#178: the user falls back to LOGNAME / USER / the system user when USERNAME is unset", {
   withr::with_envvar(c(USERNAME = NA, LOGNAME = NA, USER = "macuser", LNAME = NA),
-    expect_identical(.dw_current_user(), "macuser"))
+    expect_identical(.dw_login(), "macuser"))
   withr::with_envvar(c(USERNAME = NA, LOGNAME = "loguser", USER = "macuser"),
-    expect_identical(.dw_current_user(), "loguser"))
+    expect_identical(.dw_login(), "loguser"))
   withr::with_envvar(c(USERNAME = "winuser", USER = "macuser"),
-    expect_identical(.dw_current_user(), "winuser"))
+    expect_identical(.dw_login(), "winuser"))
   # With no variable set, the system user is the last resort; "unknown", an
   # empty name or a failing Sys.info() give "". A copy of the function sees a
   # stub Sys.info(), so the test does not depend on this machine's user.
   with_sys_info <- function(stub) {
-    f <- .dw_current_user
+    f <- .dw_login
     e <- new.env(parent = environment(f))
     e$Sys.info <- stub
     environment(f) <- e
@@ -325,7 +325,7 @@ test_that("multi-producer: takeover = TRUE overrides the guards and is recorded"
   expect_true(any(grepl("takeover: replacing x.csv despite out_of_band \\+ concurrent", msgs)))
   prov <- jsonlite::read_json(paste0(out, ".provenance.json"))
   expect_identical(prov$takeover$user, "jp")
-  expect_match(prov$takeover$at, "\\+0000$")
+  expect_match(prov$takeover$at, "Z$")
   expect_identical(unlist(prov$takeover$overrode), c("out_of_band", "concurrent"))
   # The lineage records the bytes actually replaced.
   expect_identical(prov$previous_sha256, changed_sha)
@@ -399,6 +399,24 @@ test_that("dw_set_collaboration is idempotent", {
   expect_identical(tools::md5sum(files), md5)
 })
 
+test_that("a record that cannot be replaced is left as it was, with a warning (#602)", {
+  skip_on_os(c("mac", "linux", "solaris"))   # there a read-only file can still be replaced
+  d <- local_tempdir()
+  dir.create(file.path(d, ".git"))
+  local_state(dw_collaboration_model = "single-producer", dw_project_file = NULL, dw_mode = NULL)
+  out <- file.path(d, "x.csv")
+  save_as("karen", data.frame(a = 1:2), out)
+  sc <- paste0(out, ".provenance.json")
+  before <- readLines(sc)
+  Sys.chmod(sc, "444")
+  on.exit(Sys.chmod(sc, "666"), add = TRUE)
+  w <- testthat::capture_warnings(res <- suppressMessages(dw_set_collaboration("multi-producer", root = d)))
+  expect_match(w, "PROJECT_RECORD_NOT_UPDATED: Could not update ", fixed = TRUE, all = FALSE)
+  expect_identical(res$sidecars_updated, 0L)
+  expect_identical(readLines(sc), before)
+  expect_false(file.exists(paste0(sc, ".tmp")))
+})
+
 test_that("after the switch, the first write over a baselined output is silent and clean", {
   d <- local_tempdir()
   dir.create(file.path(d, ".git"))
@@ -432,7 +450,7 @@ test_that("dw_set_collaboration refuses in reviewer mode and rejects unknown mod
 
 # --- API cache ---------------------------------------------------------------
 
-test_that("multi-producer: refresh over another user's cache keeps the previous fetch", {
+test_that("multi-producer: overwrite over another user's cache keeps the previous fetch", {
   raw <- local_tempdir()
   local_state(teamsRawData = raw, teamsRawDataCanonical = raw,
               teamsWrkDataCanonical = raw, dw_mode = "producer",
@@ -441,17 +459,17 @@ test_that("multi-producer: refresh over another user's cache keeps the previous 
   src <- file.path(local_tempdir(), "src.csv")
   writeLines(c("a,b", "1,x"), src)
   withr::with_envvar(c(USERNAME = "karen"), suppressMessages(
-    dw_api_fetch("csv", cache_key = "k", url = src)))
+    dw_api_fetch("csv", fetch_key = "k", url = src)))
   cache <- file.path(raw, "_apis", "csv", "k.csv")
   karen <- jsonlite::read_json(paste0(cache, ".provenance.json"))
   writeLines(c("a,b", "2,y"), src)
-  # Without refresh, karen's cache is read, never replaced.
+  # Without overwrite, karen's cache is read, never replaced.
   hit <- withr::with_envvar(c(USERNAME = "jp"), suppressMessages(
-    dw_api_fetch("csv", cache_key = "k", url = src)))
+    dw_api_fetch("csv", fetch_key = "k", url = src)))
   expect_equal(hit$a, 1)
   msgs <- withr::with_envvar(c(USERNAME = "jp"), testthat::capture_messages(
-    dw_api_fetch("csv", cache_key = "k", url = src, refresh = TRUE)))
-  expect_true(any(grepl("refresh replaces csv/k fetched by karen", msgs)))
+    dw_api_fetch("csv", fetch_key = "k", url = src, overwrite = TRUE)))
+  expect_match(paste(msgs, collapse = ""), "replaces the copy fetched at [^ ]+ by karen")
   prov <- jsonlite::read_json(paste0(cache, ".provenance.json"))
   expect_identical(prov$metadata$previous_fetch$sha256, karen$sha256)
   expect_identical(prov$metadata$previous_fetch$user, "karen")

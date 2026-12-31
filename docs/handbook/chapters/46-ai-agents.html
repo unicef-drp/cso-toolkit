@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -425,6 +425,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../appendices/f-third-party-functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
   </div>
 </li>
       </ul>
@@ -489,7 +495,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">## Layout</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`profile_{{project_name}}.R`</span>: the session profile. Every script sources it first. It reads the person's <span class="in">`user_config.yml`</span>, sets <span class="in">`dw_mode`</span>, and loads the toolkit copy in <span class="in">`00_functions/`</span>.</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`00_functions/`</span>: a copy of a cso-toolkit release, pinned in <span class="in">`.toolkit_manifest.yml`</span>. **Never edit it.** Changes go to <span class="in">`unicef-drp/cso-toolkit`</span>, and the copy is replaced by a newer release.</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`00_functions/`</span>: a copy of a cso-toolkit release, one folder per language (<span class="in">`R/`</span>, <span class="in">`python/`</span>, <span class="in">`stata/`</span>), each pinned in its own <span class="in">`.toolkit_manifest.yml`</span>; a flat layout has the files directly in it. **Never edit it.** Changes go to <span class="in">`unicef-drp/cso-toolkit`</span>, and the copy is replaced by a newer release.</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`tools/check.R`</span>: the local checks; <span class="in">`sh tools/check`</span> runs them, and</span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="in">`sh tools/check --record`</span> also commits a check record (<span class="in">`.checks/`</span>).</span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`decisions.md`</span>: the project's decisions and its record of AI use.</span>
@@ -579,11 +585,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="what-an-agent-may-do" class="level2" data-number="15.2">
 <h2 data-number="15.2" class="anchored" data-anchor-id="what-an-agent-may-do"><span class="header-section-number">15.2</span> What an agent may do</h2>
-<p>The toolkit’s two modes (<a href="../chapters/21-roles-and-modes.html">roles and modes</a>) apply to agents with one change of default.</p>
+<p>The toolkit’s three modes (<a href="../chapters/21-roles-and-modes.html">roles and modes</a>) apply to agents with one change of default.</p>
 <ul>
 <li><strong>An agent session runs as <code>reviewer</code></strong> unless a person deliberately sets <code>producer</code> for it. A reviewer re-runs, compares and writes to its sandbox. It cannot write canonical outputs or call live APIs: the reviewer-mode guard refuses both. Most agent work is of that kind: reproducing an output, finding why a number moved, writing tests, refactoring code whose outputs must not change.</li>
 <li><strong>Producer work is a person’s decision, made per session.</strong> When an agent is to write outputs, the person running the session sets <code>producer</code> and stays responsible for what is written.</li>
-<li><strong>An agent never writes to the canonical deposit</strong> (Teams, Z:, SDMX, data.unicef.org) and never prepares a release on its own.</li>
+<li><strong>An agent never writes to the canonical deposit</strong> (Teams, Z:, SDMX, data.unicef.org) and never prepares a release on its own. One thing the toolkit does itself, for an agent’s run as for a person’s: a reviewer’s run that reproduces a deposited file adds the deposit’s copy to Z: when it is missing there. The record says <code>"agent": true</code>. Set <code>dw_fill_z</code> to <code>"none"</code> for a run that must not.</li>
 <li><strong>An agent never passes <code>takeover = TRUE</code></strong> to <code>dw_save()</code> without a person’s explicit approval. The collaboration guards of a multi-producer project (<a href="../chapters/21-roles-and-modes.html#collaboration-model-single--and-multi-producer-projects">the collaboration model</a>) exist to stop one writer from overwriting another’s output. An agent that overrides them to finish its task defeats them.</li>
 <li><strong>An agent never edits a person’s <code>user_config.yml</code>, and never installs packages without asking.</strong> When the profile stops, the agent reports the exact message and the person fixes their own configuration.</li>
 </ul>

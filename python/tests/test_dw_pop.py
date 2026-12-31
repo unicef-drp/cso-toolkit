@@ -119,7 +119,7 @@ def test_reviewer_mode_empty_cache_raises(tmp_path):
         dw_mode="reviewer",
     )
     with pytest.raises(PermissionError):
-        dw_pop(cache_key="never_cached_pop_key", verbose=False)
+        dw_pop(fetch_key="never_cached_pop_key", verbose=False)
 
 
 # ---- Lined up with r/tests/testthat/test-dw_pop.R (QA revisit,
@@ -178,7 +178,7 @@ def test_an_unexpected_cache_shape_is_refused_with_the_envelope(tmp_path):
     assert "Got columns: a, b" in str(err.value)
 
 
-def test_refresh_indicator_and_cache_key_reach_dw_api_fetch(monkeypatch):
+def test_overwrite_indicator_and_fetch_key_reach_dw_api_fetch(monkeypatch):
     seen = {}
 
     def fake(**kw):
@@ -186,7 +186,7 @@ def test_refresh_indicator_and_cache_key_reach_dw_api_fetch(monkeypatch):
         return pd.DataFrame({"iso3c": ["BFA"], "date": [2023], "SP.DYN.LE00.IN": [61.0]})
 
     monkeypatch.setattr(_pop_module, "dw_api_fetch", fake)
-    out = dw_pop(indicator="SP.DYN.LE00.IN", refresh=True, cache_key="k", verbose=False)
-    assert {k: seen[k] for k in ("api", "cache_key", "refresh", "indicator")} == \
-        {"api": "wb", "cache_key": "k", "refresh": True, "indicator": "SP.DYN.LE00.IN"}
+    out = dw_pop(indicator="SP.DYN.LE00.IN", overwrite=True, fetch_key="k", verbose=False)
+    assert {k: seen[k] for k in ("api", "fetch_key", "overwrite", "indicator")} == \
+        {"api": "wb", "fetch_key": "k", "overwrite": True, "indicator": "SP.DYN.LE00.IN"}
     assert out["OBS_VALUE"].tolist() == [61.0]

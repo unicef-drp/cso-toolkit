@@ -1,4 +1,4 @@
-*! version 1.0 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_utc -- the current UTC time, as R and Python write it in a sidecar.
@@ -13,7 +13,7 @@
 *               environment variable is set: Stata's local time comes from
 *               the C runtime, which follows TZ, and the registry's bias
 *               does not, so local + bias would be off.
-*     macOS,    date -u +%Y-%m-%dT%H:%M:%S+0000
+*     macOS,    date -u +%Y-%m-%dT%H:%M:%SZ
 *     Linux
 *
 * On Windows the offset is cached in $DW_UTC_BIAS with the local date and
@@ -29,7 +29,8 @@
 *
 *   _dw_utc
 *
-* Returns r(now) as YYYY-MM-DDTHH:MM:SS+0000 (empty when no route works)
+* Returns r(now) as YYYY-MM-DDTHH:MM:SSZ (empty when no route works; until
+* v0.21.0 it ended in +0000, #614)
 * and r(method) ("reg", "powershell", "date", "cached" or "none").
 *
 * $DW_TEST_NOCLOCK (tests only): when set, no route gives the time.
@@ -47,8 +48,8 @@ program define _dw_utc, rclass
         exit
     }
     if c(os) != "Windows" {
-        quietly _dw_shell, cmd(date -u +%Y-%m-%dT%H:%M:%S+0000)
-        if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$") {
+        quietly _dw_shell, cmd(date -u +%Y-%m-%dT%H:%M:%SZ)
+        if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") {
             return local now `"`r(out1)'"'
             return local method "date"
         }
@@ -97,7 +98,7 @@ program define _dw_utc, rclass
             }
         }
         if "$DW_UTC_BIAS" != "" {
-            local now = string(`loc' + $DW_UTC_BIAS * 60000, "%tcCCYY-NN-DD!THH:MM:SS") + "+0000"
+            local now = string(`loc' + $DW_UTC_BIAS * 60000, "%tcCCYY-NN-DD!THH:MM:SS") + "Z"
             return local now "`now'"
             return local method "`method'"
             exit
@@ -109,7 +110,7 @@ program define _dw_utc, rclass
     * with a literal ":" and the Gregorian calendar, whatever the locale.
     quietly _dw_shell, cmd(powershell -NoProfile -NonInteractive -Command "[DateTime]::UtcNow.ToString('s', [Globalization.CultureInfo]::InvariantCulture)")
     if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$") {
-        return local now `"`r(out1)'+0000"'
+        return local now `"`r(out1)'Z"'
         return local method "powershell"
         exit
     }

@@ -26,7 +26,7 @@ test_that("a missing CSV stops with the envelope", {
   expect_error(
     dw_generate_markdown_report(file.path(d, "absent.csv"), "REF_AREA", "TIME_PERIOD",
                              "INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE),
-    "^\\[cso_toolkit\\.dw_generate_markdown_report\\] Input CSV not found")
+    "^\\[cso_toolkit\\.dw_generate_markdown_report\\] FILE_NOT_FOUND: Input CSV not found")
   expect_false(file.exists(file.path(d, "absent.md")))
 })
 
@@ -86,7 +86,7 @@ test_that("an absent value column warns with the envelope and skips the summarie
   for (m in msgs) expect_envelope(m, "dw_generate_markdown_report")
   expect_match(msgs[1], "Column 'nope' not found in data. Skipping summary statistics for 'REF_AREA'.",
                fixed = TRUE)
-  expect_match(msgs[1], "Data columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE", fixed = TRUE)
+  expect_match(msgs[1], "the data have these columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE", fixed = TRUE)
   expect_true("- **Number of Observations**: 3" %in% md)
   expect_false(any(grepl("^## Summary", md)))
 })
@@ -112,4 +112,40 @@ test_that("dw_process_all_csv_files writes one report per .csv in the folder, no
                         output_path = out, verbose = FALSE)
   expect_identical(sort(list.files(out)), c("a.md", "b.md"))
   expect_true("- **Filename**: b.csv" %in% readLines(file.path(out, "b.md")))
+})
+
+test_that("refresh = FALSE keeps a report that is there, for one file and for a folder (#615)", {
+	d <- withr::local_tempdir()
+	for (n in c("a", "b")) writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"), file.path(d, paste0(n, ".csv")))
+	rep1 <- function(...) dw_generate_markdown_report(file.path(d, "a.csv"), "REF_AREA", "Y", "I", "OBS_VALUE", output_path = d, ...)
+	writeLines("kept", file.path(d, "a.md"))
+	expect_message(rep1(refresh = FALSE, verbose = TRUE), "`refresh` is FALSE: kept the report", fixed = TRUE)
+	dw_process_all_csv_files(d, "REF_AREA", "Y", "I", "OBS_VALUE", output_path = d, refresh = FALSE, verbose = FALSE)
+	expect_identical(readLines(file.path(d, "a.md")), "kept")
+	expect_true(file.exists(file.path(d, "b.md")))            # not there: written
+	rep1(verbose = FALSE)
+	expect_identical(readLines(file.path(d, "a.md"), warn = FALSE)[1:3],
+	                 c("# Descriptive Statistics Report", "", "> - **Produced by:** not recorded"))
+	e <- expect_error(rep1(refresh = "no", verbose = FALSE), "must be `TRUE` or `FALSE`", fixed = TRUE)
+	expect_envelope(e, "dw_generate_markdown_report")
+	e <- expect_error(dw_process_all_csv_files(d, "a", "b", "c", "d", refresh = NULL), "must be `TRUE` or `FALSE`", fixed = TRUE)
+	expect_envelope(e, "dw_process_all_csv_files")
+})
+
+test_that("a key prints as in Python: blank when missing, a whole number without decimals (#615)", {
+	d <- withr::local_tempdir()
+	writeLines(c("K,OBS_VALUE", "1,1", "2.5,2", ",3"), file.path(d, "k.csv"))
+	dw_generate_markdown_report(file.path(d, "k.csv"), "K", "Y", "I", "OBS_VALUE", output_path = d, verbose = FALSE)
+	raw <- readBin(file.path(d, "k.md"), "raw", 1e5)
+	expect_false(any(raw == as.raw(13L)))
+	txt <- strsplit(rawToChar(raw), "\n", fixed = TRUE)[[1]]
+	expect_true(all(c("| 1 | 1 | 1.00 |  | 1.00 | 1.00 |", "| 2.5 | 1 | 2.00 |  | 2.00 | 2.00 |",
+	                  "|  | 1 | 3.00 |  | 3.00 | 3.00 |") %in% txt))
+})
+
+test_that("a CSV with no rows gives a report", {
+	d <- withr::local_tempdir()
+	writeLines("K,OBS_VALUE", file.path(d, "e.csv"))
+	dw_generate_markdown_report(file.path(d, "e.csv"), "K", "Y", "I", "OBS_VALUE", output_path = d, verbose = FALSE)
+	expect_true("- **Number of Observations**: 0" %in% readLines(file.path(d, "e.md"), warn = FALSE))
 })

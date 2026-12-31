@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_profile_diff -- profile where a dw_compare mismatch comes from.
@@ -19,7 +19,7 @@ cap program drop dw_profile_diff
 program define   dw_profile_diff, rclass
     version 16
     syntax , CURrent(string) REFerence(string) IDvars(string) ///
-        [ VALuevars(string) TOL(real 1e-8) NUMericvars(string) TOP(integer 5) ///
+        [ VALuevars(string) TOL(real 1e-5) NUMericvars(string) TOP(integer 5) ///
           REPort(string) LABel(string) ]
     local opts current(`"`current'"') reference(`"`reference'"') idvars(`idvars') tol(`tol') top(`top')
     if "`valuevars'" != "" local opts `"`opts' valuevars(`valuevars')"'

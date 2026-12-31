@@ -30,10 +30,9 @@ record what changed since `{{prior_vintage}}`. Use `dw_api_inventory()` to
 list all caches; then for each, read `<cache_path>.provenance.json` and
 inspect the `fetched_at` timestamp.
 
-| api / cache_key | prior `fetched_at` | this `fetched_at` | upstream-publisher vintage | refresh decision |
+| api / fetch_key | prior `fetched_at` | this `fetched_at` | upstream-publisher vintage | refresh decision |
 |---|---|---|---|---|
 | `wb / wb_lp_primary_2000_{{year}}` | `{{prior}}` | `{{this}}` | WB Open Data {{wb_release}} | refresh / keep / N/A |
-| `wb_indicators / wb_indicator_catalogue` | `{{prior}}` | `{{this}}` | wbstats {{wbstats_ver}} | refresh / keep / N/A |
 | `sdmx_codelist / {{n}} codelists` | `{{prior}}` | `{{this}}` | UNICEF SDMX | refresh / keep / N/A |
 | `uis / *` | ... | ... | UIS Bulk SDG_{{yyyymm}} | ... |
 | `github_raw / unicef_regions_*` | ... | ... | unicef-drp/Country-and-Region-Metadata@{{sha}} | ... |
@@ -87,7 +86,7 @@ by code that bypasses the mode contract; document the consequence.
 | Sector | dw_io adoption | dw_api adoption | Reproducibility status | This deposit covers? |
 |---|---|---|---|---|
 | `nt` | partial (helpers added; sector scripts pending) | **DONE** (codebook via `sdmx_codelist`) | reference | yes |
-| `ed` | conductor + 03 adopted; 04/05 pending | **DONE** (LP via `wb` + `wb_indicators`) | partial (was: flat) | yes |
+| `ed` | conductor + 03 adopted; 04/05 pending | **DONE** (LP via `wb`) | partial (was: flat) | yes |
 | `gn` | not started | not started | stub | {{yes_no}} |
 | `spp` | not started | not started | deferred | {{yes_no}} |
 | `im` | not started | not started | stub | {{yes_no}} |
@@ -124,7 +123,7 @@ Output files written (relative to outputdir):
   - temp/<sector>_compare_*    (compare reports — see §5)
 
 API caches refreshed (from dw_api_inventory()):
-  - <api>/<cache_key>  ({{new_rows}} rows; was {{old_rows}})
+  - <api>/<fetch_key>  ({{new_rows}} rows; was {{old_rows}})
   - ...
 ```
 

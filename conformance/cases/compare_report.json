@@ -1,0 +1,29 @@
+{
+  "id": "compare_report",
+  "title": "dw_compare's detailed report is the same file, byte for byte",
+  "surface": [
+    "dw_compare"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "compare_report_reference.csv",
+    "compare_report_current.csv",
+    "expected/compare_report.md"
+  ],
+  "expect": {
+    "identical": true,
+    "bytes": 2675,
+    "lines": 100,
+    "changed": 7,
+    "added": 5,
+    "removed": 4
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "gaps": {},
+  "notes": "Keys REF_AREA, INDICATOR, TIME_PERIOD; tolerance 1e-5; units REF_AREA, with AAA, BBB, CCC and DDD as the countries and the others as aggregates, broken down by INDICATOR. Each language writes the report to a file and compares its bytes with expected/compare_report.md: the counts, the columns that differ, the changes by size (a change of exactly 10% is in '10% and over'), and the units that differ by level (a median of 952.5% prints as 953%, rounded half up). R and Python: dw_compare(report = TRUE, write_report_to = ). Stata: dw_compare, report().",
+  "divergences": {}
+}

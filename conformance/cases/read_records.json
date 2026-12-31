@@ -1,0 +1,156 @@
+{
+  "id": "read_records",
+  "title": "A read leaves a record of a file of the deposit that has none, and lists the file in reads.yml and in the report of its role",
+  "surface": [
+    "dw_use",
+    "dw_publish",
+    "dw_save"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "on_both": "ok",
+    "record": "raw/ed/a.csv|csv|read|-|-|producer|e8ec12fb|9|1|2|id,v|<user>|with",
+    "fields": [
+      "path",
+      "format",
+      "record_origin",
+      "written_at",
+      "user",
+      "dw_mode",
+      "sha256",
+      "bytes",
+      "file_modified_at",
+      "schema",
+      "read_at",
+      "read_by",
+      "read_with",
+      "note"
+    ],
+    "same_on_z": true,
+    "some_columns": "USE_COPIES_DIFFER",
+    "some_columns_record": "raw/ed/b.csv|csv|read|-|-|producer|deb11ddc|9|1|2|id,v|<user>|with",
+    "again": "ok",
+    "again_left_alone": true,
+    "other_content": "USE_COPIES_DIFFER USE_FILE_CHANGED",
+    "other_content_left_alone": true,
+    "elsewhere": "ok",
+    "turned_off": "USE_COPIES_DIFFER",
+    "no_records_folder": "USE_COPIES_DIFFER",
+    "files": [
+      "raw/ed/a.csv",
+      "raw/ed/a.csv.provenance.json",
+      "raw/ed/b.csv",
+      "raw/ed/b.csv.provenance.json",
+      "raw/ed/c.csv",
+      "raw/ed/e.csv",
+      "raw/ed/e.csv.provenance.json",
+      "raw/ed/g.csv",
+      "raw/ed/h.csv",
+      "raw/ed/h.csv.provenance.json",
+      "raw/ed/a.csv",
+      "raw/ed/a.csv.provenance.json",
+      "o.csv",
+      "ed/reads.yml",
+      "ed/report_producer.md"
+    ],
+    "reads": [
+      "# Files of ed that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
+      "files:",
+      "  \"raw/ed/a.csv\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"e8ec12fb\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
+      "  \"raw/ed/b.csv\": {z: \"missing\", filled_by: null, record: \"read\", sha256: \"deb11ddc\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
+      "  \"raw/ed/e.csv\": {z: \"missing\", filled_by: null, record: \"differs\", sha256: \"e3f1da76\", producer: \"<user>, <time>\", reviewer: null, publisher: null}"
+    ],
+    "report": [
+      "# Producer's report: ed",
+      "",
+      "> - **Mode:** producer",
+      "",
+      "No file was saved yet: this report has only the files that were read.",
+      "",
+      "## Files read",
+      "",
+      "Reading a file does not say that it was reproduced or compared.",
+      "",
+      "| File | First read by | SHA-256 | Its record |",
+      "|---|---|---|---|",
+      "| raw/ed/a.csv | <user>, <time> | e8ec12fbdb76 | made by a read |",
+      "| raw/ed/b.csv | <user>, <time> | deb11ddc65e7 | made by a read |",
+      "| raw/ed/e.csv | <user>, <time> | e3f1da765465 | of another content |"
+    ],
+    "reviewer": "USE_COPIES_DIFFER",
+    "reviewer_record": "raw/ed/c.csv|csv|read|-|-|reviewer|2edddfc9|9|1|2|id,v|<user>|with",
+    "reviewer_reads_a": "ok",
+    "reviewer_report": [
+      "## Files read",
+      "",
+      "Reading a file does not say that it was reproduced or compared.",
+      "",
+      "| File | First read by | SHA-256 | Its record |",
+      "|---|---|---|---|",
+      "| raw/ed/a.csv | <user>, <time> | e8ec12fbdb76 | made by a read |",
+      "| raw/ed/c.csv | <user>, <time> | 2edddfc97fdb | made by a read |"
+    ],
+    "publisher": "ok",
+    "publish": "PUBLISH_RECORD_MISSING",
+    "publisher_report": [
+      "## Files read",
+      "",
+      "Reading a file does not say that it was reproduced or compared.",
+      "",
+      "| File | First read by | SHA-256 | Its record |",
+      "|---|---|---|---|",
+      "| raw/ed/a.csv | <user>, <time> | e8ec12fbdb76 | made by a read |"
+    ],
+    "last_reads": [
+      "# Files of ed that were read, and who first read this content in each role.",
+      "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit.",
+      "files:",
+      "  \"raw/ed/a.csv\": {z: \"there\", filled_by: null, record: \"read\", sha256: \"e8ec12fb\", producer: \"<user>, <time>\", reviewer: \"<user>, <time>\", publisher: \"<user>, <time>\"}",
+      "  \"raw/ed/b.csv\": {z: \"missing\", filled_by: null, record: \"read\", sha256: \"deb11ddc\", producer: \"<user>, <time>\", reviewer: null, publisher: null}",
+      "  \"raw/ed/c.csv\": {z: \"missing\", filled_by: null, record: \"read\", sha256: \"2edddfc9\", producer: null, reviewer: \"<user>, <time>\", publisher: null}",
+      "  \"raw/ed/e.csv\": {z: \"missing\", filled_by: null, record: \"differs\", sha256: \"e3f1da76\", producer: \"<user>, <time>\", reviewer: null, publisher: null}"
+    ],
+    "last_files": [
+      "raw/ed/a.csv",
+      "raw/ed/a.csv.provenance.json",
+      "raw/ed/b.csv",
+      "raw/ed/b.csv.provenance.json",
+      "raw/ed/c.csv",
+      "raw/ed/e.csv",
+      "raw/ed/e.csv.provenance.json",
+      "raw/ed/g.csv",
+      "raw/ed/h.csv",
+      "raw/ed/h.csv.provenance.json",
+      "raw/ed/a.csv",
+      "raw/ed/a.csv.provenance.json",
+      "ed/publish/a.csv.json",
+      "ed/read/c.csv.json",
+      "ed/reads.yml",
+      "ed/report_producer.md",
+      "ed/report_publisher.md",
+      "ed/report_reviewer.md"
+    ],
+    "then_saved": [
+      "ok",
+      "ok"
+    ],
+    "then_saved_record": [
+      true,
+      true
+    ],
+    "then_z_differs": [
+      "USE_COPIES_DIFFER",
+      "differs"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Every call uses the defaults, except some_columns, which gives cols. A call gives its codes (sorted, each once; ok is no code). A record is its values in the order of the driver's list, with - for null, the first 8 characters of the SHA-256, and the user, the version and the times replaced. A producer reads a.csv, which is the same on Z:, so both places get the same record; b.csv, which is not on Z:, with one of its columns: the record has the names of both; e.csv, whose record has another SHA-256, which is said and stays as it was; and o.csv, which is outside the deposit and leaves nothing. g.csv is read with dw_record_reads off, and h.csv with no folder for records: it gets its record and no list. A reviewer's read writes no record in the deposit: it goes to the folder for records. a.csv is then read as a reviewer and as the publisher, and dw_publish stops: a record that a read made is not the producer's. At the end the producer reads s.csv and saves it, and the record is dw_save's again. In reads.yml, z is there when Z: has the file and nothing compared it, and differs when the read found another size (then_z_differs).",
+  "gaps": {},
+  "divergences": {}
+}

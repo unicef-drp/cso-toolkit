@@ -9,22 +9,29 @@ dw_publish(
   indicator,
   vintage,
   sector,
+  ...,
   endpoint = "helix",
   dry_run = TRUE,
+  acknowledge = NULL,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
-\item{path}{Character.  Path to a local artifact (must exist).
-Typically the output of a `dw_save()` call.}
+\item{path}{Character.  Path to the file: in the working or raw data
+folder, in the deposit or on Z:.  Typically the output of a `dw_save()`
+call.  In a publisher's session the deposit's copy is the one described.}
 
 \item{indicator}{Character.  Indicator code (e.g. `"U5MR"`).}
 
 \item{vintage}{Character.  Vintage tag (e.g. `"2025"`).}
 
 \item{sector}{Character.  Sector code (e.g. `"hva"`, `"ed"`).}
+
+\item{...}{Forwarded to the underlying HTTP client (currently
+unused; reserved for the v0.5.0 live-submission branch).  Only
+`path`, `indicator`, `vintage` and `sector` are read by position;
+an argument with no name after them stops.}
 
 \item{endpoint}{Character.  Submission endpoint.  Currently only
 `"helix"` is recognised.  Default `"helix"`.}
@@ -38,6 +45,13 @@ stop until the v0.5.0 live-submission branch lands.  Note:
 neither branch performs an actual reachability or credential
 check in v0.4.0 -- that ships with the live branch in v0.5.0.}
 
+\item{acknowledge}{Character. Codes the publisher accepts for this file:
+`"FETCH_OLD"`, `"FETCH_DATES_MIXED"` or both. Without it, a frozen fetch
+older than the project's limit, or fetches of one source made far apart,
+among the inputs the file's record names, stop a publisher's session. The
+publication record and the report keep what was accepted, and by whom. No
+other code can be accepted.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -45,9 +59,6 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Forwarded to the underlying HTTP client (currently
-unused; reserved for the v0.5.0 live-submission branch).}
 }
 \value{
 A list with elements:
@@ -60,6 +71,12 @@ A list with elements:
     \item{`idempotent`}{Logical.  `NA` in dry-run.  In v0.5.0 will
       be `TRUE` when re-submitting the same `(indicator, vintage,
       sha256)` triple returns an existing submission ID.}
+    \item{`decision`}{Character. `"ready"`, or `"stopped"` when a
+      publisher's session would stop.}
+    \item{`codes`}{Character vector. The codes of the problems found, without
+      those that `acknowledge` accepted.}
+    \item{`report`}{Character. The publisher's report, or `NA` when none
+      was written.}
   }
 }
 \description{
@@ -79,14 +96,53 @@ the v0.5.0 live branch will POST -- it does NOT check Helix
 network reachability or credentials.  Live reachability + auth
 checks land with the live-submission branch.
 }
-\section{Mode contract}{
+\section{The check of the two places}{
 
-Producer-only.  Reviewer-mode calls raise BEFORE any other
-validation with an envelope-shaped `[cso_toolkit.dw_publish]`
-message.  The shape mirrors the consumer-profile-generated
-`dw_require_no_api()` helper used elsewhere in the toolkit
-(which is profile-defined, not exported by the package, so this
-helper carries its own equivalent guard inline).
+A file is ready to be published when the deposit and Z: both hold it and
+its record (`<file>.provenance.json`), and the two copies are the same: the
+files byte for byte, or two Excel files with the same content, and the
+records apart from the mark of a copy that a review added to Z: (`z_copy`). The script that made the file is not run
+again, and nothing is copied. The codes are `PUBLISH_NOT_CHECKED`,
+`PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING`, `PUBLISH_COPIES_DIFFER`
+and `PUBLISH_RECORD_DIFFERS` (the record has another SHA-256 than the
+file, so the file was changed after it was saved). SharePoint changes an
+Office file on upload. An Excel workbook is therefore judged by the checksum
+of its content in the record (`content_sha256`, from v0.23.0). For a record
+without one, and for other Office files, another SHA-256 does not stop the
+file, and the report says so. A project whose profile names no Z: is checked
+in the deposit only, and the report says so too.
+
+In a project that sets `places` (from v0.23.0) the branch must also have the
+file's manifest, committed, and it must say the same as the deposit's record:
+`PUBLISH_MANIFEST_MISSING` and `PUBLISH_MANIFEST_DIFFERS`. See
+[dw_commit_manifests()]. A manifest that `.gitignore` leaves out is not asked
+for.
+}
+
+\section{How old the data behind the file are}{
+
+When the record names inputs that are frozen fetches of [dw_api_fetch()],
+the check looks at their dates too: `FETCH_OLD` for one that is older than
+the project's limit for its source (`dw_fetch_max_age`; not set, no limit),
+and `FETCH_DATES_MIXED` when those of one source were fetched more than
+`dw_fetch_max_spread` days apart (90 when not set). They stop a publisher
+like the codes above, unless `acknowledge` names them. The report lists the
+fetches behind each file with their age, or says that the record names no
+inputs. When the project's raw data folder in the deposit is not there, the
+dates cannot be looked at: `PUBLISH_NOT_CHECKED`.
+}
+
+\section{By mode}{
+
+\describe{
+  \item{publisher}{A problem stops. When the profile sets
+    `dw_records_dir`, each check is kept, also when it stops, in
+    `<dw_records_dir>/<folder>/publish/<file>.json`, and
+    `report_publisher.md` in the same folder is written from all of them.}
+  \item{producer, or no mode}{The same problems are warnings, nothing is
+    written, and only the dry run is allowed.}
+  \item{reviewer}{Stops before anything else.}
+}
 }
 
 \section{Scope boundary}{
@@ -122,8 +178,8 @@ dw_publish(path = f, indicator = "U5MR", vintage = "2025", sector = "hva",
   external calls).
 
 Other api: 
-\code{\link{dw_api_cached}()},
 \code{\link{dw_api_fetch}()},
-\code{\link{dw_api_inventory}()}
+\code{\link{dw_api_inventory}()},
+\code{\link{dw_use_fetch}()}
 }
 \concept{api}

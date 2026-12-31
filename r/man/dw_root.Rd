@@ -20,7 +20,7 @@ Character. Absolute path to the resolved root.
 \description{
 Public wrapper around the internal `.dw_root_for()`. Sector scripts use
 this to build paths like `file.path(dw_root("wrk"), "<sector>", "<vintage>")`
-without needing to know whether the session is producer or reviewer mode.
+without needing to know the session's mode.
 }
 \examples{
 teamsWrkData <- file.path(tempdir(), "wrk")
@@ -40,7 +40,10 @@ file.path(dw_root("raw"), "_apis")
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
+\code{\link{dw_download_files}()},
+\code{\link{dw_download_raw}()},
 \code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
@@ -56,8 +59,10 @@ Other io:
 \code{\link{dw_save}()},
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

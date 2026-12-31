@@ -65,7 +65,10 @@ if _rc {
 local ado_was : copy global S_ADO
 local keep dw_mode dw_collaboration_model dw_project_file dw_session_start ///
     DW_SHELL_OK DW_UTC_BIAS DW_UTC_HOUR DW_OSHASH_OK DW_TEST_NOSHELL      ///
-    DW_TEST_NOCLOCK DW_TEST_TZ DW_TEST_HOUR DW_TEST_FAILHASH DW_TEST_SHELLCWD
+    DW_TEST_NOCLOCK DW_TEST_TZ DW_TEST_HOUR DW_TEST_FAILHASH DW_TEST_SHELLCWD ///
+    rootFolder teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical ///
+    teamsWrkData teamsWrkDataCanonical dwZDrive dw_z_available dw_records_dir  ///
+    dw_record_reads projectFolder CSO_RUN_DIR
 foreach g of local keep {
     local was_`g' : copy global `g'
     global `g' ""
@@ -145,7 +148,7 @@ program define _fc_main
     local found = subinstr(`"`r(fn)'"', "\", "/", .)
     if strpos(`"`found'"', `"`src'"') == 1 _fc_rec "1b helpers" PASS `"loaded from `src'"'
     else _fc_rec "1b helpers" FAIL `"_dw_shell.ado found at `found', not in `src'"'
-    foreach a in _dw_shell _dw_sha256 _dw_utc _dw_git _dw_json _dw_preflight dw_save dw_collaboration {
+    foreach a in _dw_shell _dw_sha256 _dw_utc _dw_git _dw_json _dw_preflight dw_save dw_use dw_collaboration _dw_where _dw_base {
         capture quietly findfile `a'.ado
         if _rc {
             _fc_rec "1b helpers" FAIL "`a'.ado is missing from `src'"
@@ -306,7 +309,7 @@ program define _fc_main
         * another source: on Windows it is PowerShell, which _dw_utc also
         * uses when TZ is set; elsewhere both use date -u.
         local same = (`win' & "`how'" == "powershell") | (!`win' & "`how'" == "date")
-        if !ustrregexm(`"`now'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$") {
+        if !ustrregexm(`"`now'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") {
             _fc_rec "5d _dw_utc" FAIL `"no UTC time (r(now) '`now'', method `how')"'
         }
         else {
@@ -352,6 +355,8 @@ program define _fc_main
     *=======================================================================
     capture noisily _fc_save "`root'"
     if _rc _fc_rec "7 dw_save" FAIL "stopped with error r(`=_rc')"
+    capture noisily _fc_places "`root'"
+    if _rc _fc_rec "7e repository first" FAIL "stopped with error r(`=_rc')"
 end
 
 * Sections 6 and 7 are programs of their own, so that -exit- ends only the
@@ -416,7 +421,7 @@ program define _fc_save
     file open `fh' using "`proj'/cso_project.yml", write text replace
     file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n "collaboration_since: 2026-11-20" _n
     file close `fh'
-    dw_collaboration, root("`proj'") refresh
+    dw_collaboration, root("`proj'") reload
     if "`r(model)'" != "multi-producer" {
         _fc_rec "7a dw_collaboration" FAIL "read model '`r(model)'' from the test project"
         exit
@@ -437,12 +442,12 @@ program define _fc_save
     local side_sha `"`r(v1)'"'
     local side_at `"`r(v2)'"'
     _dw_sha256 using "`proj'/fc.dta"
-    if "`side_sha'" == "`r(sha256)'" & "`side_sha'" != "" & ustrregexm(`"`side_at'"', "\+0000$") {
+    if "`side_sha'" == "`r(sha256)'" & "`side_sha'" != "" & ustrregexm(`"`side_at'"', "Z$") {
         _fc_rec "7b dw_save" PASS "the sidecar has the file's sha256 and a UTC written_at (`side_at')"
     }
     else _fc_rec "7b dw_save" FAIL "sidecar sha256 '`side_sha'' (file '`r(sha256)''), written_at '`side_at''"
     replace v = v + 1
-    capture noisily dw_save, filename(fc) path("`proj'") idvars(id)
+    capture noisily dw_save, filename(fc) path("`proj'") idvars(id) overwrite force
     if _rc {
         _fc_rec "7c dw_save again" FAIL "a second write in the same session stopped with error r(`=_rc')"
         exit
@@ -453,10 +458,87 @@ program define _fc_save
     * hash no longer matches the sidecar's, and the next dw_save must refuse.
     replace v = v + 1
     quietly save "`proj'/fc.dta", replace
-    capture dw_save, filename(fc) path("`proj'") idvars(id)
+    capture dw_save, filename(fc) path("`proj'") idvars(id) overwrite force
     if _rc == 459 _fc_rec "7d out-of-band guard" PASS "a file changed outside dw_save is not replaced (error 459, as expected)"
     else if _rc _fc_rec "7d out-of-band guard" FAIL "dw_save stopped with error r(`=_rc'), not the guard's 459"
     else _fc_rec "7d out-of-band guard" FAIL "dw_save replaced a file changed outside it: the guard did not fire"
+end
+
+capture program drop _fc_places
+program define _fc_places
+    * _fc_places <root>: a file kept in the repository, with its copies.
+    args root
+    if "$FC_GITOK" != "1" {
+        _fc_rec "7e repository first" INFO "not checked: git does not run"
+        exit
+    }
+    local d "`root'/places"
+    foreach x in "" /repo /repo/wrk /teams /teams/wrk /teams/raw /z {
+        mkdir "`d'`x'"
+    }
+    quietly _dw_shell, cmd(git -C "`d'/repo" init -q)
+    tempname fh
+    file open `fh' using "`d'/repo/cso_project.yml", write text replace
+    file write `fh' "schema: cso_project/1" _n "places:" _n "  default: repo" _n "  repo_raw: raw" _n "  repo_wrk: wrk" _n
+    file close `fh'
+    file open `fh' using "`d'/repo/.gitignore", write text replace
+    file write `fh' "/wrk/**" _n "!/wrk/**/*.provenance.json" _n ".dw_base/" _n
+    file close `fh'
+    global rootFolder "`d'/repo"
+    global teamsFolder "`d'/teams"
+    global teamsFolderCanonical "`d'/teams"
+    global teamsRawData "`d'/teams/raw"
+    global teamsRawDataCanonical "`d'/teams/raw"
+    global teamsWrkData "`d'/teams/wrk"
+    global teamsWrkDataCanonical "`d'/teams/wrk"
+    global dwZDrive "`d'/z"
+    global dw_z_available "1"
+    global dw_mode "producer"
+
+    clear
+    set obs 5
+    gen id = _n
+    gen v = 10 * _n
+    capture noisily dw_save, filename(fc) path("`d'/teams/wrk") idvars(id)
+    if _rc {
+        _fc_rec "7e repository first" FAIL "the save stopped with error r(`=_rc') (see the message above)"
+        exit
+    }
+    local all ""
+    local n 0
+    foreach x in repo teams z {
+        capture confirm file "`d'/`x'/wrk/fc.dta.provenance.json"
+        if !_rc local ++n
+        capture quietly _dw_sha256 using "`d'/`x'/wrk/fc.dta"
+        if !_rc local all "`all' `r(sha256)'"
+    }
+    local same : list uniq all
+    if `n' == 3 & `: word count `all'' == 3 & `: word count `same'' == 1 _fc_rec "7e repository first" PASS "the same file, with its record, in the repository, on Teams and on Z: (test folders)"
+    else _fc_rec "7e repository first" FAIL "`: word count `all'' of 3 files (`: word count `same'' different), `n' of 3 records"
+
+    * A colleague's newer file on Teams: a save stops, a read brings it here.
+    replace v = v + 1
+    quietly save "`d'/teams/wrk/fc.dta", replace
+    local now = v[1]
+    replace v = v + 1
+    capture dw_save, filename(fc) path("`d'/teams/wrk") idvars(id) overwrite force
+    if _rc == 459 _fc_rec "7f a colleague's file" PASS "a newer file on Teams is not replaced before it is read (error 459, as expected)"
+    else _fc_rec "7f a colleague's file" FAIL "the save gave r(`=_rc'), not 459: a colleague's file can be replaced"
+    capture noisily dw_use, filename(fc.dta) path("`d'/teams/wrk")
+    local rc = _rc
+    if c(stata_version) < 17 {
+        if `rc' == 459 _fc_rec "7g the newer file" INFO "Stata 16 cannot keep the earlier file, so the read stopped, as expected"
+        else _fc_rec "7g the newer file" FAIL "the read gave r(`rc'), not the 459 expected in Stata 16"
+        exit
+    }
+    if `rc' {
+        _fc_rec "7g the newer file" FAIL "the read stopped with error r(`rc') (see the message above)"
+        exit
+    }
+    local got = v[1]
+    capture local kept : dir "`d'/repo/wrk/_superseded" files "fc__*.dta"
+    if `got' == `now' & `: word count `kept'' == 1 _fc_rec "7g the newer file" PASS "the read brought it into the repository, and kept the earlier one"
+    else _fc_rec "7g the newer file" FAIL "read `got' (expected `now'), and `: word count `kept'' earlier file(s) kept (expected 1)"
 end
 
 *===========================================================================
@@ -530,5 +612,5 @@ forvalues i = 1/$FC_N {
     macro drop FC_ID`i' FC_ST`i' FC_DT`i'
 }
 macro drop FC_N FC_GITOK FC_SHELLOK
-capture program drop _fc_rec _fc_show _fc_rmtree _fc_main _fc_git _fc_save
+capture program drop _fc_rec _fc_show _fc_rmtree _fc_main _fc_git _fc_save _fc_places
 log close cso_fc

@@ -3,12 +3,14 @@
 Strategy: drop a fixture CSV at the cache path of the World Bank population
 fetch and freeze a synthetic region release (cso_test_helpers), then run the
 merge, aggregate and append steps without the network.
-Mirror: r/tests/testthat/test-dw_aggregate_groupings.R. R's test of the
-deprecated name dw_regions() has no counterpart: that name is kept in R only.
+Mirror: r/tests/testthat/test-dw_aggregate_groupings.R. R's old name
+dw_regions(), removed in v0.20.0, was R's only: test-defunct_names.R.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib
+import json
 import warnings
 
 import pandas as pd
@@ -55,7 +57,10 @@ def seeded(tmp_path):
     def setup(groupings: dict | None = None, raw: pd.DataFrame | None = None):
         wb = tmp_path / "_apis" / "wb"
         wb.mkdir(parents=True, exist_ok=True)
-        pop_fixture().to_csv(wb / "wb_population_sp_pop_totl.csv", index=False)
+        pop = wb / "wb_population_sp_pop_totl.csv"
+        pop_fixture().to_csv(pop, index=False)
+        (wb / f"{pop.name}.provenance.json").write_text(
+            json.dumps({"sha256": hashlib.sha256(pop.read_bytes()).hexdigest()}))
         write_region_release(tmp_path, region_release_frame(**(groupings or taxonomy_fixture())))
         if raw is not None:
             write_region_release(tmp_path, raw=raw)
@@ -79,13 +84,19 @@ def new_areas(out: pd.DataFrame, data: pd.DataFrame | None = None) -> set:
     return set(out["REF_AREA"]) - set((national() if data is None else data)["REF_AREA"])
 
 
-def fake_download(frame: pd.DataFrame, calls: list | None = None):
+def fake_fetch(monkeypatch, frame: pd.DataFrame, calls: list | None = None) -> None:
+    """Stand-ins for the fetch and for GitHub's blob id of the file it wrote (#528)."""
+    fetched: list = []
+
     def download(ref, dest):
         if calls is not None:
             calls.append(ref)
         frame.to_csv(dest, index=False, encoding="utf-8", lineterminator="\n")
+        fetched.append(dest)
         return True
-    return download
+
+    monkeypatch.setattr(mod, "_download", download)
+    monkeypatch.setattr(mod, "_remote_blob", lambda ref: mod._git_blob_id(fetched[-1]))
 
 
 def test_appends_regional_aggregate_rows_to_country_level_input(seeded):
@@ -315,24 +326,23 @@ def test_groupings_is_validated_under_its_own_name(seeded, bad):
 
 
 @pytest.mark.parametrize("bad", [1, "yes", None, 0])
-def test_refresh_metadata_is_validated_under_its_own_name(seeded, bad):
+def test_overwrite_is_validated_under_its_own_name(seeded, bad):
     seeded()
     with pytest.raises(ValueError) as e:
-        q(national(), value="OBS_VALUE", refresh_metadata=bad)
-    assert "`refresh_metadata` must be True or False" in assert_envelope(e.value, "dw_aggregate_groupings")
+        q(national(), value="OBS_VALUE", overwrite=bad)
+    assert "`overwrite` must be True or False" in assert_envelope(e.value, "dw_aggregate_groupings")
 
 
-def test_refresh_metadata_fetches_the_release_again_in_producer_mode_and_only_then(seeded, monkeypatch):
+def test_overwrite_fetches_the_release_again_in_producer_mode_and_only_then(seeded, monkeypatch):
     d = seeded()
     _state.configure(dw_mode="producer", dw_frozen_root=str(d / "_frozen"))
     calls: list = []
-    monkeypatch.setattr(mod, "_download", fake_download(
-        region_release_frame(REF_AREA=["BFA", "TCD"], GROUP="FETCHED"), calls))
+    fake_fetch(monkeypatch, region_release_frame(REF_AREA=["BFA", "TCD"], GROUP="FETCHED"), calls)
     out = q(national(), value="OBS_VALUE")
     assert calls == []                      # the frozen copy is read
     assert "WCA" in set(out["REF_AREA"])
     with pytest.warns(UserWarning, match=r"3 country code\(s\) in no group of any grouping"):
-        out = q(national(), value="OBS_VALUE", refresh_metadata=True)
+        out = q(national(), value="OBS_VALUE", overwrite=True)
     assert len(calls) == 1
     assert new_areas(out) == {"FETCHED"}
 
@@ -341,7 +351,7 @@ def test_a_first_fetch_and_the_request_to_deposit_are_shown_and_verbose_false_hi
         seeded, monkeypatch, capsys):
     d = seeded()
     _state.configure(dw_mode="producer", dw_frozen_root=str(d / "_frozen"))
-    monkeypatch.setattr(mod, "_download", fake_download(region_release_frame(**taxonomy_fixture())))
+    fake_fetch(monkeypatch, region_release_frame(**taxonomy_fixture()))
     capsys.readouterr()
     dw_aggregate_groupings(national(), value="OBS_VALUE", ref=grouping_ref("c"), verbose=True)
     shown = "".join(capsys.readouterr())
@@ -356,7 +366,7 @@ def test_the_release_is_fetched_without_dw_apis_allowed_and_never_in_reviewer_mo
     # the fetch. The population cache still needs no network here.
     d = seeded()
     calls: list = []
-    monkeypatch.setattr(mod, "_download", fake_download(region_release_frame(**taxonomy_fixture()), calls))
+    fake_fetch(monkeypatch, region_release_frame(**taxonomy_fixture()), calls)
     _state.configure(dw_mode="producer", dw_apis_allowed=False, dw_frozen_root=str(d / "_frozen"))
     q(national(), value="OBS_VALUE", ref=grouping_ref("c"))
     assert len(calls) == 1

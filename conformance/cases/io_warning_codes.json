@@ -1,0 +1,66 @@
+{
+  "id": "io_warning_codes",
+  "title": "The warnings of reading, saving, staging, comparing and merging carry the same codes",
+  "surface": [
+    "dw_compare",
+    "dw_merge",
+    "dw_provenance_diff",
+    "dw_save",
+    "dw_stage",
+    "dw_use",
+    "dw_warnings"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "codes": [
+      "COMPARE_CURRENT_EMPTY",
+      "COMPARE_REFERENCE_EMPTY",
+      "MERGE_HOW_DIFFERS",
+      "PROVENANCE_OUTPUT_CHANGED",
+      "STAGE_SOURCE_CHANGED",
+      "USE_LOCAL_COPY",
+      "USE_COPIES_DIFFER",
+      "REVIEW_NO_FOLDER"
+    ],
+    "functions": [
+      "dw_compare",
+      "dw_compare",
+      "dw_merge",
+      "dw_provenance_diff",
+      "dw_stage",
+      "dw_use",
+      "dw_use",
+      "dw_save"
+    ],
+    "levels": [
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning"
+    ],
+    "about_a_file": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ],
+    "clean_calls_silent": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "In this order: a comparison without new rows, then without a reference; a merge 1:1 whose left side repeats a key; the same inputs with another output; a staged file whose source changed; a reviewer's read of a file that only the sandbox has; a read of a deposited file whose copy on Z: has another size; and a reviewer's save with a relative dw_records_dir and no project folder. Each call before these, and a comparison, a merge and a read with nothing wrong at the end, raise nothing (#602).",
+  "gaps": {},
+  "divergences": {}
+}

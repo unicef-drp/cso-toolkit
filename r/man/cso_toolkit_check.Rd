@@ -33,7 +33,9 @@ Invisibly, a named list with `source`, `pinned_version`,
   `upstream_version` (`NA` when not polled), `updates_available`
   (`NA` when not polled), `target_version`, `target_source`
   (`"argument"`, `"manifest"` or `NA`), `behind_target` (`NA` when there
-  is no target), and `updated_files`; or `NULL` (see above).
+  is no target), `updated_files`, and `removed_calls` (`NULL` when the
+  calls were not looked for; otherwise as in [cso_toolkit_update()]); or
+  `NULL` (see above).
 }
 \description{
 Compares the version recorded in the consumer's
@@ -45,28 +47,41 @@ Compares the version recorded in the consumer's
     manifest's optional `target_version:` key: the version a project
     has decided it must run on. The comparison is offline, so it runs in
     **both** producer and reviewer mode. When the vendored copy is
-    behind the target, the check is loud: it raises a warning (error
-    envelope) carrying the exact `cso_toolkit_sync(target_version = ...)`
+    behind the target, the check is loud: it raises a warning
+    (`SYNC_BEHIND_TARGET`) carrying the exact `cso_toolkit_sync(target_version = ...)`
     command and, with `quiet = FALSE`, prints a boxed alert. Reviewer
     mode only warns: it never polls GitHub or changes any file.}
   \item{The latest upstream tag}{Producer mode only (the mode contract
     forbids API calls in reviewer mode). The lookup tries the gh CLI,
     the GitHub API, then `git ls-remote --tags` over HTTPS (for networks
     that block api.github.com). A newer tag is informational: with
-    `quiet = FALSE` it prints a boxed notice with the same commands, but
-    it does not warn.}
+    `quiet = FALSE` it shows a note, `SYNC_NEWER_RELEASE`, with the same
+    commands, but it does not warn.}
 }
 
 Versions are compared numerically (`0.10.0` is newer than `0.9.1`); a
 `pulled_version` of `"inrepo"` is never reported as behind.
 
+A repository can keep one folder per language (`00_functions/R/`,
+`python/`, `stata/`), each with its own manifest. The check then also
+compares their pins, offline and in both modes, and warns when they are
+different releases: the languages behave the same only within one release.
+
 Returns `NULL` (invisibly) when the manifest is missing, and in reviewer
 mode when no target version is set (nothing can be checked offline).
+
+With `quiet = FALSE`, a producer whose vendored copy is behind its
+target version, or behind the latest release, also gets the
+repository's calls to the names that release removes, as
+[cso_toolkit_update()] lists them. The list of removed names is read
+from the release (a shallow clone without file contents), so reviewer
+mode skips the scan, and so does `quiet = TRUE`.
 }
 \section{Warnings}{
 
 `[cso_toolkit.cso_toolkit_check]` when the vendored copy is behind the
-target version, with the `cso_toolkit_sync()` command in its `Fix:`.
+target version, with the `cso_toolkit_sync()` command in its `Fix:`, and
+when the languages' copies are pinned to different releases.
 }
 
 \examples{

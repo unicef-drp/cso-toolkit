@@ -14,6 +14,13 @@ dw_compare(
   label = "compare",
   write_report_to = NULL,
   diagnose = FALSE,
+  report = FALSE,
+  unit_col = NULL,
+  base_units = NULL,
+  group_col = NULL,
+  level_names = c("units", "aggregates"),
+  max_lines = 1000L,
+  refresh = TRUE,
   verbose = NULL,
   debug = NULL
 )
@@ -25,17 +32,23 @@ network-first and redirected to the canonical deposit, so a path can
 silently compare the deposit against itself. An empty/0-row `current`
 warns ("nothing loaded to compare").}
 
-\item{reference}{Data frame or character path. The "old" side. A missing or
-unreadable reference (a first producer deposit -- nothing in Teams/Z yet)
-is treated as empty with a warning, not an error.}
+\item{reference}{Data frame or character path. The "old" side. A missing
+reference file (a first producer deposit -- nothing in Teams/Z yet) is
+treated as empty with a warning, not an error. A file that is there but
+cannot be read stops the comparison (see Errors).}
 
-\item{by}{Character vector of key columns.}
+\item{by}{Character vector of key columns. Each must be in both sides,
+and together they must identify the rows of each side after the
+folding above; one row whose keys are all empty is a key like any
+other. Otherwise the comparison stops (see Errors).}
 
 \item{value_cols}{Character vector of columns to value-compare. Default
 `NULL` (= all non-key columns present on both sides).}
 
-\item{numeric_value_cols}{Subset of `value_cols` to treat as numeric
-(uses `tol`). Others are string-compared.}
+\item{numeric_value_cols}{Subset of `value_cols` to compare as numbers,
+within `tol`; the others are compared as text. `NULL` (default) takes
+the columns that hold numbers on both sides, as Stata does.
+`character(0)` compares every column as text.}
 
 \item{tol}{Numeric tolerance for numeric value comparisons. Default
 `1e-5`.}
@@ -53,6 +66,39 @@ which columns differ, how far the numeric values moved, and which key
 values the changed, added and removed rows concentrate on; and prints
 it. Default `FALSE`.}
 
+\item{report}{Logical. `TRUE` adds `report`, the detailed report: the
+counts, the columns that differ, the changes of each numeric column by
+size and, with `unit_col`, every unit that differs. With
+`write_report_to` it is also written as `<label>_compare.md`, and its
+lines by unit as `<label>_by_unit.csv`. Python and Stata write the same
+Markdown file, byte for byte. Default `FALSE`.}
+
+\item{unit_col}{Character or `NULL`. With `report`, the key column that
+names the unit of a row, such as the area. The report then lists each
+unit with a changed, added or removed row: how many rows, and the
+median and the largest relative change of the first column of
+`numeric_value_cols`.}
+
+\item{base_units}{Character vector or `NULL`. With `unit_col`, the codes
+of the base units, such as the countries; every other code is an
+aggregate. The report then has a section for each of the two levels.
+`NULL` (default) puts every unit in one level.}
+
+\item{group_col}{Character or `NULL`. With `unit_col`, a second key
+column to break each unit down by, such as the indicator.}
+
+\item{level_names}{Character, two names: the level of the units in
+`base_units` (of every unit, without `base_units`) and the level of the
+others. Default `c("units", "aggregates")`.}
+
+\item{max_lines}{Number. The most lines a table by unit shows in the
+report; `report$cells` and the CSV file keep every line. Default 1000.}
+
+\item{refresh}{Logical. With `report` and `write_report_to`, `TRUE`, the
+default, writes the report again; `FALSE` keeps a report that is there,
+and the files beside it, and says so. The comparison is made and
+returned either way.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -63,16 +109,38 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 }
 \value{
 A list with `summary` (one-row tibble) and `added`, `removed`,
-`changed` data frames; with `diagnose = TRUE` also `profile`.
+`changed` data frames; with `diagnose = TRUE` also `profile`; with
+`report = TRUE` also `report`, a list of `counts` (`rows`, `n`),
+`columns` (`column`, `n_changed`), `bands` (`column`, `band`, `n`),
+`levels`, `units` and `cells` (`NULL` without `unit_col`; `cells` has
+`level`, `unit`, `status`, `group`, `rows`, `median_rel`, `max_rel`), and
+`text`, the lines of the Markdown report.
 }
 \description{
 Three-way comparison of two data frames keyed on `by`, returning the
 rows added on the current side, removed on the reference side, and
 value-changed rows on the intersection. Numeric value columns can use a
 tolerance-based equality. Before comparing, every column on both sides
-is read as text and trimmed (case is kept), and the empty equivalents
-(`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are folded together.
+is read as text and trimmed of every Unicode space (case is kept), and
+the empty equivalents (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are
+folded together.
 }
+\section{The report}{
+
+A relative change is `abs(current - reference) / abs(reference)`; it is
+not measured where the reference is 0 or either value is not a number.
+Each size band holds its lower limit. A percentage is rounded half up:
+two decimals below 10\%, one below 100\%, none above, and `<0.01\%` for a
+change that would print as 0.00\%. Units, statuses (changed, added,
+removed) and groups are listed in that order, the codes by their bytes.
+`text` holds no date, path or user name, so the same data give the same
+lines. The file has, below its title, a header that `text` leaves out:
+who produced the reference and when, in which language and with which
+version of the toolkit, read from the record beside the file (`not
+recorded` when `reference` is a data frame or has no record); in a
+reviewer's session, who reviewed it and when; and the mode.
+}
+
 \section{Errors}{
 
 When `current` and `reference` are both paths that resolve to the same
@@ -81,6 +149,20 @@ canonical deposit, so `dw_compare(sandbox_path, canonical_path)` would
 read the deposit twice and report a false `0 changed`), stops with a
 `[cso_toolkit.dw_compare]` envelope (#111). Pass `current` as an
 in-memory data frame.
+
+Also stops, with the same envelope, when a `by` column is missing from
+either side (it names the column and lists each side's columns), and
+when the `by` keys are not unique in either side (it names the side,
+how many rows repeat a key and one such key). Until #455 a missing
+column was left out of the key without a message, and repeated keys
+were joined many to many, which can match rows that are not the same
+and outgrow the memory.
+
+Also stops when `reference` is a path to a file that exists but cannot
+be read: [dw_use()] fails on it, it reads with no columns (a zero-byte
+file), or it holds text that is not UTF-8. Until #320 any such file was
+a first deposit, so a damaged deposit reported every current row as
+added. A missing file is still a first deposit.
 }
 
 \examples{
@@ -102,7 +184,10 @@ assertion.
 
 Other io: 
 \code{\link{dw_check_deposit}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
+\code{\link{dw_download_files}()},
+\code{\link{dw_download_raw}()},
 \code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
@@ -119,8 +204,10 @@ Other io:
 \code{\link{dw_save}()},
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

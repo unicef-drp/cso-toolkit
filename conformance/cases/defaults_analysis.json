@@ -1,0 +1,118 @@
+{
+  "id": "defaults_analysis",
+  "title": "The functions that join, compare, aggregate and share out weights give the same by default",
+  "surface": [
+    "dw_merge",
+    "dw_aggregate_data",
+    "dw_aggregate_data_v2",
+    "dw_nestweight",
+    "dw_compare",
+    "dw_profile_diff",
+    "dw_apply_time_window"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "merge_left.csv",
+    "merge_right.csv",
+    "aggregate_v1_input.csv",
+    "aggregate_input.csv",
+    "nestweight_input.csv",
+    "compare_reference.csv",
+    "compare_current.csv",
+    "time_window_input.csv"
+  ],
+  "expect": {
+    "merge": {
+      "names": [
+        "REF_AREA",
+        "v",
+        "name"
+      ],
+      "types": "t n t",
+      "rows": [
+        "CCC|4|",
+        "AAA|1|a",
+        "BBB|3|b",
+        "AAA|2|a"
+      ]
+    },
+    "aggregate_data": {
+      "names": [
+        "Region_Code",
+        "Aggregate"
+      ],
+      "types": "t n",
+      "rows": [
+        "R1|15",
+        "R2|6.5",
+        "World|10.75"
+      ]
+    },
+    "aggregate_data_v2": {
+      "names": [
+        "Region_Code",
+        "Aggregate",
+        "Pop_Covered",
+        "Country_Coverage",
+        "Total_Countries"
+      ],
+      "types": "t n n n n",
+      "rows": [
+        "R1|17.5|1|2|2",
+        "R2|7|1|2|2",
+        "WORLD|11.2|1|4|4"
+      ]
+    },
+    "nestweight": {
+      "names": [
+        "id",
+        "stratum",
+        "value",
+        "weight",
+        "asked",
+        "weight_adj"
+      ],
+      "types": "n t n n n n",
+      "rows": [
+        "1|S1|10|1|1|1.5",
+        "2|S1||1|1|0",
+        "3|S1|30|2|0|1.5",
+        "4|S2||3|1|0",
+        "5|S2||1|1|0",
+        "6||5|2|1|0",
+        "7|S3|7||1|1",
+        "8|S3|9|2|1|1"
+      ]
+    },
+    "time_window": {
+      "names": [
+        "REF_AREA",
+        "TIME_PERIOD",
+        "OBS_VALUE"
+      ],
+      "types": "t n n",
+      "rows": [
+        "AAA|2019|2",
+        "DDD|2018|5",
+        "FFF|2020|8",
+        "GGG|2016|10"
+      ]
+    },
+    "compare": [
+      1,
+      1,
+      1
+    ],
+    "profile": [
+      "OBS_VALUE 1"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Every call passes only what it works on. In Stata dw_merge has no default: the cardinality is its first word, and the case gives m:1, the default of R and Python.",
+  "gaps": {},
+  "divergences": {}
+}

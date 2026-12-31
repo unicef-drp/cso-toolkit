@@ -5,7 +5,7 @@ aliases:
   - 41-vendoring.html
 ---
 
-The toolkit is **vendored, not installed**. A repository that uses it copies the helper files into its own `00_functions/` folder, commits them to its own git history, and records the release it copied in a small manifest, `.toolkit_manifest.yml`. Nothing is `source()`d from the network, `pip install`ed at session start or `net install`ed from a share. This chapter explains why, shows how to vendor the helpers in each language, documents the manifest field by field, and then covers the other half of the bargain: how you find out that your copy is behind a release, see what changed, and update it on your own terms.
+The toolkit is **vendored, not installed**. A repository that uses it copies the helper files into its own `00_functions/` folder, one folder per language, commits them to its own git history, and records the release it copied in a small manifest, `.toolkit_manifest.yml`. Nothing is `source()`d from the network, `pip install`ed at session start or `net install`ed from a share. This chapter explains why, shows how to vendor the helpers in each language, documents the manifest field by field, and then covers the other half of the bargain: how you find out that your copy is behind a release, see what changed, and update it on your own terms.
 
 ::: {.callout-note}
 In short: in producer mode, run `cso_toolkit_sync()`. It finds the latest release, prints its release notes since your `pulled_version` (Breaking and Changed entries marked), compares every vendored file with the release, writes the changed ones after asking, and re-pins the manifest. Then run the checks and the tests, and commit `00_functions/` in one commit. `cso_toolkit_update()` does all of that in one call, from a new branch to the commit, and prints the push and pull-request commands.
@@ -27,7 +27,7 @@ Four reasons drive the choice, and they reinforce one another. The toolkit's str
 
 **Offline reviewers.** A reviewer with no network access, on a plane or behind a corporate proxy, can still re-run the whole pipeline, because the helpers are in the repository. Reviewer mode forbids external network calls ([Roles and the mode contract](21-roles-and-modes.qmd)), so a reviewer could not fetch helpers even if the design allowed it. The frozen deposit, the frozen API cache and the frozen helper code all travel with the repository.
 
-**One model for three languages.** A package model fits two of the languages tolerably and Stata poorly. Copying files in and pinning the release works the same way everywhere: R helpers go into `00_functions/`, the Python package into `00_functions/cso_toolkit/`, the Stata `.ado` and `.sthlp` files into `ado/`.
+**One model for three languages.** A package model fits two of the languages tolerably and Stata poorly. Copying files in and pinning the release works the same way everywhere: R helpers go into `00_functions/R/`, the Python package into `00_functions/python/`, the Stata `.ado` and `.sthlp` files into `00_functions/stata/` ([One folder per language](#one-folder-per-language)).
 
 A practical fifth reason: UNICEF laptops block many script-installable paths outright (AppLocker). Copying files into a project folder always works where a network installer may be silently denied. Vendoring trades a small, explicit refresh step for vintage permanence across three languages and any number of repositories.
 
@@ -44,8 +44,8 @@ Each language also has a native install path. It is a convenience for working on
 devtools::install_local("r/")
 
 # Production: the vendored copies, sourced from 00_functions/
-source("00_functions/dw_io.R")
-source("00_functions/dw_api.R")
+source("00_functions/R/dw_io.R")
+source("00_functions/R/dw_api.R")
 ```
 
 #### Python {.unnumbered .unlisted}
@@ -58,7 +58,7 @@ source("00_functions/dw_api.R")
 
 # Production: import the vendored package (see below)
 import sys
-sys.path.insert(0, "00_functions")
+sys.path.insert(0, "00_functions/python")
 from cso_toolkit import _state, dw_save, dw_use
 ```
 
@@ -69,8 +69,8 @@ from cso_toolkit import _state, dw_save, dw_use
 adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 which dw_save
 
-* Production: copy the files into the project's ado/ (or the PERSONAL
-* adopath); Stata finds them once they are on the path.
+* Production: the vendored copy, first on the adopath (see below)
+adopath ++ "00_functions/stata"
 
 * Also possible: net install from a release tag or a local copy
 * (stata/cso_toolkit.pkg). The files go to your PLUS folder, outside the
@@ -101,6 +101,42 @@ The boundary is sharp, and keeping it sharp is what lets many repositories share
 
 This division is why new repositories (UNPD-Population, datalib, future deposit-bearing ones) inherit the floor instead of reinventing it. It is also why a drift problem the project hit early, four regional-metadata CSVs read independently by five sectors with no shared vintage record, does not recur once everyone vendors the same helpers and pins them in one manifest.
 
+## One folder per language {#one-folder-per-language}
+
+A repository keeps each language's copy in its own folder, with its own manifest:
+
+```text
+00_functions/
+├── README.md
+├── R/
+│   ├── .toolkit_manifest.yml
+│   ├── dw_io.R
+│   └── …
+├── python/
+│   ├── .toolkit_manifest.yml
+│   └── cso_toolkit/
+└── stata/
+    ├── .toolkit_manifest.yml
+    ├── dw_save.ado
+    └── …
+```
+
+A repository has only the folders of the languages it runs. What each language needs to find its copy:
+
+| Language | Folder | How the session finds it | `dwFunct` in that session |
+|---|---|---|---|
+| R | `00_functions/R/` | the profile sources every `.R` file in `dwFunct` | `<rootFolder>/00_functions/R` |
+| Python | `00_functions/python/` | `sys.path.insert(0, "00_functions/python")` | `<rootFolder>/00_functions/python` |
+| Stata | `00_functions/stata/` | `adopath ++ "00_functions/stata"` | `<rootFolder>/00_functions/stata`, or `…/R` to update the R copy from Stata |
+
+If `dwFunct` names `00_functions` itself, or is not set, each language looks for a manifest there first and then in its own folder. In Stata, the update commands then need `$dwFunct` set to the folder to update, because they update R and Python copies only.
+
+**Keep the languages at one release.** The toolkit promises the same behaviour in R, Python and Stata within one release, not across two. So `cso_toolkit_check()` compares the pins of the language folders, in every mode and without a network, and warns when they differ. The `vintage` check of `tools/check.R` fails for the same reason when `TOOLKIT_DIR` names several folders. An update moves one folder at a time; update them all in one pull request.
+
+**A flat layout still works.** Before v0.21.0 the files were directly in `00_functions/`, with one manifest. A repository that has this layout changes nothing: the manifest in `00_functions/` is looked for first. For a new project, `vendor_layout = "flat"` (Stata: `vendorlayout(flat)`) asks for it. If you copy a newer `tools/check.R` or `tests/testthat.R` into a repository with a flat layout, set `TOOLKIT_DIR` to `"00_functions"` at the top of each, because the templates now name `00_functions/R`.
+
+**To move a flat copy**, in one commit: `git mv` the `.R` files and the manifest into `00_functions/R/`, set `dwFunct` in the profile and `TOOLKIT_DIR` in `tools/check.R` and `tests/testthat.R` to `00_functions/R`, and correct any script that sources a helper by its path. Then run the checks and the tests.
+
 ## Vendoring the helpers
 
 The scaffolders do this for you: `create_research_project()` and `create_official_stats_project()` with `vendor = TRUE` copy a default set of helpers from a release tag of a local clone and write the manifest with `pulled_version` and `pulled_commit` filled in ([Starting a repository](40-new-repository.qmd)). They always vendor the R helpers, from `r/R/`, whichever language you call them from; a Python package copy is vendored by hand, as below. To vendor by hand, into a repository that already exists, copy the files from a clone of cso-toolkit **checked out at a release tag**, never from a branch, so the bytes you commit are the bytes the manifest will name. Copy only the helpers your pipeline calls, and list exactly those in the manifest.
@@ -112,12 +148,12 @@ The scaffolders do this for you: `create_research_project()` and `create_officia
 ```bash
 # From the root of your repository; TK is a clone of cso-toolkit
 git -C "$TK" switch --detach v0.12.0
-mkdir -p 00_functions
+mkdir -p 00_functions/R
 cp "$TK"/r/R/dw_io.R "$TK"/r/R/dw_api.R "$TK"/r/R/cso_toolkit_sync.R \
-   "$TK"/r/R/test_scripts.R "$TK"/r/R/zzz.R  00_functions/
+   "$TK"/r/R/test_scripts.R "$TK"/r/R/zzz.R  00_functions/R/
 ```
 
-Every R file calls small internals defined in `dw_io.R` and `zzz.R`, so vendor those two with any file. A few files also call functions in other files: `create_project.R` needs `cso_toolkit_sync.R`, `dw_pop.R` needs `dw_api.R`, `dw_run.R` needs `dw_log.R` and `dw_indicator_register.R`, and `dw_aggregate_groupings.R` needs `dw_groupings.R`, `dw_pop.R`, `dw_api.R` and `aggregate_data_v2.R`. The table in [`r/R/README.md`](https://github.com/unicef-drp/cso-toolkit/blob/main/r/R/README.md#what-each-file-needs) lists what each file needs, and a test keeps it true. `tools/check.R` needs three files in `00_functions/` for its `contract-audit` and `vintage` checks: `dw_io.R`, `cso_toolkit_sync.R` and `test_scripts.R` ([Checks and CI](checks-and-ci.qmd)). The generated profile sources every `.R` file in `00_functions/`, `zzz.R` first because it defines internals the other helpers call:
+Every R file calls small internals defined in `dw_io.R` and `zzz.R`, so vendor those two with any file. A few files also call functions in other files: `create_project.R` needs `cso_toolkit_sync.R`, `dw_pop.R` needs `dw_api.R`, `dw_run.R` needs `dw_log.R` and `dw_indicator_register.R`, and `dw_aggregate_groupings.R` needs `dw_groupings.R`, `dw_pop.R`, `dw_api.R` and `aggregate_data_v2.R`. The table in [`r/R/README.md`](https://github.com/unicef-drp/cso-toolkit/blob/main/r/R/README.md#what-each-file-needs) lists what each file needs, and a test keeps it true. `tools/check.R` needs three files in `00_functions/R/` for its `contract-audit` and `vintage` checks: `dw_io.R`, `cso_toolkit_sync.R` and `test_scripts.R` ([Checks and CI](checks-and-ci.qmd)). The generated profile sources every `.R` file in `00_functions/R/`, `zzz.R` first because it defines internals the other helpers call:
 
 ```r
 fs <- sort(list.files(dwFunct, pattern = "\\.R$", full.names = TRUE))
@@ -128,17 +164,17 @@ for (f in c(fs[basename(fs) == "zzz.R"], fs[basename(fs) != "zzz.R"])) {
 
 #### Python {.unnumbered .unlisted}
 
-The Python helpers are one package (its modules import each other), so copy the whole folder into `00_functions/cso_toolkit/`:
+The Python helpers are one package (its modules import each other), so copy the whole folder into `00_functions/python/cso_toolkit/`:
 
 ```bash
 git -C "$TK" switch --detach v0.12.0
-mkdir -p 00_functions/cso_toolkit
-cp -r "$TK"/python/src/* 00_functions/cso_toolkit/
+mkdir -p 00_functions/python/cso_toolkit
+cp -r "$TK"/python/src/* 00_functions/python/cso_toolkit/
 ```
 
 ```python
 import sys
-sys.path.insert(0, "00_functions")           # makes `cso_toolkit` importable
+sys.path.insert(0, "00_functions/python")    # makes `cso_toolkit` importable
 from cso_toolkit import dw_save, dw_use, dw_compare, dw_api_fetch
 from cso_toolkit import _state as cso_state
 ```
@@ -154,21 +190,28 @@ The sync helpers below then update the package copy like any other vendored file
 
 #### Stata {.unnumbered .unlisted}
 
-Copy every `.ado` and `.sthlp` file in `stata/src/` into the project's `ado/` folder (or the `PERSONAL` adopath). The internal `_dw_*.ado` and `_cso_*.ado` files are part of the copy: the public commands call them (all but `_cso_version_behind`, which only the vendoring test calls). Since #334 there is no Python file to copy; a project that vendored `dw_stata_helpers.py` and `_dw_py.ado` can delete them.
+Copy every `.ado` and `.sthlp` file in `stata/src/` into `00_functions/stata/`, and put that folder first on the adopath in the script every session runs first. The internal `_dw_*.ado` and `_cso_*.ado` files are part of the copy: the public commands call them (all but `_cso_version_behind`, which only the vendoring test calls). Since #334 there is no Python file to copy; a project that vendored `dw_stata_helpers.py` and `_dw_py.ado` can delete them.
 
 ```bash
 git -C "$TK" switch --detach v0.12.0
-mkdir -p ado
-cp "$TK"/stata/src/*.ado "$TK"/stata/src/*.sthlp ado/
+mkdir -p 00_functions/stata
+cp "$TK"/stata/src/*.ado "$TK"/stata/src/*.sthlp 00_functions/stata/
 ```
+
+```stata
+adopath ++ "$rootFolder/00_functions/stata"
+which dw_save
+```
+
+In the manifest of this folder, `pulled_version` records the release and `vendored:` stays empty (`vendored: []`), because the update commands do not update `.ado` files ([Updating a copy by hand](#updating-a-copy-by-hand)). A copy in the project's `ado/` folder, or in the `PERSONAL` one, works as before.
 
 :::
 
-Then copy the manifest template, `templates/.toolkit_manifest.yml`, to `00_functions/.toolkit_manifest.yml`, set `pulled_version` to the tag you copied, and commit the helpers and the manifest together.
+Then copy the manifest template, `templates/.toolkit_manifest.yml`, into each language's folder (`00_functions/R/.toolkit_manifest.yml`, for example), list in `vendored:` what that folder holds, set `pulled_version` to the tag you copied, and commit the helpers and the manifest together.
 
 ## The manifest: `.toolkit_manifest.yml` {#toolkit-manifest}
 
-The manifest is the single record of which vintage a repository carries. It lives in `00_functions/`, next to the helpers it tracks, because that is where the sync helpers look: in R the folder named by the `dwFunct` global (read from the global environment only, so a local variable of that name in a sector script cannot redirect it), in Python the `dwFunct` value in `_state`; without it, `<working directory>/00_functions`. The profile sets `dwFunct` ([Profiles and the mode switch](profiles-and-modes.qmd)).
+The manifest is the single record of which vintage a repository carries. It lives next to the helpers it tracks, in the language's folder (or in `00_functions/` in a flat layout), because that is where the sync helpers look: in R the folder named by the `dwFunct` global (read from the global environment only, so a local variable of that name in a sector script cannot redirect it), in Python the `dwFunct` value in `_state`; without it, `<working directory>/00_functions`. A folder without a manifest is then searched for the language's own folder. The profile sets `dwFunct` ([Profiles and the mode switch](profiles-and-modes.qmd)).
 
 The template, as shipped:
 
@@ -179,7 +222,7 @@ pulled_date: "2026-05-26"
 pulled_by: "<your-name>"
 # target_version: "v0.4.0"   # optional: warn when pulled_version is behind
 
-# Files vendored from cso-toolkit/r/R/ into consumer's 00_functions/
+# Files vendored from cso-toolkit/r/R/ into this folder
 vendored:
   - dw_io.R
   - dw_api.R
@@ -201,13 +244,13 @@ local_edits: []
 | `pulled_version` | The tag the copies came from, e.g. `"v0.12.0"`: the pin. |
 | `pulled_commit` | Optional. The 40-hex commit `pulled_version` pointed to, so a moved or re-created tag can be noticed. The scaffolders and `cso_toolkit_pull()` write it. |
 | `pulled_date` | ISO-8601 date of the pull. Some repositories call it `pulled_at`; an update keeps whichever the file has. No helper parses it. |
-| `pulled_by` | Who ran the pull. A breadcrumb; an update writes the current user (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating system's user). |
-| `vendored` | The files copied in: `*.R` from `r/R/`, `*.py` from `python/src/`. `README.md`, if listed, follows the other files (`r/R/README.md` when they are all R, `python/src/README.md` when they are all Python); leave it out when the repository keeps its own README, as scaffolded ones do. The one folder entry, `cso_toolkit/`, is the Python package copy in `00_functions/cso_toolkit/`: every file of `python/src/` at the tag. Diff, pull and sync iterate this list; `tools/check.R` confirms each listed file (or folder) is present. |
+| `pulled_by` | Who ran the pull. A breadcrumb; an update writes the name `dw_current_user()` gives: `dw_user_id` when it is set, else the login. |
+| `vendored` | The files copied in: `*.R` from `r/R/`, `*.py` from `python/src/`. `README.md`, if listed, follows the other files (`r/R/README.md` when they are all R, `python/src/README.md` when they are all Python); leave it out when the repository keeps its own README, as scaffolded ones do. The one folder entry, `cso_toolkit/`, is the Python package copy: every file of `python/src/` at the tag. Diff, pull and sync iterate this list; `tools/check.R` confirms each listed file (or folder) is present. |
 | `local_edits` | Files in `vendored` with deliberate local changes. An update skips them, and it also skips a file that differs from what `pulled_version` shipped, listed or not. |
-| `target_version` | Optional. The version this repository has decided it must run on, e.g. `"v0.9.1"`. `cso_toolkit_check()` compares `pulled_version` with it offline, in both modes, and warns loudly when the copy is behind. |
+| `target_version` | Optional. The version this repository has decided it must run on, e.g. `"v0.9.1"`. `cso_toolkit_check()` compares `pulled_version` with it offline, in every mode, and warns loudly when the copy is behind. |
 | `files` | Optional, not in the template. A block of per-file sha256 values (DW-Production keeps one, `  dw_io.R: "<64-hex>"`). An update refreshes the hashes it finds there; it does not add the block. |
 
-Keep `vendored:` honest: list a file only if it is in `00_functions/`.
+Keep `vendored:` honest: list a file only if it is in the manifest's folder.
 
 ### The `inrepo` pin
 
@@ -215,13 +258,13 @@ A `pulled_version` that is not a version number cannot be compared with anything
 
 Only a plain `inrepo` is exempt. A value that *starts* with a version, such as `"0.0.0-inrepo-2026-05-24"`, is read as that version (`0.0.0`) and is reported as behind.
 
-Because a stray `inrepo` silences every drift warning, keep it out of production. The DBM pre-deposit checklist (`templates/dbm_submission_template.md`) requires `00_functions/.toolkit_manifest.yml` to be on a tagged cso-toolkit version, with no `inrepo` or `unreleased` suffix. To leave an `inrepo` pin, run `cso_toolkit_sync()`: it treats the copy as behind any release and prints only the target release's notes.
+Because a stray `inrepo` silences every drift warning, keep it out of production. The DBM pre-deposit checklist (`templates/dbm_submission_template.md`) requires each `.toolkit_manifest.yml` to be on a tagged cso-toolkit version, with no `inrepo` or `unreleased` suffix. To leave an `inrepo` pin, run `cso_toolkit_sync()`: it treats the copy as behind any release and prints only the target release's notes.
 
 ### `inrepo` versus `local_edits`
 
 The two are different tools. `inrepo` is a manifest-wide switch on `pulled_version` that silences the whole comparison. `local_edits` is a per-file list: the check still runs, and an update leaves those files alone.
 
-Neither should be routine. A change to a helper belongs in cso-toolkit as a pull request; once it is released, a producer re-vendors the new release. If a local edit cannot wait, list the file under `local_edits:` and say why in the pull request that makes it. Every entry is a small breach of the vendoring model, a sign that the published toolkit was not sufficient on its own; a second repository adopting the toolkit with an empty `local_edits: []` is part of the gate for `v1.0.0` ([Versioning and releases](44-versioning-release.qmd)).
+Neither should be routine. A change to a helper belongs in cso-toolkit as a pull request; once it is released, a producer re-vendors the new release. If a local edit cannot wait, list the file under `local_edits:` and say why in the pull request that makes it. Every entry is a small breach of the vendoring model, a sign that the published toolkit was not sufficient on its own; a second repository adopting the toolkit with an empty `local_edits: []` is one of the gates for `v1.0.0` ([Versioning and releases](44-versioning-release.qmd)).
 
 ::: {.callout-warning}
 The update helpers compare file bytes, so line endings matter. The toolkit pins LF (`.gitattributes`), so a vendored file has the same bytes on Windows, Linux and macOS as the blob at its tag, and a scaffolded repository's `.gitattributes` keeps `00_functions/**` LF too. The comparison also ignores CRLF-only differences when it decides a file is `unchanged`, so a clone that checks files out with CRLF does not see every file as changed; the `sha256_local` it reports is still of the bytes on disk.
@@ -235,7 +278,7 @@ The update helpers compare file bytes, so line endings matter. The toolkit pins 
 
 It compares `pulled_version` with two references:
 
-- **A target version**, from the `target_version` argument or else the manifest's `target_version:` key. This is a requirement. The comparison needs no network, so it runs in producer and reviewer mode alike, and being behind is never silent.
+- **A target version**, from the `target_version` argument or else the manifest's `target_version:` key. This is a requirement. The comparison needs no network, so it runs in every mode, and being behind is never silent.
 - **The latest upstream release.** This is information. Only producer mode asks GitHub for it; with `quiet = FALSE` a newer release produces a boxed notice.
 
 ::: {.panel-tabset}
@@ -262,7 +305,7 @@ if res is not None and res["updates_available"]:
 ```
 :::
 
-The R function also takes `verbose` and `debug`; the Python one takes only `quiet` and `target_version`. In Python the boxed notices are WARNING-level log records and the other messages INFO-level ones. Both return the same keys:
+The R function also takes `verbose` and `debug`; the Python one takes only `quiet` and `target_version`. In Python the box is printed to stderr, as R's messages are, and the other messages are INFO-level log records. Both return the same keys:
 
 | Key | Meaning |
 |---|---|
@@ -285,27 +328,21 @@ The check returns `NULL`/`None` when there is nothing it can check:
 
 Versions compare **numerically**: a leading `v` and any pre-release or build suffix (`-rc1`, `+meta`) are dropped and the dotted numbers compared, so `0.10.0` is newer than `0.9.1`, and a copy that is *ahead* of the latest release is not reported as behind.
 
-### A newer release: the boxed notice
+### A newer release: a note
 
-When upstream has a newer release and `quiet` is off, a producer sees a notice with the next commands. It is information only; no warning is raised:
+When upstream has a newer release and `quiet` is off, a producer sees a note with the next commands. It is information only; no warning is raised:
 
 ```text
-+-----------------------------------------------+
-| A newer cso-toolkit release is available      |
-|   vendored : v0.9.0                           |
-|   latest   : v0.9.1  (unicef-drp/cso-toolkit) |
-|                                               |
-| To see the changes and update:                |
-|   cso_toolkit_diff(target_version = "v0.9.1") |
-|   cso_toolkit_sync(target_version = "v0.9.1") |
-+-----------------------------------------------+
+[cso_toolkit.cso_toolkit_check] SYNC_NEWER_RELEASE (note): A newer cso-toolkit release is available: unicef-drp/cso-toolkit has v0.9.1, and v0.9.0 is vendored here.
+  Why: the vendored copy has no target version, or has reached it, so nothing here asks for the newer release.
+  Fix: nothing, to stay. To see the changes and update: cso_toolkit_diff(target_version = "v0.9.1"), then cso_toolkit_sync(target_version = "v0.9.1").
 ```
 
 ### A target version: loud when behind
 
 A project that has decided to run on a given release, for example one that fixes a bug it depends on, records it as `target_version:` in the manifest (or passes `target_version` from the profile). When the copy is behind it, the check is deliberately loud:
 
-- it raises a **warning** in the error-envelope shape, carrying the exact `cso_toolkit_sync(target_version = ...)` command, even with `quiet` on, so a required re-vendor is never silent;
+- it raises a **warning**, `SYNC_BEHIND_TARGET`, carrying the exact `cso_toolkit_sync(target_version = ...)` command, even with `quiet` on, so a required re-vendor is never silent;
 - with `quiet = FALSE` it also prints a boxed alert with the vendored, target and (in producer mode) latest versions;
 - in reviewer mode it only warns: no network call is made and no file changes.
 
@@ -326,12 +363,16 @@ In a reviewer session with `target_version: "v0.9.1"` in the manifest and `v0.9.
 and raises
 
 ```text
-[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
- Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor.
- Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)
+[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
+  Why: a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor.
+  Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)
 ```
 
-In producer mode the middle line reads "Pipelines run on the older helpers until the re-vendor." A pin at or above the target passes silently, and an `inrepo` pin is never behind. The `vintage` check of `tools/check.R` runs this comparison and fails when the copy is behind its target; a newer upstream release is not a failure there ([Checks and CI](checks-and-ci.qmd)).
+In producer mode the middle line reads "Why: pipelines run on the older helpers until the re-vendor." A pin at or above the target passes silently, and an `inrepo` pin is never behind. The `vintage` check of `tools/check.R` runs this comparison and fails when the copy is behind its target; a newer upstream release is not a failure there ([Checks and CI](checks-and-ci.qmd)).
+
+### Calls to names a release removes
+
+With `quiet = FALSE`, a producer whose copy is behind its target, or behind the latest release, also gets the repository's calls to the names that release removes, found as [`cso_toolkit_update()` finds them](#update-removed-calls): one line per call, with the file, the line, the old name and the new one. The list of removed names comes from the release itself, through a shallow clone without file contents, so the scan needs the network: reviewer mode skips it and says so, and `quiet = TRUE`, the default at session start, never runs it. When there are any, the warning `SYNC_NAMES_REMOVED` counts them. The result's `removed_calls` holds the calls, or `NULL` when there was no scan.
 
 ### How the latest release is found
 
@@ -494,7 +535,7 @@ It returns the diff table with an `action` column: `updated`, `added`, `skipped`
 [cso_toolkit.cso_toolkit_pull] next: read NEWS, run tools/check.R and the tests, commit 00_functions/ in one commit naming old and new tags ("Update cso-toolkit v0.11.1 -> v0.12.0").
 ```
 
-Every error follows the toolkit's envelope: a `[cso_toolkit.<function>]` prefix, why, and a `Fix:` ([Error taxonomy](../appendices/c-error-taxonomy.qmd)). Python raises `PermissionError` in reviewer mode, `FileNotFoundError` without a manifest, `ValueError` for a malformed tag, a pull without one, a missing `source:` or a refused downgrade, `RuntimeError` for uncommitted changes or a prompt in a non-interactive session, `LookupError` for a tag a local clone lacks, and `ConnectionError` when the latest release cannot be found or the tag cannot be read from GitHub.
+Every error follows the toolkit's envelope: a `[cso_toolkit.<function>]` prefix, why, and a `Fix:` ([Appendix C](../appendices/c-error-taxonomy.qmd)). Python raises `PermissionError` in reviewer mode, `FileNotFoundError` without a manifest, `ValueError` for a malformed tag, a pull without one, a missing `source:` or a refused downgrade, `RuntimeError` for uncommitted changes or a prompt in a non-interactive session, `LookupError` for a tag a local clone lacks, and `ConnectionError` when the latest release cannot be found or the tag cannot be read from GitHub.
 
 ### `cso_toolkit_update()`: the whole update, up to the commit
 
@@ -533,7 +574,7 @@ cso_toolkit_update("v0.16.0", test_command=["python", "-m", "pytest", "tests"])
 In order, it:
 
 1. **Refuses** in reviewer mode; without `target_version`; for a downgrade; outside a git repository; on a detached `HEAD`; when the branch already exists; with uncommitted changes (to tracked files anywhere in the repository, or anything in `00_functions/`, untracked files included); when an `add` file is already vendored, not in the release, or already in `00_functions/` (the pull would overwrite it); when the manifest could not be rewritten for the update (a `README.md` whose folder cannot be told once the files change, or a `files:` block line it cannot read); and when the test program is not on the `PATH`. Already at the target, it says so and returns nothing. A dry run lists a detached `HEAD`, an existing branch, uncommitted changes and a missing test program instead of stopping; the other refusals stop it too.
-2. **Prints the release notes** since `pulled_version`, as `cso_toolkit_sync()` does, and **the plan**: the files the release drops, the files it keeps, the files it adds, the files new in the release that it will not take, and the test command.
+2. **Prints the release notes** since `pulled_version`, as `cso_toolkit_sync()` does, and **the plan**: the files the release drops, the files it keeps, the files it adds, the files new in the release that it will not take, the test command, and, when the release lists the names it removes, your calls to them ([below](#update-removed-calls)).
 3. **Makes the branch** from the current one.
 4. **Drops what the release dropped.** A vendored file the release no longer has is deleted, and its `vendored:` line removed, only when `pulled_version` shipped it and it is unchanged since. Every other such file stays and is listed as kept: one listed under `local_edits:` (by name, or by a path ending in it), one edited here, and one `pulled_version` never shipped, such as your own file in `00_functions/cso_toolkit/` or one git ignores. When the `pulled_version` tag cannot be read (`inrepo`, or a tag the source lacks), nothing is deleted.
 5. **Adds what you named.** Each `add` file gets a `vendored:` line. A file new in the release is never taken by itself, because a release can add files your repository does not need; the plan and the commit list the ones not taken. A rename upstream is a drop and an add: the old file goes by itself, and you name the new one in `add`.
@@ -545,7 +586,20 @@ In order, it:
 
 If a step after the branch fails, nothing is committed. The branch and the changes stay for you to inspect, and the error says how to go back: `git checkout -f <your branch>`, then `git branch -D <the update branch>`.
 
-Its outcome is the same in R, Python and Stata, down to the commit message, the manifest bytes and the pull-request body: a parity case runs the update with each language on the same repository and compares them. In Stata, `cso_toolkit_update <tag>, toolkitsource("<clone>")` returns the result in `r()`; `testcommand()` gives the test command and `notest` skips the tests.
+#### Calls to names the release removes {#update-removed-calls}
+
+From v0.20.0, a release lists the names it removes, with the function to call instead, in `conformance/removed_names.json`. Before anything is vendored, the update reads your repository's R and Python code: the `.R` and `.py` files, and the `r` and `python` chunks of `.Rmd` and `.qmd` files, that git tracks or does not ignore, leaving out the vendored folder. It lists each call to a name removed after `pulled_version`, with the file, the line, the old name and the new one:
+
+```text
+   calls to names v0.20.0 removes: 2 (rename them; the update does not)
+      scripts/run.R:2  aggregate_data_v2() -> dw_aggregate_data_v2()
+      scripts/report.py:3  aggregate_data_v2() -> dw_aggregate_data_v2()
+      defined in this repository, not flagged: aggregate_data
+```
+
+Comments, strings and prose are not code, so a name mentioned there is not listed. The scan looks for calls: a removed name used as a value, for example passed to `lapply()` in R or read as `m.old_name` in Python, is not listed, and stops with the same message when the code runs. A name your repository defines itself is listed apart as your own, and its calls are not flagged: a repository with its own `aggregate_data()` keeps calling it. The list is in the plan, in the result's `removed_calls` and in the pull-request body, so the reviewer sees it too. It is a report: the update renames nothing, and once the release is vendored, each call it listed stops with a message that names the new function. Rename the calls in the same pull request, or before it.
+
+Its outcome is the same in R, Python and Stata, down to the commit message, the manifest bytes and the pull-request body (apart from the list of calls to removed names, which only R and Python write): a parity case runs the update with each language on the same repository and compares them. In Stata, `cso_toolkit_update <tag>, toolkitsource("<clone>")` returns the result in `r()`; `testcommand()` gives the test command and `notest` skips the tests.
 
 The vendored copy of `cso_toolkit_sync.R` holds the command from v0.16.0 on. A repository on an older release can run it from a clone of the toolkit, in the repository's root folder: `pkgload::load_all("<clone>/r")`, then `cso_toolkit_update("v0.16.0", toolkit_source = "<clone>")`.
 
@@ -556,8 +610,8 @@ The helpers compose into one producer-driven loop:
 ```text
 cso_toolkit_check()    at session start (producer mode)
      |                 newer release?  -> boxed notice, "vendored v0.11.1, latest v0.12.0"
-     |                 behind target?  -> warning in both modes
-     |                 otherwise       -> silent (also in reviewer mode, or for inrepo)
+     |                 behind target?  -> warning in every mode
+     |                 otherwise       -> silent (also for a reviewer or publisher, or for inrepo)
      v
 the producer decides:  update now, or keep the pin (a valid, deliberate state)
      |
@@ -571,7 +625,7 @@ checks + tests  ->  one commit: "Update cso-toolkit v0.11.1 -> v0.12.0"
 
 Three properties make the loop safe by design:
 
-- **It is producer-only.** The upstream lookup and every write are gated on `dw_apis_allowed`. Reviewers never ask GitHub and never change the pin; they run the pinned vintage. A reviewer can still inspect a diff offline against a local clone. To validate against a different vintage, a reviewer cannot do it from a reviewer session: someone refreshes the pin in a producer session and commits it.
+- **It is producer-only.** The upstream lookup and every write are gated on `dw_apis_allowed`. A publisher's session has `dw_apis_allowed` off too, so what this chapter says of reviewer mode holds for it as well. Reviewers never ask GitHub and never change the pin; they run the pinned vintage. A reviewer can still inspect a diff offline against a local clone. To validate against a different vintage, a reviewer cannot do it from a reviewer session: someone refreshes the pin in a producer session and commits it.
 - **Updates are never automatic.** Nothing changes without an explicit call, and the default asks before each file. A repository can sit two releases behind indefinitely.
 - **The pin is the audit trail.** The manifest is committed with the helpers, and an update starts from a clean folder and ends in one commit, so the repository's history shows which toolkit release was in effect at every commit.
 
@@ -624,8 +678,8 @@ Each Stata `.ado` file also carries its own `*! version` header (for example `dw
 A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as `cso_toolkit/`. The Stata commands `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` and `cso_toolkit_update` update the vendored R and Python helpers from a Stata session, like their R and Python siblings, but not the `.ado` files. Nothing detects drift in those for you, so make it a documented step of the repository's routine:
 
 1. Read `NEWS.md` from your `pulled_version` up to the new tag, as `cso_toolkit_sync()` would print it.
-2. Check out the new tag in a clone (`git -C "$TK" switch --detach <tag>`) and copy the files again: for Stata, the `.ado` and `.sthlp` files into `ado/` (from #334 on, delete any `dw_stata_helpers.py` and `_dw_py.ado` left there); for Python, `python/src/` into `00_functions/cso_toolkit/`.
-3. Edit `.toolkit_manifest.yml`: `pulled_version` (the tag), `pulled_commit` (`git -C "$TK" rev-list -n 1 <tag>`), `pulled_date` and `pulled_by`.
+2. Check out the new tag in a clone (`git -C "$TK" switch --detach <tag>`) and copy the files again: for Stata, the `.ado` and `.sthlp` files into `00_functions/stata/` (from #334 on, delete any `dw_stata_helpers.py` and `_dw_py.ado` left there); for Python, `python/src/` into `00_functions/python/cso_toolkit/`.
+3. Edit that folder's `.toolkit_manifest.yml`: `pulled_version` (the tag), `pulled_commit` (`git -C "$TK" rev-list -n 1 <tag>`), `pulled_date` and `pulled_by`.
 4. Run the checks and the tests, and commit the files and the manifest in one commit naming the old and new tags.
 
-Two cautions. The `vendored:` list is read by the update helpers, which map files by extension to `r/R/` and `python/src/`; an `.ado` listed there makes `cso_toolkit_diff()`, `cso_toolkit_pull()` and `cso_toolkit_sync()` stop with an error naming it. And the `vintage` check of `tools/check.R` looks for every listed file in `00_functions/`. So in a repository that also vendors R helpers, record the Stata copy's tag in `pulled_version` and keep the `.ado` files off the `vendored:` list. A `target_version:` in the manifest still works for a Stata copy: run `cso_toolkit_check` in the same repository, in any of the three languages, and it warns when the pin is behind.
+Two cautions. The `vendored:` list is read by the update helpers, which map files by extension to `r/R/` and `python/src/`; an `.ado` listed there makes `cso_toolkit_diff()`, `cso_toolkit_pull()` and `cso_toolkit_sync()` stop with an error naming it. And the `vintage` check of `tools/check.R` looks for every listed file beside the manifest. So record the Stata copy's tag in `pulled_version` and keep the `.ado` files off the `vendored:` list. A `target_version:` in the manifest still works for a Stata copy: run `cso_toolkit_check` in the same repository, in any of the three languages, and it warns when the pin is behind.

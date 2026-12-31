@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_verify_z -- does a Teams file match its Z: copy?
@@ -38,21 +38,11 @@ program define   dw_verify_z, rclass
     }
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     * The Z: copy: the path's subpath under the Teams root, put under Z:.
-    * Compared in _dw_normpath's form (case-folded on Windows), built from
-    * the -keepcase- form.
     local z_path ""
     local avail = inlist(lower("$dw_z_available"), "1", "true", "yes")
-    if `avail' & `"$teamsFolderCanonical"' != "" & `"$dwZDrive"' != "" {
-        _dw_normpath `"$teamsFolderCanonical"'
-        local tn `"`r(path)'"'
-        _dw_normpath `"`p'"'
-        local pn `"`r(path)'"'
-        if strpos(`"`pn'/"', `"`tn'/"') == 1 & `"`pn'"' != `"`tn'"' {
-            _dw_normpath `"`p'"', keepcase
-            local rel = substr(`"`r(path)'"', length(`"`tn'"') + 2, .)
-            _dw_normpath `"$dwZDrive"', keepcase
-            local z_path `"`r(path)'/`rel'"'
-        }
+    if `avail' {
+        _dw_swap_root `"`p'"' `"$teamsFolderCanonical"' `"$dwZDrive"'
+        if `"`r(rel)'"' != "" local z_path `"`r(path)'"'
     }
     if `verbose' noi di as txt `"{pstd}dw_verify_z: checking the Z: copy (`compare') of `p'{p_end}"'
     if "$dw_debug" == "1" noi di as txt `"{pstd}dw_verify_z: z_path=`z_path'{p_end}"'
@@ -71,7 +61,8 @@ program define   dw_verify_z, rclass
         local ps = r(filelen)
         quietly checksum `"`z_path'"'
         local zs = r(filelen)
-        local status = cond(`ps' == `zs', "match_size", "size_mismatch")
+        _dw_same_record `"`p'"' `"`z_path'"'
+        local status = cond(`ps' == `zs' | r(same), "match_size", "size_mismatch")
     }
     else if "`status'" == "" {
         quietly _dw_sha256 using `"`p'"'
@@ -79,7 +70,10 @@ program define   dw_verify_z, rclass
         quietly _dw_sha256 using `"`z_path'"'
         local zsha "`r(sha256)'"
         if "`psha'" == "" | "`zsha'" == "" local status "verify_unavailable"
-        else local status = cond("`psha'" == "`zsha'", "match_sha256", "sha256_mismatch")
+        else {
+            _dw_same_record `"`p'"' `"`z_path'"'
+            local status = cond("`psha'" == "`zsha'" | r(same), "match_sha256", "sha256_mismatch")
+        }
     }
     if `verbose' noi di as txt `"{pstd}dw_verify_z: `status'{p_end}"'
     return local status "`status'"

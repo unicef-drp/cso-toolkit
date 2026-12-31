@@ -1,4 +1,4 @@
-*! version 1.0 12JUL2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 12JUL2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *!
 *! dw_map_drive -- map the configured network drive (default Z:) from the
@@ -17,6 +17,7 @@
 capture program drop dw_map_drive
 program define dw_map_drive, rclass
     version 15
+    local n_before = 0$DW_WARN_N
     syntax [, LETTER(string) UNC(string) CONFIG(string) ///
               PERSISTENT(string) FORCE DRYrun DISCover]
 
@@ -59,7 +60,8 @@ program define dw_map_drive, rclass
     if (`"`persistent'"'=="") local persistent "yes"
 
     * ---- current state ----------------------------------------------------
-    mata: st_local("avail", strofreal(direxists("`letter'/")))
+    _dw_drive_available "`letter'"
+    local avail = r(available)
     _dw_mzremote "`letter'"
     local current `"`r(remote)'"'
 
@@ -94,18 +96,53 @@ program define dw_map_drive, rclass
     if ("`avail'"=="1" & "`force'"!="") qui shell `delcmd' > "`out'" 2>&1
     qui shell `mapcmd' > "`out'" 2>&1
 
-    mata: st_local("ok", strofreal(direxists("`letter'/")))
+    * A share just mapped over a slow connection gets longer to answer
+    _dw_drive_available "`letter'" 15
+    local ok = r(available)
     if ("`ok'"=="1") {
         di as result `"Mapped `letter' -> `unc' (persistent: `persistent')."'
         return local status "mapped"
     }
     else {
-        di as error `"{p}[cso_toolkit.dw_map_drive] Failed to map `letter' -> `unc'. net use said:{p_end}"'
+        di as text "net use said:"
         type "`out'"
+        _dw_warn DRIVE_NOT_MAPPED, fn(dw_map_drive) ///
+            message(`"Failed to map `letter' -> `unc'. What net use said is above."') ///
+            why("Windows could not reach the share, or was refused.") ///
+            fix("check the share name and that you are on the network (VPN), then run again.")
         return local status "failed"
     }
+    quietly dw_warnings, from(`n_before')
+    return add
     return local letter "`letter'"
     return local unc `"`unc'"'
+end
+
+* Whether a drive letter has a drive behind it, answered within a time limit
+* (seconds; 3 unless given). direxists() on a letter that is mapped to a share
+* that cannot be reached (Z: off the VPN) can wait for the whole network
+* timeout, so the letter is asked with `vol` in a process that Stata does not
+* wait for (#617). No answer in time counts as no drive.
+capture program drop _dw_drive_available
+program define _dw_drive_available, rclass
+    version 15
+    args letter seconds
+    if ("`seconds'"=="") local seconds 3
+    tempfile answer
+    winexec cmd /c "(vol `letter' >nul 2>&1 && (echo yes)>"`answer'" || (echo no)>"`answer'")"
+    local said ""
+    tempname fh
+    forvalues i = 1/`=10*`seconds'' {
+        capture file open `fh' using "`answer'", read text
+        if (_rc==0) {
+            capture file read `fh' said
+            capture file close `fh'
+        }
+        local said = trim("`said'")
+        if ("`said'"!="") continue, break
+        sleep 100
+    }
+    return scalar available = ("`said'"=="yes")
 end
 
 capture program drop _dw_mzremote

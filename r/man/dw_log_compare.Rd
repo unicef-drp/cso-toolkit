@@ -8,12 +8,21 @@ dw_log_compare(
   current,
   reference,
   by,
+  ...,
   numeric_value_cols = NULL,
   value_cols = NULL,
   tol = 1e-05,
   label = NULL,
   indicators = NULL,
   indicator_col = "INDICATOR",
+  report_to = NULL,
+  unit_col = NULL,
+  base_units = NULL,
+  base_units_pattern = NULL,
+  group_col = NULL,
+  level_names = c("units", "aggregates"),
+  max_lines = 1000L,
+  refresh = TRUE,
   verbose = NULL,
   debug = NULL
 )
@@ -27,14 +36,20 @@ a data frame.}
 
 \item{by}{Character. The columns that identify a row in both files.}
 
+\item{...}{Nothing is passed on. An argument after \code{by} is read only when
+it is named in full; one with no name, or with a name the function does
+not have, stops.}
+
 \item{numeric_value_cols}{Character or \code{NULL}. The value columns to compare
-as numbers, within \code{tol}. List every numeric value column: the others are
-compared as text, so a difference in the 13th digit counts as a change.}
+as numbers, within \code{tol}. \code{NULL}, the default, takes every column that
+holds numbers in both files. When you name some, the others are compared
+as text, so a difference in the 13th digit counts as a change.}
 
 \item{value_cols}{Character or \code{NULL}. The columns to compare; \code{NULL}, the
 default, compares every column that is in both files and not in \code{by}.}
 
-\item{tol}{Numeric. The tolerance for \code{numeric_value_cols}. Default \code{1e-5}.}
+\item{tol}{Numeric. The tolerance for the columns compared as numbers.
+Default \code{1e-5}.}
 
 \item{label}{Character or \code{NULL}. The name of the comparison in the lines
 and the record. Default: the file name of \code{current}, or \code{"current"} for a
@@ -46,6 +61,33 @@ compares every row. Codes are matched exactly, as text.}
 
 \item{indicator_col}{Character. The column that holds the indicator codes
 in both files. Default \code{"INDICATOR"}. Used only with \code{indicators}.}
+
+\item{report_to}{Character or \code{NULL}. A folder for the detailed report of
+the comparison (\code{\link[=dw_compare]{dw_compare()}}'s \code{report = TRUE}): \verb{<label>_compare.md},
+with the rows that differ in CSV files beside it. It is written whether
+or not the files differ, so the folder never holds the report of an
+earlier run, unless \code{refresh} is \code{FALSE}. The report names who produced
+the reference and, in a reviewer's session, who reviewed it. \code{NULL},
+the default, writes nothing.}
+
+\item{unit_col, group_col, level_names, max_lines}{With \code{report_to}, passed
+to \code{\link[=dw_compare]{dw_compare()}}: the key column that names the unit of a row (such as
+the area), a second key column to break the units down by (such as the
+indicator), the names of the two levels of units, and the most lines a
+table of the report shows.}
+
+\item{base_units}{Character or \code{NULL}. With \code{unit_col}, the codes of the
+base units (the countries); the other units are the second level (the
+aggregates).}
+
+\item{base_units_pattern}{Character or \code{NULL}. A regular expression in
+place of \code{base_units}: the units whose code it matches, in either file,
+are the base units. \code{"^[A-Z]{3}$"} takes every code of three capital
+letters. Give one of the two, not both.}
+
+\item{refresh}{Logical. With \code{report_to}, \code{TRUE}, the default, writes the
+report again; \code{FALSE} keeps a report that is there, and the files beside
+it, and says so.}
 
 \item{verbose}{Logical or \code{NULL}. Show high-level progress and result
 messages. \code{NULL} (default) inherits \code{getOption("dw.verbose", TRUE)};
@@ -87,10 +129,11 @@ indicators; or \code{\link[=dw_compare]{dw_compare()}} stopped with an error.
 comparison would report no change (#111). \code{reference} is read with
 \code{\link[=dw_use]{dw_use()}}, as \code{\link[=dw_compare]{dw_compare()}} reads it.
 
-Unlike \code{\link[=dw_compare]{dw_compare()}}, which leaves out of the key a \code{by} column that one
-side lacks and does not check that the keys are unique, this function
-compares nothing in either case (#455): on such keys the join matches rows
-that are not the same, and its result can grow past the memory.
+A \code{by} column that one side lacks, or keys that are not unique, make
+\code{\link[=dw_compare]{dw_compare()}} stop (#455): on such keys the join matches rows that are
+not the same, and its result can grow past the memory. This function
+checks the same two things first, and records the comparison as failed
+instead of stopping, so the run goes on.
 
 A run that makes only some of the indicators in the deposit, such as a
 sector conductor run for one indicator, passes their codes in
@@ -113,7 +156,8 @@ reference), and \code{call} reads only their rows. A comparison that could
 not be made is recorded as a problem: \code{kind} is
 \code{"compare_skipped"} (with \code{label} and \code{detail}, the reference) or
 \code{"compare_failed"} (with \code{label}, \code{reference} and \code{detail}, what went
-wrong).
+wrong). With \code{report_to}, a comparison also has \code{report}, the path of the
+report.
 
 Each record is appended to a global of the same purpose in the global
 environment, when the project profile has created it: a comparison to
@@ -170,6 +214,7 @@ which finds where the differences are; \code{\link[=dw_log_output]{dw_log_output
 Other io:
 \code{\link[=dw_check_deposit]{dw_check_deposit()}},
 \code{\link[=dw_compare]{dw_compare()}},
+\code{\link[=dw_current_user]{dw_current_user()}},
 \code{\link[=dw_default_unicef_allowlist]{dw_default_unicef_allowlist()}},
 \code{\link[=dw_fetch_inputs]{dw_fetch_inputs()}},
 \code{\link[=dw_is_canonical]{dw_is_canonical()}},
@@ -188,6 +233,7 @@ Other io:
 \code{\link[=dw_toolkit_version]{dw_toolkit_version()}},
 \code{\link[=dw_use]{dw_use()}},
 \code{\link[=dw_verbosity]{dw_verbosity()}},
-\code{\link[=dw_verify_z]{dw_verify_z()}}
+\code{\link[=dw_verify_z]{dw_verify_z()}},
+\code{\link[=dw_warnings]{dw_warnings()}}
 }
 \concept{io}

@@ -1,0 +1,41 @@
+{
+  "id": "download_kept",
+  "title": "A download with overwrite keeps the file it replaces and its record, in each place, the new record names it, and a file that cannot be kept is not replaced",
+  "surface": [
+    "dw_download_raw"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "download/population.csv.gz",
+    "download/population_corrected.csv.gz"
+  ],
+  "expect": {
+    "code": "DOWNLOAD_REPLACED",
+    "kept": [
+      "population__20261201T053100Z__c50c3926.csv.gz",
+      "population__20261201T053100Z__c50c3926.csv.gz.provenance.json"
+    ],
+    "kept_on_z": true,
+    "same_bytes": true,
+    "kept_record_user": "ana",
+    "record_names_it": true,
+    "replaced": true,
+    "same_again": "silent",
+    "kept_after_same": 2,
+    "by_hand_kept": 1,
+    "by_hand_name": true,
+    "z_blocked": "replaced",
+    "z_blocked_raw_new": true,
+    "z_blocked_z_untouched": true,
+    "raw_blocked": "refused",
+    "raw_blocked_untouched": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The driver places population.csv.gz in the raw data folder and on Z:, with a record that says ana downloaded it on 1 December 2026, and a producer replaces it with population_corrected.csv.gz (#601). kept lists _superseded/ beside the file; the name has the time of the record and the start of the SHA-256, before the whole ending .csv.gz. record_names_it checks replaced_sha256 and kept_as of the last entry of metadata.downloads. The same download again keeps nothing more. by_hand: a file without a record is kept too, under the time of the file. z_blocked: a file named _superseded on Z: stands in the way, so Z: keeps its old file while the raw data folder gets the new one. raw_blocked: the same in the raw data folder, where the call stops and nothing is replaced. Stata needs version 17 or later (Java).",
+  "gaps": {},
+  "divergences": {}
+}

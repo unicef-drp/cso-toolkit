@@ -76,13 +76,13 @@ _KINDS: Dict[str, dict] = {
     },
 }
 
-# tools/check.R needs these three in 00_functions/ (contract-audit, vintage).
+# tools/check.R needs these three in TOOLKIT_DIR (contract-audit, vintage).
 _VENDOR_REQUIRED = ["dw_io.R", "cso_toolkit_sync.R", "test_scripts.R"]
 
 # Exact template lines the scaffolders edit (same as the R sibling).
 _CHECKS_LINE = '  CHECKS      = "tracked-data large-files secret-scan sidecars contract-audit vintage tests",'
 _CHECKS_UNVENDORED = (
-    "  # contract-audit and vintage need the vendored toolkit in 00_functions/:\n"
+    "  # contract-audit and vintage need the vendored toolkit (TOOLKIT_DIR):\n"
     "  # add them back here once it is vendored (see 00_functions/README.md).\n"
     '  CHECKS      = "tracked-data large-files secret-scan sidecars tests",'
 )
@@ -93,8 +93,16 @@ _DATA_DIRS_OFFICIAL = '  DATA_DIRS   = "data inputs _apis _frozen 011_rawdata",'
 _AUDIT_PATHS_LINE = '  AUDIT_PATHS = "R",'
 _AUDIT_MODE_LINE = '  AUDIT_MODE  = "blocking",'
 _SOURCE_DIRS = 'SOURCE_DIRS <- c("R")'
-_MEMBERS_EXAMPLE = "# members:\n#   - jpazevedo\n#   - kbarnes\n"
+_MEMBERS_EXAMPLE = "# members:\n#   - jdoe\n#   - kbarnes\n"
 _DEPOSIT_BLOCK = "{{deposit_block}}\n"
+# The templates have one folder per language; vendor_layout="flat" edits these
+# three lines (#454).
+_LAYOUT_LINES = {
+    "check": ('  TOOLKIT_DIR = "00_functions/R",', '  TOOLKIT_DIR = "00_functions",'),
+    "tests": ('TOOLKIT_DIR <- "00_functions/R" #', 'TOOLKIT_DIR <- "00_functions"   #'),
+    "profile": ('dwFunct <- file.path(rootFolder, "00_functions/R")   #',
+                'dwFunct <- file.path(rootFolder, "00_functions")     #'),
+}
 
 
 def _edit(data: bytes, old: str, new: str, what: str, fn: str) -> bytes:
@@ -136,8 +144,16 @@ def _templates_dir(toolkit_source: Optional[Path], fn: str) -> Path:
 
 def _project_files(kind: str, project_name: str, title: str, collaboration: str,
                    members: Sequence[str], vendored: dict, tpl: Path,
-                   workflows: bool, fn: str) -> Dict[str, bytes]:
+                   workflows: bool, vendor_layout: str, fn: str) -> Dict[str, bytes]:
     k = _KINDS[kind]
+    flat = vendor_layout == "flat"
+    vdir = "00_functions" if flat else "00_functions/R"
+
+    def layout_line(data: bytes, which: str, what: str) -> bytes:
+        """The one line of a template that names the vendored folder."""
+        old, new = _LAYOUT_LINES[which]
+        return _edit(data, old, new if flat else old, what, fn)
+
     vendor_files = list(vendored["files"])
     today = _dt.date.today().strftime("%Y-%m-%d")
     variables = {"project_name": project_name, "title": title,
@@ -157,6 +173,7 @@ def _project_files(kind: str, project_name: str, title: str, collaboration: str,
     deposit = (tpl / "profile" / "deposit.R").read_text(encoding="utf-8") if k["deposit"] else ""
     prof = _edit((tpl / "profile" / "profile.R").read_bytes(), _DEPOSIT_BLOCK, deposit,
                  "profile/profile.R", fn)
+    prof = layout_line(prof, "profile", "profile/profile.R")
     files[f"profile_{project_name}.R"] = _fill(prof, variables)
 
     files[".gitignore"] = (tpl / "gitignore" / k["gitignore"]).read_bytes()
@@ -190,11 +207,12 @@ def _project_files(kind: str, project_name: str, title: str, collaboration: str,
                 "tools/check.R", fn)
     if not vendor_files:
         chk = _edit(chk, _CHECKS_LINE, _CHECKS_UNVENDORED, "tools/check.R", fn)
-    files["tools/check.R"] = chk
+    files["tools/check.R"] = layout_line(chk, "check", "tools/check.R")
 
-    files["tests/testthat.R"] = _edit(
+    files["tests/testthat.R"] = layout_line(_edit(
         (tpl / "testthat" / "tests" / "testthat.R").read_bytes(),
-        _SOURCE_DIRS, k["source_dirs"], "testthat/tests/testthat.R", fn)
+        _SOURCE_DIRS, k["source_dirs"], "testthat/tests/testthat.R", fn),
+        "tests", "testthat/tests/testthat.R")
     files["tests/testthat/helper-project.R"] = (
         tpl / "testthat" / "tests" / "testthat" / "helper-project.R").read_bytes()
 
@@ -217,7 +235,7 @@ def _project_files(kind: str, project_name: str, title: str, collaboration: str,
 
     if vendor_files:
         for f in vendor_files:
-            files[f"00_functions/{f}"] = vendored["files"][f]
+            files[f"{vdir}/{f}"] = vendored["files"][f]
         manifest = [
             "# .toolkit_manifest.yml -- the cso-toolkit vintage this repository vendors.",
             f"# Written by {fn}(); fields: cso-toolkit templates/.toolkit_manifest.yml.",
@@ -229,14 +247,14 @@ def _project_files(kind: str, project_name: str, title: str, collaboration: str,
             f'pulled_by: "{_user()}"',
             f'# target_version: "{vendored["tag"]}"   # optional: warn when pulled_version is behind',
             "",
-            "# Files vendored from cso-toolkit/r/R/ at pulled_version into 00_functions/",
+            f"# Files vendored from cso-toolkit/r/R/ at pulled_version into {vdir}/",
             "vendored:",
             *[f"  - {f}" for f in vendor_files],
             "",
             "# Vendored files edited locally (cso_toolkit_pull() skips them).",
             "local_edits: []",
         ]
-        files["00_functions/.toolkit_manifest.yml"] = ("\n".join(manifest) + "\n").encode("utf-8")
+        files[f"{vdir}/.toolkit_manifest.yml"] = ("\n".join(manifest) + "\n").encode("utf-8")
     return {key: files[key] for key in sorted(files)}
 
 
@@ -268,9 +286,16 @@ def _create_project(kind: str, path: Union[str, Path], collaboration: Optional[s
                     vendor: Union[bool, Sequence[str]],
                     toolkit_source: Optional[Union[str, Path]],
                     toolkit_version: Optional[str], workflows: bool,
-                    git: bool, overwrite: bool) -> pd.DataFrame:
+                    git: bool, overwrite: bool, vendor_layout: str) -> pd.DataFrame:
     k = _KINDS[kind]
     fn = k["fn"]
+    if vendor_layout not in ("language", "flat"):
+        raise ValueError(
+            f'[cso_toolkit.{fn}] `vendor_layout` must be "language" or "flat".\n'
+            '  Fix: "language" (the default) puts the R helpers in 00_functions/R/, so '
+            "that Python and Stata copies can have their own folders beside it; "
+            '"flat" puts them in 00_functions/.'
+        )
     if not isinstance(path, (str, Path)) or not str(path):
         raise ValueError(
             f"[cso_toolkit.{fn}] `path` must be one folder path.\n"
@@ -346,7 +371,7 @@ def _create_project(kind: str, path: Union[str, Path], collaboration: Optional[s
                f"at {vendored['tag']} ({vendored['sha']})" if vendored["tag"] else "")
 
     files = _project_files(kind, project_name, title, collaboration, members,
-                           vendored, tpl, workflows, fn)
+                           vendored, tpl, workflows, vendor_layout, fn)
 
     # Decide every file before writing any: never a half-written project.
     dirs = [rel for rel in files if (root / rel).is_dir()]
@@ -403,7 +428,8 @@ def _create_project(kind: str, path: Union[str, Path], collaboration: Optional[s
               "and main (handbook chapter 'Checks and CI')", fn)
     _log.info("[%s] next: README.md > Quick start%s", fn,
               "" if vendor_files else
-              "; vendor the toolkit into 00_functions/ (00_functions/README.md)")
+              f"; vendor the toolkit into 00_functions/{'' if vendor_layout == 'flat' else 'R/'} "
+              "(00_functions/README.md)")
     return out
 
 
@@ -419,6 +445,7 @@ def create_research_project(
     workflows: bool = False,
     git: bool = False,
     overwrite: bool = False,
+    vendor_layout: str = "language",
 ) -> pd.DataFrame:
     """Create a new research repository (paper, analysis, replication package).
 
@@ -438,7 +465,7 @@ def create_research_project(
         .githooks/pre-push       requires a check record before every push
         cso_project.yml          collaboration model (committed)
         README.md, CONTRIBUTING.md
-        00_functions/README.md   (+ helpers and .toolkit_manifest.yml if vendored)
+        00_functions/README.md   (+ R/: helpers, .toolkit_manifest.yml if vendored)
         R/README.md              numbered analysis scripts; R/functions/ for tests
         data/README.md, data/input_manifest.csv, data/provenance/README.md
         output/README.md         tables and figures, with sidecars
@@ -472,7 +499,7 @@ def create_research_project(
         ``False`` (default), ``True``, or a list of file names. ``True``
         copies the default helper set, as it is at the release tag
         ``toolkit_version``, from a cso-toolkit clone's ``r/R/`` into
-        ``00_functions/`` and writes ``.toolkit_manifest.yml``
+        ``00_functions/R/`` and writes ``.toolkit_manifest.yml``
         (``pulled_version`` = the tag, ``pulled_commit`` = its commit).
         Default helpers the tag does not have yet are skipped and logged. A
         list names the files, which must all exist at the tag; ``dw_io.R``,
@@ -501,6 +528,14 @@ def create_research_project(
         commits, creates a remote or pushes.
     overwrite
         Replace existing files whose content differs. Default ``False``.
+    vendor_layout
+        ``"language"`` (default) or ``"flat"``. ``"language"``: one folder
+        per language, the R helpers and their manifest in
+        ``00_functions/R/``, with room for ``python/`` and ``stata/`` beside
+        it. ``"flat"``: in ``00_functions/`` itself, the only layout before
+        v0.21.0. The profile (``dwFunct``), ``tools/check.R`` and
+        ``tests/testthat.R`` (``TOOLKIT_DIR``) name the same folder,
+        vendored or not.
 
     Returns
     -------
@@ -532,7 +567,8 @@ def create_research_project(
     True
     """
     return _create_project("research", path, collaboration, members, title, vendor,
-                           toolkit_source, toolkit_version, workflows, git, overwrite)
+                           toolkit_source, toolkit_version, workflows, git, overwrite,
+                           vendor_layout)
 
 
 def create_official_stats_project(
@@ -547,6 +583,7 @@ def create_official_stats_project(
     workflows: bool = False,
     git: bool = False,
     overwrite: bool = False,
+    vendor_layout: str = "language",
 ) -> pd.DataFrame:
     """Create a new official-statistics repository (production pipeline).
 
@@ -571,7 +608,7 @@ def create_official_stats_project(
         README.md, CONTRIBUTING.md
         _config_template/user_config.yml   placeholder per-person configuration
         00_documentation/README.md
-        00_functions/README.md    (+ helpers and .toolkit_manifest.yml if vendored)
+        00_functions/README.md    (+ R/: helpers, .toolkit_manifest.yml if vendored)
         01_dw_prep/README.md      the stages: what each holds, what reaches git
         01_dw_prep/010_metadata/README.md   reference metadata, committed
         01_dw_prep/011_rawdata/README.md    local raw inputs: ignored, sidecars kept
@@ -606,4 +643,5 @@ def create_official_stats_project(
     'single-producer'
     """
     return _create_project("official-stats", path, collaboration, members, title,
-                           vendor, toolkit_source, toolkit_version, workflows, git, overwrite)
+                           vendor, toolkit_source, toolkit_version, workflows, git, overwrite,
+                           vendor_layout)

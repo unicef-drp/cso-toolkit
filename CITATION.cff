@@ -38,8 +38,8 @@ authors:
   - family-names: Zandinia
     given-names: Sahar
     affiliation: "UNICEF Data & Analytics"
-version: "0.16.0"
-date-released: "2026-12-14"
+version: "0.23.0"
+date-released: "2026-12-31"
 license: CC-BY-4.0
 repository-code: "https://github.com/unicef-drp/cso-toolkit"
 url: "https://unicef-drp.github.io/cso-toolkit/handbook/"
@@ -62,8 +62,8 @@ preferred-citation:
   year: 2026
   publisher:
     name: "UNICEF Chief Statistician Office"
-  version: "0.16.0"
-  date-released: "2026-12-14"
+  version: "0.23.0"
+  date-released: "2026-12-31"
   license: CC-BY-4.0
   url: "https://unicef-drp.github.io/cso-toolkit/handbook/"
   repository-code: "https://github.com/unicef-drp/cso-toolkit"
@@ -109,7 +109,7 @@ preferred-citation:
     - family-names: Azevedo
       given-names: "João Pedro"
       affiliation: "UNICEF Data & Analytics"
-      email: jazevedo@unicef.org
+      email: jpazevedo@unicef.org
     - family-names: Cappa
       given-names: Claudia
       affiliation: "UNICEF Data & Analytics"

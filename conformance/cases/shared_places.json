@@ -1,0 +1,36 @@
+{
+  "id": "shared_places",
+  "title": "A file's place in the deposit and on Z: is the same path below another root: whole folder names must match, a parenthesis or a plus in a folder name means nothing special, and a record that differs only by the mark of a copy to Z: is the same record",
+  "surface": [
+    "dw_verify_z",
+    "dw_use",
+    "dw_fetch_inputs"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "deep": "match_size",
+    "top": "match_size",
+    "beside_the_root": "no_z_mirror",
+    "z_path": true,
+    "producer_reads": 1,
+    "reviewer_reads": 1,
+    "reviewer_reads_z": 3,
+    "reviewer_reads_beside": 5,
+    "marked_record": "match_size",
+    "marked_record_sha": "match_sha256",
+    "inputs": [
+      "a.csv match match",
+      "a.csv.provenance.json match match"
+    ],
+    "other_record_refused": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The deposit's folder is called 'DW (1)+2'. Beside it is 'DW (1)+2-old', and beside the sandbox 'box-old'. Files are placed where the rule before v0.22.0 looked for those (z/-old, 01-old), so that reading one of them shows.",
+  "gaps": {},
+  "divergences": {}
+}

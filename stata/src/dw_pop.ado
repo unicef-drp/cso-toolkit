@@ -1,35 +1,38 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
-* dw_pop -- country population from the cached World Bank fetch.
+* dw_pop -- country population from the frozen World Bank fetch.
 *
-* Stata sibling of R/Python dw_pop(). Reads the cached World Bank
-* total-population fetch (dw_api_cached wb <cachekey>), keeps the rows with
+* Stata sibling of R/Python dw_pop(). Reads the frozen World Bank
+* total-population fetch (dw_api_fetch wb, fetchkey()), keeps the rows with
 * a country code, a year and a number, and replaces the data in memory
 * with REF_AREA, TIME_PERIOD and OBS_VALUE, sorted by country and year:
 * each country's latest year by default, or the years in year().
 *
 *   dw_pop [, year(numlist) countries(codes) indicator(SP.POP.TOTL)
-*             cachekey(wb_population_sp_pop_totl)]
+*             fetchkey(wb_population_sp_pop_totl)]
 *
 * The columns are found as R and Python find them: iso3c (else iso2c), date
 * (else TIME_PERIOD), value (else OBS_VALUE, else the indicator code). A
 * year or value that is not a number is dropped with its row.
 *
-* Stata reads the cache only. In R and Python a producer session with
-* APIs allowed fetches a missing cache; in Stata a missing cache stops
-* (601, from dw_api_cached): fetch it in R or Python first. Returns r(N).
+* Stata reads the frozen copy only. In R and Python a producer session with
+* APIs allowed fetches a missing copy; in Stata a missing copy stops
+* (from dw_api_fetch: 459 in a reviewer session, 198 in a producer one):
+* fetch it in R or Python first. cachekey(), the name of fetchkey() before
+* v0.21.0, stops with a message. Returns r(N).
 
 cap program drop dw_pop
 program define   dw_pop, rclass
     version 16
-    syntax [, YEAR(numlist integer) COUNTries(string) INDicator(string) CACHEkey(string) ]
+    syntax [, YEAR(numlist integer) COUNTries(string) INDicator(string) FETCHkey(string) CACHEkey(string) ]
+    if `"`cachekey'"' != "" _dw_args renamed dw_pop cachekey() fetchkey()
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     if "`indicator'" == "" local indicator "SP.POP.TOTL"
-    if "`cachekey'" == "" local cachekey "wb_population_sp_pop_totl"
+    if "`fetchkey'" == "" local fetchkey "wb_population_sp_pop_totl"
     if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_pop] population: indicator=`indicator'`=cond("`year'" == "", " (latest/country)", " year=`year'")'{p_end}"'
 
-    quietly dw_api_cached wb `cachekey'
+    quietly dw_api_fetch wb, fetchkey(`fetchkey')
     local vind = strtoname("`indicator'")
     local ciso ""
     local cdate ""
@@ -50,7 +53,7 @@ program define   dw_pop, rclass
         quietly ds
         noi di as error "{phang}[cso_toolkit.dw_pop] Unexpected wbstats response shape: missing one of (iso, date, value) columns.{p_end}"
         noi di as error `"{phang}  Got columns: `r(varlist)'{p_end}"'
-        noi di as error "{phang}  Fix: refresh the cache from R or Python (dw_pop(refresh = TRUE)), or inspect the cache file directly.{p_end}"
+        noi di as error "{phang}  Fix: fetch it again from R or Python (dw_pop(overwrite = TRUE)), or open the frozen file.{p_end}"
         error 459
     }
 

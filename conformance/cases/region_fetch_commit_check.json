@@ -1,0 +1,47 @@
+{
+  "id": "region_fetch_commit_check",
+  "title": "dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused",
+  "surface": [
+    "dw_groupings"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "blob_matches": {
+      "refused": false,
+      "envelope": false,
+      "frozen": true,
+      "git_blob": "0c23cfa0c356dc487f36b17370172c1795663f4b"
+    },
+    "blob_differs": {
+      "refused": true,
+      "envelope": true,
+      "frozen": false,
+      "git_blob": ""
+    },
+    "no_blob_recorded_release": {
+      "refused": false,
+      "envelope": false,
+      "frozen": true,
+      "git_blob": ""
+    },
+    "no_blob_other_commit": {
+      "refused": true,
+      "envelope": true,
+      "frozen": false,
+      "git_blob": ""
+    }
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "#528",
+      "reason": "Stata does not fetch the release file: it reads only a frozen file, which R or Python fetch, check against its commit and deposit with its provenance record."
+    }
+  },
+  "notes": "Nothing goes to the network: the fetch writes the same 158 bytes in both languages (a header and two rows, with LF line ends), and GitHub's answer for the file's git blob id is a stand-in. The session is in producer mode with an empty frozen-file store, and each entry fetches a different made-up commit. blob_matches: the answer is the id git gives those bytes (git hash-object), so the file is frozen and its .provenance.json carries it as git_blob. blob_differs: the answer is forty zeros, so the call stops with the envelope and nothing is frozen. no_blob_recorded_release: there is no answer, and the commit is one whose SHA-256 the session records (the bytes' SHA-256, added for this case), so the file is checked against it and frozen, without git_blob. no_blob_other_commit: there is no answer and the commit is not recorded, so the call stops with the envelope and nothing is frozen. git_blob is the provenance record's git_blob, or \"\" when there is no record or no such field.",
+  "divergences": {}
+}

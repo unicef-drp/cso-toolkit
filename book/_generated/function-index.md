@@ -10,24 +10,32 @@
 | `dw_profile_diff` | Profile where a dw_compare() mismatch comes from | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_log_output` | Log an output a step wrote, and record it | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
 | `dw_log_compare` | Compare an output with its canonical deposit, log the result and record it | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
-| `dw_run` | Run any part of the pipeline from the run plan | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
-| `dw_run_indicators` | The indicator codes a run asks a step for | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
-| `dw_run_scope` | The scope a run gives a step: sector, domains and indicators | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run` | Run any part of the pipeline from the run plan | ✓ | — | ✓ | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run_indicators` | The indicator codes a run asks a step for | ✓ | — | ✓ | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run_scope` | The scope a run gives a step: sector, domains and indicators | ✓ | — | ✓ | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
 | `dw_indicator_register` | Read and check the indicator register; rebuild its generated tables | ✓ | — | — | [The indicator register](../chapters/indicator-register.qmd) |
+| `dw_indicator_register_seed` | Seed a sector's deep dives from a reference | ✓ | — | — | [The indicator register](../chapters/indicator-register.qmd) |
 | `dw_merge` | Stata-style merge with cardinality assertion | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_isid` | Stata-style uniqueness check on a key tuple | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_verify_z` | Verify a canonical Teams file matches its Z: drive mirror | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_stage` | Stage a canonical input into the reviewer sandbox with hash-guard | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_fetch_inputs` | Fetch pipeline inputs from the canonical deposit, then verify them | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_check_deposit` | Check that local input files are deposited on Teams or Z: | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_download_raw` | Download an original source file into the raw data folder | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_download_files` | Download a list of source files, and keep a manifest of the download | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_unzip` | Extract a zip file of the raw data folder, with a record of each file | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_sync_places` | Bring the places of a file or a folder in step | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_commit_manifests` | Commit the manifests of the data files, and nothing else | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_read` | Read the provenance sidecar of an output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_diff` | Compare the provenance of two runs of the same output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_collaboration` | Resolve the collaboration model of the current project | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
 | `dw_set_collaboration` | Set the project's collaboration model (cso_project.yml) | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
+| `dw_current_user` | The name the toolkit records for you | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_root` | Resolve the mode-aware repo / canonical root for a vendored kind | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_resolve_path` | Resolve a logical DW path to a filesystem path | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_is_canonical` | Test whether a path lives under a canonical deposit root | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_mkdir` | Create nested folders under an existing parent | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_warnings` | The warnings and notes of this session, as a table | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
 | `dw_verbosity` | Set toolkit verbosity for the session | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_toolkit_version` | Toolkit version that this `dw_io.R` was vendored from | ✓ | ✓ | ✓ | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
 | `dw_default_unicef_allowlist` | Standard URL-allowlist patterns for UNICEF-owned reference data | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
@@ -37,10 +45,10 @@
 
 | Function | What it does | R | Python | Stata | Documented in |
 |---|---|---|---|---|---|
-| `dw_api_fetch` | Fetch from an external API, mode-aware, with deposit cache | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
-| `dw_api_cached` | Read an API cache without fetching | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
-| `dw_api_inventory` | List all cached API fetches under the canonical root | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
-| `dw_require_no_api` | Stop a reviewer session before a live API call | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
+| `dw_api_fetch` | Fetch from an external API once, and read the frozen copy from then on | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
+| `dw_use_fetch` | Read a saved fetch, and never call the API | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
+| `dw_api_inventory` | List all frozen API fetches under the canonical root | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
+| `dw_require_no_api` | Stop before a live API call unless this is a producer's session | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_publish` | Submit a warehouse artifact to the UNICEF Helix data platform (STUB) | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
 
 ### Aggregation and survey weights
@@ -55,7 +63,6 @@
 | `dw_pop` | Latest country-level population numbers | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_groupings` | The groups of countries of the Country and Region Metadata release | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_aggregate_groupings` | Group aggregates appended to a country-level tibble | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
-| `dw_regions` | Deprecated name of dw_aggregate_groupings() | ✓ | — | — | [Aggregation](../chapters/33-aggregation.qmd) |
 
 ### Vintage sync
 

@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -425,6 +425,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../appendices/f-third-party-functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
   </div>
 </li>
       </ul>
@@ -484,7 +490,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <p>The toolkit makes a promise: a 2026 analytics product that cites <code>dw_&lt;sector&gt;.csv</code> must, two years on, re-run to identical numbers from the canonical deposit (the immutable data file the product cites, deposited to the Teams folder and its Z: mirror) and the vendored helper code (the helper files copied into the consumer’s own project) as it stood at release time. That promise holds only if every consumer can point at one exact, immutable version of the toolkit. Versions must therefore be meaningful, immutable, and documented.</p>
 <p>Two roles run through this chapter, and the whole reproducibility argument rests on the distinction between them. A <strong>producer</strong> (the Database Manager) runs a sector pipeline, pulls live APIs, and deposits canonical artefacts; a <strong>reviewer</strong> re-runs the pipeline from those frozen artefacts to reproduce the numbers and is physically prevented from touching the network. Mode is a session property, not a per-call argument (see the roles and mode-contract chapter). The producer chooses when to refresh the toolkit; the reviewer always runs against whatever vintage the producer has pinned. A <strong>consumer</strong> is a downstream analytics project that vendors the toolkit; the three <strong>siblings</strong> are the R, Python, and Stata implementations of the same contract.</p>
-<p>A handful of public verbs recur below. <code>dw_use()</code> reads a deposit, <code>dw_save()</code> writes one, and <code>dw_publish()</code> is the call that will submit an artefact to the Helix registry, a dry-run stub today (the <code>dw_save</code> / <code>dw_publish</code> split — filesystem versus API — is described in <a href="../chapters/21-roles-and-modes.html#the-publisher-and-dw_publish">Roles and the mode contract</a>). The <code>cso_toolkit_*</code> family is different in kind: it manages versions of the toolkit <em>itself</em> — checking, diffing, and pulling the vendored copy.</p>
+<p>A handful of public verbs recur below. <code>dw_use()</code> reads a deposit, <code>dw_save()</code> writes one, and <code>dw_publish()</code> is the call that will submit an artefact to the Helix registry; today it checks the file and submits nothing (the <code>dw_save</code> / <code>dw_publish</code> split — filesystem versus API — is described in <a href="../chapters/21-roles-and-modes.html#the-publisher-and-dw_publish">Roles and the mode contract</a>). The <code>cso_toolkit_*</code> family is different in kind: it manages versions of the toolkit <em>itself</em> — checking, diffing, and pulling the vendored copy.</p>
 <section id="semantic-versioning" class="level2" data-number="16.1">
 <h2 data-number="16.1" class="anchored" data-anchor-id="semantic-versioning"><span class="header-section-number">16.1</span> Semantic versioning</h2>
 <p>The toolkit follows Semantic Versioning — <code>MAJOR.MINOR.PATCH</code>. The three components carry their conventional meanings, interpreted against the toolkit’s public surface: the exported function names, their signatures, the <code>.provenance.json</code> sidecar schema (see the provenance sidecars chapter), and the error-envelope shape — the structure of the object a failing call returns (see the error taxonomy appendix).</p>
@@ -619,7 +625,7 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 </section>
 <section id="the-three-languages-must-agree-before-the-tag" class="level3" data-number="16.3.2">
 <h3 data-number="16.3.2" class="anchored" data-anchor-id="the-three-languages-must-agree-before-the-tag"><span class="header-section-number">16.3.2</span> The three languages must agree before the tag</h3>
-<p>From v0.11.0 on, the commit being tagged also needs a <strong>parity certificate</strong>. Run <code>sh tools/certify --record</code> on a machine with R, Python and Stata. It runs the shared cases in all three languages and commits <code>.parity/&lt;content-hash&gt;.json</code> when they agree, known gaps and divergences aside. <code>sh tools/certify --verify</code>, which the <code>Parity certificate</code> workflow runs on pull requests into <code>main</code>, must pass on the release commit. Bump the version stamps first: they live in <code>r/R/</code>, <code>python/src/</code> and <code>stata/src/</code>, which the certificate hashes, so a certificate recorded before the bump does not cover the release commit. The GitHub release notes link the certificate. The cases, the register of gaps and divergences, and the content hash are described in <a href="../chapters/parity.html">How the three languages stay in step</a>.</p>
+<p>From v0.11.0 on, the commit being tagged also needs a <strong>parity certificate</strong>. Run <code>sh tools/certify --record</code> on a machine with R, Python and Stata, and read access to the region release repository (the parity case <code>region_map_live</code> fetches it from GitHub). It runs the shared cases in all three languages and commits <code>.parity/&lt;content-hash&gt;.json</code> when they agree, known gaps and divergences aside. <code>sh tools/certify --verify</code>, which the <code>Parity certificate</code> workflow runs on pull requests into <code>main</code>, must pass on the release commit. Bump the version stamps first: they live in <code>r/R/</code>, <code>python/src/</code> and <code>stata/src/</code>, which the certificate hashes, so a certificate recorded before the bump does not cover the release commit. The GitHub release notes link the certificate. The cases, the register of gaps and divergences, and the content hash are described in <a href="../chapters/parity.html">How the three languages stay in step</a>.</p>
 <p>The handbook’s reference tables (the coverage matrix, the API keys, the auditor rules and the parity cases) are generated from the code. Run <code>sh tools/docs-tables</code> after adding, removing or porting a function, and commit <code>book/_generated/</code>; <code>sh tools/docs-tables --check</code>, which the <code>Conformance</code> workflow also runs, fails when a public function has no row in <code>book/_data/coverage.json</code>, when a note there contradicts the code, or when the committed tables are stale.</p>
 </section>
 <section id="the-tag-is-immutable" class="level3" data-number="16.3.3">
@@ -637,15 +643,17 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 <li>rename <code>## Unreleased</code> to <code>## vX.Y.Z (YYYY-MM-DD)</code>, add a short summary paragraph, and open a fresh <code>## Unreleased</code>;</li>
 <li>add the README version-table row and update the handbook’s “as of” lines;</li>
 <li>run <code>sh tools/docs-tables</code>, then <code>sh tools/check --full</code>, which checks the stamps and the tables and runs the R and Python suites;</li>
-<li>commit, then run <code>sh tools/certify --record</code> with R, Python and Stata available, which commits the certificate.</li>
+<li>commit, then run the Stata QA, <code>do stata/qa/run_tests.do</code>, which must end with <code>GATE GREEN</code>, and commit <code>stata/qa/test_history.txt</code>;</li>
+<li>run <code>sh tools/certify --record</code> with R, Python and Stata available, which commits the certificate;</li>
+<li>run <code>python tools/release_report.py --write</code> and commit the <a href="../appendices/g-test-report.html">test report</a>. It is made from the two records above and runs no test.</li>
 </ul></li>
 <li><p><strong>Merge the preparation pull request into <code>develop</code></strong> when CI is green. The handbook build then opens and merges its own pull request to refresh <code>docs/handbook/</code>; let it merge before the next step, so the release pull request’s checks are not held back by a later push.</p></li>
-<li><p><strong>Open the release pull request from <code>develop</code> into <code>main</code>.</strong> Its body is the release notes: what changed, what consumers get, and the checks behind it. The <code>Parity certificate</code> check must pass along with the others. Merge with a merge commit.</p></li>
-<li><p><strong>Tag the merge commit on <code>main</code></strong> with an annotated tag naming the certificate, from a clean checkout of that commit. The pre-push hook requires the clean checkout, and runs <code>sh tools/check</code> on it, including <code>sh tools/certify --verify</code>:</p>
+<li><p><strong>Open the release pull request from <code>develop</code> into <code>main</code>.</strong> Its body is the release notes: what changed, what consumers get, and the checks behind it. The <code>Parity certificate</code> check must pass along with the others; GitHub does not allow the merge without it. It also fails without a green Stata QA run of the release’s own Stata code, when the version stamps or the QA run name different versions, when the code has changed and the version is not higher than <code>main</code>’s, and without a current test report. Merge with a merge commit.</p></li>
+<li><p><strong>Tag the merge commit on <code>main</code></strong> with an annotated tag naming the certificate, from a clean checkout of that commit. The pre-push hook requires the clean checkout, and runs <code>sh tools/check</code> on it, including <code>sh tools/certify --verify</code> and the check of the Stata QA run:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> switch <span class="at">--detach</span> <span class="op">&lt;</span>merge-commit<span class="op">&gt;</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">-a</span> vX.Y.Z <span class="at">-m</span> <span class="st">"cso-toolkit vX.Y.Z: &lt;headline&gt; (parity certificate &lt;hash&gt;)"</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin vX.Y.Z</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
-<li><p><strong>Publish the GitHub release</strong> from the tag, marked latest, with the release notes and a link to the certificate file at the tag.</p></li>
+<li><p><strong>Publish the GitHub release</strong> from the tag, marked latest, with the release notes and a link to the certificate file at the tag. Attach the test report: <code>python tools/release_report.py --out test-report-vX.Y.Z.md</code>, then <code>gh release upload vX.Y.Z test-report-vX.Y.Z.md</code>.</p></li>
 <li><p><strong>Check that CI passes on <code>main</code></strong> after the merge.</p></li>
 <li><p><strong>Update the consumers</strong> with <code>cso_toolkit_update("vX.Y.Z")</code> (or <code>cso_toolkit_sync(target_version = "vX.Y.Z")</code> and a commit by hand), one pull request per consumer repository, and record which files changed.</p></li>
 </ol>
@@ -653,18 +661,55 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 </section>
 <section id="the-road-to-v1.0.0" class="level2" data-number="16.4">
 <h2 data-number="16.4" class="anchored" data-anchor-id="the-road-to-v1.0.0"><span class="header-section-number">16.4</span> The road to v1.0.0</h2>
-<p>The toolkit is deliberately still in its <code>0.x</code> line. The README’s version table records the gate for <code>v1.0.0</code> precisely:</p>
-<blockquote class="blockquote">
-<p><code>v1.0.0</code> — <em>committed API</em> — After the <code>ed</code> sector pilot lands and a second sector vendors the helpers without modification.</p>
-</blockquote>
-<p>Two conditions must both hold.</p>
-<ol type="1">
-<li><strong>The education (<code>ed</code>) sector pilot lands.</strong> The education sector is the first-party proving ground for the full contract.</li>
-<li><strong>A second sector vendors the helpers without modification.</strong> This is the real test. A second, independent consumer must be able to adopt the toolkit <em>as published</em> — with an empty <code>local_edits: []</code> in its manifest — rather than carrying local patches.</li>
-</ol>
-<p>The second condition is exacting on purpose. Much of the <code>0.4.x</code> history is fixes that were <em>first applied as local edits inside DW-Production</em> and only later upstreamed: the <code>v0.4.3</code> <code>dw_use()</code> fixes “landed first on the DW-Production vendored copy as <code>local_edits</code>; this release lets the next <code>cso_toolkit_pull(target_version = "v0.4.3")</code> drop those local edits.” The manifest’s <code>local_edits:</code> field exists precisely to record such divergence so that a later pull skips those files — but every entry in it is a small breach of the vendoring model, because it means the published toolkit was not, on its own, sufficient. A clean second adoption — no <code>local_edits</code> — is the empirical signal that the contract has stabilised enough to commit to. The candidate downstream consumers named in the strategy docs are other repositories in the same programme: <code>unicef-drp/UNPD-Population</code> and <code>unicef-drp/datalib-dev</code>.</p>
-<p>One prerequisite is still outstanding. <code>dw_publish()</code> has been a dry-run stub since <code>v0.4.0</code> (<a href="https://github.com/unicef-drp/cso-toolkit/issues/15">#15</a>), so that sector scripts could wire the call site early. The live branch has <strong>not</strong> landed: in R, Python and Stata alike, a call with <code>dry_run = FALSE</code> stops with <code>[cso_toolkit.dw_publish] Live submission not yet implemented</code>. So what remains before <code>1.0.0</code> is both the two-part adoption gate — pilot in, second consumer clean — and the live <code>dw_publish()</code> submission branch that the dry-run stub is still standing in for.</p>
-<p>The maintainer added a test condition on 5 December 2026, beside the adoption gate: every function has a parity case in each language that has it (or a registered gap), and the QA tests have been revisited so that the three languages’ tests line up. Both parts were met on 6 December 2026: every function in the coverage table had at least one case, and the QA revisit in <code>docs/qa-audit-2026-12-05/</code> ended with the step-4 decisions, merged in #309–#319. <code>v0.16.0</code> reopened the first part: it gave Stata <code>dw_api_fetch</code>, and R and Python <code>dw_require_no_api</code>, and no case checked them there. Cases for the three were added on 20 December 2026, and <code>sh tools/docs-tables</code> now fails while a function has neither a case nor a registered gap, so the condition holds on every commit and must hold on the <code>1.0.0</code> commit (<a href="../chapters/parity.html#in-the-release-checklist">The parity certificate</a>). The adoption gate and the live <code>dw_publish()</code> branch above are still open, so releases stay <code>0.x</code>.</p>
+<p>The toolkit is deliberately still in its <code>0.x</code> line. <code>v1.0.0</code> commits to the public API, so it waits until the contract has been tested outside the repository it grew up in. Issue <a href="https://github.com/unicef-drp/cso-toolkit/issues/447">#447</a> holds the full list of gates and their state. This section gives them as decided on 28 December 2026, with their state at <code>v0.23.0</code>.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Gate</th>
+<th>State on 31 December 2026</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The first sector pilot lands</td>
+<td>Met on 24 December 2026</td>
+</tr>
+<tr class="even">
+<td>A second repository vendors the helpers without modification</td>
+<td>Open; the repository is still to be named</td>
+</tr>
+<tr class="odd">
+<td>The breaking changes are done</td>
+<td>Shipped in <code>v0.20.0</code> and <code>v0.21.0</code></td>
+</tr>
+<tr class="even">
+<td><code>dw_publish()</code> has its publisher mode (<a href="https://github.com/unicef-drp/cso-toolkit/issues/604">#604</a>)</td>
+<td>Met in <code>v0.22.0</code></td>
+</tr>
+<tr class="odd">
+<td>The Stata field check passes on a sector laptop (<a href="https://github.com/unicef-drp/cso-toolkit/issues/334">#334</a>)</td>
+<td>Open</td>
+</tr>
+<tr class="even">
+<td>Every function has a parity case or a registered gap, and the tests line up across the languages</td>
+<td>Met; must still hold on the <code>1.0.0</code> commit</td>
+</tr>
+<tr class="odd">
+<td>A quiet cycle of four weeks</td>
+<td>Starts at <code>v0.23.0</code>, which asks for checks before an update</td>
+</tr>
+<tr class="even">
+<td>What 1.0 promises is written down, here and in the README</td>
+<td>Open</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The first sector pilot.</strong> The pilot is the trial of <code>dw_run()</code> in DW-Production, which ran seven sectors on 20 December 2026 and wrote the same files as the project conductor (<a href="../chapters/running-the-pipeline.html">Running the pipeline</a>). It landed when its two adoption pull requests merged into DW-Production’s <code>dev</code> branch, on 24 December.</p>
+<p><strong>A second repository.</strong> This is the real test. A second, independent repository must be able to adopt the toolkit <em>as published</em>, with an empty <code>local_edits: []</code> in its manifest, rather than carrying local patches. Another sector of DW-Production does not count, because it shares that repository’s vendored copy.</p>
+<p>The condition is exacting on purpose. Much of the <code>0.4.x</code> history is fixes that were <em>first applied as local edits inside DW-Production</em> and only later upstreamed: the <code>v0.4.3</code> <code>dw_use()</code> fixes “landed first on the DW-Production vendored copy as <code>local_edits</code>; this release lets the next <code>cso_toolkit_pull(target_version = "v0.4.3")</code> drop those local edits.” The manifest’s <code>local_edits:</code> field records such divergence so that a later pull skips those files, but every entry in it is a small breach of the vendoring model: it means the published toolkit was not, on its own, sufficient. A clean second adoption is the sign that the contract is stable enough to commit to. The candidates named in the strategy docs are <code>unicef-drp/UNPD-Population</code> and <code>unicef-drp/datalib-dev</code>.</p>
+<p><strong>The publisher mode.</strong> <code>dw_publish()</code> is inside the 1.0 promise, so <code>v1.0.0</code> waited for the session mode that governs it, which came in <code>v0.22.0</code>. It does not wait for live submission (<a href="https://github.com/unicef-drp/cso-toolkit/issues/15">#15</a>). Today, in R, Python and Stata alike, a call that asks for a live submission stops with <code>[cso_toolkit.dw_publish] Live submission not yet implemented</code>. Adding it later turns that refusal into a working call, which breaks nothing.</p>
+<p><strong>The quiet cycle.</strong> For four weeks, in DW-Production and in the second repository, no release needs a migration note. One that does restarts the four weeks. They were to start at <code>v0.21.0</code>; <code>v0.22.0</code> and <code>v0.23.0</code> have such notes (“Before you update” in <code>NEWS.md</code>), so they start at <code>v0.23.0</code>.</p>
+<p><strong>The tests line up.</strong> The maintainer added this condition on 5 December 2026: every function has a parity case in each language that has it (or a registered gap), and the QA tests have been revisited so that the three languages’ tests line up. Both parts were met on 6 December 2026: every function in the coverage table had at least one case, and the QA revisit in <code>docs/qa-audit-2026-12-05/</code> ended with the step-4 decisions, merged in #309–#319. <code>v0.16.0</code> reopened the first part: it gave Stata <code>dw_api_fetch</code>, and R and Python <code>dw_require_no_api</code>, and no case checked them there. Cases for the three were added on 20 December 2026, and <code>sh tools/docs-tables</code> now fails while a function has neither a case nor a registered gap, so the condition holds on every commit and must hold on the <code>1.0.0</code> commit (<a href="../chapters/parity.html#in-the-release-checklist">The parity certificate</a>).</p>
 <p>Once <code>v1.0.0</code> is cut, the SemVer contract hardens: breaking changes can no longer ride inside MINOR bumps as they have through the <code>0.4.x</code> line; they require a MAJOR bump and a migration note. Until then, read the migration notes, not just the digits.</p>
 
 

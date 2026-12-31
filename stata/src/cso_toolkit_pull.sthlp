@@ -84,6 +84,10 @@ call). {it:tag} is a release tag such as {bf:v0.16.0}; {bf:0.16.0} gets the
 {synopt:{cmd:r(target_version)}, {cmd:r(target_commit)}}the release compared with{p_end}
 {synopt:{cmd:r(nwarnings)}, {cmd:r(warning}{it:#}{cmd:)}, {cmd:r(warning)}}the warnings given (each also printed), and all of them joined{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

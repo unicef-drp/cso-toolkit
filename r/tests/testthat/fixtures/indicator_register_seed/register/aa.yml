@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../generated/register.schema.json
+owners:
+  database_manager: "<team handle>"
+
+defaults:
+  production:
+    output: dw_aa.csv
+
+indicators:
+  AA_FULL:
+    name: "Example indicator, every value"
+    status: active
+    production:
+      aggregation:
+        method: "Weighted average"
+
+  AA_PART:
+    name: "Example indicator, some values"
+    status: active
+
+  AA_EMPTY:
+    name: "Example indicator, no value"
+    status: active
+
+  AA_KEPT:
+    name: "Example indicator with a deep dive"
+    status: active
+
+  AA_NONE:
+    name: "Example indicator not in the reference"
+    status: pending

@@ -27,12 +27,17 @@ Python's {bf:dw_isid()} do, and stops with the {bf:[cso_toolkit.dw_isid]}
 message, listing up to five duplicates, when they do not. It differs from
 Stata's {help isid}:{p_end}
 
-{p 8 12 2}- one observation with a missing key is accepted; two with the same missing key are duplicates;{p_end}
+{p 8 12 2}- one observation with a missing key is accepted; two with the same missing key are duplicates (as {cmd:isid, missok} does);{p_end}
 {p 8 12 2}- a key that is not a variable stops with the same message format (r(111));{p_end}
 {p 8 12 2}- empty data passes.{p_end}
 
 {pstd}
 The sort order is kept. Keys may be abbreviated as in any varlist.{p_end}
+
+{pstd}
+{help dw_save} and {help dw_compare} check their {cmd:idvars()} with
+{cmd:dw_isid}, so the three commands follow one rule, in Stata as in R and
+Python.{p_end}
 
 {marker options}{...}
 {title:Options}

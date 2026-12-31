@@ -50,13 +50,13 @@ def test_a_note_denying_an_existing_function_is_an_error():
 
 def test_a_missing_language_needs_a_note():
     n = copy.deepcopy(NOTES)
-    del n["functions"]["dw_regions"]["python"]
-    assert any("`dw_regions` is not in Python" in e for e in _errors(n))
+    del n["functions"]["dw_run"]["python"]
+    assert any("`dw_run` is not in Python" in e for e in _errors(n))
 
 
 def test_a_note_claiming_a_missing_function_exists_is_an_error():
     n = copy.deepcopy(NOTES)
-    n["functions"]["dw_regions"]["python"] = "Yes"
+    n["functions"]["dw_run"]["python"] = "Yes"
     assert any("starts with \"Yes\"" in e for e in _errors(n))
 
 
@@ -137,9 +137,9 @@ def test_a_surface_keyed_by_language_checks_each_language():
                         "stata": ["dw_require_no_api"]})
     assert gt.surface_errors([ok]) == []
     bad = copy.deepcopy(ok)
-    # dw_regions is a deprecated name kept in R only, never a Stata command.
-    bad["surface"]["stata"] = ["dw_regions"]
-    assert any("`dw_regions`, which Stata does not export" in e for e in gt.surface_errors([bad]))
+    # dw_indicator_register is in R only, not a Stata command.
+    bad["surface"]["stata"] = ["dw_indicator_register"]
+    assert any("`dw_indicator_register`, which Stata does not export" in e for e in gt.surface_errors([bad]))
     missing = copy.deepcopy(ok)
     del missing["surface"]["python"]
     assert any("names no function for Python" in e for e in gt.surface_errors([missing]))
@@ -153,12 +153,22 @@ def test_an_empty_surface_needs_a_detail():
     assert gt.surface_errors([_case(surface=[], surface_detail="an internal helper")]) == []
 
 
-def test_an_old_name_is_accepted_and_counted_under_its_new_name():
-    # aggregate_data_v2 is still exported in R and Python, as the old name of
-    # dw_aggregate_data_v2 (#363).
+def test_an_old_name_is_refused_and_its_new_name_given():
+    # aggregate_data_v2, the old name of dw_aggregate_data_v2, was removed in
+    # v0.20.0 (#363): R keeps a stub that stops, Python does not export it.
     assert gt.renamed()["aggregate_data_v2"] == "dw_aggregate_data_v2"
+    assert gt.renamed()["dw_regions"] == "dw_aggregate_groupings"
     c = _case(id="c1", surface=["aggregate_data_v2"])
-    assert gt.surface_errors([c]) == []
+    assert gt.surface_errors([c]) == [
+        "case `c1`: `surface` names `aggregate_data_v2`, which was removed (conformance/removed_names.json); "
+        "name `dw_aggregate_data_v2`."]
+
+
+def test_a_table_row_counts_an_old_name_under_its_new_name():
+    # canonical() still folds an old name into its new name's row.
+    assert gt.canonical("aggregate_data_v2", {"aggregate_data_v2", "dw_aggregate_data_v2"}) == \
+        "dw_aggregate_data_v2"
+    c = _case(id="c1", surface=["dw_aggregate_data_v2"])
     n = copy.deepcopy(NOTES)
     sections, cells, _ = gt.coverage(n)
     text = gt.render_parity_functions(sections, cells, [c], set(n.get("extra_rows", {})))
@@ -221,8 +231,8 @@ def test_a_function_with_neither_a_case_nor_a_gap_is_found_and_a_gap_is_enough()
 
 def test_a_none_cell_fails_the_build(monkeypatch):
     real = gt.cases()
-    kept = [c for c in real if c["id"] != "reviewer_guard_refuses"]
-    assert len(kept) == len(real) - 1
+    kept = [c for c in real if c["id"] not in ("reviewer_guard_refuses", "stop_codes", "defaults_files")]
+    assert len(kept) == len(real) - 3
     monkeypatch.setattr(gt, "cases", lambda: kept)
     errors = gt.build()[1]
     assert any("`dw_require_no_api` has no parity case and no registered gap in" in e for e in errors)

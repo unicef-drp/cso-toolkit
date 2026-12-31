@@ -19,9 +19,10 @@ Reads, without running R, Python or Stata:
 Writes, under book/_generated/ (included by the handbook, never edited by hand):
 - functions-<section>.md   the coverage matrix, one table per section;
 - badges/<function>.md     a one-line "which languages" note for chapters;
-- api-keys.md              the api= keys, per language, with cache format;
+- api-keys.md              the api= keys, per language, with the format of the frozen copy;
 - audit-rules.md           the contract auditor's rules, per language;
 - parity-cases.md          the parity certificate's cases;
+- warning-codes.md         the codes a warning can carry;
 - parity-functions.md      for each public function, the cases that check it in
                            each language (from each case's `surface`, which
                            must name exported functions only);
@@ -58,15 +59,15 @@ class NotesError(Exception):
 # --------------------------------------------------------------------------
 
 def renamed() -> dict:
-    """{old name: new name} for the renamed functions (python/src/_deprecation.py,
-    the same table as R's ?csotoolkit-deprecated)."""
-    tree = ast.parse((REPO / "python" / "src" / "_deprecation.py").read_text(encoding="utf-8"))
-    for node in tree.body:
-        target = node.target if isinstance(node, ast.AnnAssign) else (
-            node.targets[0] if isinstance(node, ast.Assign) else None)
-        if isinstance(target, ast.Name) and target.id == "RENAMED":
-            return ast.literal_eval(node.value)
-    raise SystemExit("[docs-tables] python/src/_deprecation.py has no RENAMED table.")
+    """{old name: new name} for the names removed since v0.20.0, in any language
+    (conformance/removed_names.json: R and Stata keep each as a stub, so R's
+    NAMESPACE and stata/src still have them)."""
+    path = REPO / "conformance" / "removed_names.json"
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))["removed"]
+    except (OSError, ValueError, KeyError) as e:
+        raise SystemExit(f"[docs-tables] cannot read {path.relative_to(REPO)}: {e}")
+    return {r["name"]: r["replacement"] for r in rows}
 
 
 def _collapse_aliases(names: set) -> set:
@@ -97,7 +98,7 @@ def python_exports(aliases: bool = False) -> set:
 def all_exports() -> dict:
     """{language: every exported name, aliases included}."""
     return {"r": r_exports(aliases=True), "python": python_exports(aliases=True),
-            "stata": stata_exports()}
+            "stata": stata_exports(aliases=True)}
 
 
 def canonical(name: str, exported: set) -> str:
@@ -106,39 +107,37 @@ def canonical(name: str, exported: set) -> str:
     return new if new is not None and new in exported else name
 
 
-def stata_exports() -> set:
-    return {p.stem for p in (REPO / "stata" / "src").glob("*.ado") if not p.stem.startswith("_")}
+def stata_exports(aliases: bool = False) -> set:
+    """Stata's public commands; with aliases=True, the stubs of removed ones too."""
+    names = {p.stem for p in (REPO / "stata" / "src").glob("*.ado") if not p.stem.startswith("_")}
+    return names if aliases else _collapse_aliases(names)
 
 
 def api_keys() -> dict:
     """{key: {"r": bool, "python": bool, "r_ext": str, "python_ext": str}}"""
     r_src = (REPO / "r" / "R" / "dw_api.R").read_text(encoding="utf-8")
     r_keys = re.findall(r'^\s*"([a-z_]+)"\s*=\s*do\.call\(\.api_fetch_', r_src, flags=re.M)
-    m = re.search(r"\.dw_api_default_ext <- function\(api\) \{(.*?)\n\}", r_src, flags=re.S)
+    m = re.search(r"^\.dw_fetch_exts <- function.*?switch\(api, (.*?)\)\n\}", r_src, flags=re.S | re.M)
     if not m:
-        raise SystemExit("[docs-tables] cannot find .dw_api_default_ext in r/R/dw_api.R.")
-    r_ext = dict(re.findall(r'"([a-z_]+)"\s*=\s*"([a-z]+)"', m.group(1)))
-    r_default = re.findall(r'^\s*"([a-z]+)"\s*$', m.group(1), flags=re.M)
-    r_default = r_default[-1] if r_default else "csv"
+        raise SystemExit("[docs-tables] cannot find .dw_fetch_exts in r/R/dw_api.R.")
+    r_ext = dict(re.findall(r'([a-z_]+) = "([a-z]+)"', m.group(1)))
+    r_default = m.group(1).split(",")[-1].strip().strip('"')
 
     py_src = (REPO / "python" / "src" / "dw_api.py").read_text(encoding="utf-8")
     m = re.search(r"^_DISPATCH = \{(.*?)^\}", py_src, flags=re.S | re.M)
     if not m:
         raise SystemExit("[docs-tables] cannot find _DISPATCH in python/src/dw_api.py.")
     py_keys = re.findall(r'^\s*"([a-z_]+)"\s*:', m.group(1), flags=re.M)
-    m = re.search(r'def _dw_api_default_ext\(.*?\n(.*?)\n(?=def |\S)', py_src, flags=re.S)
-    py_ext_block = m.group(1) if m else ""
-    py_other = {}
-    for keys, ext in re.findall(r'if api in \(([^)]*)\):\s*\n\s*return "([a-z]+)"', py_ext_block):
-        for k in re.findall(r'"([a-z_]+)"', keys):
-            py_other[k] = ext
-    py_default = (re.findall(r'^\s*return "([a-z]+)"\s*$', py_ext_block, flags=re.M) or ["csv"])[-1]
+    m = re.search(r'^def _fetch_exts\(.*?return \(\{(.*?)\}\.get\(api, "([a-z]+)"\),\)', py_src, flags=re.S | re.M)
+    if not m:
+        raise SystemExit("[docs-tables] cannot find _fetch_exts in python/src/dw_api.py.")
+    py_ext, py_default = dict(re.findall(r'"([a-z_]+)": "([a-z]+)"', m.group(1))), m.group(2)
 
     out = {}
     for k in list(dict.fromkeys(r_keys + py_keys)):
         out[k] = {
             "r": k in r_keys, "python": k in py_keys,
-            "r_ext": r_ext.get(k, r_default), "python_ext": py_other.get(k, py_default),
+            "r_ext": r_ext.get(k, r_default), "python_ext": py_ext.get(k, py_default),
         }
     return out
 
@@ -359,17 +358,19 @@ def render_api(keys: dict, notes: dict, errors: list) -> str:
                       f"book/_data/coverage.json.")
     for k in sorted(set(desc) - set(keys)):
         errors.append(f"api_keys describes `{k}`, which neither language dispatches: remove it.")
-    lines = [HEADER, "| `api =` | Source | R | Python | Default cache format |",
+    lines = [HEADER, "| `api =` | Source | R | Python | Frozen as |",
              "|---|---|---|---|---|"]
     for k, v in keys.items():
         if v["r_ext"] == v["python_ext"]:
             fmt = f"`.{v['r_ext']}`"
         else:
             fmt = f"`.{v['r_ext']}` (R) / `.{v['python_ext']}` (Python)"
+        if k == "github_raw":
+            fmt = "`.csv`, `.tsv` or `.json`, as the file; any other file `.txt`"
         lines.append(f"| `\"{k}\"` | {md_escape(desc.get(k, '?'))} | "
                      f"{'Yes' if v['r'] else 'No'} | {'Yes' if v['python'] else 'No'} | {fmt} |")
     lines.append("")
-    lines.append(f"{len(keys)} keys; Stata reads a cache in a format `dw_use` reads (`.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.dta`, `.xlsx`) with `dw_api_cached`, not an `.rds` or `.pkl` one, and fetches `csv` and `github_raw` itself with `dw_api_fetch`.")
+    lines.append(f"{len(keys)} sources. Stata reads the copies that are tables, whichever language fetched them, and fetches `csv` and `github_raw` itself; it stops on a `.json` or `.txt` copy.")
     return "\n".join(lines) + "\n"
 
 
@@ -429,6 +430,19 @@ def render_cases(cs: list) -> str:
     return "\n".join(lines) + "\n"
 
 
+def render_warning_codes() -> str:
+    """The codes a warning, a note or a stop can carry (conformance/warning_codes.json)."""
+    codes = json.loads((REPO / "conformance" / "warning_codes.json").read_text(encoding="utf-8"))["codes"]
+    lines = [HEADER, "| Code | Level | Meaning | What to do |", "|---|---|---|---|"]
+    for c in codes:
+        producer, reviewer = c["level"]["producer"], c["level"]["reviewer"]
+        level = producer if producer == reviewer else f"{producer}; {reviewer} for a reviewer"
+        missing = [LANG_NAME[lg] for lg in LANGS if lg not in c["languages"]]
+        meaning = c["meaning"] + (f" Not raised in {' or '.join(missing)}." if missing else "")
+        lines.append(f"| `{c['code']}` | {level} | {md_escape(meaning)} | {md_escape(c['fix'])} |")
+    return "\n".join(lines) + "\n"
+
+
 def case_surface(c: dict) -> dict:
     """{language: [function, ...]} for each language a case checks or lists as a gap.
 
@@ -446,6 +460,7 @@ def case_surface(c: dict) -> dict:
 def surface_errors(cs: list) -> list:
     """Every `surface` that is not a list of functions the case's languages export."""
     have = all_exports()
+    old = renamed()
     errs = []
     for c in cs:
         n_before = len(errs)
@@ -470,6 +485,10 @@ def surface_errors(cs: list) -> list:
                 errs.append(f"case `{cid}`: `surface` lists must hold function names (strings).")
                 continue
             for n in names:
+                if n in old:
+                    errs.append(f"case `{cid}`: `surface` names `{n}`, which was removed "
+                                f"(conformance/removed_names.json); name `{old[n]}`.")
+                    continue
                 for target in ([lg] if lg else checked):
                     if target in checked and n not in have[target]:
                         errs.append(f"case `{cid}`: `surface` names `{n}`, which {LANG_NAME[target]} "
@@ -624,6 +643,7 @@ def build() -> tuple:
     files["api-keys.md"] = render_api(api_keys(), notes, errors)
     files["audit-rules.md"] = render_rules(audit_rules())
     files["parity-cases.md"] = render_cases(cs)
+    files["warning-codes.md"] = render_warning_codes()
     files.update(render_use_cases())
     return files, errors
 

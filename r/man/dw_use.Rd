@@ -6,6 +6,7 @@
 \usage{
 dw_use(
   path = NULL,
+  ...,
   name = NULL,
   sector = NULL,
   kind = c("wrk", "raw", "meta"),
@@ -16,13 +17,31 @@ dw_use(
   verify_z = TRUE,
   stage = NULL,
   overwrite = FALSE,
+  fill_z = NULL,
+  record = NULL,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
 \item{path}{Character. Literal input path. Mutually exclusive with `name`.}
+
+\item{...}{Format-specific arguments passed through to the underlying
+reader, for example `na = "N/A"` for an `.xlsx`. Name them in full: only
+`path` is read by position, and an argument with no name after it stops.
+For `.csv`, `.tsv` and `.txt` the reader is `data.table::fread()`; a
+blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
+a no-break space or any other Unicode space, quoted or not) read as
+`NA`, as in Python and Stata, and a number column with such a cell stays
+a number column (#320). Pass `na.strings` to choose the missing strings
+yourself: `na.strings = NULL` keeps a blank as `""`. In an `.xlsx` or
+`.xlsm` the rule is the same, and a cell that is exactly `NA` is missing
+too (#605); pass `na = ""` to keep it as text. A column with a text cell
+anywhere is text, so a code such as `01` stays `01`.
+
+In a text file, `NaN` and Excel's error values such as `#N/A` are missing in
+a column whose other cells are all numbers, and the read warns with the code
+`USE_CELLS_AS_MISSING`; in a column of text they are text.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()].}
 
@@ -31,17 +50,17 @@ dw_use(
 \item{kind}{Character. One of `"wrk"`, `"raw"`, `"meta"`. Default `"wrk"`.}
 
 \item{cols}{Character vector. Optional column subset (for `.csv`, `.tsv`,
-`.xlsx`, `.dta`, `.parquet`).}
+`.xlsx`, `.xlsm`, `.dta`, `.parquet`).}
 
 \item{cols_lenient}{Logical. Default `FALSE`. When `TRUE` and `cols` is a
 non-NULL character vector, dw_use introspects the file schema cheaply
-(parquet metadata, dta header, csv / tsv / xlsx zero-row read) and
+(parquet metadata, dta header, csv / tsv / xlsx / xlsm zero-row read) and
 intersects `cols` with the file's actual columns before the data read.
 Use this to replicate the `dplyr::any_of()` "only-if-present" intent
 without calling `any_of()` outside a tidyselect context (which errors
 fatally in tidyselect >= 1.2.0). When the intersection is empty, dw_use
 falls back to reading all columns and emits a warning. Supported
-formats: `csv`, `tsv`, `txt`, `xlsx`, `dta`, `parquet`.}
+formats: `csv`, `tsv`, `txt`, `xlsx`, `xlsm`, `dta`, `parquet`.}
 
 \item{as}{Character. Return type: `"tibble"` (default), `"data.frame"`,
 or `"data.table"`.}
@@ -72,6 +91,17 @@ fallback chain. Only applies in reviewer mode and only to local
 canonical source and re-archives the hash sidecar. No effect when
 `stage` is not active.}
 
+\item{fill_z}{Character or `NULL`. Reviewer mode only. `"all"` adds a file of
+the deposit that this run only reads to Z: when it is not there, with its
+record and a mark that says it was not reproduced. `"reproduced"` and
+`"none"` only list it, in the `reads.yml` of its folder of the profile's
+`dw_records_dir` and in the reviewer's report. `NULL` (the default) takes
+the session's `dw_fill_z`, and `"reproduced"` when that is not set.}
+
+\item{record}{`TRUE`, `FALSE` or `NULL`. Whether the read leaves a record of
+a file of the deposit; see the section on records. `NULL` (the default)
+takes the session's `dw_record_reads`, and `TRUE` when that is not set.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -79,16 +109,12 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Format-specific arguments passed through to the underlying
-reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
-blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
-Python and Stata. Pass `na.strings` to choose the missing strings
-yourself: `na.strings = NULL` keeps a blank as `""`.}
 }
 \value{
 The loaded object. Tabular formats are coerced to the requested
-`as` shape.
+`as` shape. In a run of \code{\link[=dw_run]{dw_run()}} that keeps records, the file is also
+listed in \code{inputs.jsonl} in the run's folder, with its size, its SHA-256
+and what its record says.
 }
 \description{
 Companion to [dw_save()] with the same extension matrix and path
@@ -106,15 +132,68 @@ the Teams data). Skip via `verify_z = FALSE`. Use
 \item **Producer / unknown mode** (v0.3.0 preserved). Local-first:
 try the literal path; if missing and `fallback_canonical = TRUE`,
 walk the `teams*Data -> teams*DataCanonical` prefix map.
-\item **Reviewer mode** (network-first; new in v0.4.0). Tries the
-Teams canonical equivalent first, then the Z: drive mirror, then
-falls back to the repo-local copy with an envelope-shaped
+\item **Reviewer and publisher mode** (network-first; new in v0.4.0).
+Tries the Teams canonical equivalent first, then the Z: drive mirror
+(with the warning `USE_Z_COPY`), then falls back to the repo-local copy with an envelope-shaped
 `warning()` flagging the provenance gap. If the file is missing in
 all three locations, the helper raises an envelope-shaped `stop()`
 pointing the reviewer to the sector producer. Disable the local
 fallback with `fallback_canonical = FALSE`.
 }
 }
+\section{What a read records}{
+
+In a session with a `dw_mode`, a read of a file of the deposit leaves:
+\itemize{
+\item **A record, when the file has none.** A producer's read writes
+`<file>.provenance.json` beside the file, and on Z: when the copy there is
+the same file. A reviewer or a publisher writes nothing in the deposit:
+theirs is `<dw_records_dir>/<folder>/read/<file>.json`. It has the file's
+SHA-256, size and date, its rows and columns (of the first sheet, for a
+workbook; not when the read passed options to the reader), and who read it,
+when and with what. Its `record_origin` is `"read"`, and `written_at` and
+`user` are empty: nobody recorded who saved the file. Such a record does not
+count as the producer's: [dw_publish()] still stops, and [dw_api_fetch()]
+still warns. A record that is there is never changed; [dw_save()], a
+download or a fetch writes its own in its place.
+\item **A line in `<dw_records_dir>/<folder>/reads.yml`**, and in the
+section "Files read" of that folder's report for the session's mode, which
+is written when it is not there. Neither says that the file was reproduced
+or compared.
+}
+When the file is not the one its record describes, the read warns with the
+code `USE_FILE_CHANGED`. SharePoint changes Office files on upload, so an
+Excel workbook is judged by the checksum of its content in the record
+(`content_sha256`), and nothing is said of a workbook whose record has none,
+or of another Office file. What cannot be written warns with `USE_RECORD_NOT_WRITTEN`,
+and the data are returned.
+}
+
+\section{Reading in a project that sets places}{
+
+From cso-toolkit 0.23.0, in a project whose `cso_project.yml` sets `places`,
+a producer reads the file of the repository. The path names the file: the
+same path in the repository, on Teams or on Z: means the same file. First
+the read compares it with the deposit's file and with the one last read or
+saved here:
+\itemize{
+\item The deposit's file is new or has changed: it is copied into the
+repository and read. An earlier one is kept in `_superseded` beside it, and
+the read says so (`USE_COPY_UPDATED`).
+\item The file here was changed by another program: it is read, with the
+warning `USE_LOCAL_CHANGED`.
+\item Both have changed, or the deposit has a different file that was never
+read here: the read stops (`FILE_DIFFERS`).
+\item Teams cannot be reached, or does not have the file: the one here is
+read, with the warning `USE_LOCAL_COPY`. When neither has it, the copy on
+Z: is read (`USE_Z_COPY`).
+}
+A file whose original is kept on Teams or on Z: is read there. A reviewer
+and a publisher read the deposit, as in other projects.
+`fallback_canonical = FALSE` reads the path as it is given. Without `places`
+nothing changes.
+}
+
 \examples{
 teamsWrkData <- file.path(tempfile("use_"), "wrk")
 dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
@@ -140,7 +219,10 @@ the underlying integrity check.
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
+\code{\link{dw_download_files}()},
+\code{\link{dw_download_raw}()},
 \code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
@@ -157,7 +239,9 @@ Other io:
 \code{\link{dw_save}()},
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_verbosity}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

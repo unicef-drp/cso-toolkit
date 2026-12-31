@@ -9,11 +9,11 @@ import getpass
 import os
 import subprocess
 import sys
-import warnings
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
 from . import _state
+from .dw_warnings import _warn
 
 __all__ = ["dw_map_drive"]
 
@@ -29,8 +29,19 @@ def _drive_letter(letter: Optional[str]) -> str:
     return letter[0].upper() + ":"
 
 
-def _drive_available(letter: str) -> bool:
-    return os.path.isdir(letter + "/")
+def _drive_available(letter: str, timeout: float = 3) -> bool:
+    """Whether ``letter`` has a drive behind it, answered within ``timeout``.
+
+    ``os.path.isdir`` on a letter that is mapped to a share that cannot be
+    reached (Z: off the VPN) can wait for the whole network timeout, so the
+    letter is asked with ``vol`` in a child process with a time limit (#617),
+    as the generated profile does. No answer in time counts as no drive.
+    """
+    try:
+        proc = subprocess.run(["cmd", "/c", "vol", letter[:2]], capture_output=True, timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return proc.returncode == 0
 
 
 def _net_use(args: List[str]) -> List[str]:
@@ -211,12 +222,13 @@ def dw_map_drive(letter: Optional[str] = None, unc: Optional[str] = None,
     if remap:
         _net_use(del_args)
     out = _net_use(map_args)
-    if _drive_available(letter):
+    # A share just mapped over a slow connection gets longer to answer
+    if _drive_available(letter, timeout=15):
         say(f"Mapped {letter} -> {unc} (persistent: {bool(persistent)}).")
         return result("mapped")
-    warnings.warn(
-        f"[cso_toolkit.dw_map_drive] Failed to map {letter} -> {unc}. net use said:\n  "
-        + "\n  ".join(out) + "\n"
-        "  Fix: check the share name and that you are on the network (VPN), then run again.",
-        stacklevel=2)
+    _warn(
+        "DRIVE_NOT_MAPPED", "dw_map_drive",
+        f"Failed to map {letter} -> {unc}. net use said:\n  " + "\n  ".join(out),
+        why="Windows could not reach the share, or was refused.",
+        fix="check the share name and that you are on the network (VPN), then run again.")
     return result("failed")

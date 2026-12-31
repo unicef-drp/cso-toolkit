@@ -1,0 +1,11 @@
+owners:
+  database_manager: "<team handle>"
+
+defaults:
+  production:
+    output: dw_bb.csv
+
+indicators:
+  BB_ONE:
+    name: "Example indicator B one"
+    status: active

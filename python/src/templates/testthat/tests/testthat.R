@@ -23,7 +23,7 @@
 # ---------------------------------------------------------------------------
 
 # ---- Edit for your repo ----------------------------------------------------
-TOOLKIT_DIR <- "00_functions"   # vendored cso-toolkit helpers
+TOOLKIT_DIR <- "00_functions/R" # vendored cso-toolkit helpers
 SOURCE_DIRS <- c("R")           # files that DEFINE functions; never scripts
                                 # that run an analysis or read data on source
 # ---------------------------------------------------------------------------
@@ -50,6 +50,8 @@ local({
 
 # 1. Reviewer mode: no API calls, no canonical writes.
 assign("dw_mode", "reviewer", envir = globalenv())
+# A test must not add a copy to Z:, also when the drive is connected.
+assign("dw_fill_z", "none", envir = globalenv())
 assign("dw_apis_allowed", FALSE, envir = globalenv())
 
 # 2. Vendored toolkit helpers (dw_io.R defines internals the others use).

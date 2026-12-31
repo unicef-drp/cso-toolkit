@@ -1,4 +1,4 @@
-*! version 1.0 14DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_process_all_csv_files -- a Markdown report for every CSV in a folder.
@@ -8,15 +8,15 @@
 * dw_generate_markdown_report on each with the same options.
 *
 *   dw_process_all_csv_files "<folder>", country() year() indicator()
-*       value() [outputpath()]
+*       value() [outputpath() norefresh]
 *
-* Returns r(n) (the reports written) and r(files) (their paths).
+* Returns r(n) (the reports written or kept) and r(files) (their paths).
 
 cap program drop dw_process_all_csv_files
 program define   dw_process_all_csv_files, rclass
     version 16
     syntax anything(name=folder id="folder") , COUNTRY(string) YEAR(string) ///
-        INDICATOR(string) VALUE(string) [OUTputpath(string)]
+        INDICATOR(string) VALUE(string) [OUTputpath(string) noREFResh]
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local folder `folder'
     local folder = subinstr(`"`folder'"', "\", "/", .)
@@ -37,7 +37,7 @@ program define   dw_process_all_csv_files, rclass
         if !ustrregexm(`"`f'"', "(?i)\.csv$") continue
         if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_process_all_csv_files] processing `folder'/`f'{p_end}"'
         dw_generate_markdown_report `"`folder'/`f'"', country(`country') year(`year') ///
-            indicator(`indicator') value(`value') outputpath(`outputpath')
+            indicator(`indicator') value(`value') outputpath(`outputpath') `refresh'
         local ++n
         local written `"`written' `"`r(file)'"'"'
     }

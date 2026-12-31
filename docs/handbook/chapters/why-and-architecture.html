@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -425,6 +425,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../appendices/f-third-party-functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
   </div>
 </li>
       </ul>
@@ -504,19 +510,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="the-reproducibility-floor" class="level2" data-number="2.2">
 <h2 data-number="2.2" class="anchored" data-anchor-id="the-reproducibility-floor"><span class="header-section-number">2.2</span> The reproducibility floor</h2>
-<p>A floor is a guarantee you inherit, not a feature you opt into. Any codebase that vendors the helpers gets it: you do not have to remember to record provenance, wire up a cache, or police whether a reviewer accidentally hit the network. The wrappers do it.</p>
+<p>A floor is a guarantee you inherit, not a feature you opt into. Any codebase that vendors the helpers gets it: you do not have to remember to record provenance, freeze what you fetched, or police whether a reviewer accidentally hit the network. The wrappers do it.</p>
 <p>The floor rests on three primitives that recur throughout the book:</p>
 <ul>
 <li><strong>Provenance sidecars.</strong> Every write through <code>dw_save()</code> emits a <code>.provenance.json</code> sidecar by default, recording a content hash of the file, its schema, the user, a timestamp and any metadata you pass. When two runs disagree, the sidecars tell you which input changed. <a href="../chapters/23-provenance-and-errors.html">Provenance sidecars and the error envelope</a> explains the idea; <a href="../appendices/b-provenance-schema.html">Appendix B</a> lists the fields.</li>
-<li><strong>A frozen deposit you can replay.</strong> External API calls go through <code>dw_api_fetch()</code>, which caches each response in the deposit. A re-run reads the cache rather than the live source, so upstream drift cannot leak into a reviewer’s numbers. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</li>
+<li><strong>A frozen deposit you can replay.</strong> External API calls go through <code>dw_api_fetch()</code>, which freezes each response in the deposit. A re-run reads the frozen copy rather than the live source, so upstream drift cannot leak into a reviewer’s numbers. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</li>
 <li><strong>Uniqueness and integrity checks.</strong> Writes assert that the identifier columns you name are unique, and reads of the canonical deposit compare it with its Z: mirror. Silent duplication and silent corruption are caught at the call site, not three steps downstream.</li>
 </ul>
 <p>Routing every call through a wrapper is not ceremony. The README is emphatic that the contract is enforced “at every wrapped call site, not by convention”. Convention is what fails when someone is in a hurry; an enforced contract does not.</p>
 <p>The floor needs one more idea to hold: someone must be allowed to touch the live network and someone must be forbidden from it, and the toolkit must <em>enforce</em> the difference. So it distinguishes roles by what they may do, and makes the distinction a session-level mode, <code>dw_mode</code>, set once in your profile rather than passed to each call:</p>
 <ul>
-<li>The <strong>producer</strong> (the Database Manager) runs the pipeline, pulls upstream APIs through the cache, and deposits the canonical artefacts, the official version of record that other people read and trust. The producer is the only role with network access.</li>
-<li>The <strong>reviewer</strong> re-runs the pipeline from the frozen deposit, compares against it, and files issues. In reviewer mode a wrapped API call reads the frozen cache or stops with an error; it never reaches out, so a reviewer cannot “fix” a discrepancy by quietly pulling fresh data. That is what makes the re-run a real check.</li>
-<li>The <strong>publisher</strong> takes signed-off deposits on to <code>data.unicef.org</code>, SDMX and other products, largely outside the toolkit’s boundary.</li>
+<li>The <strong>producer</strong> (the Database Manager) runs the pipeline, fetches from upstream APIs and freezes the answers, and deposits the canonical artefacts, the official version of record that other people read and trust. The producer is the only role with network access.</li>
+<li>The <strong>reviewer</strong> re-runs the pipeline from the frozen deposit, compares against it, and files issues. In reviewer mode a wrapped API call reads the frozen copy or stops with an error; it never reaches out, so a reviewer cannot “fix” a discrepancy by quietly pulling fresh data. That is what makes the re-run a real check.</li>
+<li>The <strong>publisher</strong> takes signed-off deposits on to <code>data.unicef.org</code>, SDMX and other products. A publisher’s session saves no data and calls no source: <code>dw_publish()</code> checks that the deposit and Z: hold the same file with the same record, and keeps a record of the check. Sending the file is still done outside the toolkit.</li>
 </ul>
 <p>The producer’s run is the run of record; the reviewer’s run, with the network sealed off, is the proof that it reproduces. <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a> defines the roles and how the mode enforces them, and <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a> shows how you set it.</p>
 </section>
@@ -591,7 +597,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="external-api" class="level3" data-number="2.6.2">
 <h3 data-number="2.6.2" class="anchored" data-anchor-id="external-api"><span class="header-section-number">2.6.2</span> External API</h3>
-<p>One mode-aware wrapper around a set of named external sources (UIS, SDMX, the World Bank, ILO, the UNSD SDG API, pinned GitHub files, plain HTTP and CSV at a URL). A producer fetches live and caches the response under <code>_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code> in the deposit, with its own sidecar; a reviewer reads only from that cache. <a href="../chapters/32-external-api.html">The external-API contract</a> lists the sources, generated from the code, and the arguments each takes.</p>
+<p>One mode-aware wrapper around a set of named external sources (UIS, SDMX, the World Bank, ILO, the UNSD SDG API, pinned GitHub files, plain HTTP and CSV at a URL). A producer fetches live and freezes the response under <code>_apis/&lt;api&gt;/&lt;fetch_key&gt;.&lt;ext&gt;</code> in the deposit, with its own sidecar; a reviewer reads only from that frozen copy. <a href="../chapters/32-external-api.html">The external-API contract</a> lists the sources, generated from the code, and the arguments each takes.</p>
 </section>
 <section id="vintage-sync" class="level3" data-number="2.6.3">
 <h3 data-number="2.6.3" class="anchored" data-anchor-id="vintage-sync"><span class="header-section-number">2.6.3</span> Vintage sync</h3>
@@ -646,7 +652,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="the-canonical-deposit" class="level2" data-number="2.9">
 <h2 data-number="2.9" class="anchored" data-anchor-id="the-canonical-deposit"><span class="header-section-number">2.9</span> The canonical deposit</h2>
 <p>Everything the consumers produce in producer mode flows to one place. Physically it is the Teams folder <code>060.DW-MASTER/</code>, carbon-copied to the Z: drive mirror, and from there published downstream to Helix, the SDMX endpoints and <code>data.unicef.org</code>. Architecturally it is the immutable record that closes the reproducibility loop: the producer writes it, the reviewer reads it frozen and never re-runs anything upstream of it, and the publisher takes signed-off copies to the outside world.</p>
-<p>The deposit is where the contract’s parts meet. The IO family writes artefacts there with their sidecars and mirrors. The API family caches upstream pulls there, so they too become part of the frozen record. And the mode contract draws its hard line at this boundary: a producer may write canonical paths, while a reviewer’s writes are forced into a sandbox. Because the deposit can be read without being recomputed, the numbers it holds stay reproducible.</p>
+<p>The deposit is where the contract’s parts meet. The IO family writes artefacts there with their sidecars and mirrors. The API family freezes upstream pulls there, so they too become part of the frozen record. And the mode contract draws its hard line at this boundary: a producer may write canonical paths, while a reviewer’s writes are forced into a sandbox. Because the deposit can be read without being recomputed, the numbers it holds stay reproducible.</p>
 </section>
 <section id="reading-the-architecture-diagram" class="level2" data-number="2.10">
 <h2 data-number="2.10" class="anchored" data-anchor-id="reading-the-architecture-diagram"><span class="header-section-number">2.10</span> Reading the architecture diagram</h2>

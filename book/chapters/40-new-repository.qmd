@@ -97,8 +97,9 @@ Stata reads the templates from a cso-toolkit clone, because `net install` copies
 - **`collaboration`.** `"single-producer"` (one person produces, the others review) or `"multi-producer"` (several co-authors produce). It is written to `cso_project.yml`; see [The collaboration setting](#the-collaboration-setting) below.
 - **`members`.** Optional user names or GitHub handles, listed under `members:` in `cso_project.yml`. They are informational. Each must be letters, digits, `.`, `_` or `-`, so it stays plain YAML.
 - **`title`.** The README's title. By default, the folder name.
-- **`vendor`, `toolkit_source`, `toolkit_version`.** `vendor` is `FALSE` by default. `TRUE` copies the default helper set into `00_functions/` from a release tag of a git clone of cso-toolkit and writes `00_functions/.toolkit_manifest.yml`, with that tag as `pulled_version` and the commit it points to as `pulled_commit`. The clone is `toolkit_source`, else the `CSO_TOOLKIT_ROOT` environment variable, else the source checkout the package was loaded from. The tag is `toolkit_version` (`"0.9.1"` is read as `"v0.9.1"`); by default it is the clone's latest release tag, never a pre-release such as `v1.0.0-rc1`. The files are read from the tag's commit in the clone's history, never from its working tree, so a clone on another branch or with local edits still vendors exactly the released bytes. A tag the clone does not have stops the call before anything is written (`git fetch --tags` first).
+- **`vendor`, `toolkit_source`, `toolkit_version`.** `vendor` is `FALSE` by default. `TRUE` copies the default helper set into `00_functions/R/` from a release tag of a git clone of cso-toolkit and writes `00_functions/R/.toolkit_manifest.yml`, with that tag as `pulled_version` and the commit it points to as `pulled_commit`. The clone is `toolkit_source`, else the `CSO_TOOLKIT_ROOT` environment variable, else the source checkout the package was loaded from. The tag is `toolkit_version` (`"0.9.1"` is read as `"v0.9.1"`); by default it is the clone's latest release tag, never a pre-release such as `v1.0.0-rc1`. The files are read from the tag's commit in the clone's history, never from its working tree, so a clone on another branch or with local edits still vendors exactly the released bytes. A tag the clone does not have stops the call before anything is written (`git fetch --tags` first).
 - **What `vendor = TRUE` copies.** The R helpers from `r/R/`, whichever language runs the scaffolder: `dw_io.R`, `dw_api.R`, `cso_toolkit_sync.R`, `dw_provenance.R`, `dw_deposit.R`, `dw_project.R`, `test_scripts.R` and `zzz.R`, plus `profile_helpers.R` and `create_sector_script.R` for official statistics. A helper of that set which the tag does not have yet is skipped and named in a message. A character vector instead of `TRUE` picks the files, all of which must exist at the tag; `dw_io.R`, `cso_toolkit_sync.R` and `test_scripts.R` are always added, because `tools/check.R` needs them. Without vendoring, `tools/check.R` leaves out the `contract-audit` and `vintage` checks, with a comment saying to add them back once `00_functions/` is filled. What the manifest's fields mean, and how to update later, is in [Vendoring and updates](vendoring-and-updates.qmd).
+- **`vendor_layout`** (Stata: `vendorlayout()`). `"language"` by default: the R helpers go to `00_functions/R/`, with room for `python/` and `stata/` beside it ([One folder per language](vendoring-and-updates.qmd#one-folder-per-language)). `"flat"` puts them in `00_functions/` itself, the only layout before v0.21.0. The profile, `tools/check.R` and `tests/testthat.R` name the folder you choose.
 - **`workflows`.** `FALSE` by default: checks run locally. `check-record.yml`, which only verifies the local check record on pull requests (no R, about 10 seconds), is always written. `TRUE` adds the opt-in GitHub Actions workflows: `ci-hygiene.yml`, `ci-contract-audit.yml` and `ci-r-tests.yml`, plus `ci-manuscript.yml` for a research project ([Checks and CI](checks-and-ci.qmd)).
 - **`git`.** `FALSE` by default. `TRUE` runs `git init` (when the folder is not a repository yet) with `develop` as the first branch, because `main` is created at the first release. It sets `core.hooksPath` to `.githooks` and stages `.githooks/pre-push` and `tools/check` with their executable bit, so they also run on macOS and Linux clones. It never commits, creates a remote or pushes.
 - **`overwrite`.** `FALSE` by default; see below.
@@ -128,8 +129,8 @@ learning-mobility/
 ├── cso_project.yml              collaboration: multi-producer (committed)
 ├── README.md                    quick start for a new co-author, layout
 ├── CONTRIBUTING.md              ground rules, first clone, workflow, checks
-├── 00_functions/                README.md; with vendor = TRUE the helpers
-│                                and .toolkit_manifest.yml
+├── 00_functions/                README.md; with vendor = TRUE, R/ with the
+│                                helpers and .toolkit_manifest.yml
 ├── R/README.md                  numbered scripts; R/functions/ for tested code
 ├── data/
 │   ├── README.md                the provenance policy and the inputs table
@@ -173,7 +174,7 @@ DW-Nutrition/
 ├── README.md, CONTRIBUTING.md       embargo, release record, first clone
 ├── _config_template/user_config.yml placeholder per-person configuration
 ├── 00_documentation/README.md       SOPs, data flows, release checklist
-├── 00_functions/                    README.md (+ helpers and manifest)
+├── 00_functions/                    README.md (+ R/: helpers, manifest)
 ├── 01_dw_prep/
 │   ├── README.md                    the stages: what each holds, what reaches git
 │   ├── 010_metadata/README.md       reference metadata (codelists, maps), committed
@@ -194,9 +195,9 @@ DW-Nutrition/
 └── .claude/settings.json            the plugin; no edits to 00_functions/
 ```
 
-The canonical raw data, API caches and promoted work data live in the deposit (Teams `060.DW-MASTER/01_dw_prep/011_rawdata` and `013_wrkdata`). The profile's `teamsRawData` and `teamsWrkData` point there in producer mode and to the sandbox in reviewer mode ([Profiles and the mode switch](profiles-and-modes.qmd)).
+The canonical raw data, frozen API fetches and promoted work data live in the deposit (Teams `060.DW-MASTER/01_dw_prep/011_rawdata` and `013_wrkdata`). The profile's `teamsRawData` and `teamsWrkData` point there in producer mode and to the sandbox in reviewer mode ([Profiles and the mode switch](profiles-and-modes.qmd)).
 
-The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by `dw_create_sector_script()` reads `01_dw_prep/011_rawdata/<sector>/` and writes `01_dw_prep/013_wrkdata/<sector>/` relative to the repository. `01_dw_prep/012_codes/README.md` shows the call that scaffolds a sector's driver against the project's own profile. The contents of these folders never reach git: `.gitignore` ignores `013_wrkdata/` outright, like every output folder, and keeps only the READMEs, sidecars and manifests of `011_rawdata/`. `013_wrkdata/` has no tracked file at all, so it appears with the first run.
+The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by `dw_create_sector_script()` reads `01_dw_prep/011_rawdata/<sector>/` and writes `01_dw_prep/013_wrkdata/<sector>/` relative to the repository. `01_dw_prep/012_codes/README.md` shows the call that scaffolds a sector's driver against the project's own profile. The contents of these folders never reach git: `.gitignore` ignores `013_wrkdata/` outright, like every output folder, and keeps only the READMEs, sidecars and manifests of `011_rawdata/`. `013_wrkdata/` has no tracked file at all, so it appears with the first run. In a private repository you can choose to commit its sidecars, and only those, as soon as they are saved ([Checks and CI](checks-and-ci.qmd)).
 
 After publication, the release pull request commits `releases/<vintage>/`: an `output_manifest.csv` (`file`, `sha256`, `bytes`, `deposited_at`, `deposit_path`) and copies of the deposited files' sidecars. Never before the publication date: those hashes describe embargoed figures.
 
@@ -206,14 +207,14 @@ The `.gitignore`, the hook, the test helper and the workflows are the toolkit's 
 
 - **`tools/check.R`.** An official-statistics repository gets `OUTPUT_DIRS = "output outputs results wrk 013_wrkdata"` (the embargo: nothing tracked there), `011_rawdata` added to `DATA_DIRS`, and `AUDIT_PATHS = "01_dw_prep/012_codes"`. The contract audit is `AUDIT_MODE = "advisory"` in a research project, where it reports raw reads such as `haven::read_dta()` without failing the checks, and `"blocking"` in official statistics, where any of them fails. What each setting does is in [Checks and CI](checks-and-ci.qmd).
 - **`tests/testthat.R`.** Which folder of function files the tests source: `R/functions/` in a research project, none in official statistics.
-- **`cso_project.yml`.** The model, today's date as `collaboration_since`, and the members.
+- **`cso_project.yml`.** The model, today's date as `collaboration_since`, and the members. It also has a commented `places` block, which says [where the original of each data file is kept](31-io.qmd#sec-places), from v0.23.0.
 
 ### The profile
 
 Every repository gets `profile_<project>.R`, named after its folder: the script every analysis script and interactive session sources first, as `profile_DW-Production.R` is in DW-Production. Both kinds are written from one template, `templates/profile/profile.R`; the official-statistics one adds a deposit block from `templates/profile/deposit.R`. The generated profile:
 
 - reads `~/.config/user_config.yml`, the user's block first and top-level keys as a fallback, and resolves `dw_mode` with no default; when it is not set, it stops and shows the lines to add, with the user name filled in;
-- sources the vendored helpers from `00_functions/`, `zzz.R` first, and reads the vintage from `.toolkit_manifest.yml`;
+- sources the vendored helpers from `00_functions/R/`, `zzz.R` first, and reads the vintage from `.toolkit_manifest.yml`;
 - never installs a package: a missing one stops the session with the list to install;
 - resolves the collaboration model from `cso_project.yml` and ends with a sentinel, `profile_<project> <- TRUE`, where each run of characters other than letters, digits and `_` in the folder name becomes `_` (`profile_DW_Nutrition`). Sector scripts test the sentinel before they run.
 
@@ -260,13 +261,13 @@ A quick way to get the files you will copy: run the matching scaffolder into an 
 
 Before copying anything, settle two questions.
 
-**Which helpers does the pipeline need?** The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (`dw_save()`, `dw_use()`, `dw_compare()`) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (`dw_api_fetch()`, `dw_api_cached()`, `dw_api_inventory()`). Vendor only what the code calls; the manifest's `vendored:` list says what you took.
+**Which helpers does the pipeline need?** The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (`dw_save()`, `dw_use()`, `dw_compare()`) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (`dw_api_fetch()`, `dw_use_fetch()`, `dw_api_inventory()`). Vendor only what the code calls; the manifest's `vendored:` list says what you took.
 
-**Which languages?** The three implementations do not cover the same functions. The coverage line under each function in this handbook says where it exists, and the [coverage matrix](../appendices/a-coverage-matrix.qmd) has them all. Check the functions your pipeline would use now, before the migration starts. In particular, if the Stata code needs a remote source and the API wrapper is not available there, keep the fetching in R or Python, let it cache the source in the deposit, and have the Stata code read the cache with `dw_use`.
+**Which languages?** The three implementations do not cover the same functions. The coverage line under each function in this handbook says where it exists, and the [coverage matrix](../appendices/a-coverage-matrix.qmd) has them all. Check the functions your pipeline would use now, before the migration starts. In particular, if the Stata code needs a remote source and the API wrapper is not available there, keep the fetching in R or Python, let it frozen copy the source in the deposit, and have the Stata code read the frozen copy with `dw_use`.
 
 ### 2. Vendor and pin
 
-Copy the helpers into `00_functions/`, commit them, and pin the vintage in `00_functions/.toolkit_manifest.yml`, next to the helpers it tracks. The committed copies freeze the vintage in your git history, so a reviewer with no network access can still re-run the pipeline. Keep `vendored:` honest: list a file only if it is in `00_functions/`.
+Copy the helpers into `00_functions/`, one folder per language (`R/`, `python/`, `stata/`), commit them, and pin the vintage in each folder's `.toolkit_manifest.yml`, next to the helpers it tracks. The committed copies freeze the vintage in your git history, so a reviewer with no network access can still re-run the pipeline. Keep `vendored:` honest: list a file only if it is in that folder.
 
 For a deposit, `pulled_version` must be a real release tag, never `inrepo` or an `unreleased` suffix: the Database Manager's pre-deposit checklist (`templates/dbm_submission_template.md`) blocks sign-off otherwise.
 
@@ -276,7 +277,7 @@ The routes for R, Python and Stata, every manifest field and the update function
 
 This is the load-bearing step. Which folder a `dw_save()` lands in, and whether an API fetch is allowed, both follow from `dw_mode` and the globals the profile derives from it.
 
-The profile must hard-fail when `dw_mode` is missing or is anything other than `producer` or `reviewer`. Defaulting to either side is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session's mode unmistakable.
+The profile must hard-fail when `dw_mode` is missing or is anything other than `producer`, `reviewer` or `publisher`. Any default is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session's mode unmistakable.
 
 You can take the generated `profile_<project>.R` from the scratch scaffold, generate one with `dw_profile_create()`, or keep your own and audit it with `dw_profile_review()`. In a pipeline with a conductor script, shadow the path globals once at the top of the conductor rather than editing every sector script. All of this is in [Profiles and the mode switch](profiles-and-modes.qmd).
 
@@ -342,7 +343,7 @@ dw_save , filename("dw_pop_tot.dta") path("$teamsWrkData/pop") ///
 
 :::
 
-Calls to an external API go through `dw_api_fetch()`, which caches the response in the deposit and records where it came from:
+Calls to an external API go through `dw_api_fetch()`, which freezes the response in the deposit and records where it came from:
 
 {{< include ../_generated/badges/dw_api_fetch.md >}}
 
@@ -353,7 +354,7 @@ Calls to an external API go through `dw_api_fetch()`, which caches the response 
 ```r
 wb <- dw_api_fetch(
   api        = "wb",
-  cache_key  = "wb_lp_primary_2000_2024",
+  fetch_key  = "wb_lp_primary_2000_2024",
   indicator  = "SE.LPV.PRIM",
   start_date = 2000,
   end_date   = 2024)
@@ -371,9 +372,9 @@ wb = dw_api_fetch(
 
 The arguments of each wrapper, the cross-language differences in their options, and the full list of supported APIs are in [The IO contract](31-io.qmd) and [External APIs](32-external-api.qmd). A line that legitimately reads a file raw, such as the profile's own read of `user_config.yml`, is marked `# cso-allow: <rule>` ([Checks and CI](checks-and-ci.qmd)).
 
-**The first producer run.** Switch your `user_config.yml` to `dw_mode: "producer"`, confirm that the banner says PRODUCER, and run the pipeline. Two things happen on this run that never happen again, because the run fills state that later runs reuse. Each API source is fetched live and cached, so later runs hit the cache; caches never expire on their own, and the Database Manager decides when to refresh them (`refresh = TRUE`). And each output is written to the deposit where no earlier vintage exists, with its sidecar, and mirrored to Z: when the profile finds it.
+**The first producer run.** Switch your `user_config.yml` to `dw_mode: "producer"`, confirm that the banner says PRODUCER, and run the pipeline. Two things happen on this run that never happen again, because the run fills state that later runs reuse. Each API source is fetched live and frozen, so later runs read the frozen copy; frozen copies never expire on their own, and the Database Manager decides when to replace them (`overwrite = TRUE`). And each output is written to the deposit where no earlier vintage exists, with its sidecar, and mirrored to Z: when the profile finds it.
 
-Then list what you cached, for the deposit checklist:
+Then list what you froze, for the deposit checklist:
 
 {{< include ../_generated/badges/dw_api_inventory.md >}}
 
@@ -382,7 +383,7 @@ Then list what you cached, for the deposit checklist:
 #### R {.unnumbered .unlisted}
 
 ```r
-dw_api_inventory()   # every cache, with size, mtime and fetched_at
+dw_api_inventory()   # every frozen copy, with size, mtime and fetched_at
 ```
 
 #### Python {.unnumbered .unlisted}
@@ -395,7 +396,7 @@ dw_api_inventory()
 
 ### 5. Re-run as a reviewer and compare
 
-Now prove the deposit is reproducible. Switch a second person, or your own configuration, to `dw_mode: "reviewer"` with a `sandboxRoot`, and confirm the banner says REVIEWER. Run the same pipeline. Every artifact lands in the sandbox, and the canonical deposit's modification times are the same before and after the run. A cache that is missing is not fetched: `dw_api_fetch()` stops and says the input must be deposited first, which is the contract working as designed.
+Now prove the deposit is reproducible. Switch a second person, or your own configuration, to `dw_mode: "reviewer"` with a `sandboxRoot`, and confirm the banner says REVIEWER. Run the same pipeline. Every artifact lands in the sandbox, and the canonical deposit's modification times are the same before and after the run. A frozen copy that is missing is not fetched: `dw_api_fetch()` stops and says the input must be deposited first, which is the contract working as designed.
 
 Then compare the reviewer's file with the deposited one. The reference side is read through the `*Canonical` alias, which reviewer-mode code may read but never write:
 
@@ -475,12 +476,12 @@ A repository has adopted the contract when all of these hold. They match the sig
 
 | # | Check | How to confirm |
 |---|---|---|
-| 1 | Helpers vendored into `00_functions/` | files present and committed |
-| 2 | Manifest pins a real tag | `pulled_version` in `.toolkit_manifest.yml` is `vX.Y.Z`, not `inrepo` |
+| 1 | Helpers vendored into `00_functions/`, one folder per language | files present and committed |
+| 2 | Each manifest pins a real tag, the same one | `pulled_version` in `.toolkit_manifest.yml` is `vX.Y.Z`, not `inrepo` |
 | 3 | Profile hard-fails without `dw_mode` | sourcing it with the key absent stops the session |
 | 4 | Mode banner is unmistakable | a reviewer session prints the sandbox banner |
 | 5 | Conductor shadows the path globals | the globals are reassigned before any other script is sourced |
-| 6 | First producer run caches and deposits | `dw_api_inventory()` shows the caches; each deposited file has its sidecar |
+| 6 | First producer run fetches and deposits | `dw_api_inventory()` shows the frozen copies; each deposited file has its sidecar |
 | 7 | Reviewer run is deposit-safe | every artifact under `sandboxRoot`; the deposit's modification times unchanged |
 | 8 | Compare report exists | the `dw_compare()` summary is written; no row left `uninvestigated` |
 | 9 | No script bypasses the contracts | the contract audit, in blocking mode, passes |

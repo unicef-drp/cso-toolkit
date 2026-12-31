@@ -1,0 +1,46 @@
+{
+  "id": "fetch_frozen",
+  "title": "dw_api_fetch checks a frozen copy against its record and the call before it reads it, and a fetch writes the same record in every language",
+  "surface": [
+    "dw_api_fetch"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "first": "FETCH_NEW",
+    "again": "silent",
+    "other_url": "FETCH_REQUEST_DIFFERS",
+    "ignored": "silent",
+    "nothing_asked": "silent",
+    "new_secret": "silent",
+    "default_ref": "FETCH_REQUEST_DIFFERS",
+    "old_text_same": "silent",
+    "old_text_other": "FETCH_REQUEST_DIFFERS",
+    "old_object_same": "silent",
+    "no_arguments": "FETCH_REQUEST_NOT_COMPARED",
+    "line_endings": "silent",
+    "edited": "FETCH_COPY_CHANGED",
+    "no_flag": "NETWORK_NOT_ALLOWED",
+    "unknown_mode": "refused",
+    "record_keys": [
+      "api",
+      "elapsed_secs",
+      "fetch_args",
+      "fetch_key",
+      "fetched_at",
+      "refresh_flag",
+      "request",
+      "request_sha256"
+    ],
+    "request_is_url": true,
+    "request_hash": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Each step is one call; its value is the code it raised, silent when it raised none, and refused when it stopped without a code (#307, #607). The first two fetch the csv source from a local file and read it again. The others read copies the driver writes with a record: new_secret asks with another api_key than the one that was used; old_text is the one line Stata wrote in metadata.fetch_args before v0.21.0, and old_object the form of R and Python; line_endings has CRLF in place of LF. request_hash checks metadata.request_sha256 against the SHA-256 of the documented line: url, a tab, the value, a line feed.",
+  "gaps": {},
+  "divergences": {}
+}

@@ -27,13 +27,18 @@ dw_mkdir, parent("`root'") newfolders("output")
 dw_collaboration, root("`root'")
 local model_before "`r(model)'"
 
-* 2. Two producers from now on
+* 2. Two producers from now on. Each is recorded under a name: the login, or
+*    the one in $CSO_USER_ID, which the profile sets from dw_user_id
+local old_id `"$CSO_USER_ID"'
+global CSO_USER_ID "alice"
+dw_current_user
+local producer_name "`r(user)'"
 tempname fh
 file open `fh' using "`root'/cso_project.yml", write text replace
 file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n
 file write `fh' "members: [alice, bob]" _n
 file close `fh'
-dw_collaboration, root("`root'") refresh
+dw_collaboration, root("`root'") reload
 local model_after "`r(model)'"
 
 * 3. A first write, then a change made outside dw_save
@@ -58,6 +63,9 @@ local sidecar = fileread("`root'/output/totals.dta.provenance.json")
 local takeover_recorded = cond(ustrregexm(`"`sidecar'"', `""takeover" *:"'), "true", "false")
 local takeover_overrode = cond(ustrregexm(`"`sidecar'"', `""overrode" *: *\[ *"out_of_band" *\]"'), "out_of_band", "")
 local sidecar_collaboration = cond(ustrregexm(`"`sidecar'"', `""collaboration" *: *"multi-producer""'), "multi-producer", "")
+dw_provenance_read "`root'/output/totals.dta"
+local sidecar_user "`r(user)'"
+global CSO_USER_ID `"`old_id'"'
 cd "`repo'"
 
 * The result, as the R and Python twins write it
@@ -66,7 +74,7 @@ cd "`repo'"
 local out "$cso_example_result"
 if "`out'" == "" local out : env CSO_EXAMPLE_RESULT
 local steps model_before model_after out_of_band_write_refused takeover_recorded ///
-    takeover_overrode sidecar_collaboration
+    takeover_overrode sidecar_collaboration producer_name sidecar_user
 foreach s of local steps {
     display as result "`s': ``s''"
 }

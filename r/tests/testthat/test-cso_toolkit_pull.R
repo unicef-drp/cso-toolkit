@@ -399,7 +399,7 @@ test_that("the same tag reports 'already at' and warns when the tag moved", {
 	expect_warning(
 		expect_message(res <- cso_toolkit_pull("v0.1.0", confirm = FALSE, toolkit_source = up),
 		               "already at v0.1.0"),
-		"now points to")
+		"SYNC_TAG_MOVED: .* now points to")
 	expect_true(all(res$action %in% c("none", "skipped_local_edit", "kept")))
 	expect_identical(mf(fd), old)
 })

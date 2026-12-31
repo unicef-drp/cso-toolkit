@@ -111,9 +111,11 @@ def _hashlib_calls():
 
 def test_s8_only_the_helper_hashes_a_file():
     # Every other hashlib.sha256 call hashes bytes already in memory: the
-    # line-ending variants of a text file, and the vendored files' bytes.
+    # line-ending variants of a text file, the vendored files' bytes, the
+    # text of a frozen fetch's request, and the parts of an Excel workbook.
     allowed = {("dw_project", "_sha256_file"), ("dw_project", "_sha256_eol_variants"),
-               ("cso_toolkit_sync", "_cso_sha256")}
+               ("cso_toolkit_sync", "_cso_sha256"), ("dw_api", "_request_sha256"),
+               ("dw_io", "_content_sha256")}
     assert set(_hashlib_calls()) <= allowed
     defs = [(p.stem, n.name) for p in sorted(SRC.glob("*.py"))
             for n in ast.walk(ast.parse(p.read_text(encoding="utf-8")))

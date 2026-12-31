@@ -1,7 +1,7 @@
 """Track T1 parity: dw_root and dw_default_unicef_allowlist.
 
-The old dw_<x> / <x> alias pairs are now old names of renamed functions:
-see test_deprecated_names.py (#363).
+The old dw_<x> / <x> alias pairs became old names of renamed functions,
+removed in v0.20.0: see test_defunct_names.py (#363).
 """
 
 from __future__ import annotations

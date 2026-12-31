@@ -1,0 +1,6 @@
+INDICATOR,INDICATOR_NAME,CUSTODIAN
+AA_FULL,"Example indicator, every value",Example custodian
+AA_PART,"Example indicator, some values",
+AA_EMPTY,"Example indicator, no value",
+AA_KEPT,Example indicator with a deep dive,
+BB_ONE,Example indicator B one,

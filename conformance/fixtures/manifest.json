@@ -17,9 +17,9 @@
       "about": "The same shape for aggregate_data(): means, weighted means and coverage by region and for the world."
     },
     "blank_text.csv": {
-      "bytes": 17,
-      "sha256": "3174ac9b79b254e48aad2cb855b12f611c9713adfc93862f946e81a973b6077b",
-      "about": "A text column with an empty cell and a quoted empty string: both read as missing."
+      "bytes": 22,
+      "sha256": "27c4392e53a4262f775ff8c67ce310f2cbede892dea7bd1642141b4375825700",
+      "about": "A text column with an empty cell, a quoted empty string, a value and a cell that is exactly NA: all but the value read as missing."
     },
     "compare_current.csv": {
       "bytes": 88,
@@ -40,6 +40,16 @@
       "bytes": 75,
       "sha256": "7ceb996e545ac5ac86952927de4ab4613b414593a2360cf498bf3be123dbdb69",
       "about": "The reference side of a comparison, and the file compared with itself."
+    },
+    "compare_report_current.csv": {
+      "bytes": 410,
+      "sha256": "aae5952bddbace54d60435e9449ce6f8cda54e57a6e69e6498e3424ea18656b2",
+      "about": "The current side for the detailed comparison report: countries and aggregates, with changed, added and removed rows, a change below 0.01%, one of exactly 10%, one over 1,000%, a reference of 0 and a change in a text column only."
+    },
+    "compare_report_reference.csv": {
+      "bytes": 382,
+      "sha256": "3fe6c1bc33d74e0a1345d6ba7890a55b934b01d8d574380b947c5ac3426d2dff",
+      "about": "The reference side for the detailed comparison report (see compare_report_current.csv)."
     },
     "config/flat.yml": {
       "bytes": 20,
@@ -86,6 +96,76 @@
       "sha256": "689b0ba393a34839e8ce25406050c493dc8e134a3a519d27f5f110030dc795f4",
       "about": "A file in the deposit folder that is not an input and must not be fetched."
     },
+    "download/codes.zip": {
+      "bytes": 292,
+      "sha256": "0a57c425765ca9e7b0a4ec3b035c8828cba2189b96ef062c9d4e7c194608dd59",
+      "about": "A zip file of two members: a zip download passes when its contents can be listed, and fails the Excel check when it is saved as .xlsx."
+    },
+    "download/cut_short.csv.gz": {
+      "bytes": 1030,
+      "sha256": "6bdff13da06ee4f8eff629f4e6d73db50d134be1d790b54254f31d0776a49517",
+      "about": "The first half of a gzip file, standing for a download that stopped part way: the check refuses it and nothing is saved."
+    },
+    "download/names_kept.zip": {
+      "bytes": 254,
+      "sha256": "07d040aefc3d8df75abc427fc3ad9aba893bca752918c3ff6e81f2a6a719bc53",
+      "about": "A zip with a file that has the name of a record the toolkit writes."
+    },
+    "download/names_outside.zip": {
+      "bytes": 240,
+      "sha256": "e49e42c639f54881dfdf103aee77a5cea587aca48b3cca90e4c4f548fc81b576",
+      "about": "A zip with a file whose name starts with ../: extracted by its name it would be saved outside the zip's folder."
+    },
+    "download/names_twice.zip": {
+      "bytes": 228,
+      "sha256": "57f185e826511f1633b8aa9491735bb6d38546fcadfdca6d1e05955e272660e1",
+      "about": "A zip with two files whose names differ only in case: on Windows they are one file."
+    },
+    "download/password.zip": {
+      "bytes": 137,
+      "sha256": "ccfafef7a37af94da77c715db70a61f36bec6c5aff35d9a4189c56b25a1c7a35",
+      "about": "A zip whose file is protected with a password (\"secret\")."
+    },
+    "download/population.csv.gz": {
+      "bytes": 104,
+      "sha256": "c50c39264f654bf7c4bee9ab39efeffa364a63d84a602b4e342b992b919ce72d",
+      "about": "A small gzip file standing for a file a source publishes: downloaded from a file:// address, checked and saved (dw_download_raw, dw_download_files)."
+    },
+    "download/population_corrected.csv.gz": {
+      "bytes": 105,
+      "sha256": "afc59a192a3507a7f53a029661bf359be950de0ab853bf3375901a696e1d252b",
+      "about": "The same file after the source corrected one figure: a second download finds a different file, which stops unless a replacement is asked for."
+    },
+    "download/tables.zip": {
+      "bytes": 249,
+      "sha256": "d64a6c5a1decd342c80e8b800a06f495802775d6badf60ccd994740f9725005e",
+      "about": "A zip file of two files, one in a folder, standing for the tables a source publishes together (dw_unzip)."
+    },
+    "download/tables_damaged.zip": {
+      "bytes": 145,
+      "sha256": "4d705f0a31f3f2021fc1f27c8955dccaf360ffcf12d7b4d54970bed91485f911",
+      "about": "A zip whose file is not compressed and was changed after it was stored: only its checksum in the zip's own list shows it."
+    },
+    "download/tables_new.zip": {
+      "bytes": 252,
+      "sha256": "f314f322efd74469f02807b1d1fa71ea15a29196035f773664d6665d3ee9c9af",
+      "about": "The same zip after the source replaced it: one file changed, one is new and one is gone."
+    },
+    "download/two_members.csv.gz": {
+      "bytes": 209,
+      "sha256": "4db4e0716921ae53cc7d4cb2abadab9883d2ebfe6eadd7c248a4cf72941d2640",
+      "about": "A gzip file of two members (population.csv.gz followed by population_corrected.csv.gz), as some sources publish: the check reads it to its end and it is saved."
+    },
+    "download/two_members_cut_short.csv.gz": {
+      "bytes": 189,
+      "sha256": "b29e385401be5794d8ce6eb711a35ad98f8de582a9d328919971c54266c749f0",
+      "about": "two_members.csv.gz without its last 20 bytes, standing for a download of such a file that stopped part way: the check refuses it and nothing is saved."
+    },
+    "download/zip64.zip": {
+      "bytes": 201,
+      "sha256": "041717c6edac808ecf4ef1b1e3b6dd381dd5986d7dbd16ca1b4fe3b43afe683b",
+      "about": "A zip in the format for large files (zip64), as some sources publish: the place of its list is in a second record."
+    },
     "duplicate_keys.csv": {
       "bytes": 64,
       "sha256": "19bbf8b30efa2fc3ce486c61304e6fe9efabbd92331c4f2e4406a3bd70c3b68b",
@@ -100,6 +180,26 @@
       "bytes": 201,
       "sha256": "84f5361453e53d6fb100a4bddcee5b1ecc3ed9dbd09d613b0c0e0a8c1b11e72e",
       "about": "Quotes, commas, very small and very large numbers: the CSV round trip keeps them."
+    },
+    "excel_codes.xlsx": {
+      "bytes": 5169,
+      "sha256": "fd066034d1131f2ebb6d78675172111e95b4addba40c2b861c0ab8243e0ed707",
+      "about": "An Excel sheet of codes with leading zeros, columns that mix text with numbers, dates and logical values, and number columns with a blank, NA and an error cell."
+    },
+    "excel_late_text.xlsx": {
+      "bytes": 17141,
+      "sha256": "a2da2aba61b278f7226dce286d0632aea46843b62f57136bc957f7b3e5b141d0",
+      "about": "An Excel column of 1,200 numbers, then five texts: a reader that goes by the first 1,000 rows loses them."
+    },
+    "excel_missing.xlsm": {
+      "bytes": 2356,
+      "sha256": "f29367d490a67a3a62b62898b25686a402abcbdc85d03c0881f12174dbcb108e",
+      "about": "The sheet of excel_missing.xlsx in a workbook that may hold macros; it has none (#358)."
+    },
+    "excel_missing.xlsx": {
+      "bytes": 2341,
+      "sha256": "71d3ea1f220c3ada8aba305e26e6ea7df85e37e2feffbda35d66bc80caa3689a",
+      "about": "An Excel sheet of missing cells. Rows 2 to 5 of a text, a number and a date column hold nothing, NA, spaces and a no-break space: missing. Two more columns hold None, NULL, nan and N/A: text (#605)."
     },
     "expected/aggregate_total.csv": {
       "bytes": 102,
@@ -117,14 +217,24 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 33495,
-      "sha256": "5e6f3ce72135a51c356844d95b88d33ef12fed2c74e51c2b70e24af3fd6eb416",
+      "bytes": 32865,
+      "sha256": "62d57bba5d91e051c742f82c04e9db399bb232f76063ff08693244efd8b95b6b",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
+    },
+    "expected/compare_report.md": {
+      "bytes": 2675,
+      "sha256": "173692431a412cb768095470b1bf5413a71735bccb1d383f29f3ad5a18e8cfff",
+      "about": "The report dw_compare writes for compare_report_current.csv against compare_report_reference.csv, by unit and level: R, Python and Stata must write these bytes."
     },
     "expected/deposit_fetch_inputs.csv": {
       "bytes": 268,
       "sha256": "823bb9536dad51b4dc5606adad6066c6d3b189467144cffa082e29d4526c46c3",
       "about": "Golden output of the parity case deposit_fetch_inputs: the input manifest (file, SHA-256, origin, Teams and Z: status)."
+    },
+    "expected/download_raw.csv": {
+      "bytes": 724,
+      "sha256": "c5d4071562e2910f21b4bc78037adfa087e1af4a44bb1fb33cd7f63bbd39aad7",
+      "about": "Golden output of the parity case download_raw: for each of six downloads, the status, size and SHA-256 returned, whether the file equals the deposit's, the downloads in its record and whether Z: holds the same file."
     },
     "expected/nestweight_redistribute.csv": {
       "bytes": 130,
@@ -136,10 +246,20 @@
       "sha256": "540e117693a45d198b2bbd8769c159a092b72f5d7e3414d70892897772583fa8",
       "about": "Golden output of the parity case pop_from_cache: population by country and year for four calls."
     },
+    "expected/time_window_by.csv": {
+      "bytes": 107,
+      "sha256": "6766a0e042059cedaa3519ebaa453b8e424b364e63c21e0ce42c7a2157e03e04",
+      "about": "Golden output of the parity case time_window_by: the latest year of each country, indicator and sex in 2015-2023. BBB's Y (2012) and CCC (latest year 2024, outside the window) drop out."
+    },
     "expected/time_window_latest.csv": {
       "bytes": 76,
       "sha256": "cc6dbe07a45ca161889979594719ee007f9c8c9205aa6ecbc82e1693c692da07",
       "about": "Golden output of the parity case time_window_latest: each country's latest year in the window."
+    },
+    "fetched.csv": {
+      "bytes": 102,
+      "sha256": "b1e95b3b78ba8aa1a2616dd04bb134305ded591b58ea77033e823523dd6f1a7e",
+      "about": "A CSV as an address sends it, with 01, None, N/A, null, NA, a blank, NaN and #N/A."
     },
     "indicator_register/reference/cl_unicef_indicator.csv": {
       "bytes": 211,
@@ -191,6 +311,36 @@
       "sha256": "a877d8d8f75b2a04c7f701f03ffaa02a23cb4f6a50dca75172f54fe5eb36a829",
       "about": "BB_ONE's deep dive: a definition that differs from RDM's."
     },
+    "indicator_register_seed/reference/codelist.csv": {
+      "bytes": 252,
+      "sha256": "b91362a06463459dd566310c6ccf4b88ea10dab92ab9e345d8ffe552ac41d12d",
+      "about": "The seed register's codelist: names, and a CUSTODIAN column that one deep-dive field is compared with, so that a seed from rdm leaves it alone and a seed from the codelist writes only it."
+    },
+    "indicator_register_seed/reference/rdm_indicators.yml": {
+      "bytes": 1364,
+      "sha256": "af71963fd400f1b55a7e03ba5836bb8062d806da76e958b0516b404b6a87eb3c",
+      "about": "The seed register's RDM reference: AA_FULL fills every seeded field (quotes, a backslash, non-ASCII, two lines, a list, a date, a whole number, a boolean), AA_PART some (a cut definition, 'Yes', a type outside the allowed values, 0 for false), AA_EMPTY none, AA_KEPT has a deep dive already."
+    },
+    "indicator_register_seed/register/_schema.yml": {
+      "bytes": 1592,
+      "sha256": "41cacea2f7e39e6a904ec99767a4f9025d87d6757ce55752f51afb52b4918356",
+      "about": "A schema for dw_indicator_register_seed(): deep-dive fields of each type compared with rdm, one compared with the codelist, and a master field compared with rdm, which a seed never writes."
+    },
+    "indicator_register_seed/register/aa.yml": {
+      "bytes": 620,
+      "sha256": "72d297bba5b5146ce7c85cef9fd0220900e33b8717a1e6448499ffc62e335fa3",
+      "about": "The seeded sector's master: a code the reference fills fully (AA_FULL), partly (AA_PART), not at all (AA_EMPTY), one with a deep dive (AA_KEPT) and one the reference does not have (AA_NONE)."
+    },
+    "indicator_register_seed/register/aa/AA_KEPT.yml": {
+      "bytes": 54,
+      "sha256": "5c704788eb591eb642573751d64c6ca384ed05c88005d56dedb162fb1dc5c297",
+      "about": "A deep dive that exists before the seed, with the owners' own definition: kept unless overwrite = TRUE."
+    },
+    "indicator_register_seed/register/bb.yml": {
+      "bytes": 169,
+      "sha256": "7ed4191f46565dcf0b008bfbcd748a6b2cd1ff237e65bbc51debf1eb5ba17865",
+      "about": "A second sector master with no deep-dive folder: a seed of aa does not touch it, and a seed of bb makes the folder."
+    },
     "indicators.csv": {
       "bytes": 280,
       "sha256": "d870c8900464919bdaa32dfd683d86e616e860ee066b16384d7d5233d6d8d11b",
@@ -206,20 +356,60 @@
       "sha256": "a7ca97393fe66015f3f96c7e04488fa2f99258429a5bd24be739437b90e9e914",
       "about": "The right side of a merge, with a key the left side lacks."
     },
+    "missing_key_one.csv": {
+      "bytes": 61,
+      "sha256": "c36bb165bd4e1b5f843882dfa6d6a97591017350ad78705c85c111f2a4520051",
+      "about": "One row with a missing key (REF_AREA empty): accepted by dw_isid, dw_save and dw_compare in every language (#512)."
+    },
+    "missing_key_one_current.csv": {
+      "bytes": 61,
+      "sha256": "63a2a84d5b27d6590a542374c3da8b9a555eb92df8004ea9d7da4dcbd0800b8d",
+      "about": "missing_key_one.csv with the missing-key row's value changed (3 to 4): the comparison matches the two missing keys and reports one changed row (#512)."
+    },
+    "missing_key_two.csv": {
+      "bytes": 58,
+      "sha256": "f3b061a4cbeee8280f5096bc45d64301adaa4abcf65746d9fe811d96a6c1f3c7",
+      "about": "Two rows with the same missing key: duplicates, refused by dw_save and dw_compare in every language (#512)."
+    },
+    "na_spellings.csv": {
+      "bytes": 173,
+      "sha256": "f78a23ca082eea58a255a6956cea8158b6675a65135850cbd599ed60af54be4d",
+      "about": "Ten spellings of a missing value that read as text, and NA, in a text column; None, NULL and N/A in columns of numbers, which are text (#605)."
+    },
     "nestweight_input.csv": {
       "bytes": 124,
       "sha256": "ec670897fce55c027e9e20ccb16fe15ed7e29390df9e6b454ac83441c0e9e407",
       "about": "Strata with missing values: dw_nestweight() moves each stratum's weight onto its observed rows."
     },
+    "number_spellings.csv": {
+      "bytes": 288,
+      "sha256": "33e2f571ac85dab055808615a52cfbd479277de478429477681699317b6570c0",
+      "about": "Number columns with every spelling that R's fread() reads as missing, and two columns with spellings that it reads as text."
+    },
     "options/aggregation.json": {
-      "bytes": 19999,
-      "sha256": "84352b46fdd832c1a1eb8e4bc334d5cfe06c784e809fc75cbe22bc76d97c423f",
+      "bytes": 22277,
+      "sha256": "3e6ccb1bb5f747e7a592c5a2986ab3369985dbccbbd6c3205d6bea7e5a245c75",
       "about": "Options table for the aggregation family (aggregate_data_v2, aggregate_data, apply_time_window, generate_agg_footnote, dw_nestweight): one row per argument setting with its hand-worked result or refusal, run by test-options.R and test_options.py."
     },
     "options_aggregate_input.csv": {
       "bytes": 104,
       "sha256": "f58ef0bb3bbac7587c433f7fe0e70c0676dca73de39ac46ff3dd5182a8c96ac4",
       "about": "Five areas in two regions plus one without a region, one value missing: population coverage below one, so the coverage threshold bites, and the mean, weighted mean, sum and total differ (options table)."
+    },
+    "places_decisions.csv": {
+      "bytes": 915,
+      "sha256": "230c41cae38f9680d64b7a850c386d70dae7a4bfe2adb179d1862d32ae90ce8b",
+      "about": "21 situations: what the base, the local file and the deposit hold, and what a read and a save do."
+    },
+    "places_paths.csv": {
+      "bytes": 542,
+      "sha256": "b020456ded0b2eecce8e6ad6f7c9f82325f126f9b36e8d4e7989fcbdca991b5f",
+      "about": "16 paths of a file in the repository, on Teams, on Z: and elsewhere."
+    },
+    "places_settings.txt": {
+      "bytes": 3806,
+      "sha256": "3e621fb278ec76758c51d7886500e54982fcc34edb1a174254aa146d87d29cc8",
+      "about": "27 project files, each after a line === name: the block places, good and bad."
     },
     "report_input.csv": {
       "bytes": 194,
@@ -251,6 +441,11 @@
       "sha256": "cf4e767a73bdbad04a509d02bc0bce243b8bc691a8fab1a71dac7e4eb4dedb41",
       "about": "The same CSV with LF line endings: a different hash from the CRLF one."
     },
+    "time_window_by_input.csv": {
+      "bytes": 219,
+      "sha256": "7921c3acd1e9335be6cf5d7d8193e54f0347e89a41b75e12827e1b27df36c8a7",
+      "about": "Several series per country: indicators X and Y, each with its own latest year, and BBB's X by sex, with a female and a male row in 2017 and in 2022. A 2015-2023 window by INDICATOR and SEX keeps four rows; without SEX, BBB's 2022 rows tie, and without by the indicators mix."
+    },
     "time_window_input.csv": {
       "bytes": 142,
       "sha256": "510fc4099a9aa37f7ce28181eac7fb40f4e1a19deffc68255d898bb6927fb68c",
@@ -262,19 +457,54 @@
       "about": "Use cases (examples/): a made-up groupings release in the country_region layout, six countries AAA-FFF in two regions of a made-up MY_REGIONS grouping (NORTH: AAA, BBB, CCC; SOUTH: DDD, EEE, FFF)."
     },
     "use_cases/national.csv": {
-      "bytes": 225,
-      "sha256": "40f0550adb0d14624562a2f2c56874cc52f7c2ee355ee876c1b82368f124217b",
-      "about": "Use cases (examples/): made-up national values of indicator XX_EXAMPLE for AAA-FFF, one or two years each between 2014 and 2023. A 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out."
+      "bytes": 285,
+      "sha256": "073a0e46e92caa065e3f2ea17110f2205cf9dd8e1fb735e1bf79cf0fe0ac10de",
+      "about": "Use cases (examples/): made-up national values of two indicators for AAA-FFF between 2014 and 2023. XX_EXAMPLE has one or two years per country: a 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out. XX_OTHER has a later year than XX_EXAMPLE for AAA, CCC and FFF, so a window that ignored the indicator would keep the wrong rows."
     },
     "use_cases/population.csv": {
       "bytes": 160,
       "sha256": "6cea2de55bfe8f0b09eea85f9102e5fe66fbb7bfcb59a9e8b1ab894014989f69",
       "about": "Use cases (examples/): made-up population weights for AAA-FFF in 2022 and 2023, in the cached World Bank layout (iso3c, date, value)."
     },
+    "wb_answer.json": {
+      "bytes": 6020,
+      "sha256": "8259e922647fd64fcafdf9fec03b790acfcac4a809140d15ae85728db255cef6",
+      "about": "A made-up answer of the World Bank's API: two countries, the world and an income group, two years, two indicators."
+    },
     "wb_population_cache.csv": {
       "bytes": 238,
       "sha256": "f02ecce0349a958c190569d7ff0df562108164505e9436257ecd755817e62b43",
       "about": "A cached World Bank population table for made-up areas: dw_pop() and population-weighted groupings without the network."
+    },
+    "whitespace_cells.csv": {
+      "bytes": 61,
+      "sha256": "4f97dce9a13893e6dad69e0d63933129c08c361f8c3af68f7d3d5de22fff17a9",
+      "about": "A text column s and a number column n with cells of whitespace only: unquoted spaces, quoted spaces, a tab, a no-break space and an ideographic space in s, quoted spaces in n. Each reads as missing, and n stays a number column (#320)."
+    },
+    "workbook/as_saved.xlsx": {
+      "bytes": 5390,
+      "sha256": "c6f94a01b4f46e75687fe30e8a85066df1ad3f47c68780f52c9c26a1275ca500",
+      "about": "A made-up workbook of two sheets, as saved: the content's checksum (issue 679)."
+    },
+    "workbook/one_cell.xlsx": {
+      "bytes": 5392,
+      "sha256": "aa7490943e02f22b2f882e590c1add5cea352cfa7f36512e3d7db211ee152a9e",
+      "about": "as_saved.xlsx with another number in one cell."
+    },
+    "workbook/part_outside.xlsx": {
+      "bytes": 5516,
+      "sha256": "4e9cda22776f0232cf5dc2cef0837e7826bdce8b45f1733ecd3d5ceb2321238e",
+      "about": "as_saved.xlsx with one more part, a line of text, whose name would save it outside the folder it is unpacked in."
+    },
+    "workbook/part_twice.xlsx": {
+      "bytes": 5498,
+      "sha256": "d465617d3e022c1654cf0d423ad9f159bfc49c145831daff82b3795d68f6c135",
+      "about": "as_saved.xlsx with one more part, a line of text, whose name differs from another only in case."
+    },
+    "workbook/repackaged.xlsx": {
+      "bytes": 19754,
+      "sha256": "ccd396d0f9a9a841ecc3935f5ededafdebf0785d2342036cb73f8cf27d44fd97",
+      "about": "as_saved.xlsx changed as SharePoint changes a file on upload: more parts, other lists of parts, the same sheets."
     }
   }
 }

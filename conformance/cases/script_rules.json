@@ -1,6 +1,6 @@
 {
   "id": "script_rules",
-  "title": "dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit",
+  "title": "dw_test_scripts flags the same lines of equivalent R, Python and Stata scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged (a cso-allow inside a string does not count), hidden, ignored files and folders are skipped, a script that sets the mode is flagged but a profile is not, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit and are counted in its message",
   "surface": [
     "dw_test_scripts"
   ],
@@ -19,7 +19,13 @@
         "z <- dw_use(name = \"a.csv\")",
         "print(z)",
         "w <- my_read_csv(x)",
-        "u <- \"https://example.org/x\""
+        "u <- \"https://example.org/x\"",
+        "y <- read.csv(\"# cso-allow: io-read-csv\")",
+        "t <- readLines(\"a.txt\")",
+        "dw_mode <- \"producer\"",
+        "dw_mode <- \"reviewer\"",
+        "dw_apis_allowed <- FALSE",
+        "dw_apis_allowed <- TRUE"
       ],
       "sub/other.R": [
         "d <- rsdmx::readSDMX(\"u\")"
@@ -38,6 +44,15 @@
       ],
       "style/only.R": [
         "print(1)"
+      ],
+      ".hidden.R": [
+        "x <- read.csv(\"a.csv\")"
+      ],
+      ".h/inside.R": [
+        "x <- read.csv(\"a.csv\")"
+      ],
+      "profile_repo.R": [
+        "dw_mode <- \"producer\""
       ]
     },
     "python": {
@@ -52,7 +67,13 @@
         "z = dw_use(name=\"a.csv\")",
         "print(z)",
         "w = my_read_csv(x)",
-        "u = \"https://example.org/x\""
+        "u = \"https://example.org/x\"",
+        "y = pd.read_csv(\"# cso-allow: io-read-csv\")",
+        "t = open(\"a.txt\", \"r\")",
+        "dw_mode = \"producer\"",
+        "dw_mode = \"reviewer\"",
+        "dw_apis_allowed = False",
+        "dw_apis_allowed = True"
       ],
       "sub/other.py": [
         "d = sdmx.Client(\"ECB\")"
@@ -71,6 +92,15 @@
       ],
       "style/only.py": [
         "print(1)"
+      ],
+      ".hidden.py": [
+        "x = pd.read_csv(\"a.csv\")"
+      ],
+      ".h/inside.py": [
+        "x = pd.read_csv(\"a.csv\")"
+      ],
+      "profile_repo.py": [
+        "dw_mode = \"producer\""
       ]
     },
     "stata": {
@@ -85,7 +115,13 @@
         "dw_use, filename(a.csv) path(.)",
         "display print(z)",
         "my_import delimited x",
-        "local u \"https://example.org/x\""
+        "local u \"https://example.org/x\"",
+        "import delimited \"// cso-allow: io-import-delimited\", clear",
+        "file open t using \"a.txt\", read",
+        "global dw_mode \"producer\"",
+        "global dw_mode \"reviewer\"",
+        "global dw_apis_allowed \"false\"",
+        "global dw_apis_allowed \"true\""
       ],
       "sub/other.do": [
         "sdmxuse data UNICEF, dataset(CME)"
@@ -104,6 +140,15 @@
       ],
       "style/only.do": [
         "display print(1)"
+      ],
+      ".hidden.do": [
+        "import delimited \"a.csv\", clear"
+      ],
+      ".h/inside.do": [
+        "import delimited \"a.csv\", clear"
+      ],
+      "profile_repo.do": [
+        "global dw_mode \"producer\""
       ]
     }
   },
@@ -142,6 +187,16 @@
       "r": "custom-url",
       "python": "custom-url",
       "stata": "custom-url"
+    },
+    "text_file": {
+      "r": "io-lines",
+      "python": "io-open",
+      "stata": "io-file-open"
+    },
+    "mode": {
+      "r": "api-mode",
+      "python": "api-mode",
+      "stata": "api-mode"
     }
   },
   "custom_rule": {
@@ -186,6 +241,30 @@
         "io"
       ],
       [
+        "bad",
+        12,
+        "read_csv",
+        "io"
+      ],
+      [
+        "bad",
+        13,
+        "text_file",
+        "io"
+      ],
+      [
+        "bad",
+        14,
+        "mode",
+        "api"
+      ],
+      [
+        "bad",
+        17,
+        "mode",
+        "api"
+      ],
+      [
         "sub/other",
         1,
         "sdmx",
@@ -216,6 +295,30 @@
         7,
         "yaml",
         "io"
+      ],
+      [
+        "bad",
+        12,
+        "read_csv",
+        "io"
+      ],
+      [
+        "bad",
+        13,
+        "text_file",
+        "io"
+      ],
+      [
+        "bad",
+        14,
+        "mode",
+        "api"
+      ],
+      [
+        "bad",
+        17,
+        "mode",
+        "api"
       ]
     ],
     "one_file": [
@@ -260,6 +363,26 @@
         11,
         "url",
         "style"
+      ],
+      [
+        12,
+        "read_csv",
+        "io"
+      ],
+      [
+        13,
+        "text_file",
+        "io"
+      ],
+      [
+        14,
+        "mode",
+        "api"
+      ],
+      [
+        17,
+        "mode",
+        "api"
       ]
     ],
     "style_only_passes": [
@@ -272,6 +395,10 @@
     ],
     "audit_fails": true,
     "audit_fails_envelope": true,
+    "audit_counts": [
+      9,
+      2
+    ],
     "missing_refused": true,
     "missing_envelope": true,
     "clean_rows": 0,
@@ -291,6 +418,6 @@
     "stata"
   ],
   "gaps": {},
-  "notes": "Each language audits its own scripts (`scripts`), written line for line alike; each reports its rule ids through `rules`, which names the equivalent rule in each language (R's io-write-csv is Python's io-to-csv, R's api-httr Python's api-requests). Violations are sorted by file, line and rule; paths are relative to the scanned folder. `custom_rule_raw` is matched before string literals are blanked (`raw`), so it finds the URLs on lines 6 and 11 of `bad`, which every other rule sees as \"\". Stata audits its own .do files the same way: a string literal (\"...\" or compound) is blanked, * at the start of a line, // and block comments are removed, and // cso-allow: <id> silences a rule on its line. Its toolkit file to skip is dw_use.ado (Stata's ignorefiles() default lists the toolkit's own ado files); the HTTP call is copy from a URL (api-copy-url, matched on the raw line) and the YAML read is the yaml command. Stata takes the custom rules as customrules((\"id\" \"family\" \"pattern\" \"message\" \"suggest\" [raw]) ...) and returns the frame in r() (r(file#), r(line#), ...); clear loads it as the data in memory, whose variables are the columns.",
+  "notes": "Each language audits its own scripts (`scripts`), written line for line alike; each reports its rule ids through `rules`, which names the equivalent rule in each language (R's io-write-csv is Python's io-to-csv, R's api-httr Python's api-requests). Violations are sorted by file, line and rule; paths are relative to the scanned folder. `custom_rule_raw` is matched before string literals are blanked (`raw`), so it finds the URLs on lines 6 and 11 of `bad`, which every other rule sees as \"\". Stata audits its own .do files the same way: a string literal (\"...\" or compound) is blanked, * at the start of a line, // and block comments are removed, and // cso-allow: <id> silences a rule on its line. Its toolkit file to skip is dw_use.ado (Stata's ignorefiles() default lists the toolkit's own ado files); the HTTP call is copy from a URL (api-copy-url, matched on the raw line) and the YAML read is the yaml command. Stata takes the custom rules as customrules((\"id\" \"family\" \"pattern\" \"message\" \"suggest\" [raw]) ...) and returns the frame in r() (r(file#), r(line#), ...); clear loads it as the data in memory, whose variables are the columns. Line 12 of `bad` has a cso-allow inside a string literal, which does not count; line 13 opens a text file; lines 14 to 17 set the mode and the switch for live calls, of which \"reviewer\" and false are not flagged. `audit_counts` is the two numbers of the failure's message with the custom rules on: the style violations of `bad` and `style/only` are not in them.",
   "divergences": {}
 }

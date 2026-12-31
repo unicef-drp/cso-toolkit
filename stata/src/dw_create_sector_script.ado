@@ -1,4 +1,4 @@
-*! version 1.0 14DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_create_sector_script -- write a prefilled sector run do-file.
@@ -36,11 +36,7 @@ program define dw_create_sector_script, rclass
     local basedir = subinstr(`"`basedir'"', "\", "/", .)
     local __verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local __debug = ("$dw_debug" == "1")
-    local __user : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`__user'"' == "" local __user : env `v'
-    }
-    if `"`__user'"' == "" local __user `"`c(username)'"'
+    _dw_current_user __user
     local __stamp = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD") + " " + substr(c(current_time), 1, 5)
 
     if `__verbose' {
@@ -64,9 +60,9 @@ program define dw_create_sector_script, rclass
     }
     capture confirm file `"`__path'"'
     if !_rc & "`overwrite'" == "" {
-        di as error `"{phang}[cso_toolkit.`__fn'] File already exists: `__path'{p_end}"'
-        di as error `"{phang}  Fix: pass overwrite to replace it, or delete the existing script first.{p_end}"'
-        error 602
+        _dw_warn FILE_EXISTS, fn(`__fn') rc(602) path(`"`__path'"') ///
+            message(`"File already exists: `__path'"') ///
+            fix("pass overwrite to replace it, or delete the existing script first.")
     }
     mata: _dwcss_write()
     if `__verbose' {

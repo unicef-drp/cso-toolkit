@@ -8,6 +8,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -162,7 +166,7 @@ def test_a_language_that_did_not_run(tmp_path):
 
 
 def test_the_suites_get_the_stata_that_runs_them(monkeypatch):
-    # #320: test_config_user_block.do's check 9 starts a child Stata. Under
+    # #320: test_config_user_block.do's INT-01 starts a child Stata. Under
     # certify it gets this Stata as STATA_EXE, and CERT_SUITE makes a skip a
     # failure; before, it skipped with a note when STATA_EXE was unset.
     monkeypatch.delenv("STATA_EXE", raising=False)
@@ -350,3 +354,41 @@ def test_verify_reads_the_certificate_from_the_commit(tmp_path, capsys):
     g("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "bad")
     assert certify.verify(tmp_path) == 1          # a FAIL line, not a traceback
     assert "is not a valid certificate" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the invisible desktop and the job object are Windows only")
+def test_a_quiet_run_ends_what_it_left_behind_and_keeps_the_exit_code(tmp_path):
+    child = "import time; time.sleep(120)"
+    code = ("import subprocess, sys; from pathlib import Path; "
+            f"p = subprocess.Popen([sys.executable, '-c', {child!r}]); "
+            "Path('pid.txt').write_text(str(p.pid)); sys.exit(3)")
+    rc = certify.run([sys.executable, "-c", code], tmp_path, dict(os.environ), tmp_path / "log.txt",
+                     timeout=50, quiet=True)
+    assert rc == 3, (tmp_path / "log.txt").read_text()
+    pid = (tmp_path / "pid.txt").read_text()
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        seen = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
+                              capture_output=True, text=True).stdout
+        if f'"{pid}"' not in seen:
+            return
+        time.sleep(0.1)
+    subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True)
+    raise AssertionError(f"the child {pid} was still running")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="consoles of their own are Windows only")
+def test_a_quiet_run_offers_a_console_without_a_window_and_ends_it(tmp_path):
+    # What SHARE_CONSOLE does in Stata; a program without a console shares it,
+    # and so does each program that starts from it.
+    code = ("import ctypes, os; from pathlib import Path; k = ctypes.windll.kernel32; k.FreeConsole(); "
+            "pid = os.environ['CSO_CERT_CONSOLE']; ok = k.AttachConsole(int(pid)); "
+            "Path('pid.txt').write_text(pid); os._exit(4 if ok else 1)")
+    rc = certify.run([sys.executable, "-c", code], tmp_path, dict(os.environ), tmp_path / "log.txt",
+                     timeout=30, quiet=True)
+    assert rc == 4
+    pid = (tmp_path / "pid.txt").read_text()
+    seen = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
+                          capture_output=True, text=True).stdout
+    assert f'"{pid}"' not in seen
+    assert "AttachConsole" in certify.SHARE_CONSOLE and "CSO_CERT_CONSOLE" in certify.SHARE_CONSOLE

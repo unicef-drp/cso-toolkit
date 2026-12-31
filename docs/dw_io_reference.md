@@ -53,7 +53,7 @@ dw_save(df, name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
   written (primary, Teams mirror, Z: mirror); the helper refuses if any
   of them already exists. In producer mode, replacing an existing
   deposit with `overwrite = TRUE` also asks for confirmation: a `[y/N]`
-  prompt, or `force = TRUE` when the session is not interactive (R only).
+  prompt, or `force = TRUE` when the session is not interactive (the same in Python and Stata).
 
 **Mirror behaviour.** v0.4.0 replaces the v0.3.0 `mirror_to_z` argument
 with automatic, paired mirroring. Each successful primary write:
@@ -69,7 +69,8 @@ Steps 3 and 4 are non-blocking — they emit envelope-shaped warnings on
 failure rather than rolling back the primary write.
 
 **Provenance sidecar.** Every write emits `<path>.provenance.json` with
-`written_at`, `user`, `dw_mode`, `sha256`, schema (rows/cols/columns), and
+`written_at`, `user`, `dw_mode`, `written_with` (language, its version, the
+toolkit's version), `sha256`, schema (rows/cols/columns), and
 any user-supplied `metadata = list(...)`:
 
 ```r
@@ -109,7 +110,7 @@ Stata write stops unless `takeover`.
 dw_save(df, path = out_csv, overwrite = TRUE, force = TRUE, takeover = TRUE)
 ```
 
-## `dw_collaboration(root = NULL, refresh = FALSE)` and `dw_set_collaboration(model, root = NULL, members = NULL, baseline = TRUE)` (since v0.10.0; R, Python and Stata)
+## `dw_collaboration(root = NULL, reload = FALSE)` and `dw_set_collaboration(model, root = NULL, members = NULL, baseline = TRUE)` (since v0.10.0; R, Python and Stata)
 
 The number of producers is a **project** property, committed in
 `cso_project.yml` at the repository root; session modes (`dw_mode`) stay per
@@ -123,7 +124,7 @@ dw_collaboration()          # "single-producer" | "multi-producer"
                             # with dw_project_file and dw_session_start
 
 dw_set_collaboration("multi-producer", root = rootFolder,
-                     members = c("jpazevedo", "kbarnes"))
+                     members = c("jdoe", "kbarnes"))
 # writes cso_project.yml and adds a `baseline` object to every existing
 # *.provenance.json under root without changing sha256 or any other field;
 # returns (invisibly) project_file, collaboration, project_file_changed,
@@ -137,7 +138,7 @@ declares another `schema`, or sets an unknown model. A template is in
 `templates/cso_project.yml`. `dw_collaboration()` and the `dw_save()` guards
 live in `dw_io.R`; `dw_set_collaboration()` lives in `dw_project.R` (vendor
 it to switch a project). Python: `cso_toolkit.dw_collaboration`,
-`cso_toolkit.dw_set_collaboration`. Stata: `dw_collaboration, root() refresh`
+`cso_toolkit.dw_set_collaboration`. Stata: `dw_collaboration, root() reload`
 and `dw_set_collaboration model, root() members() nobaseline`.
 
 ## `dw_use(...)`
@@ -182,7 +183,7 @@ When `cols_lenient = TRUE`, `dw_use` introspects the file schema cheaply
 - **parquet** → `arrow::open_dataset(path)$schema$names`
 - **csv / tsv / txt** → `data.table::fread(path, nrows = 0)` header read
 - **dta** → `haven::read_dta(path, n_max = 0)` header read
-- **xlsx** → `readxl::read_xlsx(path, n_max = 0)` header read
+- **xlsx / xlsm** → `readxl::read_xlsx(path, n_max = 0)` header read
 
 If schema introspection fails (corrupt header etc.) it emits a warning and
 passes `cols` through unchanged.
@@ -243,6 +244,13 @@ to assert minimum-version requirements in consumer profiles:
 stopifnot(utils::compareVersion(dw_toolkit_version(), "0.4.0") >= 0)
 ```
 
+## `dw_current_user()` (since v0.21.0)
+
+Return the name the toolkit records in the files it writes:
+`CSO_USER_ID`, which the profile sets from `dw_user_id` in your block of
+`user_config.yml`, or your login when none is set. Use it in a script that
+writes its own records.
+
 ## `dw_root(kind = c("wrk", "raw", "meta"))` (since v0.4.6)
 
 Public wrapper around the internal `.dw_root_for()`. Returns the
@@ -294,6 +302,12 @@ rows) and `text` (the printed lines; `<label>_profile.txt` with
 `write_report_to`). Python: the same, as a dict of DataFrames. Stata:
 `dw_compare, diagnose` (or `dw_profile_diff`) prints the profile, adds it to
 `report()`, and returns it in `r(diag_*)`.
+
+`report = TRUE` with `write_report_to` writes the detailed report,
+`<label>_compare.md`. Its header names who produced the reference (from the
+record beside the file) and, in a reviewer's session, who reviewed it.
+`refresh = FALSE` keeps a report that is there. Stata: `report()`,
+`refsource()` and `norefresh`.
 
 When `current` and `reference` are both paths that resolve to the same file
 (in reviewer mode a sandbox path is read network-first from the canonical

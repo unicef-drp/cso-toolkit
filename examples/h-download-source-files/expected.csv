@@ -1,0 +1,16 @@
+step,value
+first_status,new
+list_status,"same,new"
+manifest_files,2
+z_copy,true
+downloads_recorded,2
+corrected_stops,true
+file_kept,true
+replaced_status,"replaced,same"
+replaced_file_recorded,true
+unzipped,census/2024/codes/codes.csv new
+codes_read,2
+from_zip,raw/census/2024/codes.zip
+reviewer_status,"new,new"
+same_as_deposit,"true,true"
+manifests,4

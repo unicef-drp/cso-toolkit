@@ -19,7 +19,11 @@ each in its own batch Stata; a wrapper writes each suite's return code to a
 result file, and a missing file is a failure. `stata/tests` is a certified path.
 On Windows, the Stata driver and the suites run on an invisible desktop at
 below-normal priority, so Stata's window and the console windows its `shell`
-opens stay off your screen; set `CSO_CERT_VISIBLE=1` to see them.
+opens stay off your screen; set `CSO_CERT_VISIBLE=1` to see them. The
+`shell` commands share one console that has no window, so none of them opens
+Windows Terminal; this needs Stata's Python (`python query`). Without it, set
+the default terminal to "Windows Console Host" in the Windows settings before a
+full run. Whatever a run leaves behind ends with it.
 
 - `CSO_PYTHON`: a Python with the toolkit's dependencies, for the Python driver.
 - `CSO_RSCRIPT`, `STATA_EXE`: override where R and Stata are found.
@@ -45,7 +49,9 @@ is never used again. `sh tools/certify --lint`, which every run makes and
 the `Conformance` workflow runs on pull requests into `develop` and `main`,
 fails when a case uses one, or when a case a committed certificate records
 has gone without its id being retired. It also checks that every Stata suite
-ends with `global cert_suite_done 1`.
+ends with `global cert_suite_done 1`, and that each function the three
+languages share has a case that calls it by default (`defaults.json`, read by
+`defaults_check.py`).
 
 `tests/test_certify.py` checks the harness, and that every case is well formed. The handbook chapter "How the three languages stay in step" has the full protocol.
 

@@ -1,8 +1,8 @@
 {
   "id": "api_cached_read",
-  "title": "dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing",
+  "title": "dw_api_fetch reads <teamsRawDataCanonical>/_apis/<api>/<fetch_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing",
   "surface": [
-    "dw_api_cached"
+    "dw_api_fetch"
   ],
   "kind": "json",
   "fixtures": [],

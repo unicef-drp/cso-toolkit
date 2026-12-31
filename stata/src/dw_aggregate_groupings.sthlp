@@ -25,7 +25,7 @@
 {cmd:dw_aggregate_groupings} is R's and Python's {bf:dw_aggregate_groupings()}. On the country rows in memory ({cmd:REF_AREA} an ISO3 code) it takes the map of groups and countries from {help dw_groupings}, joins each country to its groups (codes in no group are named in a warning and left out of the aggregates), aggregates {cmd:value()} by group and {cmd:by()} with {help dw_aggregate_data_v2} (no world row), and appends the group rows to the country rows: the group code in {cmd:REF_AREA}, the aggregate in {cmd:value()}, and {cmd:Pop_Covered}, {cmd:Country_Coverage} and {cmd:Total_Countries} as new columns.{p_end}
 
 {pstd}
-The weight is World Bank population by default, as in R and Python: {cmd:weight(population)} takes it from {help dw_pop}, merged on {cmd:REF_AREA} and {cmd:TIME_PERIOD} when the data have {cmd:TIME_PERIOD} (a year with no figure in the cache takes the country's latest year) and on {cmd:REF_AREA} alone otherwise. It does so even when the data have a variable named {cmd:population}. {help dw_pop} reads the cache only, so a missing cache stops (601): a producer fetches it with R or Python. Any other {cmd:weight()} names a variable of the data. A group code in two groupings of the release stops: pass the one grouping to aggregate to. On error the data are left as they were.{p_end}
+The weight is World Bank population by default, as in R and Python: {cmd:weight(population)} takes it from {help dw_pop}, merged on {cmd:REF_AREA} and {cmd:TIME_PERIOD} when the data have {cmd:TIME_PERIOD} (a year with no figure in the cache takes the country's latest year) and on {cmd:REF_AREA} alone otherwise. It does so even when the data have a variable named {cmd:population}. {help dw_pop} reads the cache only, so a missing copy stops (601): a producer fetches it with R or Python. Any other {cmd:weight()} names a variable of the data. A group code in two groupings of the release stops: pass the one grouping to aggregate to. On error the data are left as they were.{p_end}
 
 {marker options}{...}
 {title:Options}
@@ -50,7 +50,7 @@ The weight is World Bank population by default, as in R and Python: {cmd:weight(
 {phang}{cmd:. gen TIME_PERIOD = 2020}{p_end}
 {phang}{cmd:. gen value = real(word("10 20 30", _n))}{p_end}
 {phang}{cmd:. gen w = real(word("1 3 2", _n))}{p_end}
-{phang}{cmd:. dw_aggregate_groupings, value(value) weight(w) groupings(UNICEF_REP_REG_GLOBAL)}{p_end}
+{phang}{cmd:. dw_aggregate_groupings, value(value) weight(w) groupings(WB_INCOME)}{p_end}
 {phang}{cmd:. list}{p_end}
 
 {marker stored_results}{...}
@@ -59,6 +59,10 @@ The weight is World Bank population by default, as in R and Python: {cmd:weight(
 {synoptset 16 tabbed}{...}
 {synopt:{cmd:r(N)}}rows{p_end}
 {synopt:{cmd:r(n_groups)}}group rows appended{p_end}
+
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
 
 {marker author}{...}
 {title:Author}

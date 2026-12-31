@@ -10,14 +10,19 @@
 #                                    checkout, since the file checks read the tree (repeatable)
 #   sh tools/check --release         the same for HEAD, or for every --rev given
 # The fast checks: version stamps, parity case files, generated handbook
-# tables, the public names (tools/check_names.py, #363) and the shared test
-# fixtures, which read the working tree, and the parity certificate, read
-# from git.
-# CI repeats the first five on pull requests (the name check through the
+# tables, the public names (tools/check_names.py, #363), the shared test
+# fixtures and the names of the Stata checks (tools/stata_qa.py), which read
+# the working tree; and the parity certificate and the Stata QA run, read from
+# git. A release needs both: a certificate, and a green run of
+# stata/qa/run_tests.do on exactly its Stata code. It also needs the report
+# of the two (tools/release_report.py).
+# CI repeats the first six on pull requests (the name check through the
 # Python tests, tools/test_check_names.py). The pre-push hook passes the
 # pushed commits: --release-rev for main and v* tags, --rev for the rest.
 # CSO_PYTHON: the Python to use (for --full, one with pytest and the toolkit's
-# dependencies). CSO_RSCRIPT: Rscript, if it is not on the PATH.
+# dependencies: pip install -e "./python[yaml,excel,parquet,http,test]").
+# --full sets CSO_STRICT_DEPS=1, so a missing test dependency fails the run
+# instead of skipping a file (#474). CSO_RSCRIPT: Rscript, if it is not on the PATH.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 full=0
@@ -79,8 +84,9 @@ step "parity case files" py_run conformance/certify.py --lint
 step "handbook tables" py_run book/_scripts/gen_tables.py --check
 step "public names" py_run tools/check_names.py
 step "test fixtures" py_run tools/sync_fixtures.py --check
+step "names of the Stata checks" py_run tools/stata_qa.py --lint
 
-# The four checks above read the working tree. For an ordinary push that is a
+# The checks above read the working tree. For an ordinary push that is a
 # note; for a release it must be exactly the commit being released.
 head=$(git rev-parse HEAD)
 dirty=$(git status --porcelain --untracked-files=no)
@@ -110,7 +116,24 @@ for s in $shas $rshas; do
   esac
 done
 
+for s in $shas $rshas; do
+  short=$(git rev-parse --short "$s")
+  echo "== Stata QA run ($short)"
+  py_run tools/stata_qa.py --verify --rev "$s" && continue
+  case " $rshas " in
+    *" $s "*) fail "Stata QA run ($short)" ;;
+    *) echo "   (a warning here: a change to the Stata commands or their tests needs a run"
+       echo "    before the pull request merges, and a release always does)" ;;
+  esac
+done
+
+for s in $rshas; do
+  short=$(git rev-parse --short "$s")
+  step "test report ($short)" py_run tools/release_report.py --verify --rev "$s"
+done
+
 if [ "$full" = 1 ]; then
+  export CSO_STRICT_DEPS=1
   step "Python tests" py_run -m pytest python/tests conformance/tests book/_scripts tools -q
   RS=${CSO_RSCRIPT:-}
   if [ -z "$RS" ]; then RS=$(command -v Rscript 2>/dev/null); fi

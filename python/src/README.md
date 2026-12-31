@@ -1,24 +1,24 @@
 # python/src/ — Python helpers
 
 Python port of the R helpers in [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/).  Same behaviour
-contract; mode-aware path routing, cached external-API access,
+contract; mode-aware path routing, frozen external-API fetches,
 provenance sidecars, and version-drift detection.
 
 ## Layout
 
 Vendored, not pip-installed (mirrors the R "copy into `00_functions/`"
 pattern).  Drop the entire `python/src/` directory into your consumer
-repo as `00_functions/cso_toolkit/`, then:
+repo as `00_functions/python/cso_toolkit/`, then:
 
 ```python
 import sys
-sys.path.insert(0, "00_functions")           # makes `cso_toolkit` importable
+sys.path.insert(0, "00_functions/python")    # makes `cso_toolkit` importable
 from cso_toolkit import dw_save, dw_use      # core IO
-from cso_toolkit import dw_api_fetch         # cached external API
+from cso_toolkit import dw_api_fetch         # frozen external API
 from cso_toolkit import _state as cso_state
 ```
 
-List the copy in `00_functions/.toolkit_manifest.yml` as the one folder
+List the copy in `00_functions/python/.toolkit_manifest.yml` as the one folder
 entry `cso_toolkit/` under `vendored:`; `cso_toolkit_sync()` then updates
 it from a release tag.
 
@@ -41,8 +41,10 @@ cso_state.configure(
 | Module                          | Public entry points |
 | ------------------------------- | ------------------- |
 | `dw_io.py`                      | `dw_save`, `dw_use`, `dw_compare`, `dw_merge`, `dw_isid`, `dw_verify_z`, `dw_resolve_path`, `dw_is_canonical` |
-| `dw_api.py`                     | `dw_api_fetch`, `dw_api_cached`, `dw_api_inventory` |
+| `dw_api.py`                     | `dw_api_fetch`, `dw_use_fetch`, `dw_api_inventory` |
 | `dw_deposit.py`                 | `dw_fetch_inputs`, `dw_check_deposit` (inputs kept out of Git, from the Teams / Z: deposit) |
+| `dw_places.py`                  | `dw_sync_places`, `dw_commit_manifests` (projects that set `places` in `cso_project.yml`) |
+| `dw_download.py`                | `dw_download_raw`, `dw_download_files` (original source files, as published, into the raw data folder) |
 | `dw_provenance.py`              | `dw_provenance_read`, `dw_provenance_diff` (did this run reproduce the last one?) |
 | `cso_toolkit_sync.py`           | `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync`, `cso_toolkit_update` |
 | `aggregate_data.py`             | `dw_aggregate_data`, `dw_aggregate_data_v2`, `dw_generate_agg_footnote`, `dw_apply_time_window` |
@@ -96,7 +98,7 @@ API-specific (lazy-imported by `dw_api_fetch`):
 | -------------------- | --------------- |
 | `"uis"` / `"http"` / `"json_get"` / `"sdmx_codelist"` / `"unsd_sdg"` / `"github_raw"` | `requests` |
 | `"sdmx"` / `"ilo"`   | `sdmx1` (provides the `sdmx` import name) |
-| `"wb"` / `"wb_indicators"` | `wbgapi`  |
+| `"wb"` | `requests`  |
 
 ## See also
 

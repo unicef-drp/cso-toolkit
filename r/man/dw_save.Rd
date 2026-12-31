@@ -7,6 +7,7 @@
 dw_save(
   x,
   path = NULL,
+  ...,
   name = NULL,
   sector = NULL,
   kind = c("wrk", "raw", "meta"),
@@ -20,9 +21,11 @@ dw_save(
   vintage = NULL,
   allow_canonical_write = FALSE,
   takeover = FALSE,
+  original = NULL,
+  review = TRUE,
+  fill_z = NULL,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
@@ -31,6 +34,14 @@ named list of data frames for `.xlsx`; any R object for `.rds`).}
 
 \item{path}{Character. Literal output path. Mutually exclusive with
 `name`.}
+
+\item{...}{Format-specific arguments passed through to the underlying
+writer (`fwrite`, `write_xlsx`, `saveRDS`, ...), for example `na = "NA"`
+for a `.csv`. Name them in full: only `x` and `path` are read by
+position, and an argument with no name after them stops. The legacy
+`mirror_to_z` keyword (v0.3.0) is silently dropped with a
+deprecation warning -- Z: mirror is now automatic and paired with
+the Teams mirror.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()]
 together with `sector` / `kind` / `vintage`.}
@@ -81,8 +92,7 @@ deposits.}
 deposit requires confirmation: interactively `dw_save()` prompts `[y/N]`;
 non-interactively it stops. Pass `force = TRUE` to skip the prompt for a
 deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.
-R only: Python and Stata replace on \code{overwrite} alone (a recorded
-divergence, docs/qa-audit-2026-12-05/decisions.md).}
+The rule is the same in Python and Stata.}
 
 \item{provenance}{Logical. Whether to write the `.provenance.json`
 sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).}
@@ -91,14 +101,36 @@ sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).}
 recorded in the sidecar and used by [dw_resolve_path()].}
 
 \item{allow_canonical_write}{Logical. Bypass the reviewer-mode guard
-that forbids writes to canonical / Z: roots. Default `FALSE`.}
+that forbids writes to canonical / Z: roots, and the producer-mode one
+that forbids a save straight on Z:. The file and its record are also
+copied to Z: when the path is in the deposit. Default `FALSE`.}
 
 \item{takeover}{Logical. Multi-producer projects only (see
 [dw_collaboration()]). Replace an existing output although it was
 changed outside `dw_save()` (its SHA-256 no longer matches its sidecar)
 or written by another user after this session started. The takeover is
 recorded in the new sidecar (`takeover`: user, time, guards overridden).
-Default `FALSE`. Ignored in single-producer projects.}
+Default `FALSE`. Ignored in single-producer projects. In a project that sets `places` it replaces,
+whatever the collaboration model, a file of the deposit that has changed
+since this copy of the repository last read or saved it.}
+
+\item{original}{Character or `NULL`. `"teams"` or `"z"`: where the original of this file is
+kept, for this call only, in a project whose `cso_project.yml` sets `places`
+(from v0.23.0). `NULL` (the default) takes the home of the file's folder.}
+
+\item{review}{Logical. Reviewer mode only. `TRUE` (the default) checks
+the file just written against the deposited file of the same place,
+says the result in one line and, when the project profile sets
+`dw_records_dir`, writes it into that folder's review file (see the
+section "The reviewer's check"). `FALSE` skips the check. Ignored in
+producer mode, where the file written is the deposit.}
+
+\item{fill_z}{Character or `NULL`. Reviewer mode only: which files the
+check may add to Z: when they are not there (see the section "The
+reviewer's check"). `"reproduced"` adds the deposit's copy of a file that
+this run gives again and `"none"` adds nothing; `"all"` does the
+same here as `"reproduced"`, and in [dw_use()] adds the files that a run only reads.
+`NULL` (the default) takes the session's `dw_fill_z`, and `"reproduced"` when that is not set.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -107,13 +139,68 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Format-specific arguments passed through to the underlying
-writer (`fwrite`, `write_xlsx`, `saveRDS`, ...). The legacy
-`mirror_to_z` keyword (v0.3.0) is silently dropped with a
-deprecation warning -- Z: mirror is now automatic and paired with
-the Teams mirror.}
 }
+\section{The reviewer's check}{
+
+In reviewer mode `dw_save()` writes to the sandbox and then checks the
+file against the deposited file of the same place. The result is one of:
+`same` (the same bytes), `same rows` (the bytes differ, the rows and
+the columns do not), `differs`, `not deposited` (the deposit has no such
+file) and `not checked`: the deposit's folder is not on this machine
+(a library that is not synced), or the deposited file has no provenance
+record and is too large to hash or cannot be read, or its record holds
+no SHA-256 and the file is not there. The line says which. A file with
+a column more or a column less than the deposited one differs, whatever
+its rows.
+
+The deposited file is not read when it has a provenance record, which
+holds its SHA-256, its rows, its key columns and the user who deposited
+it. Without a record the file is hashed, up to
+`getOption("dw.review_hash_max", 2^30)` bytes; a larger one is `not
+checked`. When the bytes differ, the rows of a CSV, TSV or TXT file are
+compared by key (`isid`, or the key columns of the deposit's record)
+with [dw_compare()], when both files are at most
+`getOption("dw.review_compare_max", 200 * 1024^2)` bytes.
+
+When the project profile sets `dw_records_dir` (a folder; a relative path
+is taken from `projectFolder`), the result is also written into
+`<dw_records_dir>/<folder>/review.yml`, one file per folder of the working data
+and one entry per file: its status, the producer (from the deposit's
+record), the reviewer (the user of the session), the two checksums and
+row counts, the rows added, removed and changed when they were
+compared, and the columns added and removed when the columns differ. The
+file covers the parts of the folder the files written are in (`covers`:
+each one's first subfolder, a vintage, or `.` for the folder's own files):
+deposited files of those parts that have a provenance record and were not
+written are listed under `not_rerun`, and the deposit's other parts under
+`not_covered`. An entry stays while its file is in the sandbox; one whose
+file is gone (an output renamed or removed) is dropped, and said. The
+file's `verdict` is `differs` when a file differs; else `incomplete` when
+a file is not deposited, not checked or not rerun; else `reproduces`: a
+verdict on the parts covered, with the rest named. The only date
+in it is the deposit's, and it holds no path, so a rerun with the same result leaves it as it was (but
+for a \code{.dta}, whose checksum changes with the time it holds). The
+reviewer's report, `report_reviewer.md`, is written beside it from the
+same entries, with the time of the review. The
+check never stops a save: if it fails, a warning says so.
+
+A file that is `same` or `same rows` is also looked for on Z:, at the same
+path below `dwZDrive`. If it is not there, the deposit's file and its record
+are copied to Z:, and the record there gets the block `z_copy`: who added the
+copy, when and why (code `REVIEW_Z_FILLED`). Nothing on Z: is replaced:
+another file or another record there warns (`REVIEW_Z_DIFFERS`), and so does a
+copy that cannot be made (`REVIEW_Z_NOT_FILLED`). The entry's line `z` says
+what Z: has, and the verdict does not depend on it.
+
+In producer mode, with `dw_records_dir` set, each save of the working data
+puts an entry into `<dw_records_dir>/<folder>/produced.yml`: who saved the
+file and when, its rows, keys and vintage, whether it changed since the last
+deposit, whether it is in the deposit and on Z:, the codes of the warnings of
+that save, and the inputs in its `metadata`. The producer's report,
+`report_producer.md`, is written beside it from these entries. If they
+cannot be written, the save stands and `REPORT_NOT_WRITTEN` warns.
+}
+
 \value{
 Invisibly, the resolved output `path`.
 }
@@ -150,10 +237,13 @@ mode-aware in the profile).
 deposit OR under the configured Z: drive root stop unless
 `allow_canonical_write = TRUE` (Database Manager bootstrap).
 The Z: branch is new in v0.4.0; v0.3.0 only refused canonical writes.
-\item **Producer mode** -- at least one of Teams (preferred) or Z:
-drive must be available, otherwise `dw_save()` stops. Every
-successful producer write fans out redundantly to BOTH mirrors when
-both are configured.
+\item **Producer mode** -- the file must have a place in the deposit
+(Teams) or on Z:, otherwise `dw_save()` stops. Every successful
+producer write fans out redundantly to BOTH mirrors when both are
+configured. When the profile says that Z: is not connected
+(`dw_z_available` is `FALSE`), the save stands and warns
+(`SAVE_NO_Z_COPY`). A path on Z: itself stops (`WRITE_NOT_ALLOWED`)
+unless `allow_canonical_write = TRUE`: Z: is the copy of the deposit.
 }
 
 **Overwrite gate (v0.4.0 strict, v0.4.1 mode-aware)** -- `overwrite =
@@ -173,8 +263,8 @@ Teams canonical equivalent AND its Z: drive equivalent (whichever are
 available), along with the `.provenance.json` sidecar. Each mirror is
 non-blocking: failures emit envelope-shaped `warning()` lines tagged
 "Teams mirror" or "Z: mirror" but do NOT roll back the primary
-write. (The DBM bootstrap path, where the primary IS canonical, keeps
-the v0.3.0 Z:-only mirror semantics.)
+write. A write into the deposit itself, in producer mode or with
+`allow_canonical_write = TRUE`, is copied to Z: only.
 
 **Quality contract** -- `isid = c("col1","col2",...)` runs [dw_isid()]
 before writing.
@@ -194,6 +284,18 @@ producer's only prints a note. The sidecar gains the lineage fields
 `collaboration`, `previous_sha256`, `previous_user`,
 `previous_written_at`, `git_branch`, `git_commit` (and `takeover` when
 used). Single-producer projects are unaffected.
+
+**Places (from v0.23.0)** -- in a project whose `cso_project.yml` sets
+`places`, a producer's save goes first to where the original of the file is
+kept (the repository, unless the file or `original` says Teams or Z:), and
+is then copied to the other places. The record says where the original is and
+where the copies are, and the repository always has a copy of the record.
+`path` names the file: the same path in the repository, on Teams or on Z:
+means the same file. A save stops when the deposit has a version that this
+copy of the repository has not read (`FILE_DIFFERS`), when git would commit
+the file (`SAVE_FILE_IN_GIT`), when Teams cannot be reached
+(`SAVE_PLACE_NOT_REACHED`) and when the copy to Teams fails
+(`SAVE_COPY_FAILED`). Without `places` nothing changes.
 }
 \examples{
 teamsWrkData <- file.path(tempfile("save_"), "wrk")
@@ -225,7 +327,10 @@ uniqueness check; [dw_verify_z()] for the Z: mirror integrity check;
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
+\code{\link{dw_download_files}()},
+\code{\link{dw_download_raw}()},
 \code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
@@ -241,8 +346,10 @@ Other io:
 \code{\link{dw_root}()},
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
+\code{\link{dw_unzip}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

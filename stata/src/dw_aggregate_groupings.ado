@@ -1,4 +1,4 @@
-*! version 1.1 14DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_aggregate_groupings -- group aggregates appended to a country table.
@@ -35,6 +35,7 @@
 
 cap program drop dw_aggregate_groupings
 program define   dw_aggregate_groupings, rclass
+    local n_before = 0$DW_WARN_N
     syntax , value(string) ///
         [weight(string) method(string) groupings(string asis) by(string) ref(string)]
     local fn "dw_aggregate_groupings"
@@ -204,8 +205,10 @@ program define   dw_aggregate_groupings, rclass
         forvalues i = 1/`=min(10, `nu')' {
             local u10 = cond("`u10'" == "", "`: word `i' of `unmapped''", "`u10', `: word `i' of `unmapped''")
         }
-        noi di as txt "{phang}[cso_toolkit.`fn'] Warning: `nu' country code(s) in no group of `scope_any' -- excluded from the group aggregates: `u10'{p_end}"
-        noi di as txt "{phang}  Fix: if they belong to a group, check the codes (ISO3) or the map (dw_groupings); otherwise nothing to do -- they stay in the output as country rows.{p_end}"
+        _dw_warn GROUP_COUNTRY_OUTSIDE, fn(`fn') ///
+            message("`nu' country code(s) in no group of `scope_any' -- excluded from the group aggregates: `u10'") ///
+            why("the map of groups has no row for them, so no group can count them.") ///
+            fix("if they belong to a group, check the codes (ISO3) or the map (dw_groupings); otherwise nothing to do -- they stay in the output as country rows.")
     }
 
     * --- 4. Aggregate per group -------------------------------------------
@@ -234,6 +237,8 @@ program define   dw_aggregate_groupings, rclass
         quietly count if `t'
         noi di as txt "{pstd}`fn': returned `=_N' rows (`r(N)' areas incl. groups){p_end}"
     }
+    quietly dw_warnings, from(`n_before')
+    return add
     return scalar N = _N
     return scalar n_groups = `n_groups'
 end

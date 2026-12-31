@@ -1,0 +1,47 @@
+{
+  "id": "places_setting",
+  "title": "The block places of cso_project.yml gives each file the same home in every language, and a mistake in it stops",
+  "surface": [],
+  "surface_detail": "the internal reader of the setting: R .dw_read_project() and .dw_home_of(), Python _read_project() and _home_of(), Stata _dw_homes",
+  "kind": "json",
+  "fixtures": [
+    "places_settings.txt"
+  ],
+  "expect": {
+    "abs": "stop",
+    "backslash": "01/raw|01/wrk|repo|repo|repo|repo|repo",
+    "bad_default": "stop",
+    "bad_home": "stop",
+    "case_home": "stop",
+    "dup": "stop",
+    "dup_case": "stop",
+    "dup_default": "stop",
+    "empty": "no places",
+    "list": "stop",
+    "nested": "stop",
+    "no_default": "stop",
+    "no_value": "stop",
+    "no_wrk": "stop",
+    "none": "no places",
+    "not_folder": "stop",
+    "null_comment": "no places",
+    "ok": "01/raw|01/wrk|teams|repo|repo|z|repo",
+    "only_raw": "stop",
+    "prefix_only": "01/raw|01/raw2|repo|repo|repo|repo|repo",
+    "quoted": "01 dw/raw|01 dw/wrk|z|z|teams|teams|teams",
+    "root": "stop",
+    "same": "stop",
+    "scalar": "stop",
+    "up": "stop",
+    "updir_folder": "stop",
+    "utf8": "01/raw|01/wrk|repo|repo|repo|repo|teams"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "places_settings.txt has 27 project files, each after a line === name. A good one gives the repository's raw and working folder, then the homes of raw/nt/a.csv, raw/nt/small/a.csv, raw/NTX/a.csv, wrk/ed/a.csv and raw/educação/a.csv. The longest folder that holds the file decides, upper and lower case count as the same, and a folder is not a prefix: raw/nt does not hold raw/NTX. A project without the block, or with an empty one, has no places. The words of the message may differ, since YAML itself refuses some mistakes in R.",
+  "gaps": {},
+  "divergences": {}
+}

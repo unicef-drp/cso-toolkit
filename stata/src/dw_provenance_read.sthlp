@@ -68,6 +68,7 @@ nothing is copied, and {cmd:dw_provenance_diff} then reports a first run.
 {p2col 5 24 28 2: Macros}{p_end}
 {synopt:{cmd:r(sidecar)}}the sidecar's path{p_end}
 {synopt:{cmd:r(format)}, {cmd:r(path)}, {cmd:r(written_at)}, {cmd:r(user)}, {cmd:r(dw_mode)}, {cmd:r(sha256)}, {cmd:r(datasignature)}, {cmd:r(vintage)}, {cmd:r(collaboration)}}the top-level fields (empty when absent){p_end}
+{synopt:{cmd:r(written_with_language)}, {cmd:r(written_with_version)}, {cmd:r(written_with_toolkit)}}what wrote the file: R, Python or Stata, its version, and the toolkit's; empty in a record written before v0.21.0{p_end}
 {synopt:{cmd:r(isid)}}the id variables{p_end}
 {synopt:{cmd:r(meta_title)}, {cmd:r(meta_producer)}, {cmd:r(meta_sources)}, {cmd:r(meta_contact)}, {cmd:r(meta_vintage)}}the named metadata fields, when present{p_end}
 {synopt:{cmd:r(inputs_files)}, {cmd:r(inputs_sha256)}}the input files (a name with spaces in double quotes) and their SHA-256, in the same order{p_end}

@@ -1,7 +1,7 @@
 # stata/src/ — Stata helpers
 
 The Stata helpers cover the IO and mode contract, the collaboration
-model, API caches, aggregation, vendoring, profiles, reports and
+model, frozen API fetches, aggregation, vendoring, profiles, reports and
 scaffolding; they mirror the R API contract from [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/) so a
 sector that runs partly in Stata and partly in R uses the same producer
 / reviewer contract on both sides.
@@ -12,8 +12,9 @@ sector that runs partly in Stata and partly in R uses the same producer
 
 - [`dw_save.ado`](dw_save.ado) — uniform Stata `save` wrapper. Validates
   the target directory, enforces row uniqueness on declared id vars via
-  `isid`, compresses, saves, and writes a sibling **`.provenance.json`**
-  sidecar with the same shape the R `dw_save()` helper emits. Honours
+  `dw_isid` (as R and Python do, #512), compresses, saves, and writes a
+  sibling **`.provenance.json`** sidecar with the same shape the R
+  `dw_save()` helper emits. Honours
   the producer / reviewer mode contract via `$dw_mode`; canonical writes
   in reviewer mode are BLOCKED unless `allow_canonical_write` is passed.
   An existing file is replaced only with `overwrite`, or by default for a
@@ -32,6 +33,13 @@ sector that runs partly in Stata and partly in R uses the same producer
   project between single- and multi-producer: writes `cso_project.yml` and
   baselines the existing provenance sidecars, as R and Python do.
   Companion help: [`dw_set_collaboration.sthlp`](dw_set_collaboration.sthlp).
+- [`dw_current_user.ado`](dw_current_user.ado) — the name recorded in the
+  files the toolkit writes: `$CSO_USER_ID`, then the environment variable of
+  that name, then the login. Companion help:
+  [`dw_current_user.sthlp`](dw_current_user.sthlp). Internal, **vendor them
+  too**: [`_dw_current_user.ado`](_dw_current_user.ado) (the same, into a
+  local; the commands that record a name call it) and
+  [`_dw_written_with.ado`](_dw_written_with.ado) (a record's `written_with`).
 - Internal helpers for `dw_save` and `dw_collaboration` (#334), without
   help files; **vendor them with the other `.ado` files**:
   [`_dw_shell.ado`](_dw_shell.ado) (one command through `shell`),
@@ -39,12 +47,15 @@ sector that runs partly in Stata and partly in R uses the same producer
   then Stata's Java in Stata 17+, then Mata up to 1 MB), [`_dw_utc.ado`](_dw_utc.ado) (UTC time),
   [`_dw_json.ado`](_dw_json.ado) (a JSON reader in Mata),
   [`_dw_git.ado`](_dw_git.ado) (branch, commit, settled),
-  [`_dw_iso_ms.ado`](_dw_iso_ms.ado) (an ISO-8601 time in milliseconds UTC) and
+  [`_dw_iso_ms.ado`](_dw_iso_ms.ado) (an ISO-8601 time in milliseconds UTC),
+  [`_dw_report_header.ado`](_dw_report_header.ado) (who produced and who
+  reviewed the data, for a Markdown report) and
   [`_dw_preflight.ado`](_dw_preflight.ado) (the multi-producer guards).
 - [`dw_compare.ado`](dw_compare.ado) — `dw_compare(current, reference,
-  idvars, valuevars, tol, report, label)`. Merges two `.dta` files on
-  the declared id key and classifies each value column as identical,
-  numerically-equivalent (within `tol()`), or different. Reports
+  idvars, valuevars, tol, report, label)`. Checks each side's id key
+  with `dw_isid`, merges two `.dta` files on it and classifies each
+  value column as identical, numerically-equivalent (within `tol()`),
+  or different. Reports
   `added` / `removed` / `common` / `changed cells` counts plus a
   per-column breakdown. Optional Markdown summary via `report()`;
   `diagnose` profiles the mismatch (the columns, the drift of
@@ -85,9 +96,33 @@ the same behaviour, checked by the parity certificate:
 - [`dw_verbosity.ado`](dw_verbosity.ado) — the session's `$dw_verbose` and
   `$dw_debug` switches, and [`dw_toolkit_version.ado`](dw_toolkit_version.ado)
   — the release.
+- [`dw_warnings.ado`](dw_warnings.ado) — the session's warnings and notes
+  that carry a code, in `r()`. Companion help:
+  [`dw_warnings.sthlp`](dw_warnings.sthlp). Internal, **vendor it too**:
+  [`_dw_warn.ado`](_dw_warn.ado), which raises one.
 - Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
-  for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
+  for comparing), [`_dw_swap_root.ado`](_dw_swap_root.ado) (the same place
+  below another root), [`_dw_mode.ado`](_dw_mode.ado) (the session's mode;
+  an unknown one stops), [`_dw_places.ado`](_dw_places.ado) (where a file's
+  copies are on Teams and on Z:), [`_dw_mirror.ado`](_dw_mirror.ado) (copies
+  a producer's file and its record there), [`_dw_same_record.ado`](_dw_same_record.ado)
+  (two records compared without the mark of a copy to Z:, and two Excel files
+  by their content), [`_dw_content_sha256.ado`](_dw_content_sha256.ado) (the
+  checksum of a workbook without its packaging),
+  [`_dw_fits_record.ado`](_dw_fits_record.ado) (is a file the one of its
+  record), [`_dw_homes.ado`](_dw_homes.ado) (the block `places` of
+  `cso_project.yml`), [`_dw_where.ado`](_dw_where.ado) (a file's name and
+  its path in the repository, on Teams and on Z:), [`_dw_base.ado`](_dw_base.ado)
+  (what this copy of the repository last read or saved),
+  [`_dw_save_places.ado`](_dw_save_places.ado) (a save in the file's home and
+  its copies), [`_dw_use_places.ado`](_dw_use_places.ado) (which file a read
+  takes there) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
+  [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
+  file against the deposit, with the review file
+  `<dw_records_dir>/<folder>/review.yml` (R's `dw_review.R`, Python's
+  `dw_review.py`), and [`_dw_z_check.ado`](_dw_z_check.ado) looks for a
+  reproduced file on Z: and adds it there when it is missing.
 
 ### Inputs in the deposit, and reviewer staging (Unreleased)
 
@@ -107,12 +142,49 @@ the same behaviour, checked by the parity certificate:
   deposit folders) and [`_dw_deposit_compare.ado`](_dw_deposit_compare.ado)
   (one side's status).
 
+### Original source files, as published (Unreleased)
+
+- [`dw_download_raw.ado`](dw_download_raw.ado) — download a file that a
+  source publishes at a web address into the raw data folder: checked
+  before it is saved (size and checksum when the server gives them; a gzip
+  file must read to its end, a zip or Excel file must list its contents),
+  never replaced by a different file unless asked, with a provenance
+  record that keeps every download. A producer's file is also copied to
+  Z:; a reviewer's goes to the sandbox, never to the deposit.
+  [`dw_download_files.ado`](dw_download_files.ado) — the same for a list
+  of files, with a manifest (`download.json`) beside the folders of the
+  runs. Both need Stata 17 or later (Java). Companion help:
+  [`dw_download_raw.sthlp`](dw_download_raw.sthlp),
+  [`dw_download_files.sthlp`](dw_download_files.sthlp).
+- [`dw_unzip.ado`](dw_unzip.ado) — extract a zip of the raw data folder into
+  a folder beside it, with a record of each file and a list of all
+  (`unzip_manifest.json`). Stata 17 or later (Java). Companion help:
+  [`dw_unzip.sthlp`](dw_unzip.sthlp).
+- [`dw_sync_places.ado`](dw_sync_places.ado) — in a project that sets `places`,
+  brings the repository, Teams and Z: in step for a file or a folder.
+  [`dw_commit_manifests.ado`](dw_commit_manifests.ado) — commits the records of
+  the data files, and nothing else. Internal:
+  [`_dw_manifest.ado`](_dw_manifest.ado). Companion help:
+  [`dw_sync_places.sthlp`](dw_sync_places.sthlp),
+  [`dw_commit_manifests.sthlp`](dw_commit_manifests.sthlp).
+- Internal: [`_dw_download.ado`](_dw_download.ado) (one download, returned
+  without stopping, so that a list goes on with its other files).
+
 ### API fetches, the URL freeze and publishing (Unreleased)
 
-- [`dw_api_fetch.ado`](dw_api_fetch.ado) — the cache first (sandbox, then
-  canonical; any source's CSV cache), the reviewer refusal, and a live
+- [`dw_api_fetch.ado`](dw_api_fetch.ado) — the frozen copy first (sandbox, then
+  canonical; any source's frozen table), the reviewer refusal, and a live
   fetch of the `csv` and `github_raw` sources with Stata's `copy`, written
-  with `dw_save`. The other sources are fetched with R or Python.
+  with `dw_save`. The other sources are fetched with R or Python, or by a
+  command of your own (`fetch()`). Internal, **vendor it too**:
+  [`_dw_fetch_age.ado`](_dw_fetch_age.ado), how old a frozen fetch is, which
+  `dw_api_inventory` and `dw_publish` call as well, and
+  [`_dw_run_list.ado`](_dw_run_list.ado), the lists of the files a run reads and
+  fetches, which `dw_use`, `dw_merge`, `dw_download_raw`, `dw_groupings` and
+  `dw_run` call as well. `dw_use` also needs
+  [`_dw_read_keep.ado`](_dw_read_keep.ado), what a read leaves behind (a record,
+  `reads.yml`, the report), and [`_dw_resolve_read.ado`](_dw_resolve_read.ado),
+  where a file is read from in each mode.
   Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
 - [`dw_default_unicef_allowlist.ado`](dw_default_unicef_allowlist.ado) —
   the two unicef-drp GitHub patterns; `set` puts them in
@@ -122,25 +194,33 @@ the same behaviour, checked by the parity certificate:
   [`dw_default_unicef_allowlist.sthlp`](dw_default_unicef_allowlist.sthlp).
 - [`dw_publish.ado`](dw_publish.ado) — the Helix dry run: the checks R and
   Python make and the payload in `r()`; `live` stops until live submission
-  lands (#15). Companion help: [`dw_publish.sthlp`](dw_publish.sthlp).
-- [`dw_api_cached.ado`](dw_api_cached.ado) — read
-  `$teamsRawDataCanonical/_apis/<api>/<cache_key>.<ext>` with `dw_use`, in
-  any mode; it never touches the network.
-  [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per cache file
-  (api, cache key, extension, size, time, `fetched_at` from the sidecar).
-  Companion help: [`dw_api_cached.sthlp`](dw_api_cached.sthlp),
-  [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+  lands (#15). Internal, **vendor it too**:
+  [`_dw_publish_check.ado`](_dw_publish_check.ado), the check of the deposit
+  and Z:, the publication record and the publisher's report. Companion help:
+  [`dw_publish.sthlp`](dw_publish.sthlp).
+- [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per frozen copy
+  (api, fetch key, extension, size, time, `fetched_at` from the sidecar, age
+  in days, path).
+  Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+- [`dw_use_fetch.ado`](dw_use_fetch.ado) — reads a saved fetch and never calls
+  the API; it runs `dw_api_fetch`. Companion help:
+  [`dw_use_fetch.sthlp`](dw_use_fetch.sthlp).
+  [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
+  and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).
 - [`dw_pop.ado`](dw_pop.ado) — population by country and year from the
-  cached World Bank fetch; a producer writes the cache with R or Python.
+  frozen World Bank fetch; a producer freezes the fetch with R or Python.
   Companion help: [`dw_pop.sthlp`](dw_pop.sthlp).
-- Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the cache
-  file's path).
+- Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the frozen
+  copy's path), [`_dw_api_versions.ado`](_dw_api_versions.ado) (the copies in
+  a source's folder, current and earlier) and [`_dw_args.ado`](_dw_args.ado) (an option's old name
+  stops; so does `overwrite` in a reviewer session).
 
 ### Vendoring and updates (Unreleased)
 
 The Stata siblings of R's and Python's sync helpers. They manage the same
 vendored R and Python helpers and the same `.toolkit_manifest.yml` (in
-`$dwFunct`, else `00_functions/`), read releases from a local clone of
+`$dwFunct`, else `00_functions/`, else its `stata/` folder; to update R's
+copy, `$dwFunct` is `00_functions/R`), read releases from a local clone of
 the toolkit through git (`toolkitsource()`, else `CSO_TOOLKIT_ROOT`), and
 are never interactive: a write by `cso_toolkit_pull` or
 `cso_toolkit_sync` needs `noconfirm` (`cso_toolkit_update` takes none). Reviewer mode forbids
@@ -204,7 +284,8 @@ toolkit's `templates/` folder, read from a clone (the one whose
   [`create_official_stats_project.ado`](create_official_stats_project.ado)
   — a new repository's floor (`cso_project.yml`, `tools/check.R`, the
   hook, the agent files, the skeletons); `collaboration()` is required;
-  `vendor`/`vendorfiles()` copy helpers from a release tag of the clone,
+  `vendor`/`vendorfiles()` copy helpers from a release tag of the clone
+  into `00_functions/R/` (`vendorlayout(flat)`: `00_functions/`),
   `workflows` adds the opt-in workflows, `git` runs `git init` with
   `develop` and the hook path. Results in `r()`, one file per row.
 - [`dw_create_sector_script.ado`](dw_create_sector_script.ado) — a
@@ -218,6 +299,34 @@ toolkit's `templates/` folder, read from a clone (the one whose
   on the vendoring engine's helpers). Companion help: one `.sthlp` per
   command. R's older `create_sector_script()` name has no Stata copy:
   Stata never had it.
+
+### Running the pipeline from the run plan (Unreleased)
+
+The Stata siblings of R's `dw_run()`, `dw_run_indicators()` and
+`dw_run_scope()`: the same run plan (`run_plan.yml`), selection, order of
+steps, verdicts, log lines, run folder and `run.json`. A step is a
+do-file. Each help file's "Differences from R" says what Stata does not
+do: it does not read the indicator register, has no `quit_on_failure`,
+no `dw_log_output` or `dw_log_compare`, and refuses a `dw_run` inside a
+step.
+
+- [`dw_run.ado`](dw_run.ado) — run every sector, one sector, one domain or
+  some indicators (`sector()`, `domain()`, `indicator()`), list the steps
+  without running them (`action(plan)`), or read the deposited outputs
+  (`action(load)`). It compares the outputs the plan lists with
+  `dw_compare` and returns the verdict (`clean`, `differs`, `unverified`,
+  `errors`) and every step and node in `r()`. With `$dw_records_dir` set,
+  each run keeps a folder with its log, its reports, the records of the
+  data folders it writes to and `run.json`, copied add-only to the shared
+  stores. The plan's YAML is read by the command's own Mata reader (no
+  other package). Companion help: [`dw_run.sthlp`](dw_run.sthlp).
+- [`dw_run_indicators.ado`](dw_run_indicators.ado) — inside a step, the
+  codes the run asks for, in `r(indicators)`; empty for every code.
+  Companion help: [`dw_run_indicators.sthlp`](dw_run_indicators.sthlp).
+- [`dw_run_scope.ado`](dw_run_scope.ado) — inside a step, the run's
+  sector, domains and codes; outside a run, `DW_SCOPE_DOMAINS` and
+  `DW_SCOPE_INDICATORS`. Companion help:
+  [`dw_run_scope.sthlp`](dw_run_scope.sthlp).
 
 ### Aggregation and groupings (v0.16.0)
 
@@ -239,7 +348,7 @@ memory, and every command leaves the data as they were on error:
 - [`dw_groupings.ado`](dw_groupings.ado) — the map of groups and member
   countries from the frozen release file, its SHA-256 checked; it never
   fetches. [`dw_aggregate_groupings.ado`](dw_aggregate_groupings.ado) —
-  group rows appended to a country table, weighted by the cached World
+  group rows appended to a country table, weighted by the frozen World
   Bank population (`weight(population)`, the default, through `dw_pop`)
   or by a variable.
 
@@ -255,7 +364,8 @@ memory, and every command leaves the data as they were on error:
   default, `datasignature` deep check on request). Companion help:
   [`dw_use.sthlp`](dw_use.sthlp).
 - [`dw_require_no_api.ado`](dw_require_no_api.ado) — preflight gate that
-  aborts (Stata error 459) when `$dw_mode == "reviewer"`. Use at the
+  aborts (Stata error 459) unless `$dw_mode` is `producer` and
+  `$dw_apis_allowed` is `true`. Use at the
   top of any script that would otherwise call a live external API; the
   optional `context()` argument labels the failing call site in the
   error log. Companion help:
@@ -267,7 +377,9 @@ memory, and every command leaves the data as they were on error:
   Hard-stops when `dw_mode` is missing or not in `{producer, reviewer}`.
   Reads the user's block (named after the user), then top-level keys
   as a fallback; `dw_mode` comes from `dw_mode_by_project[<project>]`,
-  else `dw_mode`; another tool's block (e.g. `datalib:`) is ignored. Companion help:
+  else `dw_mode`; another tool's block (e.g. `datalib:`) is ignored.
+  `dw_user_id` in the user's block sets `$CSO_USER_ID`, unless it or the
+  environment variable is already set. Companion help:
   [`dw_load_config.sthlp`](dw_load_config.sthlp).
 
 ### Onboarding helpers (since v0.6.0)
@@ -336,7 +448,7 @@ session globals:
 adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 dw_load_config
 * sets $dw_mode + the team* globals; hard-stops if `dw_mode` is missing
-* or set to anything other than producer | reviewer.
+* or set to anything other than producer | reviewer | publisher.
 
 * any script that would otherwise call a live API runs this first:
 dw_require_no_api , context("ed/06_pull_uis")

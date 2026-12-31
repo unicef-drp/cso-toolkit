@@ -1,0 +1,27 @@
+{
+  "id": "save_replace_producer",
+  "title": "A producer's deposit is replaced in a script only with overwrite and force; a reviewer's sandbox file is replaced without them",
+  "surface": [
+    "dw_save"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "overwrite_alone_stops": true,
+    "envelope": true,
+    "names_force": true,
+    "file_kept": true,
+    "force_replaces": true,
+    "force_without_overwrite_stops": true,
+    "no_mode_overwrite_replaces": true,
+    "reviewer_replaces": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The drivers run without a prompt. Until v0.21.0 only R asked for force (#614).",
+  "gaps": {},
+  "divergences": {}
+}

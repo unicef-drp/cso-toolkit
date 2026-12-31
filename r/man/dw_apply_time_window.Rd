@@ -12,6 +12,7 @@ dw_apply_time_window(
   end_year,
   exemptions = NULL,
   exclusions = NULL,
+  by = NULL,
   verbose = NULL,
   debug = NULL
 )
@@ -33,6 +34,11 @@ latest observation is kept even when outside the window.}
 \item{exclusions}{Optional character vector of country codes to drop
 before ranking.}
 
+\item{by}{Optional character vector of columns that, with
+`country_col`, identify a series, for example
+`c("INDICATOR", "SEX")`. `NULL` (default) keeps one row per country.
+`by` cannot name `time_col`.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -42,14 +48,25 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 `verbose`. See [dw_verbosity()].}
 }
 \value{
-A data frame with one row per country (or none for countries
-  that failed both window and exemption tests).
+A data frame with one row per country, or per country and `by`
+  group (none for a group that failed both window and exemption tests).
 }
 \description{
 Within each country, keeps the row with the latest `time_col` value
 provided that latest year falls within `[start_year, end_year]`.
 Countries in `exemptions` keep their latest value regardless of the
 window; countries in `exclusions` are dropped before ranking.
+
+With `by`, the latest row is chosen within each country and each
+combination of the `by` columns, so a table that holds several series
+per country (indicators, or breakdowns such as sex) keeps one row per
+series. Exemptions and exclusions still apply by country.
+
+One row is kept per group, so the function warns when that is likely to
+drop rows of another series: when a group holds more than one value of
+an `INDICATOR` column that is not in `by`, or when a kept group has more
+than one row in its latest year (the first, in data order, is kept).
+The fix is to name the columns that tell the series apart in `by`.
 }
 \examples{
 df <- data.frame(REF_AREA    = c("AAA", "AAA", "BBB", "CCC"),
@@ -62,6 +79,14 @@ dw_apply_time_window(df, start_year = 2018, end_year = 2023)
 # Keep BBB's latest value although it is older; drop CCC altogether
 dw_apply_time_window(df, start_year = 2018, end_year = 2023,
                   exemptions = "BBB", exclusions = "CCC")
+
+# Two indicators: the latest year of each, not of the country
+two <- data.frame(REF_AREA    = "AAA",
+                  INDICATOR   = c("X", "X", "Y", "Y"),
+                  TIME_PERIOD = c(2018, 2021, 2019, 2020),
+                  OBS_VALUE   = c(1, 2, 3, 4))
+dw_apply_time_window(two, start_year = 2015, end_year = 2023,
+                  by = "INDICATOR")
 }
 \seealso{
 [dw_aggregate_data_v2()] (typical downstream consumer of the

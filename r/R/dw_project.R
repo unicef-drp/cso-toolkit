@@ -2,7 +2,7 @@
 # dw_project -- set the project-level collaboration model (cso_project.yml)
 # =============================================================================
 #
-# Session MODES stay per person: `dw_mode` (producer | reviewer) comes from
+# Session MODES stay per person: `dw_mode` (producer | reviewer | publisher) comes from
 # each user's ~/.config/user_config.yml. How many people may PRODUCE is a
 # property of the PROJECT, committed in the repository as `cso_project.yml`
 # (schema: cso_project/1; collaboration: single-producer | multi-producer;
@@ -32,7 +32,7 @@
 .dw_baseline_text <- function(txt, baseline) {
 	parsed <- tryCatch(jsonlite::fromJSON(txt, simplifyVector = FALSE), error = function(e) NULL)
 	if (!is.list(parsed) || (length(parsed) > 0 && is.null(names(parsed)))) return(NULL)
-	if (!is.null(parsed$baseline) || !is.null(parsed$collaboration)) return(NULL)
+	if (!is.null(parsed$baseline) || !is.null(parsed$collaboration) || .dw_made_by_read(parsed)) return(NULL)
 	pos <- max(gregexpr("}", txt, fixed = TRUE)[[1]])
 	if (pos < 1) return(NULL)
 	nl <- if (grepl("\r\n", txt, fixed = TRUE)) "\r\n" else "\n"
@@ -59,7 +59,7 @@
 .dw_project_yaml <- function(model, since, members = NULL, extra = list()) {
 	lines <- c(
 		"# cso_project.yml -- project-level cso-toolkit settings. Commit this file.",
-		"# Session modes (dw_mode: producer | reviewer) stay per person in",
+		"# Session modes (dw_mode: producer | reviewer | publisher) stay per person in",
 		"# ~/.config/user_config.yml; this file says how many people may produce.",
 		"# Change it with dw_set_collaboration() in one reviewed pull request.",
 		paste0("schema: ", .DW_PROJECT_SCHEMA),
@@ -126,7 +126,7 @@
 #' res <- dw_set_collaboration("multi-producer", root = root,
 #'                             members = c("alice", "bob"), verbose = FALSE)
 #' res$collaboration
-#' dw_collaboration(root = root, refresh = TRUE, verbose = FALSE)
+#' dw_collaboration(root = root, reload = TRUE, verbose = FALSE)
 dw_set_collaboration <- function(model = c("single-producer", "multi-producer"),
                                  root = NULL, members = NULL, baseline = TRUE,
                                  verbose = NULL, debug = NULL) {
@@ -136,9 +136,9 @@ dw_set_collaboration <- function(model = c("single-producer", "multi-producer"),
 			"[cso_toolkit.dw_set_collaboration] Unknown collaboration model '%s'.\n Fix: pass 'single-producer' or 'multi-producer'.",
 			paste(model, collapse = ", ")), call. = FALSE)
 	}
-	if (isTRUE(.try_get("dw_mode") == "reviewer")) {
-		stop("[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.\n Fix: run it in a producer session, then open one pull request with the result for review.",
-		     call. = FALSE)
+	.dw_not_publisher("dw_set_collaboration", "does not change the project's collaboration model")
+	if (identical(.dw_mode("dw_set_collaboration"), "reviewer")) {
+		.dw_stop("WRITE_NOT_ALLOWED", "[cso_toolkit.dw_set_collaboration] Reviewer mode cannot change the project's collaboration model: the call writes cso_project.yml and the provenance sidecars.\n Fix: run it in a producer session, then open one pull request with the result for review.")
 	}
 	root <- root %||% .try_get("rootFolder") %||% getwd()
 	if (!dir.exists(root)) {
@@ -185,9 +185,10 @@ dw_set_collaboration <- function(model = c("single-producer", "multi-producer"),
 			writeBin(charToRaw(new), tmp)
 			if (!file.rename(tmp, sc)) {
 				unlink(tmp)
-				warning(sprintf(
-					"[cso_toolkit.dw_set_collaboration] Could not update %s.\n Fix: close any program holding the file and run dw_set_collaboration() again (it skips sidecars already baselined).",
-					sc), call. = FALSE)
+				.dw_warn("PROJECT_RECORD_NOT_UPDATED", "dw_set_collaboration", path = sc,
+					message = sprintf("Could not update %s.", sc),
+					why = "another program holds the file, or this session may not write there.",
+					fix = "close any program holding the file and run dw_set_collaboration() again (it skips sidecars already baselined).")
 				next
 			}
 			updated <- c(updated, sc)

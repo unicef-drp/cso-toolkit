@@ -48,8 +48,16 @@ stops an \code{export} or a \code{plan} before anything runs.}
 
 \item{log_file}{\code{NULL} (the default) writes the run log to
 \verb{logs/dw_run_<branch>_<user>.txt} under the repository root, a
-different name from the project conductor's \code{dw_run_log_...}; a path
-names the log; \code{FALSE} writes none.}
+different name from the project conductor's \code{dw_run_log_...}, and each
+run replaces the one before it. When the project profile sets
+\code{dw_records_dir} (a folder; a relative path is taken from the
+repository root), \code{NULL} gives each run a folder of its own instead:
+\verb{<dw_records_dir>/<sector>/runs/<run>/} for a run of one sector and
+\verb{<dw_records_dir>/_all/runs/<run>/} for a run of more than one, where
+\verb{<run>} is the time the run began (UTC), the mode and the user, as in
+\code{20261226T152937Z_reviewer_alice}. See the section "The records of a
+run". A path names the log, and \code{FALSE} writes none; neither makes a
+folder for the run.}
 
 \item{quit_on_failure}{Logical. Default \code{!interactive()}. When \code{TRUE}, an
 \code{export} whose verdict is not clean ends R with exit status 1, so a
@@ -119,7 +127,16 @@ of it failed;
 \item \code{compare}: the outputs \code{dw_run()} logs and compares itself after the
 node has run, each \verb{\{output: , reference: , by: \}}, optionally with
 \code{numeric_value_cols}, \code{value_cols}, \code{tol}, \code{label} and
-\code{indicator_col}.
+\code{indicator_col}. \code{report: true} also writes the detailed report of the
+comparison (\code{\link[=dw_compare]{dw_compare()}}'s \code{report = TRUE}) as \verb{<label>_compare.md},
+in the folder \code{compare} beside the run log, under the output's own
+folder, with the rows that differ in CSV files beside it; \code{unit_col},
+\code{base_units} or \code{base_units_pattern}, \code{group_col}, \code{level_names} and
+\code{max_lines} are its settings, as in \code{\link[=dw_log_compare]{dw_log_compare()}}. Each run
+replaces those files; \verb{refresh: false} keeps a report that is there.
+Nothing is replaced when the profile's \code{dw_records_dir} gives each
+run a folder of its own (see \code{log_file}): the reports of a run are
+then kept in that folder, in \verb{compare/}.
 }
 
 Steps and scripts are relative to \code{code_root}; outputs to the
@@ -167,7 +184,9 @@ skipped);
 is missing or is not an \code{.R} file (a \code{.do} file is refused for now),
 two siblings share a name, a code is listed twice, a \code{needs} code is
 not an earlier indicator of the same node, a \code{compare} entry has no
-\code{output}, \code{reference} or \code{by}, or a key is unknown;
+\code{output}, \code{reference} or \code{by}, a key is unknown, an output is absolute
+or goes up a folder (\code{..}), a \code{label} is a path, or a sector's name is
+\code{.} or \code{..} or holds a slash or a backslash;
 \item a selection the plan cannot run: a sector or domain the plan does not
 list; \code{domain} without \code{sector}; a code that is neither a
 per-indicator script nor made by the steps of a node that says
@@ -187,9 +206,10 @@ that stops.
 
 \section{The indicator register}{
 
-When the plan's folder holds \verb{register/}, the indicator register that
+When the plan's folder, or its \verb{_system/}, holds \verb{register/}, the
+indicator register that
 \code{\link[=dw_indicator_register]{dw_indicator_register()}} reads, \code{dw_run()} reads it too, before anything
-runs; a plan with no \verb{register/} beside it runs on the plan alone. Each
+runs; a plan with neither runs on the plan alone. Each
 kind of finding is a warning, one per kind, unless the schema's
 \verb{enforcement:} sets the kind to \code{error}, or \code{strict = TRUE} makes every
 kind an error for this call: then the run stops before it starts, with
@@ -212,6 +232,45 @@ run stops with the calls that work, as for a node named.
 a step, read the register without raising them. An \code{export} counts the
 warnings by kind in its result (\code{warnings}) and on the line after its
 run summary; they do not change the verdict.
+}
+
+\section{The records of a run}{
+
+With \code{dw_records_dir} set in the project profile, the folder of a run
+holds \code{log.txt} (the run log), \verb{compare/} (the reports of its
+comparisons), and, written when the run ends, \code{run.json}: the run's
+name, when it began and ended (UTC), the call, the nodes, the mode, the
+user, the branch and commit, the toolkit version, every file \code{\link[=dw_use]{dw_use()}}
+read (\code{inputs}, also in \code{inputs.jsonl}) and every file fetched or read
+from a frozen copy (\code{fetches}, also in \code{fetches.jsonl}), both also at the
+end of the log, the verdict
+(\code{STOPPED} for a run an error ended), the steps with their status and
+time, and every other file of the folder with its SHA-256. The run's
+folder also gets \verb{records/<folder>/manifest.yml} and
+\verb{records/<folder>/review.yml}, copies of the files
+\verb{<dw_records_dir>/<folder>/} has when the run ends (\code{review.yml} is the
+file a reviewer's \code{\link[=dw_save]{dw_save()}} keeps), and of \code{reads.yml}, \code{produced.yml},
+\code{report_producer.md} and \code{report_reviewer.md} when they are there. \verb{<folder>} is each folder of the
+working data the run writes to: the sector's own, and the first folder
+of every output the plan lists for the nodes that ran, since a sector
+may write into a folder of another name. \code{run.json} lists them as
+\code{folders}.
+
+The folder of a producer's run is then copied to the shared stores: the
+same path as under the repository root, under \code{teamsFolderCanonical}, and
+under \code{dwZDrive} when \code{dw_z_available} is \code{TRUE}. Run folders are only
+added. A store that already has a run's folder keeps it as it is, and a
+store that lacks the folders of earlier finished producer runs of the
+sector gets them too, so a store that could not be reached is brought up
+to date by the next run that reaches it. A run is finished when its
+\code{run.json} reads, with the time it ended: a run whose \code{run.json} a crash
+cut short is not copied. The run also copies the \code{manifest.yml} of each
+of its folders in place of the store's copy, under another name first
+and then renamed, so a store never holds half a manifest. A
+reviewer's run copies nothing to the stores, as \code{dw_save()} writes
+nothing there in reviewer mode. A copy that fails is said and stops nothing. \code{dw_records_mirror <- FALSE}
+in the profile keeps the records in the repository only, and a records
+folder outside the repository is not copied.
 }
 
 \section{The console, the log and the verdict}{

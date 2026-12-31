@@ -28,7 +28,7 @@ local root "`d'cso_native_`=string(clock(c(current_date) + " " + c(current_time)
 mkdir "`root'"
 
 *------------------------------------------------------------------
-* 1. _dw_shell: output, the sentinel, a failing command, no shell
+* ENV-01. _dw_shell: output, the sentinel, a failing command, no shell
 *------------------------------------------------------------------
 _dw_shell, cmd(echo cso-one)
 assert r(ok) == 1
@@ -56,7 +56,7 @@ capture _dw_shell
 assert _rc == 198
 
 *------------------------------------------------------------------
-* 2. _dw_sha256: the FIPS 180-4 vectors through Mata; the OS hasher, Java
+* ENV-02. _dw_sha256: the FIPS 180-4 vectors through Mata; the OS hasher, Java
 *    (Stata 17+) and Mata agree; spaces and non-ASCII in the path; the
 *    padding boundaries; Mata's 1 MB limit, which Java does not have; the
 *    order of the routes; missing file, folder; a path that starts with
@@ -303,14 +303,14 @@ if c(os) == "Windows" {
 }
 
 *------------------------------------------------------------------
-* 3. _dw_utc: the format; within 14 hours of the local clock; the cached
+* ENV-03. _dw_utc: the format; within 14 hours of the local clock; the cached
 *    offset is read again when the hour changes; no shell, no time
 *------------------------------------------------------------------
 global DW_UTC_BIAS ""
 global DW_UTC_HOUR ""
 _dw_utc
 local now "`r(now)'"
-assert ustrregexm("`now'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+assert ustrregexm("`now'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 assert inlist("`r(method)'", "reg", "date", "powershell")
 local u = clock(substr("`now'", 1, 10) + " " + substr("`now'", 12, 8), "YMDhms")
 local l = clock("`c(current_date)' `c(current_time)'", "DMYhms")
@@ -350,7 +350,7 @@ if c(os) == "Windows" {
     global DW_TEST_TZ "UTC"
     _dw_utc
     assert "`r(method)'" == "powershell"
-    assert ustrregexm("`r(now)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+    assert ustrregexm("`r(now)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
     assert abs(clock(substr("`r(now)'", 1, 10) + " " + substr("`r(now)'", 12, 8), "YMDhms") - `u') < 600000
     global DW_TEST_TZ ""
 }
@@ -363,7 +363,7 @@ assert "`r(method)'" == "none"
 global DW_TEST_NOCLOCK ""
 
 *------------------------------------------------------------------
-* 4. _dw_json: nested objects and arrays, escapes, null, absent keys;
+* DET-01. _dw_json: nested objects and arrays, escapes, null, absent keys;
 *    invalid documents
 *------------------------------------------------------------------
 local j "`root'/side.json"
@@ -420,7 +420,7 @@ capture _dw_json using "`root'/absent.json", keys(a)
 assert _rc == 601
 
 *------------------------------------------------------------------
-* 5. _dw_git: branch and commit; settled, modified, untracked; not a repo
+* INT-01. _dw_git: branch and commit; settled, modified, untracked; not a repo
 *------------------------------------------------------------------
 local r "`root'/repo dir"
 mkdir "`r'"
@@ -457,7 +457,7 @@ assert "`r(branch)'" == "" & "`r(commit)'" == ""
 global DW_TEST_NOSHELL ""
 
 *------------------------------------------------------------------
-* 6. _dw_iso_ms: the zone is applied; what does not parse is missing
+* DET-02. _dw_iso_ms: the zone is applied; what does not parse is missing
 *------------------------------------------------------------------
 _dw_iso_ms "2026-12-07T10:00:00+0000"
 local a = r(ms)

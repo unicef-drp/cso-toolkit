@@ -1,0 +1,21 @@
+{
+  "id": "compare_missing_key",
+  "title": "dw_compare accepts one missing key on each side and matches the two, and refuses two rows with the same missing key on either side",
+  "surface": ["dw_compare"],
+  "kind": "json",
+  "fixtures": ["missing_key_one.csv", "missing_key_one_current.csv", "missing_key_two.csv"],
+  "expect": {
+    "one_missing_ok": true,
+    "added": 0,
+    "removed": 0,
+    "changed": 1,
+    "dup_current_refused": true,
+    "dup_current_envelope": true,
+    "dup_reference_refused": true,
+    "dup_reference_envelope": true
+  },
+  "languages": ["r", "python", "stata"],
+  "notes": "The keys are REF_AREA and TIME_PERIOD. The missing-key row's OBS_VALUE is 3 in the reference and 4 in the current file, so the two missing keys must match: one changed row, none added or removed. Stata's dw_compare refused one missing key until #512.",
+  "gaps": {},
+  "divergences": {}
+}

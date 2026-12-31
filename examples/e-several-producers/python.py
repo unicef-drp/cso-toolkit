@@ -18,8 +18,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from cso_toolkit import (_state, dw_collaboration, dw_provenance_read, dw_save,
-                         dw_set_collaboration, dw_verbosity)
+from cso_toolkit import (_state, dw_collaboration, dw_current_user,
+                         dw_provenance_read, dw_save, dw_set_collaboration,
+                         dw_verbosity)
 
 dw_verbosity(verbose=False)
 
@@ -29,9 +30,13 @@ root = Path(tempfile.mkdtemp(prefix="use_case_e_"))
 _state.configure(rootFolder=str(root))
 before = dw_collaboration(root=str(root))
 
-# 2. Two producers from now on
+# 2. Two producers from now on. Each is recorded under a name: the login, or
+#    the one in CSO_USER_ID, which the profile sets from dw_user_id
+old_id = os.environ.get("CSO_USER_ID")
+os.environ["CSO_USER_ID"] = "alice"
+producer = dw_current_user()
 dw_set_collaboration("multi-producer", root=str(root), members=["alice", "bob"])
-after = dw_collaboration(root=str(root), refresh=True)
+after = dw_collaboration(root=str(root), reload=True)
 
 # 3. A first write, then a change made by hand outside dw_save()
 out = str(root / "output" / "totals.csv")
@@ -54,11 +59,16 @@ sidecar = dw_provenance_read(out)
 
 result = pd.DataFrame({
     "step": ["model_before", "model_after", "out_of_band_write_refused",
-             "takeover_recorded", "takeover_overrode", "sidecar_collaboration"],
+             "takeover_recorded", "takeover_overrode", "sidecar_collaboration",
+             "producer_name", "sidecar_user"],
     "value": [before, after, str(refused).lower(),
               str(sidecar.get("takeover") is not None).lower(),
               ",".join(sidecar["takeover"]["overrode"]),
-              sidecar["collaboration"]]})
+              sidecar["collaboration"], producer, sidecar["user"]]})
+if old_id is None:
+    del os.environ["CSO_USER_ID"]
+else:
+    os.environ["CSO_USER_ID"] = old_id
 print(result.to_string(index=False))
 if os.environ.get("CSO_EXAMPLE_RESULT"):
     result.to_csv(os.environ["CSO_EXAMPLE_RESULT"], index=False)

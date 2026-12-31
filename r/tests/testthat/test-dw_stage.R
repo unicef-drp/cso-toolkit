@@ -274,15 +274,6 @@ test_that("the sidecar holds exactly the eight keys Python writes", {
   expect_identical(sc$dw_toolkit_version, dw_toolkit_version())
 })
 
-test_that("mtime is local time with a +HHMM offset; staged_at is UTC", {
-  fx <- setup_stage_fixture()
-  dw_stage(fx$sandbox_path)
-  sc <- jsonlite::fromJSON(fx$sidecar, simplifyVector = TRUE)
-  expect_match(sc$mtime, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{4}$")
-  expect_identical(nchar(sc$mtime), 24L)
-  expect_match(sc$staged_at, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")
-})
-
 test_that("an unchanged source is not re-hashed on a later run", {
   # The size + mtime fast path must hold, or every read hashes the source.
   fx <- setup_stage_fixture()
@@ -305,9 +296,17 @@ test_that("no tmp file is left after an overwrite", {
   expect_true(file.exists(fx$sidecar))
 })
 
+test_that("the sidecar's times are UTC and end in Z", {
+  fx <- setup_stage_fixture()
+  dw_stage(fx$sandbox_path)
+  sc <- jsonlite::fromJSON(fx$sidecar)
+  expect_match(c(sc$mtime, sc$staged_at), "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$")
+})
+
 test_that("a sidecar written by Python is verified without a warning or a re-hash", {
   # The layout json.dumps(record, indent = 2) gives for Python's dw_stage
-  # sidecar, with the source's real size and mtime.
+  # sidecar, with the source's real size and mtime. The mtime is in local
+  # time with its offset, as every sidecar had it before v0.21.0 (#614).
   fx <- setup_stage_fixture()
   file.copy(fx$z_path, fx$sandbox_path)
   digest_z <- digest::digest(file = fx$z_path, algo = "sha256")
@@ -405,7 +404,7 @@ test_that("#226: an unmapped canonical target stops and writes nothing", {
       err <- tryCatch({ dw_stage(p, overwrite = ow); NULL }, error = identity)
       expect_s3_class(err, "error")
       msg <- conditionMessage(err)
-      expect_match(msg, "[cso_toolkit.dw_stage] Refusing to stage", fixed = TRUE)
+      expect_match(msg, "[cso_toolkit.dw_stage] WRITE_NOT_ALLOWED: Refusing to stage", fixed = TRUE)
       expect_true(startsWith(msg, "[cso_toolkit.dw_stage]"))
       expect_match(msg, "Fix:", fixed = TRUE)
       expect_false(file.exists(paste0(p, ".staged.json")))

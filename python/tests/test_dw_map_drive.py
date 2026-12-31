@@ -7,6 +7,11 @@ and never map or remove a drive.
 from __future__ import annotations
 
 import importlib
+import os
+import subprocess
+import sys
+import tempfile
+import time
 
 import pytest
 
@@ -30,7 +35,7 @@ def drives(monkeypatch):
         return ["The network connection could not be found."]
 
     monkeypatch.setattr(md, "_is_windows", lambda: True)
-    monkeypatch.setattr(md, "_drive_available", lambda letter: letter in state["drives"])
+    monkeypatch.setattr(md, "_drive_available", lambda letter, timeout=3: letter in state["drives"])
     monkeypatch.setattr(md, "_net_use", net_use)
     return state
 
@@ -95,15 +100,16 @@ def test_discover_reports_the_share_behind_a_letter_or_none(drives):
 def test_a_real_run_maps_or_warns_with_what_net_use_said(monkeypatch):
     mapped = []
     monkeypatch.setattr(md, "_is_windows", lambda: True)
-    monkeypatch.setattr(md, "_drive_available", lambda letter: bool(mapped))
+    monkeypatch.setattr(md, "_drive_available", lambda letter, timeout=3: bool(mapped))
     monkeypatch.setattr(md, "_net_use", lambda args: (mapped.append(1) if len(args) == 3 else None) or ["ok"])
     assert dw_map_drive(letter="y", unc=r"\\h\s", verbose=False)["status"] == "mapped"
-    monkeypatch.setattr(md, "_drive_available", lambda letter: False)
+    monkeypatch.setattr(md, "_drive_available", lambda letter, timeout=3: False)
     monkeypatch.setattr(md, "_net_use", lambda args: ["System error 53 has occurred."])
     with pytest.warns(UserWarning) as w:
         res = dw_map_drive(letter="y", unc=r"\\h\s", verbose=False)
     assert res["status"] == "failed"
-    assert "System error 53" in assert_envelope(w[0].message, "dw_map_drive")
+    text = assert_envelope(w[0].message, "dw_map_drive")
+    assert "DRIVE_NOT_MAPPED: " in text and "System error 53" in text
 
 
 def test_off_windows_it_refuses_with_the_envelope(monkeypatch):
@@ -111,3 +117,16 @@ def test_off_windows_it_refuses_with_the_envelope(monkeypatch):
     with pytest.raises(OSError) as e:
         dw_map_drive(letter="y", unc=r"\\h\s", dryrun=True)
     assert "Windows" in assert_envelope(e.value, "dw_map_drive")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows for a drive letter")
+def test_the_drive_check_has_a_time_limit(monkeypatch):
+    # Mirror of the R test (#617)
+    assert md._drive_available(os.path.splitdrive(os.path.abspath(tempfile.gettempdir()))[0])
+    real = subprocess.run
+    # A command that never answers stands for a share that cannot be reached
+    monkeypatch.setattr(md.subprocess, "run",
+                        lambda args, **kw: real(["ping", "-n", "30", "127.0.0.1"], **kw))
+    start = time.monotonic()
+    assert md._drive_available("Q:", timeout=1) is False
+    assert time.monotonic() - start < 10

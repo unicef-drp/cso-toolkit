@@ -76,6 +76,10 @@ sidecar's {bf:metadata}; default {bf:inputs}.{p_end}
 {synopt:{cmd:r(inputs_added)}, {cmd:r(inputs_removed)}, {cmd:r(inputs_changed)}}input file names (a name with spaces in double quotes), in the current run's order{p_end}
 {synopt:{cmd:r(previous_sha256)}, {cmd:r(current_sha256)}}the outputs' hashes{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

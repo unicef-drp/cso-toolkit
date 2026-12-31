@@ -11,10 +11,11 @@ dw_aggregate_groupings(
   method = "weighted_mean",
   groupings = NULL,
   by = c("INDICATOR", "TIME_PERIOD"),
-  refresh_metadata = FALSE,
+  overwrite = FALSE,
   verbose = NULL,
   debug = NULL,
-  ref = NULL
+  ref = NULL,
+  refresh_metadata
 )
 }
 \arguments{
@@ -33,14 +34,14 @@ treated as an existing column in `data`.}
 [dw_aggregate_data_v2()].  Default `"weighted_mean"`.}
 
 \item{groupings}{Character vector of grouping codes to aggregate to
-(for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
+(for example `"WB_INCOME"`), or `NULL` (default) for
 every grouping of the release.  See [dw_groupings()].}
 
 \item{by}{Character vector.  Columns of `data` that survive the
 aggregate inside each group (typically `INDICATOR` and
 `TIME_PERIOD`).  Default `c("INDICATOR", "TIME_PERIOD")`.}
 
-\item{refresh_metadata}{Logical.  When `TRUE` and the session is
+\item{overwrite}{Logical.  When `TRUE` and the session is
 in producer mode, fetch the release file again and overwrite
 the frozen copy.  Default `FALSE` (read the frozen copy).}
 
@@ -55,6 +56,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{ref}{Character.  Full commit hash of the release to read.
 `NULL` (default) reads the toolkit's default release.  See
 [dw_groupings()].}
+
+\item{refresh_metadata}{Renamed `overwrite` in v0.21.0; a call that uses
+it stops.}
 }
 \value{
 A tibble containing the original country-level rows of
@@ -93,9 +97,9 @@ is merged into `data` by `REF_AREA` + `TIME_PERIOD`.  Pass a
 different string (matching a column already present in `data`) to
 use a sector-specific weight instead.
 
-`dw_regions()` is the name this function had up to v0.14.0.  It is
-deprecated: it warns once a session, passes `taxonomy` on as
-`groupings`, and will be removed in a later minor release.
+`dw_regions()` is the name this function had up to v0.14.0.  It was
+removed in v0.20.0 and now stops with a message naming this
+function; pass `groupings` where it took `taxonomy`.
 }
 \examples{
 # A made-up release with one grouping, frozen in a temporary folder (the
@@ -130,8 +134,8 @@ rm(dw_frozen_root)
 # With the default release and World Bank population weights
 national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE")
-unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
-                                 groupings = "UNICEF_REP_REG_GLOBAL")
+income <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+                                 groupings = "WB_INCOME")
 }
 }
 \seealso{
@@ -141,7 +145,6 @@ unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
 
 Other demographics: 
 \code{\link{dw_groupings}()},
-\code{\link{dw_pop}()},
-\code{\link{dw_regions}()}
+\code{\link{dw_pop}()}
 }
 \concept{demographics}

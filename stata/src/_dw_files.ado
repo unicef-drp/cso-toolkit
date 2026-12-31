@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_files -- list a folder's files and subfolders recursively; a file's size.
@@ -19,10 +19,9 @@
 *   _dw_files size <file>
 *       r(size): the size in bytes (missing when the file does not exist).
 *   _dw_files mtime <file>
-*       r(mtime): the file's modification time in local time with the
-*       offset, YYYY-MM-DDTHH:MM:SS+HHMM, as R's format(file.mtime(),
-*       "%Y-%m-%dT%H:%M:%S%z") and Python's give it (Java, Stata 17 and
-*       later; empty otherwise).
+*       r(mtime): the file's modification time in UTC, as a record writes
+*       it: YYYY-MM-DDTHH:MM:SSZ (Java, Stata 17 and later; empty
+*       otherwise).
 *   _dw_files mkdir <folder>
 *       creates <folder> and every missing parent (as R's dir.create(...,
 *       recursive = TRUE)); no error when it exists.
@@ -59,7 +58,7 @@ program define _dw_files, rclass
         if c(stata_version) >= 17 {
             * One line, no braces: Stata 16 must still read this file. The
             * path goes through sfi, never into the code.
-            capture java: com.stata.sfi.Macro.setLocal("mt", java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(new java.io.File(com.stata.sfi.Macro.getLocal("f")).lastModified()), java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssZ")));
+            capture java: com.stata.sfi.Macro.setLocal("mt", java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(new java.io.File(com.stata.sfi.Macro.getLocal("f")).lastModified()), java.time.ZoneOffset.UTC).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")));
             if _rc local mt ""
         }
         capture confirm file `"`f'"'

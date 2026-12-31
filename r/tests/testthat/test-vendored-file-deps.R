@@ -49,6 +49,20 @@
   "dw_api.R" = quote(dw_api_inventory(verbose = FALSE)),
   "dw_deposit.R" = quote(dw_check_deposit(file.path(W, "dep", "a.csv"), file.path(W, "dep"), "inputs",
                                           stop_on_fail = FALSE, verbose = FALSE)),
+  # A list of one file, from a local address that stands for the
+  # publisher's site, with the manifest that dw_run.R's helpers place.
+  "dw_download.R" = quote({
+    site <- file.path(W, "site")
+    dir.create(file.path(W, "dl", "records"), recursive = TRUE); dir.create(site)
+    con <- gzfile(file.path(site, "a.csv.gz"), "wb"); writeLines("a,1", con); close(con)
+    assign("dw_url_allowlist", "^file://", envir = globalenv())
+    assign("projectFolder", file.path(W, "dl"), envir = globalenv())
+    assign("dw_records_dir", "records", envir = globalenv())
+    r <- dw_download_files(data.frame(key = "a", url = paste0("file:///", sub("^/", "", site), "/a.csv.gz"),
+                                      rel_path = "src/a.csv.gz"), sector = "src", verbose = FALSE)
+    rm(list = c("dw_url_allowlist", "dw_records_dir"), envir = globalenv())
+    stopifnot(identical(r$status, "new"), file.exists(attr(r, "record")))
+  }),
   "dw_groupings.R" = quote(dw_groupings(verbose = FALSE)),
   "dw_indicator_register.R" = quote(dw_indicator_register(file.path(W, "meta"), write = TRUE, verbose = FALSE)),
   "dw_io.R" = quote(dw_isid(x, "REF_AREA", verbose = FALSE)),
@@ -63,6 +77,22 @@
   "dw_map_drive.R" = quote(dw_map_drive(letter = "y", unc = "\\\\host\\share", dryrun = TRUE,
                                         verbose = FALSE)),
   "dw_mkdir.R" = quote(dw_mkdir(W, "made", verbose = FALSE)),
+  # A file placed by hand on Teams, in a project that sets `places`.
+  "dw_places.R" = quote({
+    d <- file.path(W, "places")
+    for (x in c("a", "teams/raw/s", "teams/wrk")) dir.create(file.path(d, x), recursive = TRUE)
+    writeLines(c("schema: cso_project/1", "places:", "  default: repo", "  repo_raw: 01/raw", "  repo_wrk: 01/wrk"),
+               file.path(d, "a", "cso_project.yml"))
+    writeLines("a,1", file.path(d, "teams/raw/s/t.csv"))
+    g <- list(dw_mode = "producer", rootFolder = file.path(d, "a"), projectFolder = file.path(d, "a"),
+              teamsRawData = file.path(d, "teams/raw"), teamsRawDataCanonical = file.path(d, "teams/raw"),
+              teamsWrkData = file.path(d, "teams/wrk"), teamsWrkDataCanonical = file.path(d, "teams/wrk"))
+    was <- mget(names(g), envir = globalenv(), ifnotfound = list(NULL))
+    list2env(g, envir = globalenv())
+    r <- dw_sync_places(file.path(d, "teams/raw/s"), by_hand = "teams", verbose = FALSE)
+    for (n in names(g)) if (is.null(was[[n]])) rm(list = n, envir = globalenv()) else assign(n, was[[n]], envir = globalenv())
+    stopifnot(identical(r$record, "by hand"), file.exists(file.path(d, "a/01/raw/s/t.csv.provenance.json")))
+  }),
   "dw_nestweight.R" = quote(dw_nestweight(x, value = "value", by = "Region_Code", weight = "weight",
                                           verbose = FALSE)),
   "dw_pop.R" = quote(dw_pop(verbose = FALSE)),
@@ -71,7 +101,25 @@
   "dw_provenance.R" = quote(dw_provenance_read(file.path(W, "obs.csv"), verbose = FALSE)),
   "dw_publish.R" = quote(dw_publish(path = file.path(W, "obs.csv"), indicator = "X", vintage = "2025",
                                     sector = "tst", dry_run = TRUE, verbose = FALSE)),
-  "dw_require_no_api.R" = quote(dw_require_no_api(context = "a test")),
+  "dw_require_no_api.R" = quote({
+    dw_apis_allowed <<- TRUE
+    dw_require_no_api(context = "a test")
+  }),
+  # A reviewer's sandbox beside the deposit, the same file in each: the
+  # check finds the deposited file the same and writes the review file.
+  "dw_review.R" = quote({
+    old <- get("teamsWrkData", envir = globalenv())
+    assign("teamsWrkData", file.path(W, "box"), envir = globalenv())
+    tryCatch({
+      for (f in file.path(W, c("box", "wrk"), "tst", "a.csv")) {
+        dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+        writeLines(c("a,b", "1,2"), f)
+      }
+      r <- .dw_review_check(file.path(W, "box", "tst", "a.csv"))
+      .dw_review_write(file.path(W, "review"), r)
+      stopifnot(identical(r$status, "same"), file.exists(file.path(W, "review", "tst", "review.yml")))
+    }, finally = assign("teamsWrkData", old, envir = globalenv()))
+  }),
   "generate_markdown_report.R" = quote(dw_generate_markdown_report(
     file.path(W, "obs.csv"), "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
     output_path = file.path(W, "report.md"), verbose = FALSE)),

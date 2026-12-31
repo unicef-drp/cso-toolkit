@@ -15,14 +15,16 @@ import pytest
 
 import cso_toolkit as m
 
-pytest.importorskip("yaml")
+from cso_test_helpers import require_test_dep
+
+require_test_dep("yaml")
 
 
 def test_sector_script_runs_against_create_profile(tmp_path):
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
-    profile = Path(m.create_profile("proj-x", output_path=repo))
-    script = Path(m.create_sector_script(
+    profile = Path(m.dw_profile_create("proj-x", output_path=repo))
+    script = Path(m.dw_create_sector_script(
         "Water", "ws", base_dir=repo,
         profile_name="profile_proj_x", profile_file=profile.name))
     home = tmp_path / "home"
@@ -43,7 +45,7 @@ def test_sector_script_runs_against_create_profile(tmp_path):
 
 
 def test_profile_defines_project_folder(tmp_path):
-    profile = Path(m.create_profile("proj-x", output_path=tmp_path))
+    profile = Path(m.dw_profile_create("proj-x", output_path=tmp_path))
     text = profile.read_text(encoding="utf-8")
     assert 'rootFolder = os.path.abspath(globals().get("rootFolder") or os.getcwd())' in text
     assert "projectFolder = rootFolder" in text
@@ -55,7 +57,7 @@ def test_profile_keeps_a_root_folder_set_first(tmp_path):
     # projectFolder from it.
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
-    profile = Path(m.create_profile("proj-x", output_path=repo))
+    profile = Path(m.dw_profile_create("proj-x", output_path=repo))
     other = tmp_path / "elsewhere"
     other.mkdir()
     home = tmp_path / "home"

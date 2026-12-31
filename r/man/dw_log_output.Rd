@@ -111,6 +111,7 @@ deposit; \code{\link[=dw_save]{dw_save()}}, which writes it.
 Other io:
 \code{\link[=dw_check_deposit]{dw_check_deposit()}},
 \code{\link[=dw_compare]{dw_compare()}},
+\code{\link[=dw_current_user]{dw_current_user()}},
 \code{\link[=dw_default_unicef_allowlist]{dw_default_unicef_allowlist()}},
 \code{\link[=dw_fetch_inputs]{dw_fetch_inputs()}},
 \code{\link[=dw_is_canonical]{dw_is_canonical()}},
@@ -129,6 +130,7 @@ Other io:
 \code{\link[=dw_toolkit_version]{dw_toolkit_version()}},
 \code{\link[=dw_use]{dw_use()}},
 \code{\link[=dw_verbosity]{dw_verbosity()}},
-\code{\link[=dw_verify_z]{dw_verify_z()}}
+\code{\link[=dw_verify_z]{dw_verify_z()}},
+\code{\link[=dw_warnings]{dw_warnings()}}
 }
 \concept{io}

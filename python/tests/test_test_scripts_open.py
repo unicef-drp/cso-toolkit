@@ -18,7 +18,7 @@ def _rules(tmp_path, line: str) -> list:
     d = tmp_path / "scripts"
     d.mkdir(exist_ok=True)
     (d / "s.py").write_text(line + "\n", encoding="utf-8")
-    out = m.test_scripts(str(d), verbose=False)
+    out = m.dw_test_scripts(str(d), verbose=False)
     return out["rule"].tolist()
 
 

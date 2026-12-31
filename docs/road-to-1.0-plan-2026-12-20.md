@@ -4,7 +4,7 @@ This is the working plan for the road to v1.0.0. It reviews issue #447, corrects
 
 **Where it comes from.** The review was written on 20 December 2026 in the DW-Production project, the toolkit's first consumer, and moved here the same day so the plan lives with the code it changes. It was read-only: nothing in cso-toolkit was changed, posted or run to write it.
 
-**How it is kept.** Sections 1 to 6 are the review as written, read at `develop` commit `98f1cee`. They are not rewritten as work lands. Section 7 records what has been done and what has been decided, and is updated with each pull request that carries out a step.
+**How it is kept.** Sections 1 to 6 are the review as written, read at `develop` commit `98f1cee`. They are not rewritten as work lands. Section 7 records what has been done and what has been decided, and is updated with each pull request that carries out a step. One exception: the breaking clean-up was renumbered, from v0.18.0 to v0.19.0 on 22 December and to v0.20.0 on 23 December, and sections 4 and 5 say v0.20.0 wherever the version is still to come. The same day the lead reserved v0.20.0 for the clean-up (section 7), so the number should not move again. The corrections to #447 in section 2 and decision D1 keep the numbers they had when written.
 
 ## How to read this document
 
@@ -65,6 +65,8 @@ Section 2 gives the evidence. Section 3 is the corrected sequence, with the hand
 
 ## 2. Corrections to #447 as written
 
+Applied to #447 on 21 December 2026, after v0.17.0: rows 1, 2, 7 and 15 as done; rows 3 to 6, 8, 11, 14, 16 and 18 by naming the decision each waits on; rows 9, 10, 12, 13 and 17 as written here. The changes to other issues are not made yet: #15's milestone and title (row 5), #334's banner and scope (row 6), the boxes of #363 and #320 (rows 8 and 11), Stata in #307 and #261 (rows 9 and 12) and an issue for Stata's key check (row 10). #338 and #340 were rewritten to what remains on 25 December 2026 (row 17).
+
 | # | What #447 says | What is true on `98f1cee` | Correction |
 |---|---|---|---|
 | 1 | "The plan is v0.16.0 (Stata parity), then v0.17.0 (the breaking clean-up)" | v0.16.0 shipped on 14 December. `develop` holds additive, R-only features: `dw_run()`, `dw_log_output()`, `dw_log_compare()`, `dw_indicator_register()`, plus the ILO fix. No file in the repository names v0.17.0. | State the order: v0.17.0 releases what is on `develop`; the breaking clean-up follows as v0.18.0. Renumbering costs nothing: the deprecation messages say "a later minor release". |
@@ -83,7 +85,7 @@ Section 2 gives the evidence. Section 3 is the corrected sequence, with the hand
 | 14 | (absent) | #462 (the run and the register) is open: `action = "check"`, the register seed, Stata steps, and the Python and Stata ports are not built. | Say whether any of these gates 1.0, and whether `run_plan.yml` and the register schema fall under "formats" (D10). |
 | 15 | (absent) | #476 (the run summary says "0 UNVERIFIED" and then "3 output(s) … UNVERIFIED") and #474 (a missing Python test dependency skips a file silently) are open. | List both as fixes to take in v0.17.0. |
 | 16 | Not gates: #32 | #32 has the open milestone "v0.4.3" and proposes that `dw_use()` verifies provenance by default and fails on a missing sidecar. Its own label text is `breaking-change-after-v0.5.0`. | Not safe as written. Rescope to opt-in, or move to the breaking list (D5). |
-| 17 | Not gates: #338, #340 | Both carry "[on hold]" titles; most of each shipped in v0.16.0. #338 depends on #307, which is a gate. #340's residue adds a new kind of manifest entry, and #447 puts the manifest format under the promise. | Rewrite both to what remains. State in the scope that a new manifest entry kind is a MINOR change. |
+| 17 | Not gates: #338, #340 | Both carry "[on hold]" titles; most of each shipped in v0.16.0. #338 depends on #307, which is a gate. #340's residue adds a new kind of manifest entry, and #447 puts the manifest format under the promise. | Rewrite both to what remains. State in the scope that a new manifest entry kind is a MINOR change. **Done:** #447's scope has said since 21 December that a new manifest entry kind is a MINOR change; on 25 December #338 and #340 were rewritten to what remains, and "[on hold]" left their titles. |
 | 18 | Not gates (absent) | #454 (one folder per language) and #456 (`dw_apply_time_window` by group) are additive. #454 has one open choice: the default layout for new projects. | List both as not gates; take #454's default before 1.0 (D8). |
 
 ---
@@ -208,9 +210,11 @@ If it is declared experimental instead:
 | ADD | ch. Parity, after :40, "Stata's own suites" | A paragraph: what the field check covers, where it passed (operating system, Stata version and edition), and that it is not part of the certificate. |
 | CHANGE | App. A :214 | "Stata is the only sibling whose tests do not run in CI": add the platforms it has been run on. |
 
-### Step 3. v0.18.0: the breaking clean-up
+### Step 3. v0.20.0: the breaking clean-up
 
 Every item here changes what a consumer's code does. Each needs a "Migration" note in NEWS (ch. Versioning :64).
+
+This step was v0.18.0 when the review was written. On 22 December `develop` was released as v0.18.0 instead, with item 3e, and the rest of the step moved to v0.19.0. On 23 December `develop` was released as v0.19.0, with item 3c, and the rest moved to v0.20.0, which is now reserved for it (section 7). On 28 December the lead moved 3b (#307) and 3f (#261) to v0.21.0, so v0.20.0 carries the rest of the step.
 
 #### 3a. Old names (#363)
 
@@ -221,7 +225,7 @@ If the names are removed:
 | Action | Where | What |
 |---|---|---|
 | REMOVE | ch. Aggregation :466 to :472, "Old names"; :13 | The section and its badge; the clause about old names at :13. |
-| CHANGE | App. D :15 | "removed in v0.18.0; see NEWS". |
+| CHANGE | App. D :15 | "removed in v0.20.0; see NEWS". |
 | REMOVE | App. A :43 | The parenthesis on old names and `dw_regions`. |
 | CHANGE | Intro :21 | Drop "(the earlier `dw_aggregate_data` and `dw_regions` are kept for back-compat)". |
 | REMOVE | ch. Examples :16; ch. Testing :118 | The old-name exceptions. |
@@ -237,6 +241,8 @@ If they stay through 1.x:
 
 #### 3b. Language-neutral API caches (#307)
 
+**Moved to v0.21.0** (28 December; section 7).
+
 **Breaks.** Calls that pass `ext = "rds"` or `"pkl"`, code that relies on the returned object type, and reviewers reading existing `.rds` or `.pkl` caches in the deposit, unless old caches are still read or are refreshed once.
 
 | Action | Where | What |
@@ -244,7 +250,7 @@ If they stay through 1.x:
 | CHANGE | ch. API :17 | "`dw_api_cached(api, cache_key, ext = "csv")`" and what it says about RDS and pickle caches. |
 | CHANGE | ch. API :117 | "default to RDS in R and pickle in Python". |
 | CHANGE | ch. API :232 | "Stata cannot read those" becomes: every default cache reads in all three languages. |
-| ADD | ch. API :202, "The cache and its provenance" | A migration note for caches written before v0.18.0. |
+| ADD | ch. API :202, "The cache and its provenance" | A migration note for caches written before v0.21.0. |
 | CHANGE | `book/_scripts/gen_tables.py:369`; ch. API :95 (includes the generated key table) | The footer "not an `.rds` or `.pkl` one" and the "Default cache format" column; regenerate. |
 | CHANGE | App. A :181 | "Parquet, `.rds` and `.pkl` are out of reach in Stata": add that API caches no longer use them. |
 | CHANGE | ch. IO :35 | Only if Stata gains JSON or text reads. |
@@ -285,6 +291,8 @@ If they stay through 1.x:
 | CHANGE | ch. New repository :412 | Check that the example's `by` identifies rows. |
 
 #### 3f. The recorded identity (#261): a decision, not a break
+
+**Decided on 23 December, moved to v0.21.0 on 28 December** (section 7).
 
 **Decide before the sidecar format is frozen.** If projects may set the identity:
 
@@ -350,7 +358,7 @@ Each is stated with a recommendation where the evidence supports one.
 | D1 | Release `develop` now as v0.17.0 and move the clean-up to v0.18.0? | Yes. The features are additive, DW-Production's pilot passed on them, and renumbering changes only #447's text. |
 | D2 | What is "the pilot", and what does "lands" mean? | The `dw_run()` pilot in DW-Production; "lands" when its two adoption pull requests merge into `dev`. It is the only pilot with a recorded result. |
 | D3 | `dw_publish()`: a gate, or experimental outside the promise? | Experimental. #15 has not moved since June, and a gate with no owner blocks 1.0 indefinitely. |
-| D4 | Old names: remove in v0.18.0, or keep through 1.x? | Keep as warning aliases through 1.x. DW-Production alone has 78 calls across 11 sector folders, and database managers are still moving to the toolkit. |
+| D4 | Old names: remove in v0.20.0, or keep through 1.x? | Keep as warning aliases through 1.x. DW-Production alone has 78 calls across 11 sector folders, and database managers are still moving to the toolkit. |
 | D5 | #32: rescope to opt-in, or take the default-on verification before 1.0? | Rescope to opt-in, and leave it a not-gate. |
 | D6 | Second consumer: "sector" or "repository", and which one? | "Repository". It is the stricter test and what ch. Versioning :163 argues for. The candidate is the lead's to name. |
 | D7 | Who runs the Stata field check, and does it cover all v0.16.0 commands or only the first helpers? | No recommendation; it depends on who in a sector team has Stata and the time. |
@@ -393,16 +401,64 @@ Updated with each pull request that carries out a step. Dates are in 2026.
 **Since the review was read (`98f1cee`).**
 
 - #476 is fixed (#481): the run summary counts each kind of unverified finding. Step 1's row on ch. Running :204, :256 and ch. Profiles :538 is done with it.
-- #478 is open: the note in the parity case `use_blank_text_cell` still says Stata reads `NA` as text.
+- #474 is fixed (#490): with `CSO_STRICT_DEPS=1`, which CI and `tools/check --full` set, a missing Python test dependency fails instead of skipping. Step 1's row on ch. Contributing is done with it.
+- **v0.17.0 is released** (21 December): tag `v0.17.0` at `main` 9db6329, preparation #492, release #494, parity certificate `bd6e738e178c`.
+- **#447 is rewritten** (21 December) with the corrections of section 2 and a status at its head.
+- #478 is fixed (#496): the parity case `use_blank_text_cell` checks an `NA` cell in all three languages.
+- **v0.18.0 is released** (22 December): tag `v0.18.0` at `main` af14db3, preparation #506, release #508, parity certificate `36bbbe5afcac`. It carries step 3e, `dw_compare()`'s keys (#455, #498), and `dw_indicator_register_seed()` (#500, #501).
 - #479 corrected Part V of the handbook, the glossary and App. B. Line numbers in those files have moved; re-read each one before editing.
+- #512 is fixed (#514, 22 December): Stata's `dw_save` and `dw_compare` check their keys with `dw_isid`, as R and Python do. Step 3c is done with it.
+- **v0.19.0 is released** (23 December): tag `v0.19.0` at `main` c2d1a12, preparation #521, release #523, parity certificate `31b7b6759dfd`. It carries step 3c, Stata's key check (#512, #514), the register's `layout:` (#517, #518), and the placeholder login name in examples (#519, part of #261).
+- **v0.19.1 is released** (23 December), the first patch release on the v0.19 line: tag `v0.19.1` at `main` 9d0a055, preparation #530, release #532, parity certificate `baa0d29aec4a`. It makes the region release of 22 December 2026 the default of `dw_groupings()` (#526) and adds the live parity case `region_map_live` (#527). Neither is a step of this plan. #528, which makes `dw_groupings()` check a fetched release file against the commit that `ref` names, is planned for the next v0.19.x patch. It adds no argument, so it is a fix, which the version rule sends to a patch. It was rewritten on 24 December, having first proposed a SHA-256 argument, and moved from v0.20.0 to a patch the same day, once v0.19.2 had shipped the new features that were waiting on `develop`.
+- **v0.19.2 is released** (24 December), the second patch release on the v0.19 line: tag `v0.19.2` at `main` d0ddf7f, preparation #537, release #540, parity certificate `c9c4ea310b4f`. It adds two options for the indicator register, both in R (#534): `register/` and `generated/` can sit together in a `_system/` folder, and `dw_indicator_register(write = TRUE)` can write a comparison table for each sector. Its release notes say that nothing existing code returns changes.
+- **v0.19.3 is released** (25 December), the third patch release on the v0.19 line: tag `v0.19.3` at `main` f8f9107, preparation #548, release #550, parity certificate `0c5725dbcbc0`. It makes `dw_groupings()` check a fetched release file against the commit that `ref` names (#528, #546), with no new argument; Stata, which does not fetch, is a registered gap in the new parity case. It also carries the `WB_INCOME` examples (#542), the help's pinned-release example (#544) and the handbook's table of region releases (#538).
+- **v0.19.4 is released** (25 December), the fourth patch release on the v0.19 line: tag `v0.19.4` at `main` 2360db9, preparation #555, release #557, parity certificate `edc74b6ffd35`. It makes `dw_use()` refuse the region release file's URL and name `dw_groupings(ref = )` instead (#552, #553), so that the file is not frozen without the commit check; it adds the parity case `use_region_release_url`. It is not a step of this plan.
+- **Step 3d is done** (#320, 25 December): decision D9's rules in R, Python and Stata, for v0.20.0. A cell of whitespace only (the Unicode White_Space set, written out in each language) reads as missing in every column, and a number column with one stays numeric; comparisons trim that set and fold only `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."`; only a missing reference file is a first deposit, and one that exists but cannot be read stops, in Stata too, which stopped on a missing one. Stata's `dw_use` also reads a CSV or TSV as UTF-8: left to guess, it read a no-break space as two Latin-1 characters in some sessions. New parity cases `use_whitespace_cell`, `compare_fold_spaces` and `compare_ref_unreadable`. Key folding was not unified with Stata, so the row on ch. IO "Key columns" needs no change. Of #320's own list, the items in the same code were already done on `develop` (the tests of #314, the wording and fixtures of #315, the report wording of #318); #309, #311, #312, #313, #317 and the stale QA README were checked the same day and found done already, by #355 (8 December) and #559, so #320 was closed on 25 December. Two read differences found on the way are left for the lead: pandas reads about a dozen spellings, such as `nan`, `None`, `NULL` and `N/A`, as missing where R and Stata read only `NA`; and R's `fread` strips spaces around an unquoted value, which Python and Stata keep. Neither changes a comparison, which trims and folds both sides, but both change what `dw_use` returns.
+- **Step 3a is done** (#363, 25 December), for v0.20.0. The fifteen old names, the fourteen renamed in v0.16.0 and `dw_regions()`, are removed. In R each stays as a stub that takes only `...` and stops with an error of class `defunctError` naming its replacement. In Python they leave `__all__`, and using one raises `RemovedNameError`, an `ImportError`, with the same message; four of them are also the names of modules, so `hasattr()` finds those four and raises for the other ten. `conformance/removed_names.json` is the one list of removed names: `tools/check_names.py` checks the stubs and `__all__` against it, and the handbook's tables read it. The second alert is a scan: `cso_toolkit_update()` and `cso_toolkit_check(quiet = FALSE)`, in R and Python, list a project's calls to the names the target release removes (file, line, old name, new name) and leave out names the project defines itself; they rename nothing. The update lists them in its plan, its result and its pull request body. The check reads the list from the release tag, so it needs the network, and reviewer mode skips it. Stata's update does not scan, since Stata never had these names; the gap is registered in the new parity case `removed_names_scan`. The parity case `regions_old_name` is retired. A scan of DW-Production's `dev` with the new code (25 December) finds 25 calls in 18 files (D4 below).
+- **#580 is added for v0.20.0** (27 December). `dw_save()`'s reviewer's check, from #575 (merged into `develop` through #582 on 27 December, not yet released), lists as not rerun every deposited file in the folder that has a provenance record and no entry, older vintages included, and never drops an entry, so a review of only the latest vintage cannot read `reproduces`. The chapter Reading and writing data says so: delete the review file to start afresh. #580 scopes the list by the vintages the reviewer reran and drops entries whose file is gone, in R, Python and Stata, and keeps the guarantee that a rerun of some of a folder's files cannot read as a review of all of them. It changes what the check reports, so it waits for v0.20.0. It is not a step of this plan. Done on 27 December (#588), on `develop`, not yet released: the review file names the parts of the folder it covers (`covers`) and the deposit's other parts (`not_covered`), and drops an entry whose file has left the sandbox.
+- **#307 and #261 move to v0.21.0** (28 December), on the lead's word: v0.20.0 ships without steps 3b and 3f. Both are decided, #307 on 22 December (below) and #261 on 23 December (a settable identity in R, Python and Stata; a producer who sets it in a multi-producer project makes one `takeover` save, with no alias); the code for each is still to do. #447, #307, #261 and #338 say so.
+- **v0.20.0 is released** (28 December), the breaking clean-up: tag `v0.20.0` at `main` f20ec8f, preparation #597, release #599, parity certificate `1e38af0297a0`. It carries steps 3a and 3d, and #580 and #456, which the entries above call "not yet released".
+- **v0.20.1 is released** (28 December), a patch: tag `v0.20.1` at `main` cff2a6e, preparation #611, release #613, parity certificate `0d905449f5cf`. R's `dw_api_fetch()` took `ref =` as an abbreviation of `refresh`, so a file asked for at a named ref came from `main` (#606, #609). It is not a step of this plan.
+- **v0.21.0 grew** (28 December). It is the last release that may break existing code before 1.0, so it carries every remaining breaking change. #447 holds the full list; the main parts are:
+  - step 3b, widened: `dw_api_fetch()` is the one command, `dw_api_cached()` is removed, a copy is checked against the request that made it, and the first call returns the copy read back (#307, #607). `http`, `json_get` and `github_raw` move to open formats. **`wb_indicators` is removed, not converted (#616),** so what this plan says about it, here and in step 3b, no longer holds;
+  - step 3f, the recorded identity (#261);
+  - one word for each kind of file: `overwrite` for data, `refresh` for Markdown reports, which will name their producer and reviewer (#615);
+  - five differences between the languages (#614), one rule for missing values in text files and in Excel (#605), and the arguments R matched to the wrong name (#610);
+  - a replaced frozen fetch is kept (#601), records name the language that wrote them (#600), and the first warnings carry codes (#602);
+  - one folder per language as the layout for new projects (#454, D8).
+- **v0.22.0 is added before 1.0** (28 December): the publisher mode, with `dw_publish()` as its gate (#604), and other additions that break nothing (#603, #608, and the rest of #601 and #602).
 
-**Decisions (section 5).** None is taken yet.
+**Decisions (section 5).** D1 is taken: on 21 December the lead chose to release `develop` as v0.17.0 and to move the breaking clean-up to v0.18.0. On 22 December the lead released `develop` again, as v0.18.0, and moved the rest of the clean-up to v0.19.0. On 23 December the lead released `develop` as v0.19.0 and moved the clean-up to v0.20.0. On 22 December the lead also took three more, which now apply to v0.20.0, on 23 December one about version numbers, and on 26 December D5:
+
+- **D4: remove the old names in v0.20.0,** against this review's recommendation. The review counted 78 calls to three old names in DW-Production. A recount on its `dev` (22 December) found that only 17 of them reach the toolkit's aliases: 6 to `aggregate_data_v2()` and 11 to `generate_markdown_report()`. The 60 calls to `aggregate_data()` use a function DW-Production defines itself, and one of the 78 matches is text inside a message. The names have warned since v0.16.0, three releases. Step 3a follows its "If the names are removed" table. When DW-Production next updates its vendored helpers, it renames the calls the update lists, or defines the names it needs as its own aliases. A scan of its `dev` on 25 December with the code of step 3a finds 25: the 17 in its sector scripts, 7 more to `aggregate_data_v2()` in its tests, and one to `dw_read_provenance()`, which was not among the three names counted before. It confirms that `aggregate_data()` is DW-Production's own.
+  - **Two alerts come with the removal** (decided the same day; details in #363). Each removed name stays only as a stub that stops with a message naming its replacement, in R and Python, instead of R's bare "could not find function". And `cso_toolkit_update()` and `cso_toolkit_check()`, in R and Python, list a consumer's calls to removed names (file, line, old name, new name) before anything is vendored, leaving out names the consumer defines itself; renaming the calls stays a human edit. Both are on `develop` (step 3a in the status above): ch. Aggregation's "Old names" describes the stubs, ch. Vendoring and updates the scan, and the "Migration" note in NEWS names both.
+- **D9: the rules for #320 (step 3d).**
+  - A CSV cell that holds only spaces reads as missing in all three languages. Stata's behaviour, unchecked when this was decided (section 6), was checked on 25 December: Stata kept such a cell in a text column and read a number column with one as numeric.
+  - Comparisons trim Unicode spaces and treat `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as one missing value, and nothing else. Python stops treating `"nan"` and `"None"` as missing, because "None" can be a real category. R trims Unicode spaces as Python and Stata do.
+  - Only a missing reference file is a first deposit. A reference that exists but cannot be read stops the comparison with an error.
+  - The remaining `generate_markdown_report` formatting differences are dropped from the 1.0 list. The handbook says the languages write the same content and lists the differences that remain.
+- **#307: convert old caches on first read (step 3b, now in v0.21.0).** A cache written before v0.21.0 is read once in the language that wrote it and written in the new format with the same content, with its original fetch time kept in the sidecar. A refresh would replace the frozen data with today's, so it is not the migration path. A reviewer session, which only reads the frozen cache, reads an old one without converting it.
+  - **Stata, decided the same day: the `.json` and `.txt` caches stay with R and Python for now.** Stata reads the table caches (`.csv`, `.tsv`), as it reads every such cache today, so `wb_indicators` becomes readable there. Its `dw_api_fetch` stops on a `.json` or `.txt` cache with a message to read it in R or Python, and the gap is registered. The format is what 1.0 freezes, so a Stata reader added later, when a Stata user asks, is a MINOR change; #338 holds that route, starting from the Mata JSON reader the sidecars use (`_dw_json`). A reviewer in Stata still checks these caches by size and SHA-256 with `dw_check_deposit`. Step 3b's row on ch. IO :35 ("only if Stata gains JSON or text reads") therefore needs no change. #307's text now covers Stata.
+- **v0.20.0 is reserved for the breaking clean-up** (23 December). Until it ships, fixes go out as v0.19.x patch releases, and new features wait for v0.20.0. v0.19.2 (24 December) was nonetheless a patch with two new options for the indicator register (#534); its release notes say that nothing existing code returns changes. The clean-up had moved three times, from v0.17.0 to v0.20.0, as other releases went out ahead of it. A fixed number keeps #447, this plan and the handbook's references stable, and a patch number tells consumers that take only releases, such as DW-Production, that an update is a fix.
+- **D5: #32's check stays opt-in, and #32 is not a gate** (26 December), as this review recommended. `dw_use()` will check a file against its sidecar only when the caller asks, which adds an argument and breaks nothing, so it can land in any release and v0.20.0 does not wait for it. A check that stops by default would have refused every reviewer read of a canonical file without a sidecar, such as an `.rdata` file saved from R (for which `dw_save()` writes none), a raw input from outside, or a file saved before sidecars or with `provenance = FALSE` (Stata: `nosidecar`), and each sector's deposit would first have needed its sidecars written. After 1.0, such a default would need a new major version. #32 is retitled and carries the decision at its head, and #447 lists it under "Not gates" again. Stata's `dw_use` already compares the `datasignature` in a `.dta` file's sidecar and prints a note on a mismatch, which R and Python do not (ch. IO).
+- **The remaining decisions were taken on 28 December,** as recommended in section 5 except D3; D7 had no recommendation there.
+  - **D2:** the pilot is the `dw_run()` pilot in DW-Production, and it lands when its two adoption pull requests merge into `dev`. DW-Production pull request 450, which carries the pilot's branch, and pull request 491, which follows it, merged on 24 December. The lead confirmed on 28 December that these are the two, so the pilot has landed.
+  - **D3, against this review's recommendation:** `dw_publish()` is inside the 1.0 promise, not experimental, and 1.0 waits for the publisher mode (#604). The lead had made publishing a third session mode the same day, and the modes are part of the promise. 1.0 does not wait for live submission (#15): added later, it turns a refusal into a working call, which breaks nothing.
+  - **D6:** the second consumer is a separate repository. The lead has still to name it.
+  - **D7:** the Stata field check runs after v0.21.0, which changes Stata commands. Who runs it, when, and which commands it covers are still open.
+  - **D8:** new projects get one folder per language; the flat layout stays supported (#454).
+  - **D10:** the rest of #462 can land in any 1.x release. `run_plan.yml` and the register schema are outside the promise until a second repository uses them.
+  - **D11:** the quiet cycle is four weeks from v0.21.0, in DW-Production and the second consumer. A release with a migration note restarts it.
+- **Three rules were added the same day.**
+  - v0.21.0 is one release, and DW-Production tries a release candidate before the tag, so that consumers migrate once.
+  - A patch release carries fixes only. v0.19.2 stays the one exception.
+  - A new optional field in a record is a MINOR change: readers ignore a field they do not know and never require a new one. This joins "What 1.0 covers" (step 5).
 
 | Step | State |
 |---|---|
-| 0. Fix now | Done except what waits for decisions. Merged in #484: the handbook rows, the pull request numbers in `NEWS.md`, and `stata/field_check/README.md`. In the pull request after it: cases for the three **none** cells, the rule that fails on one, `r/R/dw_run.R:185`, and the rows on ch. Parity :203 and ch. Versioning :167. Waiting: ch. Versioning :152 to :169 and ch. Vendoring :224 (decisions D2 and D6), and the edit of #447. |
-| 1. v0.17.0 | Waits for step 0, #474 and decision D1. |
-| 2. The gates that need people | Waits for decisions D2, D3, D6 and D7. |
-| 3. v0.18.0 | Not started. |
-| 4. The quiet cycle | Waits for decision D11. |
+| 0. Fix now | Done except what waits for decisions. Merged in #484: the handbook rows, the pull request numbers in `NEWS.md`, and `stata/field_check/README.md`. Merged in #488: cases for the three **none** cells, the rule that fails on one, `r/R/dw_run.R:185`, and the rows on ch. Parity :203 and ch. Versioning :167. Done after D2 and D6 were taken on 28 December: ch. Versioning :152 to :169, ch. Vendoring :224 and the README's `v1.0.0` row, except the name of the second repository. #447 was renumbered and rewritten on 21 December. |
+| 1. v0.17.0 | Released on 21 December (#492, #494). Not done, and free to follow the tag since they change no code: the rows on Intro :19 to :23, ch. Running and ch. Register (what v0.17.0 ships), ch. New repository :101, the Glossary entries and "Domain", App. C, ch. Versioning :133 and `coverage.json`. |
+| 2. The gates that need people | Decided on 28 December (above). The pilot has landed (D2). Waiting: the second repository's name (D6), and a person and a date for the Stata field check (D7). |
+| 3. v0.20.0 (was v0.18.0, then v0.19.0), then v0.21.0 | v0.20.0 was released on 28 December; steps 3b and 3f remain, for v0.21.0. 3e is done: `dw_compare()`'s keys (#455) shipped in v0.18.0 (#498), with its rows on ch. IO, ch. Running and App. C. Its row on ch. New repository :412 needs no change: the example compares on the columns it saves with. Decided on 22 December: 3a (D4, remove), 3b (#307, convert old caches on first read; Stata leaves the `.json` and `.txt` caches to R and Python for now) and 3d (D9). 3d is done (#320, 25 December), with its rows on ch. IO, ch. Running and App. C; the row on ch. IO "Key columns" needs no change, since key folding was not unified with Stata. 3a is done (#363, 25 December), with the rows of its "If the names are removed" table, except that ch. Aggregation keeps a short "Old names" section, without its badge, as a migration note for code that still calls them. 3c is done: #512 merged in #514 (22 December) and shipped in v0.19.0, with `idvars(..., missok)` still accepted and changing nothing, as the lead chose; its rows on ch. IO :87 and :277 to :286 and on App. C are done with it. The Stata 17 run recorded in #512 settles section 6's open point on what `isid, missok` accepts: it gave the same result as `dw_isid` in every case run, one missing key accepted and two refused. 3f (#261) was decided on 23 December. On 28 December the lead moved 3b and 3f to v0.21.0; the code for each is still to do. |
+| 4. The quiet cycle | Decided on 28 December (D11): four weeks from v0.21.0. Not started. |
 | 5. v1.0.0 | Not started. |

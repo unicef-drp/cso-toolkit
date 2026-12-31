@@ -103,6 +103,7 @@ test_that("the fixture gives the findings expected of each kind, and one warning
 
 	expect_length(r$warnings, 6L)
 	expect_true(all(startsWith(r$warnings, "[cso_toolkit.dw_indicator_register] ")))
+	expect_match(r$warnings, "] REGISTER_FINDINGS: ", fixed = TRUE)
 	expect_match(r$warnings, "\n  Why: ", fixed = TRUE)
 	expect_match(r$warnings, "\n  Fix: ", fixed = TRUE)
 	expect_match(r$warnings, "This kind warns. To make it stop, set `[a-z_]+: error` under `enforcement:`")
@@ -427,6 +428,44 @@ test_that("a broken schema stops the call, listing every problem", {
 	m <- tryCatch(dw_indicator_register(d, verbose = FALSE), error = conditionMessage)
 	expect_match(m, "\n  - fields: `production.decimals`: `type` must be one of", fixed = TRUE)
 	expect_match(m, "\n  - fields: `metadata.definition`: `compare: rmd.definition` names the reference `rmd`", fixed = TRUE)
+})
+
+test_that("a reference that is not UTF-8 text stops the call, naming its file and first line that is not (#503)", {
+	# Put one byte at the end of line `n` of a file, in its raw bytes
+	put_byte <- function(d, rel, n, byte) {
+		p <- file.path(d, rel)
+		b <- readBin(p, "raw", file.size(p))
+		at <- which(b == as.raw(0x0a))[n] - 1L
+		writeBin(c(b[seq_len(at)], as.raw(byte), b[(at + 1L):length(b)]), p)
+	}
+	stops_with <- function(d, text) {
+		e <- tryCatch(suppressWarnings(dw_indicator_register(d, write = TRUE, verbose = FALSE)), error = function(e) e)
+		expect_s3_class(e, "error")
+		m <- conditionMessage(e)
+		expect_match(m, "^\\[cso_toolkit\\.dw_indicator_register\\] The register's schema is broken, so the register was not read: register/_schema.yml\n")
+		expect_match(m, text, fixed = TRUE)
+		expect_false(inherits(e, "dw_register_error"))
+		expect_false(dir.exists(file.path(d, "generated")))
+	}
+	csv <- "reference/cl_unicef_indicator.csv"
+	# A CSV saved in Latin-1 (here an o-circumflex, 0xF4), as a spreadsheet may save it: before #503,
+	# R's bare "input string ... is invalid UTF-8", with no file named
+	d <- local_register()
+	put_byte(d, csv, 3L, 0xF4)
+	stops_with(d, sprintf("\n  - references: `codelist` (%s): it is not UTF-8 text (line 3); save it as UTF-8\n", csv))
+	# A NUL byte is not text either
+	d <- local_register()
+	put_byte(d, csv, 2L, 0x00)
+	stops_with(d, "(reference/cl_unicef_indicator.csv): it is not UTF-8 text (line 2); save it as UTF-8")
+	# A YAML reference that is not UTF-8 keeps the message it had
+	d <- local_register()
+	put_byte(d, "reference/rdm_indicators.yml", 3L, 0xF4)
+	stops_with(d, "\n  - references: `rdm` (reference/rdm_indicators.yml): it does not parse: it is not UTF-8 text\n")
+	# A UTF-8 byte-order mark is UTF-8: the CSV reads as it did without one
+	d <- local_register()
+	p <- file.path(d, csv)
+	writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), readBin(p, "raw", file.size(p))), p)
+	expect_identical(reg_read(d)$findings, reg_read(local_register())$findings)
 })
 
 test_that("a master that does not parse is skipped, with its file and line; its codes are not registered", {
@@ -824,4 +863,398 @@ test_that("the seam for dw_run(): load raises and writes nothing; codes by secto
 	expect_length(w, 5L)
 	expect_true(all(startsWith(w, "[cso_toolkit.dw_run] ")))
 	expect_identical(.dw_register_raise(f[0, ]), f[0, ])
+})
+
+# The fixture register laid out as the schema's `layout:` says: by default a
+# folder per sector, <sector>/register.yml and <sector>/indicators/<CODE>.yml
+mirror_register <- function(d, master = "{sector}/register.yml", deep_dive = "{sector}/indicators/{code}.yml") {
+	move <- function(from, to) {
+		dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+		stopifnot(file.rename(from, to))
+	}
+	for (s in c("aa", "bb")) {
+		move(file.path(d, "register", paste0(s, ".yml")), file.path(d, gsub("{sector}", s, master, fixed = TRUE)))
+		for (f in list.files(file.path(d, "register", s))) {
+			to <- gsub("{code}", sub("\\.yml$", "", f), gsub("{sector}", s, deep_dive, fixed = TRUE), fixed = TRUE)
+			move(file.path(d, "register", s, f), file.path(d, to))
+		}
+		if (!length(list.files(file.path(d, "register", s)))) unlink(file.path(d, "register", s), recursive = TRUE)
+	}
+	add_field(d, c("layout:", sprintf("  master: \"%s\"", master), sprintf("  deep_dive: \"%s\"", deep_dive)))
+	d
+}
+
+test_that("the schema's layout puts the masters and the deep dives where the repository wants them", {
+	x0 <- reg_read(local_register())
+	d <- mirror_register(local_register())
+	x <- reg_read(d)
+	# The same register, read from the new places
+	same <- setdiff(names(x$register), c("source_file", "deep_dive"))
+	expect_identical(x$register[same], x0$register[same])
+	expect_identical(x$register$source_file, rep(c("aa/register.yml", "bb/register.yml"), c(4L, 3L)))
+	expect_identical(x$register$deep_dive,
+	                 c(NA, NA, "aa/indicators/AA_ONE.yml", "aa/indicators/AA_TWO.yml", NA, "bb/indicators/BB_ONE.yml", NA))
+	expect_identical(x$counts, x0$counts)
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$file, c("aa/register.yml", "bb/register.yml"))
+	t0 <- .dw_register_load(local_register(), check_generated = FALSE)$tables
+	t1 <- .dw_register_load(d, check_generated = FALSE)$tables
+	expect_identical(t1[c("metadata_completeness.csv", "downstream_differences.csv")],
+	                 t0[c("metadata_completeness.csv", "downstream_differences.csv")])
+	expect_match(t1[["register.schema.json"]],
+	             "A sector master (<sector>/register.yml) or a deep dive (<sector>/indicators/<CODE>.yml).", fixed = TRUE)
+	# Findings name the files where they are
+	f <- kind_of(x, "register_files")
+	expect_identical(f$file, "bb/indicators/BB_GHOST.yml")
+	expect_match(f$message, "the deep dive's code is not in the sector master bb/register.yml", fixed = TRUE)
+	expect_true(all(kind_of(x, "required_fields")$file %in% c("aa/register.yml", "bb/register.yml")))
+	expect_identical(kind_of(x, "downstream")$file[kind_of(x, "downstream")$indicator == "AA_ONE"][1], "aa/indicators/AA_ONE.yml")
+	# A field in the wrong file is told where it belongs, by the layout's paths
+	edit_file(d, "aa/register.yml", "  AA_TWO:", c("  AA_TWO:", "    metadata: {definition: here}"))
+	edit_file(d, "aa/indicators/AA_ONE.yml", "metadata:", c("status: active", "metadata:"))
+	f <- kind_of(reg_read(d), "register_files")
+	expect_match(f$message[f$indicator %in% "AA_TWO" & f$field == "metadata.definition"],
+	             "belongs in the deep dive, aa/indicators/AA_TWO.yml, not in the master", fixed = TRUE)
+	expect_match(f$message[f$indicator %in% "AA_ONE" & f$field == "status"],
+	             "belongs in the sector master, in the indicator's entry in aa/register.yml, not in its deep dive", fixed = TRUE)
+	# A sector whose name starts with _ is not one: its master is not read, and
+	# its deep dives are reported as having no master, as under register/
+	put_file(d, "_archive/register.yml", "indicators: {ZZ_OLD: {name: x, status: active}}")
+	put_file(d, "_archive/indicators/ZZ_OLD.yml", "metadata: {definition: x}")
+	put_file(d, "_archive/indicators/ZZ_OLD2.yaml", "metadata: {definition: x}")
+	put_file(d, "_archive/register.yaml", "indicators: {}")
+	y <- reg_read(d)
+	expect_false("ZZ_OLD" %in% y$register$indicator)
+	expect_false("_archive" %in% .dw_register_load(d, check_generated = FALSE)$masters$sector)
+	f <- y$findings[grepl("^_archive", y$findings$file), ]
+	expect_setequal(f$file, c("_archive/indicators/", "_archive/indicators/ZZ_OLD2.yaml", "_archive/register.yaml"))
+	expect_match(f$message[f$file == "_archive/indicators/"],
+	             "_archive/indicators/ holds 1 deep dive(s), but there is no sector master _archive/register.yml; they are not read.", fixed = TRUE)
+	unlink(file.path(d, "_archive"), recursive = TRUE)
+	# A .yaml, and deep dives with no master, are reported where they are
+	put_file(d, "cc/register.yaml", "indicators: {}")
+	put_file(d, "cc/indicators/CC_ONE.yml", "metadata: {definition: x}")
+	put_file(d, "aa/indicators/AA_NEW.yaml", "metadata: {definition: x}")
+	f <- kind_of(reg_read(d), "register_files")
+	expect_match(f$message[f$file %in% "cc/register.yaml"], "cc/register.yaml is named .yaml; the register reads .yml files only", fixed = TRUE)
+	expect_match(f$message[f$file %in% "cc/indicators/"],
+	             "cc/indicators/ holds 1 deep dive(s), but there is no sector master cc/register.yml; they are not read.", fixed = TRUE)
+	expect_match(f$message[f$file %in% "aa/indicators/AA_NEW.yaml"], "aa/indicators/AA_NEW.yaml is named .yaml", fixed = TRUE)
+	# generated/ stays in the metadata folder
+	w <- reg_read(d, write = TRUE)
+	expect_true(file.exists(file.path(d, "generated", "indicator_register.csv")))
+	csv <- read_file(d, "generated/indicator_register.csv")
+	expect_match(csv[2], ",aa/register.yml,", fixed = TRUE)
+	# Only the masters may move: the register then has none in register/
+	d2 <- mirror_register(local_register(), deep_dive = "register/{sector}/{code}.yml")
+	z <- reg_read(d2)
+	expect_identical(z$register$source_file, rep(c("aa/register.yml", "bb/register.yml"), c(4L, 3L)))
+	expect_identical(z$register$deep_dive, x0$register$deep_dive)
+})
+
+test_that("a layout that is not a relative .yml template with its placeholders is a broken schema", {
+	cases <- list(
+		list("layout: [a, b]", "`layout` must map `master` and `deep_dive` to a path template each"),
+		list("layout: {master: \"register/{sector}.yml\", other: x}", "layout: `other` is not a key of layout (master, deep_dive, compare)"),
+		list("layout: {master: ~}", "layout: `master` must be one path template, such as register/{sector}.yml"),
+		list("layout: {master: \"/abs/{sector}.yml\"}", "layout: `master` must be a path relative to the metadata folder, with / between its folders and no . or .. in it"),
+		list("layout: {master: \"../{sector}.yml\"}", "layout: `master` must be a path relative to the metadata folder"),
+		list("layout: {master: \"register\\\\{sector}.yml\"}", "layout: `master` must be a path relative to the metadata folder"),
+		list("layout: {master: \"{sector}/register.yaml\"}", "layout: `master` must end in .yml"),
+		list("layout: {master: \"register/{sector}/{code}.yml\"}", "layout: `master` must not have {code}: a master is the sector's"),
+		list("layout: {master: \"register/all.yml\"}", "layout: `master` must have {sector} once"),
+		list("layout: {master: \"register/{sektor}.yml\"}", "layout: `master`: the only placeholders are {sector} and {code}"),
+		list("layout: {deep_dive: \"register/{sector}/dives.yml\"}", "layout: `deep_dive` must have {code} once"),
+		list("layout: {deep_dive: \"register/{code}/{sector}.yml\"}", "layout: `deep_dive` must have {code} in the file's name: the code names its deep dive"),
+		list("layout: {deep_dive: \"register/{sector}_{code}.yml\"}", "layout: `deep_dive` must have {sector} and {code} in different parts of the path"),
+		list("layout: {deep_dive: \"{sector}/{code}.yml\"}", "layout: `deep_dive` matches register/_schema.yml too, which would be read as a deep dive; give the deep dives a folder or a file name of their own"),
+		list("layout: {master: \"{sector}/register.yml\", deep_dive: \"{sector}/{code}.yml\"}", "layout: `deep_dive` matches a master's path too, so the masters would be read as deep dives"),
+		list("layout: {master: \"m/{sector}.yml\", deep_dive: \"m/{sector}/../{code}.yml\"}", "layout: `deep_dive` must be a path relative to the metadata folder"),
+		# A template that fits a file the register keeps for something else
+		list("layout: {master: \"{sector}.yml\", deep_dive: \"dives/{sector}/{code}.yml\"}", "layout: `master` matches run_plan.yml too, which would be read as a sector master; give the masters a folder or a file name of their own"),
+		list("layout: {master: \"register/_{sector}.yml\"}", "layout: `master` matches register/_schema.yml too, which would be read as a sector master"),
+		list("layout: {master: \"{sector}/_schema.yml\", deep_dive: \"d/{sector}/{code}.yml\"}", "layout: `master` matches register/_schema.yml too"),
+		# A path no file can have, or that never matches
+		list("layout: {master: \" register/{sector}.yml\"}", "layout: `master` must have no space at the start or the end of the path or of a folder's name"),
+		list("layout: {master: \"register /{sector}.yml\"}", "layout: `master` must have no space at the start or the end of the path or of a folder's name"),
+		list("layout: {master: \"reg*?/{sector}.yml\"}", "layout: `master` must not have any of < > : \" | ? *"),
+		list("layout: {master: \"C:x/{sector}.yml\"}", "layout: `master` must not have any of < > : \" | ? *"),
+		list("layout: {master: \"m/{sector}/.yml\", deep_dive: \"d/{sector}/{code}.yml\"}", "layout: `master` must name the file before its .yml")
+	)
+	for (cs in cases) {
+		d <- local_register()
+		add_field(d, cs[[1]])
+		e <- tryCatch(reg_read(d), error = function(e) e)
+		expect_s3_class(e, "error")
+		m <- conditionMessage(e)
+		expect_match(m, "The register's schema is broken, so the register was not read: register/_schema.yml\n", fixed = TRUE)
+		expect_match(m, cs[[2]], fixed = TRUE)
+		expect_false(inherits(e, "dw_register_error"))
+	}
+	# The default layout, written out, changes nothing
+	d <- local_register()
+	add_field(d, c("layout:", "  master: \"register/{sector}.yml\"", "  deep_dive: \"register/{sector}/{code}.yml\""))
+	x <- reg_read(d)
+	expect_identical(x$register, reg_read(local_register())$register)
+	# Text that a regular expression would read otherwise is taken as written
+	d <- mirror_register(local_register(), master = "meta (v1.0)+[x]/{sector}.reg.yml", deep_dive = "dives/s_{sector}/dd.{code}.yml")
+	put_file(d, "meta (v1x0)+[x]/zz.reg.yml", "indicators: {}")
+	put_file(d, "dives/s_aa/ddXAA_TWO.yml", "metadata: {definition: x}")
+	x <- reg_read(d)
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$file, c("meta (v1.0)+[x]/aa.reg.yml", "meta (v1.0)+[x]/bb.reg.yml"))
+	expect_identical(x$register$deep_dive[x$register$indicator == "AA_TWO"], "dives/s_aa/dd.AA_TWO.yml")
+})
+
+test_that("with no layout: the register is read and reported as it was before the option", {
+	# A folder under register/ whose name starts with _ : its deep dives have no master, and a .yaml is named
+	d <- local_register()
+	put_file(d, "register/_archive/ZZ_OLD.yml", "metadata: {definition: x}")
+	put_file(d, "register/_archive/ZZ_OLD2.yaml", "metadata: {definition: x}")
+	put_file(d, "register/_notes.yaml", "a: 1")
+	put_file(d, "register/_notes.yml", "a: 1")
+	f <- kind_of(reg_read(d), "register_files")
+	expect_match(f$message[f$file %in% "register/_archive/"],
+	             "register/_archive/ holds 1 deep dive(s), but there is no sector master register/_archive.yml; they are not read.", fixed = TRUE)
+	expect_match(f$message[f$file %in% "register/_archive/ZZ_OLD2.yaml"], "register/_archive/ZZ_OLD2.yaml is named .yaml", fixed = TRUE)
+	expect_match(f$message[f$file %in% "register/_notes.yaml"], "register/_notes.yaml is named .yaml", fixed = TRUE)
+	expect_false(any(f$file %in% "register/_notes.yml"))
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$sector, c("aa", "bb"))
+	# The summary names register/, where the masters are; with a layout, the metadata folder
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(local_register(), verbose = TRUE)))
+	expect_match(m[1], "/register: 2 sector master(s), 7 indicator(s), 3 with a deep dive.", fixed = TRUE)
+	d <- mirror_register(local_register())
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(d, verbose = TRUE)))
+	expect_match(m[1], ": 2 sector master(s), 7 indicator(s), 3 with a deep dive.", fixed = TRUE)
+	expect_no_match(m[1], "/register: 2 sector master(s)", fixed = TRUE)
+})
+
+test_that("a layout's fixed names are matched as spelled, on every file system", {
+	# Windows and macOS open cc/register.yml for cc/REGISTER.YML; Linux does not.
+	# The register must be the same on all three, so the name is read from the folder.
+	d <- mirror_register(local_register())
+	put_file(d, "cc/REGISTER.YML", "indicators: {CC_ONE: {name: x, status: active}}")
+	put_file(d, "dd/Register.YAML", "indicators: {}")
+	put_file(d, "ee/register.yml", "indicators: {EE_ONE: {name: x, status: active}}")
+	put_file(d, "ee/Indicators/EE_ONE.yml", "metadata: {definition: x}")
+	x <- reg_read(d)
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$sector, c("aa", "bb", "ee"))
+	expect_false("CC_ONE" %in% x$register$indicator)
+	expect_true(is.na(x$register$deep_dive[x$register$indicator == "EE_ONE"]))
+	f <- kind_of(x, "register_files")
+	expect_true("dd/Register.YAML" %in% f$file)
+	expect_match(f$message[f$file %in% "dd/Register.YAML"], "dd/Register.YAML is named .yaml", fixed = TRUE)
+	# With no layout too: register/ is the folder's name, and a master's extension is .yml
+	d <- local_register()
+	put_file(d, "register/CC.YML", "indicators: {CC_ONE: {name: x, status: active}}")
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$sector, c("aa", "bb"))
+})
+
+test_that("a path that fits both of a layout's templates is read as the master, and said", {
+	# m/xray.yml is sector xray's master; it is also sector m's deep dive of code ray
+	d <- mirror_register(local_register(), master = "m/{sector}.yml", deep_dive = "{sector}/x{code}.yml")
+	put_file(d, "m/xray.yml", "indicators: {XR_ONE: {name: x, status: active}}")
+	x <- reg_read(d)
+	expect_true("XR_ONE" %in% x$register$indicator)
+	f <- kind_of(x, "register_files")
+	expect_match(f$message[f$file %in% "m/xray.yml"],
+	             "m/xray.yml is a sector master, and its path fits the layout's `deep_dive` too; it is read as the master only. Change `layout:` in register/_schema.yml so that no path fits both.",
+	             fixed = TRUE)
+	expect_false(any(grepl("holds 1 deep dive", f$message, fixed = TRUE)))
+})
+
+# The fixture register with register/ (and generated/, when there is one) in _system/
+system_register <- function(d) {
+	dir.create(file.path(d, "_system"))
+	for (f in intersect(c("register", "generated"), list.files(d))) {
+		stopifnot(file.rename(file.path(d, f), file.path(d, "_system", f)))
+	}
+	d
+}
+COMPARE <- c("layout:", "  compare: \"_system/{sector}/compare_with_sources.csv\"")
+
+test_that("register/ and generated/ can sit in _system/: the same register, findings and tables", {
+	d0 <- local_register()
+	x0 <- reg_read(d0, write = TRUE)
+	d <- system_register(local_register())
+	x <- reg_read(d, write = TRUE)
+	same <- setdiff(names(x$register), c("source_file", "deep_dive"))
+	expect_identical(x$register[same], x0$register[same])
+	expect_identical(x$register$source_file, paste0("_system/", x0$register$source_file))
+	expect_identical(x$counts, x0$counts)
+	expect_identical(x$written, paste0("_system/generated/", TABLES))
+	expect_false(dir.exists(file.path(d, "generated")))
+	for (f in c("metadata_completeness.csv", "downstream_differences.csv")) {
+		expect_identical(read_file(d, paste0("_system/generated/", f)), read_file(d0, paste0("generated/", f)))
+	}
+	expect_match(paste(read_file(d, "_system/generated/register.schema.json"), collapse = "\n"),
+	             "Made from _system/register/_schema.yml by", fixed = TRUE)
+	# A second write changes nothing, and the check finds the tables up to date
+	expect_identical(reg_read(d, write = TRUE)$written, character(0))
+	expect_identical(unname(reg_read(d)$counts["generated"]), 0L)
+	# An empty register/ left behind by the move does not hide the register
+	dir.create(file.path(d, "register"))
+	expect_identical(reg_read(d)$register, x$register)
+	# The messages name the folders where they are
+	put_file(d, "_system/generated/indicator_register.csv", "changed")
+	w <- testthat::capture_warnings(dw_indicator_register(d, verbose = FALSE))
+	w <- w[grepl("out of date", w, fixed = TRUE)]
+	expect_match(w, "_system/generated/indicator_register.csv is out of date", fixed = TRUE)
+	expect_match(w, "then commit _system/generated/.", fixed = TRUE)
+	expect_no_match(w, "[^/]generated/")
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(d, verbose = TRUE)))
+	expect_match(m[1], "/_system/register: 2 sector master(s)", fixed = TRUE)
+})
+
+test_that("two registers stop the call, and so does none", {
+	d <- system_register(local_register())
+	put_file(d, "register/_schema.yml", read_file(d, "_system/register/_schema.yml"))
+	expect_error(reg_read(d), "There are two registers in .*register/_schema.yml and _system/register/_schema.yml")
+	d2 <- withr::local_tempdir()
+	expect_error(reg_read(d2), "There is no register/ folder in .*, nor in its _system/ folder")
+	dir.create(file.path(d2, "_system"))
+	expect_error(reg_read(d2), "There is no register/ folder")
+	# A folder with no schema is named where it is
+	dir.create(file.path(d2, "_system", "register"))
+	expect_error(reg_read(d2), "_system/register/_schema.yml", fixed = TRUE)
+})
+
+test_that("with _system/, the layout can put the sectors' files beside it", {
+	d <- system_register(mirror_register(local_register()))
+	x <- reg_read(d, write = TRUE)
+	expect_identical(x$register$source_file, rep(c("aa/register.yml", "bb/register.yml"), c(4L, 3L)))
+	expect_identical(x$counts, reg_read(local_register(), write = TRUE)$counts)
+	expect_false("_system" %in% .dw_register_load(d, check_generated = FALSE)$masters$sector)
+	# The schema's own path stays reserved where it is
+	d <- system_register(local_register())
+	put_file(d, "_system/register/_schema.yml",
+	         c(read_file(d, "_system/register/_schema.yml"), "layout:", "  deep_dive: \"_system/{sector}/_{code}.yml\""))
+	expect_error(reg_read(d), "matches _system/register/_schema.yml too", fixed = TRUE)
+})
+
+test_that("the layout's compare gives each sector a table of every compared field", {
+	d <- system_register(local_register())
+	schema <- "_system/register/_schema.yml"
+	x0 <- reg_read(d, write = TRUE)
+	put_file(d, schema, c(read_file(d, schema), COMPARE))
+	# Asked for and not written yet: reported as the other tables are
+	f <- kind_of(reg_read(d), "generated")
+	expect_setequal(f$file, paste0("_system/", c("aa", "bb"), "/compare_with_sources.csv"))
+	expect_match(f$message[1], "is missing: dw_indicator_register(write = TRUE) writes it", fixed = TRUE)
+	x <- reg_read(d, write = TRUE)
+	expect_setequal(x$written, f$file)
+	expect_identical(x$differences, x0$differences)
+	expect_identical(x$findings, x0$findings)
+	tab <- lapply(c(aa = "aa", bb = "bb"), function(s)
+		utils::read.csv(file.path(d, "_system", s, "compare_with_sources.csv"), colClasses = "character", na.strings = character(0)))
+	for (s in names(tab)) {
+		expect_identical(names(tab[[s]]), .dw_reg_compare_cols)
+		reg <- x$register[x$register$sector == s, ]
+		expect_setequal(unique(tab[[s]]$INDICATOR), reg$indicator)
+		# One row per indicator and compared field, whatever the result
+		expect_false(anyDuplicated(tab[[s]][c("INDICATOR", "FIELD", "TARGET")]) > 0L)
+		expect_identical(length(unique(table(tab[[s]]$INDICATOR))), 1L)
+		expect_true(all(tab[[s]]$RESULT %in% c("same", "differs", "register only", "target only", "not set", "cut short", "not published")))
+	}
+	# The rows that differ are the ones of downstream_differences.csv
+	all <- do.call(rbind, tab)
+	all <- all[all$RESULT %in% c("differs", "register only", "target only"), ]
+	expect_identical(all$INDICATOR, x$differences$INDICATOR)
+	expect_identical(all$FIELD, x$differences$FIELD)
+	expect_identical(all$RESULT, x$differences$DIFFERENCE)
+	expect_identical(sub("[.].*", "", all$TARGET), x$differences$TARGET)
+	expect_identical(all$REGISTER_VALUE, x$differences$REGISTER_VALUE)
+	expect_identical(all$TARGET_VALUE, x$differences$TARGET_VALUE)
+	# A sector's whole table, as written
+	expect_identical(read_file(d, "_system/aa/compare_with_sources.csv"), c(
+		"INDICATOR,FIELD,TARGET,REGISTER_VALUE,TARGET_VALUE,RESULT",
+		'AA_NEW,name,codelist.INDICATOR_NAME,,,not published',
+		'AA_NEW,production.aggregation.method,rdm.aggregation_method,,,not published',
+		'AA_NEW,metadata.definition,rdm.definition,,,not published',
+		'AA_NEW,rbm.sp_indicator,rdm.sp_indicator,,,not published',
+		'AA_NEW,flags.is_sdg,rdm.is_sdg,,,not published',
+		'AA_OLD,name,codelist.INDICATOR_NAME,"Example indicator, old","Example indicator, old",same',
+		'AA_OLD,production.aggregation.method,rdm.aggregation_method,,,not set',
+		'AA_OLD,metadata.definition,rdm.definition,,,not set',
+		'AA_OLD,rbm.sp_indicator,rdm.sp_indicator,,,not set',
+		'AA_OLD,flags.is_sdg,rdm.is_sdg,,,not set',
+		'AA_ONE,name,codelist.INDICATOR_NAME,Example indicator one,Example indicator one,same',
+		'AA_ONE,production.aggregation.method,rdm.aggregation_method,Weighted average,Weighted average,same',
+		'AA_ONE,metadata.definition,rdm.definition,"Share of the example population with the example characteristic, measured in the example survey.",Share of the example population with the example...,cut short',
+		'AA_ONE,rbm.sp_indicator,rdm.sp_indicator,2.2,2.2,same',
+		'AA_ONE,flags.is_sdg,rdm.is_sdg,true,true,same',
+		'AA_TWO,name,codelist.INDICATOR_NAME,Example indicator two,Example indicator two,same',
+		'AA_TWO,production.aggregation.method,rdm.aggregation_method,,,not set',
+		'AA_TWO,metadata.definition,rdm.definition,,,not set',
+		'AA_TWO,rbm.sp_indicator,rdm.sp_indicator,1.10,1.10,same',
+		'AA_TWO,flags.is_sdg,rdm.is_sdg,false,false,same'))
+	one <- do.call(rbind, tab)
+	expect_true("cut short" %in% one$RESULT[one$INDICATOR == "AA_ONE"])
+	expect_true(all(one$RESULT[one$INDICATOR == "AA_NEW"] == "not published"))
+	# A sector whose master is gone: its table is reported, one put away is not
+	d2 <- local_register()
+	add_field(d2, c("layout:", "  compare: \"{sector}/c.csv\""))
+	reg_read(d2, write = TRUE)
+	put_file(d2, "_old/c.csv", read_file(d2, "bb/c.csv"))
+	put_file(d2, "zz/c.csv", "not,a,comparison")
+	unlink(file.path(d2, "register", "bb.yml"))
+	reg_read(d2, write = TRUE)
+	f <- kind_of(reg_read(d2), "generated")
+	expect_identical(f$file, "bb/c.csv")
+	expect_match(f$message, "bb/c.csv is a comparison table, but there is no sector master register/bb.yml", fixed = TRUE)
+	w <- testthat::capture_warnings(dw_indicator_register(d2, verbose = FALSE))
+	expect_match(w[grepl("bb/c.csv", w, fixed = TRUE)], "delete a table that has no sector, then commit the tables", fixed = TRUE)
+	put_file(d2, "register/bb.yml", "indicators: [")
+	expect_identical(nrow(kind_of(reg_read(d2), "generated")[kind_of(reg_read(d2), "generated")$file == "bb/c.csv", ]), 0L)
+	# Up to date, then out of date
+	expect_identical(unname(reg_read(d)$counts["generated"]), 0L)
+	put_file(d, "_system/aa/compare_with_sources.csv", c(paste(.dw_reg_compare_cols, collapse = ","), "x,x,x,x,x,x"))
+	expect_identical(kind_of(reg_read(d), "generated")$file, "_system/aa/compare_with_sources.csv")
+	expect_identical(reg_read(d, write = TRUE)$written, "_system/aa/compare_with_sources.csv")
+	# A master that does not parse leaves its table alone
+	before <- read_file(d, "_system/aa/compare_with_sources.csv")
+	put_file(d, "_system/register/aa.yml", "indicators: [")
+	expect_false(any(grepl("_system/aa/", reg_read(d, write = TRUE)$written, fixed = TRUE)))
+	expect_identical(read_file(d, "_system/aa/compare_with_sources.csv"), before)
+})
+
+test_that("compare never writes over another file, and a wrong template is a broken schema", {
+	d <- local_register()
+	add_field(d, c("layout:", "  compare: \"{sector}/notes.csv\""))
+	put_file(d, "bb/notes.csv", c("mine", "1"))
+	expect_error(reg_read(d, write = TRUE), "bb/notes.csv exists and is not a comparison table, so nothing was written")
+	expect_identical(read_file(d, "bb/notes.csv"), c("mine", "1"))
+	expect_false(file.exists(file.path(d, "aa", "notes.csv")))
+	expect_false(dir.exists(file.path(d, "generated")))
+	# Also when the file has the name of one of the tables in generated/
+	d <- local_register()
+	add_field(d, c("layout:", "  compare: \"out/{sector}/indicator_register.csv\""))
+	put_file(d, "out/aa/indicator_register.csv", "mine")
+	expect_error(reg_read(d, write = TRUE), "out/aa/indicator_register.csv exists and is not a comparison table")
+	expect_identical(read_file(d, "out/aa/indicator_register.csv"), "mine")
+	d <- system_register(local_register())
+	put_file(d, "_system/register/_schema.yml", c(read_file(d, "_system/register/_schema.yml"), "layout:",
+	                                              "  compare: \"{sector}/downstream_differences.csv\""))
+	put_file(d, "aa/downstream_differences.csv", "mine")
+	expect_error(reg_read(d, write = TRUE), "aa/downstream_differences.csv exists and is not a comparison table")
+	expect_identical(read_file(d, "aa/downstream_differences.csv"), "mine")
+	# A folder there, or an emptied table
+	d <- local_register()
+	add_field(d, c("layout:", "  compare: \"{sector}/c.csv\""))
+	dir.create(file.path(d, "aa", "c.csv"), recursive = TRUE)
+	expect_error(reg_read(d, write = TRUE), "[cso_toolkit.dw_indicator_register]", fixed = TRUE)
+	unlink(file.path(d, "aa"), recursive = TRUE)
+	dir.create(file.path(d, "aa"))
+	file.create(file.path(d, "aa", "c.csv"))
+	expect_error(reg_read(d, write = TRUE), "a comparison table that was damaged .*, delete it")
+	for (cs in list(
+		list("Generated/{sector}_register.csv", "`compare` matches generated/indicator_register.csv too"),
+		list("compare.csv", "`compare` must have {sector} once"),
+		list("{sector}/{code}.csv", "`compare` must not have {code}"),
+		list("{sector}/compare.yml", "`compare` must end in .csv"),
+		list("../{sector}.csv", "`compare` must be a path relative to the metadata folder"),
+		list("generated/{sector}_register.csv", "`compare` matches generated/indicator_register.csv too"),
+		list("reference/{sector}_unicef_indicator.csv", "`compare` matches reference/cl_unicef_indicator.csv too"))) {
+		d <- local_register()
+		add_field(d, c("layout:", sprintf("  compare: \"%s\"", cs[[1]])))
+		expect_error(reg_read(d), cs[[2]], fixed = TRUE)
+	}
 })

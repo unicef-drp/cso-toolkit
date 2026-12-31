@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_toolkit_version -- the cso-toolkit release these commands come from.
@@ -16,7 +16,7 @@
 cap program drop dw_toolkit_version
 program define   dw_toolkit_version, rclass
     syntax
-    local v "0.16.0"
+    local v "0.23.0"
     if ("$dw_verbose" != "0" | "$dw_debug" == "1") noi di as txt "{pstd}cso-toolkit `v'{p_end}"
     return local version "`v'"
 end

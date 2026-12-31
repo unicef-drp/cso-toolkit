@@ -3,7 +3,7 @@
 # Script : profile_{{project_name}}.R
 # Purpose: Sets up every R session in this repository: who is running,
 #          their user_config.yml and dw_mode, the collaboration model,
-#          and the vendored cso-toolkit helpers (00_functions/).
+#          and the vendored cso-toolkit helpers (dwFunct, below).
 # Usage  : source("profile_{{project_name}}.R") from the repository root,
 #          first thing in every script and interactive session.
 # Created: {{date}} by cso-toolkit's {{fn}}() (The CSO Handbook,
@@ -59,7 +59,7 @@ if (!exists("rootFolder") || !is.character(rootFolder) || !nzchar(rootFolder)) {
 }
 rootFolder <- normalizePath(rootFolder, winslash = "/")
 projectFolder <- rootFolder                          # sector scripts build paths from it
-dwFunct <- file.path(rootFolder, "00_functions")     # the vendored cso-toolkit helpers
+dwFunct <- file.path(rootFolder, "00_functions/R")   # the vendored cso-toolkit helpers
 
 #----------------------------------------
 # 3. Packages (never installed automatically)
@@ -88,6 +88,7 @@ require_packages(c("yaml"))
 #     dw_mode: "reviewer"           # default for every project
 #     dw_mode_by_project:           # optional, per repository
 #       {{project_name}}: "producer"
+#     dw_user_id: "Data team"       # optional: recorded in place of <username>
 config_path <- file.path(USERPROFILE, ".config", "user_config.yml")
 config_hint <- sprintf(paste0(
   "    In %s, inside your user block:\n",
@@ -105,24 +106,30 @@ user_block <- if (is.list(user_config[[USERNAME]])) user_config[[USERNAME]] else
 user_setting <- function(key) {
   if (!is.null(user_block[[key]])) user_block[[key]] else user_config[[key]]
 }
+# The name the toolkit records in the files it writes: your user name, or
+# dw_user_id from your user block. CSO_USER_ID wins when it is already set.
+if (!nzchar(trimws(Sys.getenv("CSO_USER_ID"))) && !is.null(user_block[["dw_user_id"]])) {
+  Sys.setenv(CSO_USER_ID = trimws(as.character(user_block[["dw_user_id"]])[1]))
+}
 
 #----------------------------------------
 # 5. Session mode: dw_mode (required, no default)
 #----------------------------------------
 # reviewer: reproduce and review; no external API calls, no writes to
 #           canonical locations. producer: deliberately produce or refresh.
+# publisher: check what was deposited and publish it; no data written.
 # Precedence (as DW-Production's dw_mode_by_sector): dw_mode_by_project for
 # this repository, then dw_mode; each from the user block first.
 dw_mode_by_project <- user_setting("dw_mode_by_project")
 if (!is.null(dw_mode_by_project) && !is.list(dw_mode_by_project)) {
-  stop("[X] profile: dw_mode_by_project must map project names to \"producer\" or ",
-       "\"reviewer\", not a single value.\n", config_hint, call. = FALSE)
+  stop("[X] profile: dw_mode_by_project must map project names to \"producer\", ",
+       "\"reviewer\" or \"publisher\", not a single value.\n", config_hint, call. = FALSE)
 }
 dw_mode <- dw_mode_by_project[[repo_name]]
 if (is.null(dw_mode)) dw_mode <- user_setting("dw_mode")
 if (!(is.character(dw_mode) && length(dw_mode) == 1 &&
-      dw_mode %in% c("producer", "reviewer"))) {
-  stop("[X] profile: no valid dw_mode (\"producer\" or \"reviewer\") for ", repo_name, ".\n",
+      dw_mode %in% c("producer", "reviewer", "publisher"))) {
+  stop("[X] profile: no valid dw_mode (\"producer\", \"reviewer\" or \"publisher\") for ", repo_name, ".\n",
        config_hint, call. = FALSE)
 }
 dw_apis_allowed <- identical(dw_mode, "producer")
@@ -138,8 +145,8 @@ if (identical(dw_mode, "producer") && identical(Sys.getenv("CLAUDE_CODE_CHILD_SE
 }
 # Guard for code about to call an external API: a no-op for a producer.
 dw_require_no_api <- function(context = NULL) {
-  if (identical(dw_mode, "reviewer")) {
-    msg <- "[X] External API access is forbidden in reviewer mode."
+  if (dw_mode %in% c("reviewer", "publisher")) {
+    msg <- sprintf("[X] External API access is forbidden in %s mode.", dw_mode)
     if (!is.null(context)) msg <- paste0(msg, " Context: ", context)
     stop(msg, call. = FALSE)
   }
@@ -148,7 +155,7 @@ dw_require_no_api <- function(context = NULL) {
 
 {{deposit_block}}
 #----------------------------------------
-# Vendored cso-toolkit helpers (00_functions/)
+# Vendored cso-toolkit helpers (dwFunct)
 #----------------------------------------
 # zzz.R first: it defines the internals the other helpers call.
 if (length(list.files(dwFunct, pattern = "\\.R$"))) {
@@ -159,7 +166,7 @@ if (length(list.files(dwFunct, pattern = "\\.R$"))) {
     }
   })
 } else {
-  message("[!] profile: no helpers in 00_functions/ yet; vendor them (00_functions/README.md).")
+  message("[!] profile: no helpers in ", dwFunct, " yet; vendor them (00_functions/README.md).")
 }
 cso_toolkit_version <- tryCatch(
   yaml::read_yaml(file.path(dwFunct, ".toolkit_manifest.yml"))$pulled_version,  # cso-allow: io-yaml
@@ -172,7 +179,7 @@ if (is.null(cso_toolkit_version)) cso_toolkit_version <- "not vendored"
 # dw_mode above is per person; how many people may PRODUCE results is the
 # project's, the same for everyone.
 if (exists("dw_collaboration", mode = "function")) {
-  dw_collaboration_model <- dw_collaboration(root = rootFolder, refresh = TRUE)
+  dw_collaboration_model <- dw_collaboration(root = rootFolder, reload = TRUE)
 } else {
   dw_collaboration_model <- tryCatch(
     yaml::read_yaml(file.path(rootFolder, "cso_project.yml"))$collaboration,  # cso-allow: io-yaml

@@ -1,0 +1,41 @@
+{
+  "id": "use_whitespace_cell",
+  "title": "dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric",
+  "surface": [
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "whitespace_cells.csv"
+  ],
+  "expect": {
+    "s_missing": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ],
+    "n_numeric": true,
+    "n_missing": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ],
+    "rows": 7
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "whitespace_cells.csv rows by id: s holds x, unquoted spaces, quoted spaces, a tab, a no-break space (U+00A0), an ideographic space (U+3000) and x; n holds 1 to 6 and quoted spaces. Until #320 (decision D9) R's fread kept every one but the unquoted spaces, pandas kept them all and read n as text, and Stata kept them all in s (and read n as numeric). Whitespace is the Unicode White_Space set, written out in each language. Stata's dw_use also reads the file as UTF-8 since #320; left to guess, it read a no-break space as two Latin-1 characters in some sessions.",
+  "gaps": {},
+  "divergences": {}
+}

@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo (port); original edukit_nestweight by Diana Goldemberg
 
 * dw_nestweight -- move each stratum's weight onto its observed rows.
@@ -27,6 +27,7 @@
 
 cap program drop dw_nestweight
 program define   dw_nestweight, rclass sortpreserve
+    local n_before = 0$DW_WARN_N
     syntax anything(name=value) , by(string) ///
         [Weight(string) NEWweight(string) only(string asis)]
     if `"`newweight'"' == "" local newweight "weight_adj"
@@ -78,7 +79,10 @@ program define   dw_nestweight, rclass sortpreserve
     else                  quietly gen double `w' = 1
     quietly count if missing(`by')
     if r(N) > 0 {
-        noi di as txt `"{phang}[cso_toolkit.dw_nestweight] Warning: \``by'\` has `r(N)' NA stratum value(s); those rows get weight 0.{p_end}"'
+        _dw_warn NESTWEIGHT_MISSING_STRATUM, fn(dw_nestweight) ///
+            message("`by' has `r(N)' NA stratum value(s); those rows get weight 0.") ///
+            why("weights are shared out within a stratum, and these rows are in none.") ///
+            fix("fill `by' for these rows, or drop them before the call; nothing to do if they should not count.")
     }
     quietly gen byte `ok' = !missing(`value') & !missing(`w') & !missing(`by')
     if `"`only'"' != "" {
@@ -115,6 +119,8 @@ program define   dw_nestweight, rclass sortpreserve
             noi di as txt "{pstd}dw_nestweight: (\``value'\` is text; pooled mean diagnostic skipped){p_end}"
         }
     }
+    quietly dw_warnings, from(`n_before')
+    return add
     return scalar n_strata = `n_strata'
     return scalar n_eligible = `n_elig'
     return scalar N = _N

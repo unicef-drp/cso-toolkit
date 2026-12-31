@@ -230,8 +230,42 @@ def test_workflows(tmp_path):
     assert sum(p.startswith(".github/workflows/") for p in res2["path"]) == 4  # 3 opt-in + check-record
 
 
+
+def test_lintr_job_runs_the_local_lint_check(tmp_path):
+    """#571; mirror of the test in test-create_project.R."""
+    root = tmp_path / "proj"
+    m.create_research_project(root, "single-producer", workflows=True)
+    wf = root / ".github" / "workflows" / "ci-r-tests.yml"
+    steps = yaml.safe_load(wf.read_text(encoding="utf-8"))["jobs"]["lintr"]["steps"]
+    run = next(s["run"] for s in steps if s.get("name") == "lintr")
+    assert run.strip() == "Rscript --no-init-file tools/check.R --only lint"
+    assert "lint_dir" not in wf.read_text(encoding="utf-8")
+    if not _rscript():
+        pytest.skip("R not available")
+    # Unvendored, TOOLKIT_DIR holds only its README: the check once stopped there.
+    git(root, "init", "-q")
+    res = subprocess.run([_rscript(), "--no-init-file", "tools/check.R", "--only", "lint"],
+                         cwd=root, capture_output=True, text=True)
+    out = res.stdout + res.stderr
+    if re.search(r"^\[SKIP\] lint", out, re.M):
+        pytest.skip("lintr not installed")
+    assert res.returncode == 0, out
+    assert re.search(r"^\[(PASS|WARN)\] lint", out, re.M), out
+
+
+def test_every_action_in_the_workflow_templates_is_pinned_to_a_commit(tmp_path):
+    """#571; mirror of the test in test-create_project.R."""
+    root = tmp_path / "proj"
+    m.create_research_project(root, "single-producer", workflows=True)
+    files = sorted((root / ".github" / "workflows").glob("*.yml"))
+    assert len(files) == 5
+    uses = [ln for f in files for ln in f.read_text(encoding="utf-8").splitlines() if "uses:" in ln]
+    assert uses
+    pin = re.compile(r"uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v?[0-9]+\.[0-9]+\.[0-9]+$")
+    assert [u for u in uses if not pin.search(u)] == []
+
 def _manifest(root: Path) -> dict:
-    return yaml.safe_load((root / "00_functions" / ".toolkit_manifest.yml").read_text(encoding="utf-8"))
+    return yaml.safe_load((root / "00_functions" / "R" / ".toolkit_manifest.yml").read_text(encoding="utf-8"))
 
 
 def test_vendor(tmp_path):
@@ -240,8 +274,8 @@ def test_vendor(tmp_path):
     root = tmp_path / "proj"
     res = m.create_research_project(root, "single-producer", vendor=True, toolkit_source=clone)
     for f in files:
-        assert f"00_functions/{f}" in list(res["path"])
-        assert (root / "00_functions" / f).read_bytes() == stub_bytes(f, "v9.8.7")
+        assert f"00_functions/R/{f}" in list(res["path"])
+        assert (root / "00_functions" / "R" / f).read_bytes() == stub_bytes(f, "v9.8.7")
     man = _manifest(root)
     # The tag, not r/DESCRIPTION's version (9.9.9 here).
     assert man["pulled_version"] == "v9.8.7"
@@ -262,7 +296,7 @@ def test_vendor_reads_the_tag_not_the_working_tree(tmp_path):
     m.create_research_project(root, "single-producer", vendor=True, toolkit_source=clone,
                               toolkit_version="v9.8.7")
     for f in files:
-        assert (root / "00_functions" / f).read_bytes() == stub_bytes(f, "v9.8.7")
+        assert (root / "00_functions" / "R" / f).read_bytes() == stub_bytes(f, "v9.8.7")
     man = _manifest(root)
     assert man["pulled_commit"] == git(clone, "rev-list", "-n", "1", "v9.8.7")
     assert man["pulled_commit"] != git(clone, "rev-parse", "HEAD")
@@ -279,7 +313,7 @@ def test_vendor_version_choice(tmp_path):
     def pulled(name, **kw):
         root = tmp_path / name
         m.create_research_project(root, "single-producer", vendor=k, toolkit_source=clone, **kw)
-        return _manifest(root)["pulled_version"], (root / "00_functions" / "dw_io.R").read_bytes()
+        return _manifest(root)["pulled_version"], (root / "00_functions" / "R" / "dw_io.R").read_bytes()
 
     # v1.10.0 sorts after v1.2.0 (version order), and the -rc1 tag is passed over.
     assert pulled("a") == ("v1.10.0", stub_bytes("dw_io.R", "v1.10.0"))
@@ -403,6 +437,49 @@ def test_r_python_parity(tmp_path):
             assert (py_root / rel).read_bytes() == (r_root / rel).read_bytes(), rel
 
 
+
+@pytest.mark.skipif(not _rscript(), reason="R not available")
+def test_contract_audit_names_python_and_stata_files_it_does_not_read(tmp_path):
+    """#571; mirror of the test of the same name in test-create_project.R."""
+    root = tmp_path / "proj"
+    m.create_research_project(root, "single-producer")
+    git(root, "init", "-q")
+    td = root / "00_functions" / "R"
+    td.mkdir()
+    (td / "dw_io.R").write_text("# dw_io stand-in\n", encoding="utf-8")
+    # A stand-in auditor that finds a violation only when told to.
+    (td / "test_scripts.R").write_text(
+        "dw_test_scripts <- function(path, ...) {\n"
+        "  if (nzchar(Sys.getenv('STANDIN_HIT'))) return(data.frame(file = file.path(path, 'a.R'), line = 1L, rule = 'io-read-csv'))\n"
+        "  data.frame(file = character(), line = integer(), rule = character())\n"
+        "}\n", encoding="utf-8")
+    (root / "R" / "sub").mkdir(parents=True, exist_ok=True)
+    (root / "R" / "clean.R").write_text("x <- 1\n", encoding="utf-8")
+
+    def audit(**env):
+        res = subprocess.run([_rscript(), "--no-init-file", "tools/check.R", "--only", "contract-audit"],
+                             cwd=root, env={**os.environ, **env}, capture_output=True, text=True)
+        return res, res.stdout + res.stderr
+
+    res, out = audit()
+    assert res.returncode == 0, out
+    assert re.search(r"^\[PASS\] contract-audit", out, re.M)
+    (root / "R" / "clean.py").write_text("import pandas\n", encoding="utf-8")
+    (root / "R" / "sub" / "run.DO").write_text("use x\n", encoding="utf-8")
+    (td / "helper.ado").write_text("program x\n", encoding="utf-8")   # the vendored folder: not named
+    res, out = audit()
+    assert res.returncode == 0, out
+    assert re.search(r"^\[WARN\] contract-audit", out, re.M)
+    assert "2 Python or Stata file(s) not audited" in out
+    assert "R/clean.py" in out and "R/sub/run.DO" in out
+    assert "helper.ado" not in out
+    assert "cso_toolkit.dw_test_scripts(" in out
+    # A violation in blocking mode still fails, and still names the unread files.
+    res, out = audit(STANDIN_HIT="1", AUDIT_MODE="blocking")
+    assert res.returncode == 1, out
+    assert re.search(r"^\[FAIL\] contract-audit", out, re.M)
+    assert "2 Python or Stata file(s) not audited" in out
+
 def test_agent_files(tmp_path):
     """#173: AGENTS.md (embargo in official statistics), CLAUDE.md, decisions.md, settings."""
     import json
@@ -419,3 +496,34 @@ def test_agent_files(tmp_path):
     assert "Edit(**/00_functions/**)" in s["permissions"]["deny"]
     assert s["enabledPlugins"]["cso-toolkit@unicef-cso"] is True
     assert s["extraKnownMarketplaces"]["unicef-cso"]["source"]["repo"] == "unicef-drp/cso-toolkit"
+
+
+@pytest.mark.parametrize("vendored", [True, False])
+def test_vendor_layout(tmp_path, vendored):
+    """One folder per language by default, one flat folder on request (#454)."""
+    k = list(cp._VENDOR_REQUIRED)
+    clone = fake_clone(tmp_path, k)
+
+    def named(root):
+        def line(rel, start):
+            return next(x for x in (root / rel).read_text(encoding="utf-8").splitlines()
+                        if x.strip().startswith(start))
+        return [line("tools/check.R", "TOOLKIT_DIR ="), line("tests/testthat.R", "TOOLKIT_DIR <-"),
+                line(f"profile_{root.name}.R", "dwFunct <-")]
+
+    vendor = k if vendored else False
+    lang, flat = tmp_path / "lang", tmp_path / "flat"
+    res = m.create_research_project(lang, "single-producer", vendor=vendor, toolkit_source=clone)
+    assert all('"00_functions/R"' in x for x in named(lang))
+    assert ("00_functions/R/dw_io.R" in list(res["path"])) is vendored
+    res = m.create_official_stats_project(flat, "single-producer", vendor=vendor,
+                                          toolkit_source=clone, vendor_layout="flat")
+    assert all('"00_functions"' in x for x in named(flat))
+    assert ("00_functions/dw_io.R" in list(res["path"])) is vendored
+    assert not [p for p in res["path"] if p.startswith("00_functions/R/")]
+
+
+def test_vendor_layout_refused(tmp_path):
+    with pytest.raises(ValueError, match="`vendor_layout` must be"):
+        m.create_research_project(tmp_path / "bad", "single-producer", vendor_layout="both")
+    assert not (tmp_path / "bad").exists()

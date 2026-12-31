@@ -15,47 +15,62 @@ Source and pinning (as in R):
 
 * The file is read from the frozen-file store, at
   ``<dw_frozen_root>/raw.githubusercontent.com/<repo>/<commit>/country_region.csv``,
-  which is where ``dw_use(<url>)`` freezes a remote file.
-* The default commit is the release of 7 November 2026.  Its SHA-256 is
+  the layout ``dw_use(<url>)`` gives a frozen remote file.  ``dw_use()``
+  refuses this file's URL (#552), so that it never freezes an unchecked copy
+  at this path.
+* The default commit is the release of 22 December 2026.  Its SHA-256 is
   recorded below and checked on every read.  A file of another commit is
   checked against the ``sha256`` of its provenance record, which it must have.
+* A fetched file is checked against its commit before it is frozen: its git
+  blob id must be the one GitHub gives for the file at that commit, and it is
+  written into the provenance record as ``git_blob`` (#528).  Without GitHub's
+  answer, a recorded release is still checked against its SHA-256, and any
+  other commit stops.
 * ``ref`` is a full commit hash, so that a pin cannot move and cannot be
   spelled two ways.  ``_state.dw_grouping_ref`` sets it for the session
   (R: ``options(dw.grouping_ref =)``).
 * The repository is private.  In producer mode a missing file is fetched
   with the GitHub CLI or a token; in reviewer mode it must already be frozen.
 
-R also keeps ``dw_regions()``, the old name of ``dw_aggregate_groupings()``,
-as a deprecated alias.  Python never had that name, so it has no alias.
+R's ``dw_regions()``, the old name of ``dw_aggregate_groupings()``, was
+removed in v0.20.0 (an R stub now stops with a message).  Python never had
+that name.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
 import urllib.request
-import warnings
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
 import pandas as pd
 
 from . import _state
+from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .aggregate_data import dw_aggregate_data_v2
-from .dw_io import _url_to_frozen_path, _write_remote_provenance
+from .dw_io import _run_fetch, _url_to_frozen_path, _write_remote_provenance
 from .dw_pop import dw_pop
 from .dw_project import _sha256_file
+from .dw_warnings import _record_of, _stop, _warn
 
 __all__ = ["dw_groupings", "dw_aggregate_groupings"]
 
 _REPO = "unicef-drp/Country-and-Region-Metadata-API-DB"
 _FILE = "country_region.csv"
-_DEFAULT_REF = "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+_DEFAULT_REF = "bcb388cbb101b21ae555e6a2222f6b1fefae6564"
 
 #: Releases whose bytes are known: commit -> release date and SHA-256.
 _RELEASES: Dict[str, Dict[str, str]] = {
+    "bcb388cbb101b21ae555e6a2222f6b1fefae6564": {
+        "date": "2026-12-22",
+        "sha256": "d9934a4bfab107da38fc834dded06f0d70ccadbf79261bdbe178eb85b94037ca",
+    },
     "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f": {
         "date": "2026-11-07",
         "sha256": "74a5512441d7e2b7d6c2402ed978fbe30ea71f8894eaa2a9701a2f8ed6a928bd",
@@ -122,7 +137,7 @@ def _groupings_arg(groupings: object, fn: str) -> Optional[List[str]]:
     if not ok:
         raise ValueError(
             f"[cso_toolkit.{fn}] `groupings` must be a list of grouping codes, or None.\n"
-            "  Fix: pass, for example, groupings=\"UNICEF_REP_REG_GLOBAL\", or leave it out "
+            "  Fix: pass, for example, groupings=\"WB_INCOME\", or leave it out "
             "for every grouping."
         )
     return list(groupings)
@@ -144,7 +159,7 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
     known = _RELEASES.get(ref)
     if known is not None:
         if got != known["sha256"] and fetched:
-            raise ValueError(
+            raise _stop("COPY_DAMAGED", ValueError,
                 f"[cso_toolkit.dw_groupings] The fetched file is not the release of {known['date']}, "
                 "so it was not frozen.\n"
                 f"  SHA-256 expected: {known['sha256']}\n"
@@ -154,43 +169,35 @@ def _verify(path: Union[str, Path], ref: str, fetched: bool = False) -> str:
                 "its .provenance.json from the deposit."
             )
         if got != known["sha256"]:
-            raise ValueError(
+            raise _stop("COPY_DAMAGED", ValueError,
                 f"[cso_toolkit.dw_groupings] The region file is not the release of {known['date']}.\n"
                 f"  File: {path}\n"
                 f"  SHA-256 expected: {known['sha256']}\n"
                 f"  SHA-256 found:    {got}\n"
                 "  Fix: delete the file and its .provenance.json, then fetch it again in producer "
-                "mode, or copy the frozen file from the deposit."
+                "mode, or copy the frozen file from the deposit.", path=path
             )
         return got
     if fetched:
         return got
-    sidecar = Path(f"{path}.provenance.json")
-    recorded = None
-    if sidecar.is_file():
-        try:
-            import json
-            with open(sidecar, encoding="utf-8") as f:
-                recorded = json.load(f).get("sha256")
-        except (OSError, ValueError, AttributeError):
-            recorded = None
+    recorded = _record_of(path).get("sha256")
     if not isinstance(recorded, str) or not recorded:
-        raise ValueError(
+        raise _stop("RECORD_NOT_READABLE", ValueError,
             "[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n"
             f"  File: {path}\n"
             "  The toolkit records the SHA-256 of its default release only. A file of another commit "
             "is checked against the `sha256` in its .provenance.json, which is missing or cannot be "
             "read.\n"
             "  Fix: copy the file together with its .provenance.json from the deposit, or fetch it "
-            "again in producer mode with refresh=True."
+            "again in producer mode with overwrite=True.", path=path
         )
     if recorded.lower() != got:
-        raise ValueError(
+        raise _stop("COPY_DAMAGED", ValueError,
             "[cso_toolkit.dw_groupings] The region file does not match its provenance record.\n"
             f"  File: {path}\n"
             f"  SHA-256 recorded: {recorded.lower()}\n"
             f"  SHA-256 found:    {got}\n"
-            "  Fix: delete the file and its .provenance.json, then fetch it again in producer mode."
+            "  Fix: delete the file and its .provenance.json, then fetch it again in producer mode.", path=path
         )
     return got
 
@@ -254,18 +261,127 @@ def _download(ref: str, dest: Union[str, Path]) -> bool:
     return ok
 
 
-def _file(ref: str, refresh: bool = False, v: bool = True, d: bool = False) -> str:
+def _git_blob_id(path: Union[str, Path]) -> str:
+    """Git blob id of a file, as ``git hash-object`` computes it.
+
+    The SHA-1 of ``blob <size>``, a zero byte, then the file's bytes.  A
+    commit's tree names each of its files by this id, so the id ties the bytes
+    to the commit.
+    """
+    data = Path(path).read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
+
+
+def _blob_from_answer(text: Union[str, bytes]) -> Optional[str]:
+    """The git blob id in an answer of GitHub's contents API, or ``None``.
+
+    GitHub's answer for a file carries the file's blob id as ``sha``, also when
+    the file is too large for its content to be sent inline.  An answer that is
+    not about a file, or whose ``sha`` is not a lower-case 40-character hash,
+    gives ``None``.
+    """
+    try:
+        x = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(x, dict) or x.get("type") != "file":
+        return None
+    sha = x.get("sha")
+    return sha if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) else None
+
+
+def _remote_blob(ref: str) -> Optional[str]:
+    """Ask GitHub for the git blob id of the release file at a commit.
+
+    Routes like the fetch's: the API without a token (it answers once the
+    repository is public), the GitHub CLI, then a token in ``GH_TOKEN``,
+    ``GITHUB_TOKEN`` or ``GITHUB_PAT``.  Returns the id, or ``None`` when no
+    route gives one.
+    """
+    api_path = f"repos/{_REPO}/contents/{_FILE}?ref={ref}"
+    url = f"https://api.github.com/{api_path}"
+    blob = None
+    try:
+        with urllib.request.urlopen(url) as resp:  # noqa: S310 (fixed https URL)
+            if resp.status == 200:
+                blob = _blob_from_answer(resp.read())
+    except Exception:  # noqa: BLE001 -- any failure passes the turn to the next route
+        blob = None
+    if blob is None and shutil.which("gh"):
+        try:
+            out = subprocess.run(["gh", "api", api_path], capture_output=True, check=False)
+            if out.returncode == 0:
+                blob = _blob_from_answer(out.stdout)
+        except OSError:
+            blob = None
+    if blob is None:
+        token = next((os.environ[k] for k in ("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_PAT")
+                      if os.environ.get(k)), None)
+        if token:
+            req = urllib.request.Request(
+                url,
+                headers={"Authorization": f"Bearer {token}",
+                         "Accept": "application/vnd.github+json"},
+            )
+            try:
+                with urllib.request.urlopen(req) as resp:  # noqa: S310
+                    if resp.status == 200:
+                        blob = _blob_from_answer(resp.read())
+            except Exception:  # noqa: BLE001
+                blob = None
+    return blob
+
+
+def _check_commit(path: Union[str, Path], ref: str, remote: Optional[str], frozen: str) -> Optional[str]:
+    """Raise unless a fetched release file is the file of its commit.
+
+    Compares the git blob id of the fetched bytes with ``remote``, the id GitHub
+    gives for the file at ``ref``.  With no id from GitHub (``remote=None``), a
+    commit whose SHA-256 is recorded here goes on to that check, and any other
+    commit stops.  Returns the blob id when the file was checked against its
+    commit, else ``None``.
+    """
+    if remote is None:
+        if ref in _RELEASES:
+            return None
+        raise RuntimeError(
+            f"[cso_toolkit.dw_groupings] The fetched file could not be checked against commit {ref}, "
+            "so it was not frozen: no route returned the file's git blob id.\n"
+            "  A commit whose SHA-256 the toolkit does not record is checked against the commit "
+            "itself, which needs GitHub's answer for the file.\n"
+            "  Fix: any one of\n"
+            "   1. Sign in to the GitHub CLI (`gh auth login`) with an account that can read the "
+            "repository.\n"
+            "   2. Set GH_TOKEN to a token that can read it.\n"
+            f"   3. Copy the frozen file and its .provenance.json from the deposit to: {frozen}"
+        )
+    got = _git_blob_id(path)
+    if got != remote:
+        raise _stop("COPY_DAMAGED", ValueError,
+            f"[cso_toolkit.dw_groupings] The fetched file is not the file of commit {ref}, "
+            "so it was not frozen.\n"
+            f"  Git blob id at the commit: {remote}\n"
+            f"  Git blob id of the file:   {got}\n"
+            "  Fix: fetch again. If the id differs again, something between this computer and "
+            "GitHub changes the download (a proxy or a sign-in page): copy the frozen file and "
+            "its .provenance.json from the deposit."
+        )
+    return got
+
+
+def _file(ref: str, overwrite: bool = False, v: bool = True, d: bool = False) -> str:
     """Path of the frozen release file, fetching it once in producer mode."""
     url = _url(ref)
     frozen = _url_to_frozen_path(url)
-    is_reviewer = _state._get("dw_mode") == "reviewer"
+    mode = _state._mode("dw_groupings")
     _dbg("dw_groupings", d, f"frozen file: {frozen}")
-    if Path(frozen).is_file() and (is_reviewer or not refresh):
+    if Path(frozen).is_file() and not overwrite:
         _verify(frozen, ref)
+        _run_fetch("dw_groupings", frozen, "frozen", url=url)
         return frozen
-    if is_reviewer:
-        raise PermissionError(
-            "[cso_toolkit.dw_groupings] Reviewer mode forbids fetching from the network.\n"
+    if mode in ("reviewer", "publisher"):
+        raise _stop("NETWORK_NOT_ALLOWED", PermissionError,
+            f"[cso_toolkit.dw_groupings] {mode.capitalize()} mode forbids fetching from the network.\n"
             f"  Missing frozen copy: {frozen}\n"
             "  Fix:\n"
             "   1. If the path above is wrong, set `dw_frozen_root` in your profile "
@@ -278,7 +394,7 @@ def _file(ref: str, refresh: bool = False, v: bool = True, d: bool = False) -> s
     try:
         _say("dw_groupings", v, f"fetching the region release at {ref}")
         if not _download(ref, tmp) or not _layout_ok(tmp):
-            raise RuntimeError(
+            raise _stop("SOURCE_NO_ANSWER", RuntimeError,
                 f"[cso_toolkit.dw_groupings] Could not fetch the region release ({_REPO} at {ref}): "
                 f"no route returned a file with the header of {_FILE}.\n"
                 "  The repository is private, so the fetch needs your GitHub access.\n"
@@ -288,6 +404,9 @@ def _file(ref: str, refresh: bool = False, v: bool = True, d: bool = False) -> s
                 "   2. Set GH_TOKEN to a token that can read it.\n"
                 f"   3. Copy the frozen file and its .provenance.json from the deposit to: {frozen}"
             )
+        blob = _check_commit(tmp, ref, _remote_blob(ref), frozen)
+        if blob is not None:
+            _dbg("dw_groupings", d, f"git blob id {blob} is the commit's")
         _verify(tmp, ref, fetched=True)
         try:
             Path(frozen).parent.mkdir(parents=True, exist_ok=True)
@@ -304,9 +423,11 @@ def _file(ref: str, refresh: bool = False, v: bool = True, d: bool = False) -> s
             os.remove(tmp)
         except OSError:
             pass
-    sidecar = _write_remote_provenance(url, frozen)
+    sidecar = _write_remote_provenance(url, frozen,
+                                       extra={"git_blob": blob} if blob is not None else None)
     _say("dw_groupings", v, f"frozen to {frozen}; deposit it with {Path(sidecar).name} "
                            "so that later runs read the same bytes")
+    _run_fetch("dw_groupings", frozen, "fetched", url=url)
     return frozen
 
 
@@ -385,13 +506,13 @@ def _country_names(code: pd.Series, name: pd.Series) -> Dict[str, str]:
         by_code.setdefault(c, set()).add(n)
     several = sorted(c for c, ns in by_code.items() if len(ns) > 1)
     if several:
-        warnings.warn(
-            f"[cso_toolkit.dw_groupings] {len(several)} country code(s) have more than one UNICEF "
-            f"name in this release: {', '.join(several[:10])}\n"
-            "  Used: the first name in byte order.\n"
-            "  Fix: read a commit of the release that gives each country one unicef_country_name, "
-            "or report the rows to the release's maintainers.",
-            UserWarning, stacklevel=3,
+        _warn(
+            "GROUP_SEVERAL_NAMES", "dw_groupings",
+            f"{len(several)} country code(s) have more than one UNICEF name in this release: "
+            f"{', '.join(several[:10])}",
+            why="one name is needed for each country, so the first in byte order is used.",
+            fix="read a commit of the release that gives each country one unicef_country_name, "
+                "or report the rows to the release's maintainers.",
         )
     return {c: sorted(ns)[0] for c, ns in by_code.items()}
 
@@ -400,9 +521,11 @@ def dw_groupings(
     groupings: Optional[Union[str, Sequence[str]]] = None,
     ref: Optional[str] = None,
     derive: bool = True,
-    refresh: bool = False,
+    overwrite: bool = False,
     verbose: Optional[bool] = None,
     debug: Optional[bool] = None,
+    *,
+    refresh: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
     """The groups of countries of the Country and Region Metadata release.
 
@@ -416,12 +539,21 @@ def dw_groupings(
     release repository, kept in the frozen-file store at
     ``<dw_frozen_root>/raw.githubusercontent.com/<repository>/<commit>/country_region.csv``
     with a ``.provenance.json`` beside it.  The default is the release of
-    7 November 2026, whose SHA-256 is checked on every read; a file of another
+    22 December 2026, whose SHA-256 is checked on every read; a file of another
     commit is checked against its provenance record and refused without one.
     The repository is private: in producer mode a missing file is fetched with
     the GitHub CLI (``gh``) or a token in ``GH_TOKEN``, ``GITHUB_TOKEN`` or
     ``GITHUB_PAT``; in reviewer mode it must already be frozen.  Reviewer mode
     alone forbids the fetch; ``dw_apis_allowed`` is not consulted.
+
+    A fetched file is checked against its commit before it is frozen: its git
+    blob id, the SHA-1 that names the file in the commit's tree, must be the one
+    GitHub gives for ``country_region.csv`` at that commit, and it is written
+    into the provenance record as ``git_blob``.  When no route gives that id, a
+    release whose SHA-256 the toolkit records is still checked against it, and
+    any other commit stops, with nothing frozen.  This is why :func:`dw_use`
+    refuses the file's URL, at any ref and in every mode, and names this
+    function: it would freeze the file at the same path without the check.
 
     Only current memberships (``is_latest``) with a group code and an ISO3
     code are kept.  ``GROUP_NAME`` is one name per group: where the release
@@ -439,7 +571,7 @@ def dw_groupings(
     Parameters
     ----------
     groupings
-        Grouping code(s) to keep (for example ``"UNICEF_REP_REG_GLOBAL"``), or
+        Grouping code(s) to keep (for example ``"WB_INCOME"``), or
         ``None`` (default) for every grouping.
     ref
         Full commit hash (40 hexadecimal characters) of the release to read.
@@ -447,12 +579,14 @@ def dw_groupings(
         toolkit's default release.
     derive
         Fill the three gaps described above.  Default ``True``.
-    refresh
-        In producer mode, fetch the file again even when a frozen copy
-        exists.  Default ``False``.  Ignored in reviewer mode.
+    overwrite
+        In producer mode, fetch the file again and replace the frozen copy.
+        Default ``False``.  A reviewer session stops.
     verbose, debug
         Progress and troubleshooting messages; ``None`` follows
         :func:`dw_verbosity`.
+    refresh
+        Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
     Returns
     -------
@@ -492,15 +626,28 @@ def dw_groupings(
     With the default release:
 
     >>> groupings_map = dw_groupings()                         # doctest: +SKIP
-    >>> unicef = dw_groupings("UNICEF_REP_REG_GLOBAL")         # doctest: +SKIP
+    >>> income = dw_groupings("WB_INCOME")                     # doctest: +SKIP
     >>> as_released = dw_groupings(derive=False)               # doctest: +SKIP
+
+    With a release pinned by its full commit hash, here the release of
+    7 November 2026 (the default before v0.19.1), the groups stay the same when
+    the toolkit's default moves:
+
+    >>> nov = "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+    >>> income_nov = dw_groupings("WB_INCOME", ref=nov)        # doctest: +SKIP
+
+    or, for every later call:
+
+    >>> _state.configure(dw_grouping_ref=nov)                  # doctest: +SKIP
     """
+    args_renamed("dw_groupings", {"refresh": "overwrite"}, {"refresh": refresh})
     v, d = _state._vd(verbose, debug)
     groupings = _groupings_arg(groupings, "dw_groupings")
     derive = _flag(derive, "derive")
-    refresh = _flag(refresh, "refresh")
+    overwrite = _flag(overwrite, "overwrite")
+    reviewer_no_overwrite("dw_groupings", "the frozen region release", overwrite)
     ref = _grouping_ref(ref)
-    path = _file(ref, refresh=refresh, v=v, d=d)
+    path = _file(ref, overwrite=overwrite, v=v, d=d)
 
     raw = pd.read_csv(path, dtype=str, keep_default_na=False, na_filter=False, encoding="utf-8")
     lacking = [c for c in _COLUMNS if c not in raw.columns]
@@ -601,10 +748,12 @@ def dw_aggregate_groupings(
     method: str = "weighted_mean",
     groupings: Optional[Union[str, Sequence[str]]] = None,
     by: Union[str, Sequence[str]] = ("INDICATOR", "TIME_PERIOD"),
-    refresh_metadata: bool = False,
+    overwrite: bool = False,
     verbose: Optional[bool] = None,
     debug: Optional[bool] = None,
     ref: Optional[str] = None,
+    *,
+    refresh_metadata: Any = RENAMED_ARG,
 ) -> pd.DataFrame:
     """Group aggregates appended to a country-level table.
 
@@ -645,14 +794,17 @@ def dw_aggregate_groupings(
     by
         Columns that survive the aggregate inside each group.  Default
         ``("INDICATOR", "TIME_PERIOD")``.
-    refresh_metadata
-        In producer mode, fetch the release file again.  Default ``False``.
+    overwrite
+        In producer mode, fetch the release file again and replace the frozen
+        copy.  Default ``False``.  A reviewer session stops.
     verbose, debug
         Progress and troubleshooting messages; ``None`` follows
         :func:`dw_verbosity`.
     ref
         Full commit hash of the release to read; ``None`` (default) as in
         :func:`dw_groupings`.
+    refresh_metadata
+        Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
     Returns
     -------
@@ -697,13 +849,15 @@ def dw_aggregate_groupings(
     With the default release and World Bank population weights:
 
     >>> out = dw_aggregate_groupings(national, value="OBS_VALUE")           # doctest: +SKIP
-    >>> unicef = dw_aggregate_groupings(national, value="OBS_VALUE",
-    ...                                 groupings="UNICEF_REP_REG_GLOBAL")  # doctest: +SKIP
+    >>> income = dw_aggregate_groupings(national, value="OBS_VALUE",
+    ...                                 groupings="WB_INCOME")              # doctest: +SKIP
     """
     fn = "dw_aggregate_groupings"
+    args_renamed(fn, {"refresh_metadata": "overwrite"}, {"refresh_metadata": refresh_metadata})
     v, d = _state._vd(verbose, debug)
     groupings = _groupings_arg(groupings, fn)
-    refresh_metadata = _flag(refresh_metadata, "refresh_metadata", fn=fn)
+    overwrite = _flag(overwrite, "overwrite", fn=fn)
+    reviewer_no_overwrite(fn, "the frozen region release", overwrite)
     by = [by] if isinstance(by, str) else list(by)
     scope = "every grouping" if groupings is None else ", ".join(groupings)
     scope_any = "any grouping" if groupings is None else f"grouping(s) {scope}"
@@ -733,7 +887,7 @@ def dw_aggregate_groupings(
         )
 
     # 1. Map of groups and countries: the pinned release, the same for every sector.
-    region_map = dw_groupings(groupings=groupings, ref=ref, refresh=refresh_metadata,
+    region_map = dw_groupings(groupings=groupings, ref=ref, overwrite=overwrite,
                               verbose=v, debug=d)
     n_groupings = region_map.groupby("GROUP")["GROUPING"].nunique()
     shared = list(n_groupings.index[n_groupings > 1])
@@ -764,12 +918,13 @@ def dw_aggregate_groupings(
     joined = working.merge(region_map, on="REF_AREA", how="left")
     missing_region = sorted(set(joined.loc[joined["GROUP"].isna(), "REF_AREA"].astype(str)))
     if missing_region:
-        warnings.warn(
-            f"[cso_toolkit.{fn}] {len(missing_region)} country code(s) in no group of {scope_any} "
-            f"-- excluded from the group aggregates: {', '.join(missing_region[:10])}\n"
-            "  Fix: if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); "
-            "otherwise nothing to do -- they stay in the output as country rows.",
-            UserWarning, stacklevel=2,
+        _warn(
+            "GROUP_COUNTRY_OUTSIDE", fn,
+            f"{len(missing_region)} country code(s) in no group of {scope_any} "
+            f"-- excluded from the group aggregates: {', '.join(missing_region[:10])}",
+            why="the map of groups has no row for them, so no group can count them.",
+            fix="if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); "
+                "otherwise nothing to do -- they stay in the output as country rows.",
         )
         joined = joined[joined["GROUP"].notna()]
 

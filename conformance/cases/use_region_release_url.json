@@ -1,0 +1,45 @@
+{
+  "id": "use_region_release_url",
+  "title": "dw_use refuses the region release file's URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist",
+  "surface": [
+    "dw_use"
+  ],
+  "surface_detail": "the refusal is the internal .dw_is_region_release_url() / _is_region_release_url() / the first step of _dw_url_freeze, which dw_use runs under the URL freeze before the allowlist (#552)",
+  "kind": "json",
+  "fixtures": [],
+  "urls": [
+    "https://raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/bcb388cbb101b21ae555e6a2222f6b1fefae6564/country_region.csv",
+    "https://raw.githubusercontent.com/unicef-drp/country-and-region-metadata-api-db/main/country_region.csv",
+    "https://RAW.GITHUBUSERCONTENT.COM/UNICEF-DRP/Country-and-Region-Metadata-API-DB/main/COUNTRY_REGION.CSV",
+    "https://github.com/unicef-drp/Country-and-Region-Metadata-API-DB/raw/main/country_region.csv",
+    "https://github.com/unicef-drp/Country-and-Region-Metadata-API-DB/blob/main/country_region.csv?raw=true",
+    "http://raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/refs/heads/staging/country_region.csv",
+    "https://raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/main/README.md",
+    "https://raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB-fork/main/country_region.csv",
+    "https://raw.githubusercontent.com/other-org/Country-and-Region-Metadata-API-DB/main/country_region.csv"
+  ],
+  "expect": {
+    "refused": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+    ],
+    "envelope": true,
+    "fix_names_commit": true,
+    "others_reach_allowlist": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "gaps": {},
+  "notes": "Each URL is read with dw_use under an empty allowlist, so nothing is fetched: a URL the rule refuses stops with the message that the region release file is read with dw_groupings, and any other URL stops at the allowlist. envelope and fix_names_commit read the first URL's error: the fix names dw_groupings and the commit of the URL (its 40-character hash). dw_groupings checks the release file against its commit before it freezes it; dw_use would freeze it unchecked, at the path dw_groupings reads.",
+  "divergences": {}
+}

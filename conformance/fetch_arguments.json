@@ -1,0 +1,16 @@
+{
+  "about": "What each source of dw_api_fetch is asked for, under the names R, Python and Stata share (issue 307). These arguments make the request that the record of a frozen copy holds (metadata.request, metadata.request_sha256) and that a later call is compared with. `default` is the value the fetcher uses when the call leaves the argument out; null means there is none, and \"<default>\" stands for a value worked out from the date of the fetch, which is never compared. An argument with a default that a call passes as NULL or None is \"<none>\" in the request. `transport` lists the arguments that say how the request travels, and are left out of it. The tables in the code (r/R/dw_api.R, python/src/dw_api.py, stata/src/dw_api_fetch.ado) follow this file; conformance/tests/test_fetch_arguments.py checks them.",
+  "transport": ["timeout", "config", "headers"],
+  "sources": {
+    "uis": {"endpoint": "indicators", "params": null},
+    "sdmx": {"providerId": null, "flowRef": null, "key": null, "version": null, "start": null, "end": null},
+    "sdmx_codelist": {"agency": null, "codelist": null, "version": "1.0"},
+    "wb": {"indicator": null, "start_date": "2000", "end_date": "<default>", "country": "countries_only"},
+    "ilo": {"flowRef": null, "key": null, "version": "1.0", "start": null, "end": null},
+    "unsd_sdg": {"series_codes": null, "endpoint": "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"},
+    "github_raw": {"owner_repo": null, "ref": "main", "path": null},
+    "http": {"url": null},
+    "json_get": {"url": null},
+    "csv": {"url": null}
+  }
+}

@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -425,6 +425,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../appendices/f-third-party-functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/g-test-report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">G</span>&nbsp; <span class="chapter-title">Test report</span></span></a>
   </div>
 </li>
       </ul>
@@ -558,7 +564,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/check <span class="at">--full</span>      <span class="co"># also the Python and R test suites (minutes)</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/check <span class="at">--release</span>   <span class="co"># HEAD is a release: a missing certificate, or a dirty tree, fails</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/check <span class="at">--rev</span> <span class="op">&lt;</span>c<span class="op">&gt;</span> --release-rev <span class="op">&lt;</span>r<span class="op">&gt;</span>   <span class="co"># check these commits' certificates (see below)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The fast checks are: - <code>tools/check_versions.py</code>: every version stamp names the same release; - <code>conformance/certify.py --lint</code>: the parity case files are well formed; - <code>book/_scripts/gen_tables.py --check</code>: the handbook’s generated tables match the code; - <code>tools/check_names.py</code>: the public names follow the naming scheme (see <a href="#naming-a-function">Naming a function</a>), and the README names every public function; - <code>conformance/certify.py --verify</code>: this tree has a parity certificate.</p>
+<p>The fast checks are: - <code>tools/check_versions.py</code>: every version stamp names the same release; - <code>conformance/certify.py --lint</code>: the parity case files are well formed, and each function the three languages share has a case that calls it by default; - <code>book/_scripts/gen_tables.py --check</code>: the handbook’s generated tables match the code; - <code>tools/check_names.py</code>: the public names follow the naming scheme (see <a href="#naming-a-function">Naming a function</a>), and the README names every public function; - <code>conformance/certify.py --verify</code>: this tree has a parity certificate.</p>
 <p>A missing certificate is only a warning while you work, because the certificate is recorded after the code is committed. It must be there before the pull request merges, if the branch touches the certified paths. <code>--full</code> needs a <code>CSO_PYTHON</code> with pytest and the toolkit’s dependencies, and an Rscript with devtools.</p>
 <p>The file checks read the working tree; <code>tools/check</code> notes it when you have uncommitted changes. The certificate check reads git: it checks <code>HEAD</code>, or each commit given with <code>--rev &lt;commit&gt;</code> (a missing certificate warns) or <code>--release-rev &lt;commit&gt;</code> (it fails). A release commit must also be the clean checkout, since the file checks cannot see any other commit: release from <code>git switch --detach &lt;commit&gt;</code>.</p>
 <p><strong>The pre-push hook</strong> runs <code>sh tools/check</code> before every push. It passes each commit being pushed, not what is checked out: - a commit pushed to <code>main</code> or as a <code>v*</code> tag is a release (<code>--release-rev</code>); - any other commit only warns (<code>--rev</code>), even in the same push; - a deletion checks nothing.</p>
@@ -579,9 +585,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>devtools<span class="sc">::</span><span class="fu">test</span>(<span class="st">"r"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The suite is in <code>r/tests/testthat/</code>. CI also runs <code>R CMD check</code> on Ubuntu (R release and devel), macOS and Windows (<code>r-check.yml</code>). Help pages are generated by roxygen2; <code>r/DESCRIPTION</code> pins <code>RoxygenNote: 7.3.3</code>, so if your roxygen2 is newer, keep only the <code>.Rd</code> pages your change actually alters. #### Python {.unnumbered .unlisted}</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest python/tests conformance/tests book/_scripts tools</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Install the package with every test dependency first, as CI does:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> <span class="st">"./python[yaml,excel,parquet,http,test]"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Without those packages, a test file that needs one skips, with a line naming the package to install. CI and <code>sh tools/check --full</code> set <code>CSO_STRICT_DEPS=1</code>, which turns that skip into an error, so a full run is either full or it fails.</p>
 <p><code>python/tests/</code> is the package’s suite, <code>conformance/tests/</code> tests the parity harness, <code>book/_scripts/</code> tests the handbook table generator, and <code>tools/</code> tests the version-stamp check. Two scripts under <code>python/tests/manual/</code> (a smoke test and the error-envelope check) are run by hand. They run their checks when imported, so <code>python/tests/conftest.py</code> keeps pytest from collecting them. #### Stata {.unnumbered .unlisted}</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>* In batch from the repository root (Windows: StataMP-64.exe /<span class="fu">e</span> <span class="kw">do</span> ...):</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kw">do</span> stata/tests/test_config_user_block.<span class="kw">do</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>* In batch from the repository root (Windows: StataMP-64.exe /<span class="fu">e</span> <span class="kw">do</span> ...):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kw">do</span> stata/tests/test_config_user_block.<span class="kw">do</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>stata/tests/</code> holds a do-file per area; <code>test_native_helpers.do</code> covers the internal helpers that Stata’s <code>dw_save</code> and <code>dw_collaboration</code> call (#334). GitHub’s runners have no Stata licence (#133), so Stata is tested locally: <code>sh tools/certify</code> runs every <code>stata/tests/test_*.do</code> in its own batch Stata and reads each verdict from a result file, not the log (see “Stata’s own suites” in <a href="../chapters/parity.html">How the three languages stay in step</a>). A new suite needs the file name <code>test_&lt;area&gt;.do</code>, to run from the repository root, to stop on its first failed <code>assert</code>, and to end with the line <code>global cert_suite_done 1</code>, which tells the certificate it ran to the end.</p>
 </div>
 </div>
@@ -599,7 +608,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>internals start with <code>.dw_</code> or <code>.cso_</code> in R and <code>_</code> in Python and Stata, and are never redefined by a consuming repository;</li>
 <li>a public name exists in R, Python and Stata, or the coverage notes (<code>book/_data/coverage.json</code>) say why not.</li>
 </ul>
-<p>A rename never breaks a caller on the day. The old name stays for at least one minor release: in R it is defined next to its function, as a copy whose body first calls <code>.dw_deprecate_once()</code>, and listed in <code>?csotoolkit-deprecated</code>; in Python it is added to <code>RENAMED</code> in <code>_deprecation.py</code> and to <code>__all__</code>. NEWS lists the rename. <code>tools/check_names.py</code> fails when an exported name breaks the scheme without a reason in its <code>EXCEPTIONS</code>, when R and Python disagree on what was renamed, when a name is defined in two files, or when a function is missing from a language without a note.</p>
+<p>A rename never breaks a caller on the day. The old name stays for at least one minor release, as a copy of the function that warns once a session, and NEWS lists the rename. When the old name is removed, R keeps it as a stub that stops with a message naming the new function (it calls <code>.dw_defunct()</code> and is listed in <code>?csotoolkit-defunct</code>). Python drops it from <code>__all__</code> and lists it in <code>RENAMED</code> in <code>_deprecation.py</code>, so that using it raises <code>RemovedNameError</code> with the same message. Stata keeps the command as a short program that stops with error 199 and names the new one. <code>conformance/removed_names.json</code> lists every removed name with its replacement and the release that removed it; <code>cso_toolkit_update()</code> and <code>cso_toolkit_check()</code> read it from the target release to list a project’s calls to those names. The fourteen names renamed in v0.16.0, and R’s <code>dw_regions</code>, were removed in v0.20.0, and <code>dw_api_cached</code> in v0.21.0. The arguments renamed in v0.21.0 (<code>refresh</code>, <code>cache_key</code>, <code>replace</code>) had no such release in between: the old name stays at the end of the argument list and stops with the new one (<code>.dw_args_renamed()</code> in R, <code>args_renamed()</code> in Python, <code>_dw_args</code> in Stata). <code>tools/check_names.py</code> fails when an exported name breaks the scheme without a reason in its <code>EXCEPTIONS</code>, when R, Python and <code>removed_names.json</code> disagree on what was removed, when a name is defined in two files, or when a function is missing from a language without a note.</p>
 </section>
 <section id="the-handbook" class="level2" data-number="19.7">
 <h2 data-number="19.7" class="anchored" data-anchor-id="the-handbook"><span class="header-section-number">19.7</span> The handbook</h2>

@@ -74,9 +74,9 @@ dw_provenance_read <- function(path, verbose = NULL, debug = NULL) {
 	.require("jsonlite")
 	tryCatch(
 		jsonlite::read_json(sidecar, simplifyVector = TRUE),
-		error = function(e) stop(sprintf(
+		error = function(e) .dw_stop("RECORD_NOT_READABLE", sprintf(
 			"[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON: %s\n Parser said: %s\n Fix: rewrite the output with dw_save() to regenerate its sidecar, or restore the sidecar from version control.",
-			sidecar, conditionMessage(e)), call. = FALSE)
+			sidecar, conditionMessage(e)), path = path)
 	)
 }
 
@@ -171,8 +171,7 @@ dw_provenance_diff <- function(previous, current, inputs_key = "inputs",
 	prev <- .dw_as_provenance(previous, v, d)
 	curr <- .dw_as_provenance(current, v, d)
 	if (is.null(curr)) {
-		stop("[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.\n Fix: write the output with dw_save() (provenance = TRUE, the default) before comparing runs.",
-		 call. = FALSE)
+		.dw_stop("RECORD_NOT_READABLE", "[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.\n Fix: write the output with dw_save() (provenance = TRUE, the default) before comparing runs.")
 	}
 
 	out <- list(status = NA_character_, same_inputs = NA, same_output = NA,
@@ -216,9 +215,11 @@ dw_provenance_diff <- function(previous, current, inputs_key = "inputs",
 	} else if (out$same_inputs) {
 		out$status <- "output_changed"
 		if (isTRUE(warn)) {
-			warning(sprintf(
-				"[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output (SHA-256 %s -> %s).\n The code or the environment changed between the two runs.\n Fix: if the change is intended, record it (commit, NEWS); otherwise run dw_compare() on the two outputs to find the records that moved.",
-				substr(out$previous_sha256, 1, 12), substr(out$current_sha256, 1, 12)), call. = FALSE)
+			.dw_warn("PROVENANCE_OUTPUT_CHANGED", "dw_provenance_diff",
+				message = sprintf("Same inputs as the previous run but a different output (SHA-256 %s -> %s).",
+					substr(out$previous_sha256, 1, 12), substr(out$current_sha256, 1, 12)),
+				why = "the code or the environment changed between the two runs.",
+				fix = "if the change is intended, record it (commit, NEWS); otherwise run dw_compare() on the two outputs to find the records that moved.")
 		}
 	} else {
 		out$status <- "inputs_changed"
@@ -232,31 +233,28 @@ dw_provenance_diff <- function(previous, current, inputs_key = "inputs",
 }
 
 # -----------------------------------------------------------------------------
-# Old names (#363): each is a copy of the function under its new name, whose
-# body first warns once a session that the old name is deprecated. Defined in
-# this file so that a repository that vendors only this file keeps them.
+# Old names (#363), removed in v0.20.0: each is a stub that stops with a
+# message naming the function to call. Defined in this file so that a
+# repository that vendors only this file gets the message too.
 # -----------------------------------------------------------------------------
 
-# The helper the old names call is defined in dw_io.R. Every file with an
-# old name carries this same guarded copy, so the old names also work when
-# the file is sourced on its own, without dw_io.R; when dw_io.R or another
-# such file was loaded first, these lines change nothing. A test checks
-# that the copies match dw_io.R.
-if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
-if (!exists(".dw_deprecate_once", mode = "function", inherits = FALSE)) {
-	.dw_deprecate_once <- function(old, new) {
-		if (!isTRUE(.dw_deprecated_seen[[old]])) {
-			assign(old, TRUE, envir = .dw_deprecated_seen)
-			warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
-			                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
-			                old, old, new, new, old), call. = FALSE)
-		}
-		invisible(NULL)
+# The helper the old-name stubs call is defined in dw_io.R. Every file with
+# a stub carries this same guarded copy, so a stub also stops with its
+# message when the file is sourced on its own, without dw_io.R; when
+# dw_io.R or another such file was loaded first, these lines change
+# nothing. A test checks that the copies match dw_io.R.
+if (!exists(".dw_defunct", mode = "function", inherits = FALSE)) {
+	.dw_defunct <- function(old, new, fix = NULL, since = "v0.20.0", same = TRUE) {
+		if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
+		stop(structure(class = c("defunctError", "error", "condition"), list(
+			message = sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.
+  Fix: %s",
+			                  old, old, since, new, if (same) ", the same function under its new name" else "", fix),
+			call = NULL)))
 	}
 }
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-dw_read_provenance <- dw_provenance_read
-body(dw_read_provenance) <- call("{", quote(.dw_deprecate_once("dw_read_provenance", "dw_provenance_read")), body(dw_provenance_read))
+dw_read_provenance <- function(...) .dw_defunct("dw_read_provenance", "dw_provenance_read")

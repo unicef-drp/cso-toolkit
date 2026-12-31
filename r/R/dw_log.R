@@ -12,8 +12,8 @@
 # and counts. Two differences, both on purpose:
 #   - the messages carry the toolkit's envelope, with Why and Fix lines;
 #   - dw_log_compare() does not compare on `by` columns that are missing from
-#     a side, or on keys that are not unique, which dw_compare() does not
-#     check (#455). It records a comparison that could not be made instead.
+#     a side, or on keys that are not unique (#455). It records a comparison
+#     that could not be made instead; dw_compare() itself now stops on both.
 # One addition: dw_log_compare(indicators = ) compares only the indicators a
 # partial run made, so it does not report the others as removed
 # (DW-Production #447, point 3).
@@ -39,7 +39,7 @@
 # not through dw_use(): in reviewer mode dw_use() reads a sandbox path from
 # the canonical deposit, and the comparison would report no change (#111).
 #
-# R only for now; Python and Stata follow the DW-Production pilot (#462).
+# R only for now; Python follows (#462).
 
 # ============================================================================
 # The run state
@@ -54,9 +54,9 @@
 # package is built, so nothing is assigned into the locked namespace at call
 # time (the functions below only change the environment's contents); in the
 # global environment, or the environment a file is sourced into, at every
-# source(), where it keeps the existing state. The same guard keeps dw_io.R's
-# .dw_deprecated_seen. An option would also survive a source(), but it would
-# be one more piece of session state outside the global environment.
+# source(), where it keeps the existing state. An option would also survive
+# a source(), but it would be one more piece of session state outside the
+# global environment.
 if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent = emptyenv())
 
 #' Switch the run state off and drop its records
@@ -71,6 +71,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 	st <- .dw_run_state
 	assign("active", FALSE, envir = st)
 	assign("node", NULL, envir = st)
+	Sys.unsetenv("CSO_RUN_NODE")
 	for (k in c("outputs", "comparisons", "problems")) assign(k, list(), envir = st)
 	invisible(NULL)
 }
@@ -105,6 +106,8 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 	}
 	old <- .dw_run_state$node
 	assign("node", node, envir = .dw_run_state)
+	# For the lists of the files a run reads, also in a program a step starts.
+	if (is.null(node)) Sys.unsetenv("CSO_RUN_NODE") else Sys.setenv(CSO_RUN_NODE = node)
 	invisible(old)
 }
 
@@ -408,57 +411,52 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 # dw_log_compare
 # ============================================================================
 
-#' What is wrong with the `by` keys, if anything (#455)
+#' What is wrong with the settings of dw_log_compare()'s report, if anything
 #'
-#' Every `by` column must be in both sides, and the keys must be unique in
-#' each, after the folding [dw_compare()] applies (text, trimmed, the empty
-#' equivalents made `""`), since that is what it joins on. A side that is
-#' still a path (it could not be read here) is left to [dw_compare()].
+#' The folder and the pattern are checked here; the others by the check
+#' [dw_compare()] makes, so the two functions refuse the same settings.
 #'
-#' @param current,reference A data frame, or a path.
-#' @param by The key columns, or `NULL` when none was given.
-#' @return `NULL`, or a list with `what`, `lines`, `why` and `fix`.
+#' @param report_to,by,unit_col,base_units,base_units_pattern,group_col,level_names,max_lines
+#'   As given to [dw_log_compare()]; `by` is `NULL` when it was not given.
+#' @return `NULL`, or a list with `what`, `why` and `fix`.
 #' @keywords internal
 #' @noRd
-.dw_log_keys_problem <- function(current, reference, by) {
-	if (!is.character(by) || !length(by) || anyNA(by) || !all(nzchar(by))) {
-		return(list(what = "no `by` columns were given", lines = character(0),
-		            why = "a comparison needs the columns that identify a row.",
-		            fix = "pass `by`, the key columns of the output, such as c(\"REF_AREA\", \"INDICATOR\", \"TIME_PERIOD\")."))
+.dw_log_report_problem <- function(report_to, by, unit_col, base_units, base_units_pattern, group_col,
+                                   level_names, max_lines, refresh = TRUE) {
+	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+	if (is.null(report_to)) {
+		if (identical(refresh, FALSE)) {
+			return(list(what = "`refresh` is about the report, and `report_to` was not given.",
+			            why = "without the report it would be ignored without a message.",
+			            fix = "add `report_to`, the folder for the report, or leave it out."))
+		}
+		if (is.null(unit_col) && is.null(base_units) && is.null(base_units_pattern) && is.null(group_col)) return(NULL)
+		return(list(what = "`unit_col`, `base_units`, `base_units_pattern` and `group_col` describe the report, and `report_to` was not given.",
+		            why = "without the report they would be ignored without a message.",
+		            fix = "add `report_to`, the folder for the report, or leave them out."))
 	}
-	sides <- list(current = current, "the reference" = reference)
-	sides <- sides[vapply(sides, is.data.frame, logical(1))]
-	gone <- lapply(sides, function(x) setdiff(by, names(x)))
-	gone <- gone[lengths(gone) > 0]
-	if (length(gone)) {
-		return(list(what = "the `by` columns are not all in both files",
-		            lines = sprintf("missing from %s: %s", names(gone), vapply(gone, paste, "", collapse = ", ")),
-		            why = "dw_compare() would leave them out of the key and join on the rest, so rows that are not the same would be matched (#455).",
-		            fix = "pass in `by` the columns that identify a row in both files."))
+	if (!one(report_to)) {
+		return(list(what = "`report_to` must be one folder path.",
+		            why = "the report and the rows that differ are written into it.",
+		            fix = "pass a folder outside the repository's tracked files, as `report_to = file.path(\"logs\", \"compare\")`."))
 	}
-	fold <- function(z) {
-		z <- trimws(as.character(z))
-		z[is.na(z) | z %in% c("NA", "N/A", "NULL", ".")] <- ""
-		z
+	if (!is.null(base_units_pattern)) {
+		if (!is.null(base_units)) {
+			return(list(what = "`base_units` and `base_units_pattern` were both given.",
+			            why = "each says which units are the base units; together they could disagree.",
+			            fix = "give the codes in `base_units`, or a regular expression in `base_units_pattern`."))
+		}
+		ok <- one(base_units_pattern) &&
+			!inherits(tryCatch(grepl(base_units_pattern, ""), error = identity, warning = identity), "condition")
+		if (!ok) {
+			return(list(what = "`base_units_pattern` must be one regular expression.",
+			            why = "the units whose code it matches are the base units.",
+			            fix = "pass, for example, `base_units_pattern = \"^[A-Z]{3}$\"`."))
+		}
+		if (is.null(unit_col)) base_units <- character(0)    # so that the check below asks for `unit_col`
 	}
-	lines <- character(0)
-	for (s in names(sides)) {
-		x <- sides[[s]]
-		cols <- lapply(by, function(b) fold(x[[b]]))
-		keys <- do.call(paste, c(cols, sep = "\037"))
-		dup <- duplicated(keys)
-		n <- sum(dup)
-		if (!n) next
-		i <- which(dup)[1]
-		example <- paste(sprintf("%s = \"%s\"", by, vapply(cols, `[`, "", i)), collapse = ", ")
-		lines <- c(lines, sprintf("in %s, %s; for example %s is on %d rows", s,
-		                          if (n == 1L) "1 row repeats a key" else sprintf("%d rows repeat a key", n),
-		                          example, sum(keys == keys[i])))
-	}
-	if (!length(lines)) return(NULL)
-	list(what = "the `by` keys are not unique", lines = lines,
-	     why = "with a key on several rows, the join pairs each of them with each row of that key on the other side, so the counts are wrong, and on a large file the join can run out of memory (#455).",
-	     fix = "add to `by` the columns that tell those rows apart (dw_isid() checks a key), or remove the repeated rows.")
+	if (is.null(by)) return(NULL)                            # no keys: the comparison is refused later
+	.dw_compare_report_problem(TRUE, by, unit_col, base_units, group_col, level_names, max_lines, refresh)
 }
 
 #' What stops a comparison of some indicators only, if anything
@@ -529,10 +527,11 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #' comparison would report no change (#111). `reference` is read with
 #' [dw_use()], as [dw_compare()] reads it.
 #'
-#' Unlike [dw_compare()], which leaves out of the key a `by` column that one
-#' side lacks and does not check that the keys are unique, this function
-#' compares nothing in either case (#455): on such keys the join matches rows
-#' that are not the same, and its result can grow past the memory.
+#' A `by` column that one side lacks, or keys that are not unique, make
+#' [dw_compare()] stop (#455): on such keys the join matches rows that are
+#' not the same, and its result can grow past the memory. This function
+#' checks the same two things first, and records the comparison as failed
+#' instead of stopping, so the run goes on.
 #'
 #' A run that makes only some of the indicators in the deposit, such as a
 #' sector conductor run for one indicator, passes their codes in
@@ -548,12 +547,17 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #' @param reference Character path of the canonical deposit of that file, or
 #'   a data frame.
 #' @param by Character. The columns that identify a row in both files.
+#' @param ... Nothing is passed on. An argument after `by` is read only when
+#'   it is named in full; one with no name, or with a name the function does
+#'   not have, stops.
 #' @param numeric_value_cols Character or `NULL`. The value columns to compare
-#'   as numbers, within `tol`. List every numeric value column: the others are
-#'   compared as text, so a difference in the 13th digit counts as a change.
+#'   as numbers, within `tol`. `NULL`, the default, takes every column that
+#'   holds numbers in both files. When you name some, the others are compared
+#'   as text, so a difference in the 13th digit counts as a change.
 #' @param value_cols Character or `NULL`. The columns to compare; `NULL`, the
 #'   default, compares every column that is in both files and not in `by`.
-#' @param tol Numeric. The tolerance for `numeric_value_cols`. Default `1e-5`.
+#' @param tol Numeric. The tolerance for the columns compared as numbers.
+#'   Default `1e-5`.
 #' @param label Character or `NULL`. The name of the comparison in the lines
 #'   and the record. Default: the file name of `current`, or `"current"` for a
 #'   data frame.
@@ -562,6 +566,28 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #'   compares every row. Codes are matched exactly, as text.
 #' @param indicator_col Character. The column that holds the indicator codes
 #'   in both files. Default `"INDICATOR"`. Used only with `indicators`.
+#' @param report_to Character or `NULL`. A folder for the detailed report of
+#'   the comparison ([dw_compare()]'s `report = TRUE`): `<label>_compare.md`,
+#'   with the rows that differ in CSV files beside it. It is written whether
+#'   or not the files differ, so the folder never holds the report of an
+#'   earlier run, unless `refresh` is `FALSE`. The report names who produced
+#'   the reference and, in a reviewer's session, who reviewed it. `NULL`,
+#'   the default, writes nothing.
+#' @param unit_col,group_col,level_names,max_lines With `report_to`, passed
+#'   to [dw_compare()]: the key column that names the unit of a row (such as
+#'   the area), a second key column to break the units down by (such as the
+#'   indicator), the names of the two levels of units, and the most lines a
+#'   table of the report shows.
+#' @param refresh Logical. With `report_to`, `TRUE`, the default, writes the
+#'   report again; `FALSE` keeps a report that is there, and the files beside
+#'   it, and says so.
+#' @param base_units Character or `NULL`. With `unit_col`, the codes of the
+#'   base units (the countries); the other units are the second level (the
+#'   aggregates).
+#' @param base_units_pattern Character or `NULL`. A regular expression in
+#'   place of `base_units`: the units whose code it matches, in either file,
+#'   are the base units. `"^[A-Z]{3}$"` takes every code of three capital
+#'   letters. Give one of the two, not both.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()]. The
@@ -584,7 +610,8 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #' not be made is recorded as a problem: `kind` is
 #' `"compare_skipped"` (with `label` and `detail`, the reference) or
 #' `"compare_failed"` (with `label`, `reference` and `detail`, what went
-#' wrong).
+#' wrong). With `report_to`, a comparison also has `report`, the path of the
+#' report.
 #'
 #' Each record is appended to a global of the same purpose in the global
 #' environment, when the project profile has created it: a comparison to
@@ -634,12 +661,31 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #' rm(dw_compare_log, dw_repro_problems)
 #' unlink(d, recursive = TRUE)
 #' @export
-dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
+dw_log_compare <- function(current, reference, by, ..., numeric_value_cols = NULL,
                            value_cols = NULL, tol = 1e-5, label = NULL,
                            indicators = NULL, indicator_col = "INDICATOR",
-                           verbose = NULL, debug = NULL) {
+                           report_to = NULL, unit_col = NULL, base_units = NULL,
+                           base_units_pattern = NULL, group_col = NULL,
+                           level_names = c("units", "aggregates"), max_lines = 1000L,
+                           refresh = TRUE, verbose = NULL, debug = NULL) {
+	.dw_dots_named("dw_log_compare", substitute(list(...)), 'numeric_value_cols = "OBS_VALUE"')
+	# Nothing here is passed on, so an argument it does not know is a mistake.
+	if (...length()) {
+		stop(sprintf(
+			"[cso_toolkit.dw_log_compare] Unknown argument(s): %s.\n  Why: an argument after `by` is read only when its name is given in full.\n  Fix: use the full name, one of: %s.",
+			paste0("`", names(substitute(list(...)))[-1L], "`", collapse = ", "),
+			paste0("`", setdiff(names(formals(dw_log_compare)), c("current", "reference", "by", "...")), "`", collapse = ", ")),
+			call. = FALSE)
+	}
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (is.null(label)) label <- if (is.character(current)) basename(current) else "current"
+	# The settings of the report are the caller's: a wrong one stops here,
+	# before anything is read.
+	rp <- .dw_log_report_problem(report_to, if (missing(by)) NULL else by, unit_col, base_units,
+	                             base_units_pattern, group_col, level_names, max_lines, refresh)
+	if (!is.null(rp)) {
+		stop(sprintf("[cso_toolkit.dw_log_compare] %s\n  Why: %s\n  Fix: %s", rp$what, rp$why, rp$fix), call. = FALSE)
+	}
 	ref_lbl <- if (is.character(reference)) reference else "the supplied data frame"
 	# The file compared, kept in the run state only: dw_run() checks with it
 	# that every output a node logged was compared.
@@ -671,7 +717,8 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	# are not one file, #111).
 	ref_in <- reference
 	if (is.data.frame(cur_in) && is.character(reference) && length(reference) == 1) {
-		ref_in <- tryCatch(dw_use(reference, verbose = v, debug = d), error = function(e) reference)
+		ref_in <- tryCatch(.dw_expecting(c("FILE_NOT_FOUND", "FORMAT_NOT_SUPPORTED"), .dw_unlisted(dw_use(reference, verbose = v, debug = d))),
+		                   error = function(e) reference)
 	}
 	.dw_dbg("dw_log_compare", "current ", if (is.data.frame(cur_in)) "in memory" else "left to dw_compare()",
 	        " | reference ", if (is.data.frame(ref_in)) "in memory" else "left to dw_compare()",
@@ -705,12 +752,32 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 			if (n_out) sprintf("; the other %d %s not compared", n_out, if (n_out == 1L) "was" else "were") else "",
 			if (length(codes) > n_in) sprintf("; %d more not in the reference", length(codes) - n_in) else "")
 	}
-	keys <- .dw_log_keys_problem(cur_in, ref_in, if (missing(by)) NULL else by)
+	keys <- .dw_compare_keys_problem(cur_in, ref_in, if (missing(by)) NULL else by)
 	if (!is.null(keys)) return(refuse(keys))
+	cmp_args <- list(current = cur_in, reference = ref_in, by = by,
+	                 value_cols = value_cols, numeric_value_cols = numeric_value_cols,
+	                 tol = tol, label = label, verbose = v, debug = d)
+	report_file <- NULL
+	kept <- FALSE
+	if (!is.null(report_to)) {
+		# The record of the deposit names the producer in the report.
+		if (is.data.frame(ref_in) && is.character(reference)) attr(cmp_args$reference, "dw_source") <- reference
+		# The base units a pattern names, among the units of the two files.
+		if (!is.null(base_units_pattern) && is.data.frame(cur_in) && is.data.frame(ref_in)) {
+			units <- unique(trimws(c(as.character(cur_in[[unit_col]]), as.character(ref_in[[unit_col]]))))
+			base_units <- units[!is.na(units) & grepl(base_units_pattern, units)]
+		}
+		cmp_args <- c(cmp_args, list(report = TRUE, write_report_to = report_to, unit_col = unit_col,
+		                             base_units = base_units, group_col = group_col,
+		                             level_names = level_names, max_lines = max_lines, refresh = refresh))
+		report_file <- file.path(report_to, paste0(label, "_compare.md"))
+		kept <- !refresh && file.exists(report_file)
+	}
+	report_txt <- if (!is.null(report_file)) {
+		sprintf("report: %s%s", report_file, if (kept) " (of an earlier run, kept: `refresh` is FALSE)" else "")
+	}
 	res <- tryCatch(
-		dw_compare(current = cur_in, reference = ref_in, by = by,
-		           value_cols = value_cols, numeric_value_cols = numeric_value_cols,
-		           tol = tol, label = label, verbose = v, debug = d),
+		do.call(dw_compare, cmp_args),
 		error = function(e) {
 			.dw_log_alert("dw_log_compare", sprintf("COMPARE FAILED for %s: dw_compare() errored", label),
 			              c(sprintf("reference: %s", ref_lbl),
@@ -742,6 +809,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	n_diff <- s$added + s$removed + s$changed
 	rec <- list(label = label, reference = reference, call = call_txt, summary = s)
 	if (!is.null(scope)) rec$scope <- scope
+	if (!is.null(report_file)) rec$report <- report_file
 	.dw_log_keep("comparisons", rec, run_only)
 	if (v) {
 		.dw_log_lines("dw_log_compare", c(
@@ -749,7 +817,8 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 			if (!is.null(scope)) paste0("  ", scope_txt),
 			sprintf("  dw_compare code: %s", call_txt),
 			sprintf("  result: added=%d removed=%d changed=%d (reference=%d rows, current=%d rows)",
-			        s$added, s$removed, s$changed, s$reference_rows, s$current_rows)))
+			        s$added, s$removed, s$changed, s$reference_rows, s$current_rows),
+			if (!is.null(report_file)) paste0("  ", report_txt)))
 	}
 	if (n_diff > 0) {
 		ref_short <- if (is.character(reference)) basename(reference) else "the supplied data frame"
@@ -758,14 +827,16 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 		                        s$added, s$removed, s$changed, s$reference_rows, s$current_rows, format(tol)),
 		                if (!is.null(scope)) scope_txt,
 		                sprintf("reference: %s", ref_short),
+		                report_txt,
 		                "Why: the code or the input vintage may have moved since the deposit.",
-		                "Fix: investigate before relying on this output; take the differences to the sector lead."))
-		warning(sprintf(paste0(
-			"[cso_toolkit.dw_log_compare] %s DIFFERS from %s: %d added / %d removed / %d changed (tol=%s).\n",
-			"  Why: the code or the input vintage may have moved since the deposit.\n",
-			"  Fix: investigate before relying on this output; take the differences to the sector lead."),
-			label, if (is.character(reference)) basename(reference) else "the reference",
-			s$added, s$removed, s$changed, format(tol)), call. = FALSE)
+		                if (!is.null(report_file) && !kept) "Fix: read the report, which lists the units that differ; take the differences to the sector lead."
+		                else "Fix: investigate before relying on this output; take the differences to the sector lead."))
+		.dw_warn("COMPARE_LOG_DIFFERS", "dw_log_compare",
+			message = sprintf("%s DIFFERS from %s: %d added / %d removed / %d changed (tol=%s).",
+				label, if (is.character(reference)) basename(reference) else "the reference",
+				s$added, s$removed, s$changed, format(tol)),
+			why = "the code or the input vintage may have moved since the deposit.",
+			fix = "investigate before relying on this output; take the differences to the sector lead.")
 		# Where the differences are, by key and column; never fatal.
 		prof <- tryCatch(dw_profile_diff(res, by, numeric_value_cols)$text, error = function(e) character(0))
 		if (v && length(prof)) .dw_log_say(c("  --- diff profile (where the differences are) ---", prof))

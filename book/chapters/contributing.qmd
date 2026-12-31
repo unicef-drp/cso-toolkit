@@ -79,7 +79,7 @@ sh tools/check --rev <c> --release-rev <r>   # check these commits' certificates
 
 The fast checks are:
 - `tools/check_versions.py`: every version stamp names the same release;
-- `conformance/certify.py --lint`: the parity case files are well formed;
+- `conformance/certify.py --lint`: the parity case files are well formed, and each function the three languages share has a case that calls it by default;
 - `book/_scripts/gen_tables.py --check`: the handbook's generated tables match the code;
 - `tools/check_names.py`: the public names follow the naming scheme (see [Naming a function](#naming-a-function)), and the README names every public function;
 - `conformance/certify.py --verify`: this tree has a parity certificate.
@@ -118,6 +118,14 @@ The suite is in `r/tests/testthat/`. CI also runs `R CMD check` on Ubuntu (R rel
 ```bash
 python -m pytest python/tests conformance/tests book/_scripts tools
 ```
+Install the package with every test dependency first, as CI does:
+
+```bash
+pip install -e "./python[yaml,excel,parquet,http,test]"
+```
+
+Without those packages, a test file that needs one skips, with a line naming the package to install. CI and `sh tools/check --full` set `CSO_STRICT_DEPS=1`, which turns that skip into an error, so a full run is either full or it fails.
+
 `python/tests/` is the package's suite, `conformance/tests/` tests the parity harness, `book/_scripts/` tests the handbook table generator, and `tools/` tests the version-stamp check. Two scripts under `python/tests/manual/` (a smoke test and the error-envelope check) are run by hand. They run their checks when imported, so `python/tests/conftest.py` keeps pytest from collecting them.
 #### Stata {.unnumbered .unlisted}
 ```stata
@@ -140,7 +148,7 @@ A name says who owns a function and what it does (#363):
 - internals start with `.dw_` or `.cso_` in R and `_` in Python and Stata, and are never redefined by a consuming repository;
 - a public name exists in R, Python and Stata, or the coverage notes (`book/_data/coverage.json`) say why not.
 
-A rename never breaks a caller on the day. The old name stays for at least one minor release: in R it is defined next to its function, as a copy whose body first calls `.dw_deprecate_once()`, and listed in `?csotoolkit-deprecated`; in Python it is added to `RENAMED` in `_deprecation.py` and to `__all__`. NEWS lists the rename. `tools/check_names.py` fails when an exported name breaks the scheme without a reason in its `EXCEPTIONS`, when R and Python disagree on what was renamed, when a name is defined in two files, or when a function is missing from a language without a note.
+A rename never breaks a caller on the day. The old name stays for at least one minor release, as a copy of the function that warns once a session, and NEWS lists the rename. When the old name is removed, R keeps it as a stub that stops with a message naming the new function (it calls `.dw_defunct()` and is listed in `?csotoolkit-defunct`). Python drops it from `__all__` and lists it in `RENAMED` in `_deprecation.py`, so that using it raises `RemovedNameError` with the same message. Stata keeps the command as a short program that stops with error 199 and names the new one. `conformance/removed_names.json` lists every removed name with its replacement and the release that removed it; `cso_toolkit_update()` and `cso_toolkit_check()` read it from the target release to list a project's calls to those names. The fourteen names renamed in v0.16.0, and R's `dw_regions`, were removed in v0.20.0, and `dw_api_cached` in v0.21.0. The arguments renamed in v0.21.0 (`refresh`, `cache_key`, `replace`) had no such release in between: the old name stays at the end of the argument list and stops with the new one (`.dw_args_renamed()` in R, `args_renamed()` in Python, `_dw_args` in Stata). `tools/check_names.py` fails when an exported name breaks the scheme without a reason in its `EXCEPTIONS`, when R, Python and `removed_names.json` disagree on what was removed, when a name is defined in two files, or when a function is missing from a language without a note.
 
 ## The handbook
 

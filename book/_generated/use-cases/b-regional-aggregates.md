@@ -8,13 +8,13 @@
 # Use case B: regional and global aggregates.
 #
 # From national values to regional and world aggregates: the latest value
-# per country inside a time window, population weights from the cached
+# per country inside a time window, population weights from the frozen
 # World Bank series, the regions from the pinned grouping release, the
 # weighted means with their coverage, the footnote that goes with them, and
 # the saved result. The same aggregates come from dw_aggregate_groupings()
 # in one call, which the script checks.
 #
-# The release, the population cache and the national values are made-up
+# The release, the frozen population and the national values are made-up
 # files from conformance/fixtures/use_cases/, set up in a temporary folder,
 # so the script runs offline anywhere. Run it from the repository root:
 #     Rscript examples/b-regional-aggregates/r.R
@@ -24,7 +24,8 @@ library(csotoolkit)
 fixtures <- file.path(Sys.getenv("CSO_FIXTURES", "conformance/fixtures"), "use_cases")
 
 # 1. The session: a producer, quiet, offline, with every root in a temporary
-#    folder; the population cache and a frozen grouping release are put there
+#    folder; the frozen population and a frozen grouping release are put
+#    there, each with the record of what it holds
 dw_verbosity(verbose = FALSE)
 root <- tempfile("use_case_b_")
 teamsRawData <- teamsRawDataCanonical <- file.path(root, "raw")
@@ -32,8 +33,8 @@ teamsWrkData <- teamsWrkDataCanonical <- file.path(root, "wrk")
 dw_mode <- "producer"
 dw_apis_allowed <- FALSE
 dir.create(file.path(teamsRawData, "_apis", "wb"), recursive = TRUE)
-file.copy(file.path(fixtures, "population.csv"),
-          file.path(teamsRawData, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
+population <- file.path(teamsRawData, "_apis", "wb", "wb_population_sp_pop_totl.csv")
+file.copy(file.path(fixtures, "population.csv"), population)
 
 ref <- strrep("a", 40)  # the release's commit; a real one is a git hash
 dw_frozen_root <- file.path(root, "frozen")
@@ -41,8 +42,10 @@ release <- file.path(dw_frozen_root, "raw.githubusercontent.com", "unicef-drp",
                      "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
 dir.create(dirname(release), recursive = TRUE)
 file.copy(file.path(fixtures, "groupings_release.csv"), release)
-jsonlite::write_json(list(sha256 = digest::digest(file = release, algo = "sha256")),
-                     paste0(release, ".provenance.json"), auto_unbox = TRUE)
+for (f in c(population, release)) {
+  jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+                       paste0(f, ".provenance.json"), auto_unbox = TRUE)
+}
 old <- options(dw.grouping_ref = ref)
 
 # 2. The inputs: population in 2023 and the countries of each region
@@ -51,11 +54,15 @@ names(pop)[names(pop) == "OBS_VALUE"] <- "population"
 regions <- dw_groupings("MY_REGIONS")
 regions <- data.frame(REF_AREA = regions$REF_AREA, region = regions$GROUP)
 
-# 3. The latest value per country in 2018-2023; CCC's older value is kept
-#    on purpose (an exemption) and FFF has none in the window
+# 3. The latest value per country and indicator in 2018-2023. The table
+#    holds two indicators, so `by = "INDICATOR"` gives each its own latest
+#    year; without it, a country would keep only its latest row of either.
+#    CCC's older value is kept on purpose (an exemption). The rest of the
+#    example uses XX_EXAMPLE, which FFF has none of in the window.
 national <- read.csv(file.path(fixtures, "national.csv"))
 latest <- dw_apply_time_window(national, start_year = 2018, end_year = 2023,
-                            exemptions = "CCC")
+                            exemptions = "CCC", by = "INDICATOR")
+latest <- latest[latest$INDICATOR == "XX_EXAMPLE", ]
 latest$TIME_PERIOD <- 2023L  # reported as the window's last year
 
 # 4. Weights and regions, one row each per country
@@ -74,7 +81,7 @@ first <- as.data.frame(dw_aggregate_data(frame, value = "OBS_VALUE",
                                       weight = "population", by = "region",
                                       method = "weighted_mean"))
 
-# 6. The same regional means in one call, from the release and the cached
+# 6. The same regional means in one call, from the release and the frozen
 #    population
 one_call <- dw_aggregate_groupings(latest, value = "OBS_VALUE",
                                    groupings = "MY_REGIONS")
@@ -130,13 +137,13 @@ if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
 """Use case B: regional and global aggregates.
 
 From national values to regional and world aggregates: the latest value
-per country inside a time window, population weights from the cached
+per country inside a time window, population weights from the frozen
 World Bank series, the regions from the pinned grouping release, the
 weighted means with their coverage, the footnote that goes with them, and
 the saved result. The same aggregates come from dw_aggregate_groupings()
 in one call, which the script checks.
 
-The release, the population cache and the national values are made-up
+The release, the frozen population and the national values are made-up
 files from conformance/fixtures/use_cases/, set up in a temporary folder,
 so the script runs offline anywhere. Run it from the repository root, with
 the package installed:
@@ -160,20 +167,22 @@ from cso_toolkit import (_state, dw_aggregate_data, dw_aggregate_data_v2, dw_app
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures")) / "use_cases"
 
 # 1. The session: a producer, quiet, offline, with every root in a temporary
-#    folder; the population cache and a frozen grouping release are put there
+#    folder; the frozen population and a frozen grouping release are put
+#    there, each with the record of what it holds
 dw_verbosity(verbose=False)
 root = Path(tempfile.mkdtemp(prefix="use_case_b_"))
 (root / "raw" / "_apis" / "wb").mkdir(parents=True)
-shutil.copy(fixtures / "population.csv",
-            root / "raw" / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+population = root / "raw" / "_apis" / "wb" / "wb_population_sp_pop_totl.csv"
+shutil.copy(fixtures / "population.csv", population)
 
 ref = "a" * 40  # the release's commit; a real one is a git hash
 release = (root / "frozen" / "raw.githubusercontent.com" / "unicef-drp"
            / "Country-and-Region-Metadata-API-DB" / ref / "country_region.csv")
 release.parent.mkdir(parents=True)
 shutil.copy(fixtures / "groupings_release.csv", release)
-sha = hashlib.sha256(release.read_bytes()).hexdigest()
-Path(str(release) + ".provenance.json").write_text(json.dumps({"sha256": sha}))
+for f in (population, release):
+    sha = hashlib.sha256(f.read_bytes()).hexdigest()
+    Path(str(f) + ".provenance.json").write_text(json.dumps({"sha256": sha}))
 _state.configure(
     teamsRawData=str(root / "raw"), teamsRawDataCanonical=str(root / "raw"),
     teamsWrkData=str(root / "wrk"), teamsWrkDataCanonical=str(root / "wrk"),
@@ -185,10 +194,15 @@ pop = dw_pop(year=2023, verbose=False).rename(columns={"OBS_VALUE": "population"
 regions = dw_groupings("MY_REGIONS")
 regions = pd.DataFrame({"REF_AREA": regions["REF_AREA"], "region": regions["GROUP"]})
 
-# 3. The latest value per country in 2018-2023; CCC's older value is kept
-#    on purpose (an exemption) and FFF has none in the window
+# 3. The latest value per country and indicator in 2018-2023. The table
+#    holds two indicators, so `by="INDICATOR"` gives each its own latest
+#    year; without it, a country would keep only its latest row of either.
+#    CCC's older value is kept on purpose (an exemption). The rest of the
+#    example uses XX_EXAMPLE, which FFF has none of in the window.
 national = pd.read_csv(fixtures / "national.csv")
-latest = dw_apply_time_window(national, start_year=2018, end_year=2023, exemptions=["CCC"])
+latest = dw_apply_time_window(national, start_year=2018, end_year=2023, exemptions=["CCC"],
+                              by="INDICATOR")
+latest = latest[latest["INDICATOR"] == "XX_EXAMPLE"].copy()
 latest["TIME_PERIOD"] = 2023  # reported as the window's last year
 
 # 4. Weights and regions, one row each per country
@@ -203,7 +217,7 @@ agg = dw_aggregate_data_v2(frame, value="OBS_VALUE", weight="population", by=["r
 first = dw_aggregate_data(frame, value="OBS_VALUE", weight="population", by=["region"],
                        method="weighted_mean")
 
-# 6. The same regional means in one call, from the release and the cached
+# 6. The same regional means in one call, from the release and the frozen
 #    population
 one_call = dw_aggregate_groupings(latest, value="OBS_VALUE", groupings="MY_REGIONS")
 

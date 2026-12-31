@@ -1,0 +1,23 @@
+# A synthetic register schema for the seed tests: deep-dive fields of each
+# type compared with the reference rdm, one deep-dive field compared with
+# another reference, and a master field compared with rdm, which a seed
+# never writes.
+references:
+  codelist: {file: reference/codelist.csv, key: INDICATOR}
+  rdm:      {file: reference/rdm_indicators.yml, key: code}
+
+fields:
+  owners.database_manager:       {file: master, scope: sector, required: true}
+  name:                          {file: master, required: true, compare: codelist.INDICATOR_NAME}
+  status:                        {file: master, required: true, values: [active, pending, retired]}
+  production.output:             {file: master, required: true}
+  production.aggregation.method: {file: master, compare: rdm.aggregation_method}
+  metadata.definition:           {file: deep_dive, expected: true, compare: rdm.definition}
+  metadata.numerator:            {file: deep_dive, compare: rdm.numerator}
+  metadata.custodian:            {file: deep_dive, compare: codelist.CUSTODIAN}
+  metadata.reviewed_on:          {file: deep_dive, type: date, compare: rdm.reviewed_on}
+  rbm.sdg_target:                {file: deep_dive, compare: rdm.sdg_target}
+  rbm.sp_indicator:              {file: deep_dive, compare: rdm.sp_indicator}
+  rbm.indicator_type:            {file: deep_dive, values: [Impact, Outcome, Output, Other], compare: rdm.indicator_type}
+  rbm.baseline_year:             {file: deep_dive, type: integer, compare: rdm.baseline_year}
+  flags.is_sdg:                  {file: deep_dive, type: logical, compare: rdm.is_sdg}

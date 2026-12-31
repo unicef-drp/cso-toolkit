@@ -10,10 +10,10 @@
 test_that("dw_api_fetch redacts credentials in the provenance fetch_args", {
   d <- local_tempdir()
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
-              dw_apis_allowed = TRUE)
+              dw_mode = "producer", dw_apis_allowed = TRUE)
   local_mocked_bindings(.api_fetch_csv = function(...) data.frame(a = 1:2))
 
-  dw_api_fetch("csv", cache_key = "k", url = "https://example.org/x.csv",
+  dw_api_fetch("csv", fetch_key = "k", url = "https://example.org/x.csv",
                token = "s3cret-token",
                headers = list(Authorization = "Bearer s3cret-bearer"),
                params = list(api_key = "s3cret-key", q = "kept"),

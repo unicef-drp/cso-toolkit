@@ -6,76 +6,141 @@
 | `aggregate_total` | values | dw_aggregate_data_v2 method = "total": additive counts by region and for the world, missing values dropped | checked | checked | checked |
 | `aggregate_v1` | values | dw_aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage | checked | checked | checked |
 | `aggregate_weighted_mean` | values | dw_aggregate_data_v2 weighted means by region and for the world | checked | checked | checked |
-| `api_cached_read` | json | dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | checked |
-| `api_inventory` | json | dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, cache_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_cached | checked | checked | checked |
+| `analysis_warning_codes` | json | The warnings of aggregation, country groups, reports and the vendored copy carry the same codes | checked | checked | checked |
+| `api_cached_read` | json | dw_api_fetch reads <teamsRawDataCanonical>/_apis/<api>/<fetch_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | checked |
+| `api_inventory` | json | dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, fetch_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_fetch | checked | checked | checked |
 | `canonical_paths` | json | dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not | checked | checked | checked |
 | `collab_out_of_band` | json | Multi-producer: dw_save stops on an out-of-band change; takeover overrides | checked | checked | checked |
 | `collab_project_file` | json | dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode | checked | checked | checked |
+| `compare_bad_keys` | json | dw_compare refuses, with the envelope, a by column missing from a side and keys that repeat on either side | checked | checked | checked |
 | `compare_counts` | json | dw_compare counts added, removed and changed rows the same way (tolerance 1e-6) | checked | checked | checked |
+| `compare_default_tolerance` | json | dw_compare without a tolerance uses 1e-5 | checked | checked | checked |
 | `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | checked |
 | `compare_float_text` | json | dw_compare matches a float column with an integer column of the same values, as a key and as a value, and writes floats with 15 significant digits | checked | checked | gap |
+| `compare_fold_spaces` | json | dw_compare trims every Unicode space and folds only "", "NA", "N/A", "NULL" and "." | checked | checked | checked |
 | `compare_fold_strings` | json | dw_compare folds the missing-equivalent strings and counts a row with two changed cells once | checked | checked | checked |
+| `compare_missing_key` | json | dw_compare accepts one missing key on each side and matches the two, and refuses two rows with the same missing key on either side | checked | checked | checked |
+| `compare_ref_unreadable` | json | dw_compare treats only a missing reference file as a first deposit; one that exists but cannot be read is refused with the envelope | checked | checked | checked |
+| `compare_report` | json | dw_compare's detailed report is the same file, byte for byte | checked | checked | checked |
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
+| `defaults_analysis` | json | The functions that join, compare, aggregate and share out weights give the same by default | checked | checked | checked |
+| `defaults_files` | json | The functions for files, paths, inputs, downloads and publishing do the same by default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
+| `download_kept` | json | A download with overwrite keeps the file it replaces and its record, in each place, the new record names it, and a file that cannot be kept is not replaced | checked | checked | checked |
+| `download_raw` | values | dw_download_raw and dw_download_files: the same status, checksum, record and Z: copy for each of eight downloads | checked | checked | checked |
+| `fetch_age` | json | dw_api_inventory gives the age of each frozen fetch, and dw_api_fetch says when a copy is older than the project's limit or when a run reads copies of one source fetched far apart | checked | checked | checked |
+| `fetch_csv_cells` | json | dw_api_fetch by default freezes the cells of a CSV as they were sent, and gives what dw_use reads from the copy | checked | checked | checked |
+| `fetch_frozen` | json | dw_api_fetch checks a frozen copy against its record and the call before it reads it, and a fetch writes the same record in every language | checked | checked | checked |
+| `fetch_kept` | json | An overwrite of dw_api_fetch keeps the copy it replaces and its record, the new record names it, and the copy reads back by its fetch time | checked | checked | checked |
+| `fetch_own_source` | json | dw_api_fetch freezes the answer of the caller's own function, calls it only where a live call is allowed, and compares the request like that of any other source | checked | checked | checked |
+| `fetch_places` | json | A producer's dw_api_fetch freezes the answer in the raw data folder, in the deposit and on Z:, keeps what it replaces in each place, and a reviewer's writes in none | checked | checked | checked |
+| `fetch_text_copy` | json | dw_api_fetch keeps a text answer as it was sent (.json, .txt), and reads the copy to the same values in R and Python | checked | checked | gap |
+| `fetch_wb_defaults` | json | dw_api_fetch gets the same World Bank rows and columns in R and Python: countries only by default | checked | checked | gap |
 | `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
 | `indicator_register` | json | dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time | checked | gap | gap |
+| `indicator_register_seed` | json | dw_indicator_register_seed writes a sector's deep dives from a reference: the deep-dive fields compared with it, copied as they are, a cut text left as a comment, a deep dive that exists kept, the same bytes every time, and no downstream difference after on a value copied | checked | gap | gap |
 | `io_edge_values` | values, fixture | Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers | checked | checked | checked |
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
+| `io_warning_codes` | json | The warnings of reading, saving, staging, comparing and merging carry the same codes | checked | checked | checked |
 | `isid_keys` | json | dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope | checked | checked | checked |
 | `log_records` | json | dw_log_output and dw_log_compare record outputs, comparisons and the comparisons that could not be made, in the project profile's globals when they exist | checked | gap | gap |
 | `map_drive_dryrun` | json | dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope | checked | checked | checked |
 | `markdown_report` | json | dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file | checked | checked | checked |
 | `markdown_report_noise` | json | dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages | checked | checked | checked |
 | `merge_cardinality` | json | dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how` | checked | checked | checked |
+| `merge_shared_column` | json | dw_merge keeps both copies of a column that is in both sides and not a key, as _x and _y | checked | checked | checked |
 | `mkdir_nested` | json | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | checked | checked | checked |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | checked |
+| `places_again` | json | In a project that sets places, a second download, unzip or fetch describes a file that stays as it is, and a file only on Z: is read | checked | checked | checked |
+| `places_base` | json | What this clone last read or saved decides what a read and a save do, the same in every language | checked | checked | checked |
+| `places_commit` | json | dw_commit_manifests() commits the records of the data files, and nothing else | checked | checked | checked |
+| `places_fetch` | json | In a project that sets places, fetches, downloads and the files of a zip are kept in the three places, and a saved fetch is read by the rule of dw_use() | checked | checked | checked |
+| `places_publish` | json | In a project that sets places, a publisher needs the committed manifest of the deposit's file, and a reviewer hears when the branch has another one | checked | checked | checked |
+| `places_save` | json | In a project that sets places, a save goes to the file's home, is copied from there, and never replaces a file this clone has not read | checked | checked | checked |
+| `places_setting` | json | The block places of cso_project.yml gives each file the same home in every language, and a mistake in it stops | checked | checked | checked |
+| `places_sync` | json | dw_sync_places() brings a folder's files and records into the repository, Teams and Z:, and says what it leaves alone | checked | checked | checked |
+| `places_use` | json | In a project that sets places, a read takes the file of the repository, brings the deposit's newer one first, and stops when both have changed | checked | checked | checked |
+| `places_where` | json | A path in the repository, on Teams or on Z: is the same file, with the same home, in every language | checked | checked | checked |
 | `pop_from_cache` | values | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | checked | checked | checked |
+| `produced_report` | json | A producer's dw_save keeps one entry per file in the folder for records, and the producer's report made from them, the same lines in each language | checked | checked | checked |
 | `project_scaffold` | values | create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included | checked | checked | checked |
 | `project_scaffold_guards` | json | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | checked | checked | checked |
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | checked |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
+| `publish_check` | json | In a publisher's session dw_publish stops when the deposit and Z: do not hold the same file and the same record, and keeps the check; a producer's session gets the same as warnings; an unknown mode and a reviewer are refused | checked | checked | checked |
 | `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | checked | checked |
+| `publish_fetch_age` | json | dw_publish stops a publisher on frozen fetches behind a file that are too old or were made far apart, unless the call accepts them by code, and the record and the report say so | checked | checked | checked |
+| `publish_report` | json | A publisher's checks of three files give the same report, and the same record of each check, in every language | checked | checked | checked |
+| `read_records` | json | A read leaves a record of a file of the deposit that has none, and lists the file in reads.yml and in the report of its role | checked | checked | checked |
+| `recorded_identity` | json | The recorded name: the identity when one is set, else the login; a changed name needs one takeover save | checked | checked | checked |
+| `region_fetch_commit_check` | json | dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused | checked | checked | gap |
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | checked | checked |
+| `region_map_live` | values | dw_groupings fetches the toolkit's default region release from GitHub, checks it against its recorded SHA-256, and returns the same full table in R, Python and Stata | checked | checked | checked |
 | `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope | checked | checked | checked |
 | `regions_not_a_frame` | json | dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope | checked | checked | gap |
-| `regions_old_name` | json | dw_regions, the deprecated name of dw_aggregate_groupings, returns the same rows when taxonomy names the grouping that groupings would | checked | gap | gap |
+| `removed_names_scan` | json | cso_toolkit_update() and cso_toolkit_check() list a consumer's calls to the names a release removes, and leave out the names it defines itself | checked | checked | gap |
+| `report_header` | json | A Markdown report names who produced the data and who reviewed it, and refresh says whether it is written again | checked | checked | checked |
+| `review_file` | json | A reviewer's dw_save checks each file against the deposit and keeps one review file, the same bytes in each language | checked | checked | checked |
 | `review_profile_checks` | json | dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | checked |
-| `reviewer_guard_refuses` | json | dw_require_no_api stops a reviewer session and lets a producer session go on | checked | checked | checked |
+| `review_z` | json | A reviewer's run that gives a deposited file again looks at its place on Z:, adds the deposit's file and record when they are not there, and replaces nothing | checked | checked | checked |
+| `reviewer_guard_refuses` | json | dw_require_no_api lets only a producer's session with live calls allowed go on | checked | checked | checked |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | checked |
-| `run_plan_levels` | json | dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_* | checked | gap | gap |
+| `run_files_read` | json | In a run, every file dw_use reads and every file fetched is listed, with its SHA-256, dates and node | checked | checked | checked |
+| `run_plan_levels` | json | dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_* | checked | gap | checked |
+| `same_content` | json | An Excel file that SharePoint repackaged is the same file, and a record that differs only in places is the same record; one changed cell, or another user, is a difference | checked | checked | checked |
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
+| `save_isid_missing_key` | json | dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | checked |
 | `save_overwrite_default` | json | dw_save's overwrite default: a reviewer's re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer's canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1) | checked | checked | checked |
-| `script_rules` | json | dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit | checked | checked | checked |
+| `save_places` | json | A producer's dw_save writes the file and its record in the working folder, in the deposit and on Z:, asks about a copy in any of them, and says when Z: got none; nobody else's save leaves the working folder unless it is allowed to | checked | checked | checked |
+| `save_replace_producer` | json | A producer's deposit is replaced in a script only with overwrite and force; a reviewer's sandbox file is replaced without them | checked | checked | checked |
+| `script_rules` | json | dw_test_scripts flags the same lines of equivalent R, Python and Stata scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged (a cso-allow inside a string does not count), hidden, ignored files and folders are skipped, a script that sets the mode is flagged but a profile is not, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit and are counted in its message | checked | checked | checked |
 | `sector_scripts` | json | dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | checked |
+| `shared_places` | json | A file's place in the deposit and on Z: is the same path below another root: whole folder names must match, a parenthesis or a plus in a folder name means nothing special, and a record that differs only by the mark of a copy to Z: is the same record | checked | checked | checked |
 | `stage_canonical_target` | json | dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226) | checked | checked | checked |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | checked |
+| `stop_codes` | json | An error that a script can act on carries the same code, and stays the error it was | checked | checked | checked |
+| `time_window_by` | values | dw_apply_time_window with by keeps the latest year of each country and by group: two indicators with different latest years, and a sex breakdown with tied years | checked | checked | checked |
 | `time_window_latest` | values | dw_apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | checked |
+| `time_window_warnings` | json | dw_apply_time_window warns when keeping one row per group is likely to drop another series: a group with more than one INDICATOR, or a kept group with more than one row in its latest year | checked | checked | checked |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
-| `use_blank_text_cell` | json | dw_use reads a blank cell and an empty quoted field in a text column as missing | checked | checked | checked |
+| `unzip` | json | dw_unzip extracts a zip of the raw data folder beside it, with a record of each file and a list of all, and says when the files are of an earlier zip | checked | checked | checked |
+| `use_blank_text_cell` | json | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | checked | checked | checked |
+| `use_excel_codes` | json | dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is | checked | checked | checked |
+| `use_excel_missing` | json | dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else | checked | checked | checked |
+| `use_na_spellings` | json | dw_use reads None, NULL, N/A, nan and the like as text; only a cell that is exactly NA is missing | checked | checked | checked |
+| `use_number_spellings` | json | dw_use by default reads NaN, #N/A and the like as missing in a column of numbers only, and says so | checked | checked | checked |
+| `use_places` | json | dw_use finds a file in the same place in every language: with and without Z:, by the path in the deposit, and in the project's own folder | checked | checked | checked |
+| `use_region_release_url` | json | dw_use refuses the region release file's URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist | checked | checked | checked |
+| `use_whitespace_cell` | json | dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric | checked | checked | checked |
 | `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | checked |
+| `vendor_language_folders` | json | One folder per language: without a manifest in the vendored folder each engine reads its own language folder's, the flat manifest comes first, and cso_toolkit_check warns when the languages are pinned to different releases | checked | checked | checked |
 | `vendor_package_folder` | json | The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way | checked | checked | checked |
 | `vendor_update_command` | json | cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals | checked | checked | checked |
 | `vendor_update_path` | json | cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals | checked | checked | checked |
 | `verbosity_options` | json | dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose | checked | checked | checked |
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
+| `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-62 cases: 176 language checks, 10 gaps, 0 divergences. A certificate records each check as a pass.
+124 cases: 359 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
+- `fetch_text_copy`, Stata: Stata keeps one table in memory and has no form for a JSON document or free text: dw_api_fetch stops on such a copy and says to read it in R or Python. (#307)
+- `fetch_wb_defaults`, Stata: Stata fetches from csv and github_raw only: a World Bank series is fetched in R or Python, and Stata reads the frozen copy. (#307)
 - `indicator_register`, Python: The indicator register is built in R first, for DW-Production's pilot; Python follows after the pilot, with dw_run(). (#462)
 - `indicator_register`, Stata: The indicator register is built in R first; Stata follows after Python, and reads generated/indicator_register.csv with import delimited meanwhile. (#462)
+- `indicator_register_seed`, Python: The seed (#500) is built in R first, with the indicator register; Python follows with the register's Python port. (#462)
+- `indicator_register_seed`, Stata: The seed (#500) is built in R first, with the indicator register; Stata follows with the register's Stata port. (#462)
 - `log_records`, Python: The run-record helpers are ported from DW-Production's R project profile first; Python follows after the DW-Production pilot, with dw_run(). (#462)
 - `log_records`, Stata: The run-record helpers are ported from DW-Production's R project profile first; Stata follows after Python. (#462)
+- `region_fetch_commit_check`, Stata: Stata does not fetch the release file: it reads only a frozen file, which R or Python fetch, check against its commit and deposit with its provenance record. (#528)
 - `regions_not_a_frame`, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)
-- `regions_old_name`, Python: dw_regions is a deprecated name kept in R only; Python never had it and has dw_aggregate_groupings. (#363)
-- `regions_old_name`, Stata: dw_regions is a deprecated name kept in R only. (#363)
+- `removed_names_scan`, Stata: The scan reads R and Python code. The one command removed from Stata, dw_api_cached, stays as a stub that stops and names dw_api_fetch. (#363)
 - `run_plan_levels`, Python: dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot. (#462)
-- `run_plan_levels`, Stata: dw_run() is built in R first, for the DW-Production pilot; Stata follows after Python. (#462)

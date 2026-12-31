@@ -1,0 +1,47 @@
+{
+  "id": "use_excel_codes",
+  "title": "dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is",
+  "surface": [
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "excel_codes.xlsx",
+    "excel_late_text.xlsx"
+  ],
+  "expect": {
+    "cells": {
+      "names": [
+        "id",
+        "code",
+        "mixed",
+        "with_date",
+        "with_flag",
+        "number",
+        "number_blank",
+        "error"
+      ],
+      "types": "n t t t t n n n",
+      "rows": [
+        "1|01|1|43832|TRUE|0.5|10|1",
+        "2|02|x|n/a|yes|1.25||",
+        "3|010|0.5|3|FALSE|100||3",
+        "4|99|100000|1.5|no|-2|40|4"
+      ]
+    },
+    "late": {
+      "text": true,
+      "missing": 0,
+      "first": "1",
+      "last": "x1205"
+    }
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Every call takes the defaults. Until v0.22.0 Python read the codes 01, 02 and 010 as the numbers 1, 2 and 10, R lost the text of a column whose first 1,000 rows are numbers (late), and the numbers, dates and logical values of a text column were written in each language's own way. A date in a text column is the number Excel holds.",
+  "gaps": {},
+  "divergences": {}
+}

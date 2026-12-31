@@ -8,14 +8,15 @@ dw_groupings(
   groupings = NULL,
   ref = NULL,
   derive = TRUE,
-  refresh = FALSE,
+  overwrite = FALSE,
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  refresh
 )
 }
 \arguments{
 \item{groupings}{Character vector of grouping codes to keep (for
-example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for every
+example `"WB_INCOME"`), or `NULL` (default) for every
 grouping.}
 
 \item{ref}{Character.  Full commit hash (40 hexadecimal characters) of
@@ -26,9 +27,8 @@ toolkit's default release.}
 \item{derive}{Logical.  Fill the three gaps described above.  Default
 `TRUE`.}
 
-\item{refresh}{Logical.  In producer mode, fetch the file again even
-when a frozen copy exists.  Default `FALSE`.  Ignored in reviewer
-mode.}
+\item{overwrite}{Logical.  In producer mode, fetch the file again and
+replace the frozen copy.  Default `FALSE`.  A reviewer session stops.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -37,6 +37,8 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{refresh}{Renamed `overwrite` in v0.21.0; a call that uses it stops.}
 }
 \value{
 A tibble with one row per group and member country, sorted by
@@ -57,7 +59,7 @@ countries in every output.
 }
 \details{
 The map is read from `country_region.csv` at a pinned commit of the
-release repository.  The default is the release of 7 November 2026, and
+release repository.  The default is the release of 22 December 2026, and
 its SHA-256, recorded in the toolkit, is checked on every read.  A file
 of another commit is checked on every read against the `sha256` of its
 provenance record, and is refused when it has none.  The file is kept
@@ -71,9 +73,19 @@ frozen remote file (as [dw_use()] with a URL): reviewer mode alone
 forbids it, and `dw_apis_allowed` is not consulted.  Keep the frozen
 folder out of git in a public repository; the project templates do.
 
+A fetched file is checked against its commit before it is frozen: its
+git blob id, the SHA-1 that names the file in the commit's tree, must be
+the one GitHub gives for `country_region.csv` at that commit, and it is
+written into the provenance record as `git_blob`.  When no route gives
+that id, a release whose SHA-256 the toolkit records is still checked
+against it, and any other commit stops, with nothing frozen.
+This is why [dw_use()] refuses the file's URL, at any ref and in
+every mode, and names this function: it would freeze the file at the
+same path without the check.
+
 Only current memberships are kept (`is_latest`), and only rows with a
 group code and an ISO3 code; a member the release lists without an
-ISO3 code is left out (the default release has 77 such rows, and the
+ISO3 code is left out (the default release has 78 such rows, and the
 first rule below fills one).  A grouping is the release's
 `unicef_root_code` and a group its `unicef_aggregate_code`.  In the
 default release no group code belongs to two groupings.  A country can
@@ -130,8 +142,15 @@ rm(dw_frozen_root)
 \dontrun{
 # With the default release
 map <- dw_groupings()                              # every grouping
-unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")    # one grouping
+income <- dw_groupings("WB_INCOME")                # one grouping
 as_released <- dw_groupings(derive = FALSE)        # without the derived rows
+
+# With a release pinned by its full commit hash, here the release of
+# 7 November 2026 (the default before v0.19.1): the groups stay the same
+# when the toolkit's default moves
+nov <- "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+income_nov <- dw_groupings("WB_INCOME", ref = nov)
+options(dw.grouping_ref = nov)                     # or for every later call
 }
 }
 \seealso{
@@ -140,7 +159,6 @@ as_released <- dw_groupings(derive = FALSE)        # without the derived rows
 
 Other demographics: 
 \code{\link{dw_aggregate_groupings}()},
-\code{\link{dw_pop}()},
-\code{\link{dw_regions}()}
+\code{\link{dw_pop}()}
 }
 \concept{demographics}

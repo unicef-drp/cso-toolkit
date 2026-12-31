@@ -1,0 +1,50 @@
+{
+  "id": "fetch_own_source",
+  "title": "dw_api_fetch freezes the answer of the caller's own function, calls it only where a live call is allowed, and compares the request like that of any other source",
+  "surface": [
+    "dw_api_fetch"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "defaults": "FETCH_NEW",
+    "defaults_again": "silent",
+    "defaults_request": {},
+    "first": "FETCH_NEW",
+    "again": "silent",
+    "calls_1": 2,
+    "request": {
+      "geo": [
+        "A",
+        "B"
+      ],
+      "year": "2025"
+    },
+    "token": "<redacted>",
+    "request_sha256": "2fdded81e1bd2185966c408177abfdc911a130d1303914c4539074229c2a3fbd",
+    "bytes": "iso,v\nAAA,1\nBBB,2.5\n",
+    "other_year": "FETCH_REQUEST_DIFFERS",
+    "no_list": "FETCH_REQUEST_DIFFERS",
+    "no_list_ignored": "silent",
+    "no_request": "silent",
+    "request_only": "silent",
+    "overwrite": "FETCH_REPLACED",
+    "calls_2": 3,
+    "builtin": "refused",
+    "bad_name": "refused",
+    "other_argument": "refused",
+    "no_table": "refused",
+    "nothing_frozen": true,
+    "reviewer": "silent",
+    "reviewer_no_copy": "NETWORK_NOT_ALLOWED",
+    "calls_3": 3
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The function gives a table of two rows and counts its calls (#608). defaults is a call with the source, the key and the function only; its record has an empty request. first and again give a request with a list and a token: the token is not kept, and request_sha256 is the same in every language. Then: another year; a request without the list, also with the list left out of the check; no request at all, which compares nothing. overwrite calls the function again. A reviewer reads the copy without a call, and has none for a new key. builtin gives the name of a source the toolkit fetches itself, no_table a function that brings no table, other_argument an argument of another source, bad_name a name that is no folder name. calls is the number of calls after each part.",
+  "gaps": {},
+  "divergences": {}
+}

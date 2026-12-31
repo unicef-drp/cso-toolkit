@@ -426,7 +426,7 @@ test_that("method is passed on to dw_aggregate_data_v2", {
   expect_equal(reg_value(out, "WCA"), 2.10, tolerance = 1e-9)
 })
 
-test_that("groupings and refresh_metadata are validated under dw_aggregate_groupings' own name", {
+test_that("groupings and overwrite are validated under dw_aggregate_groupings' own name", {
   reg_setup()
   for (bad in list(character(0), 1L, NA_character_)) {
     err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = bad, verbose = FALSE),
@@ -434,16 +434,17 @@ test_that("groupings and refresh_metadata are validated under dw_aggregate_group
     expect_envelope(err, "dw_aggregate_groupings")
   }
   for (bad in list(1, "yes", NA, NULL)) {
-    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", refresh_metadata = bad, verbose = FALSE),
-                        "`refresh_metadata` must be TRUE or FALSE", fixed = TRUE)
+    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", overwrite = bad, verbose = FALSE),
+                        "`overwrite` must be TRUE or FALSE", fixed = TRUE)
     expect_envelope(err, "dw_aggregate_groupings")
   }
 })
 
-test_that("refresh_metadata fetches the release again in producer mode, and only then", {
+test_that("overwrite fetches the release again in producer mode, and only then", {
   d <- reg_setup()
   local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
   calls <- 0L
+  fetched <- NULL
   local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     calls <<- calls + 1L
     con <- file(dest, open = "wb")
@@ -451,13 +452,14 @@ test_that("refresh_metadata fetches the release again in producer mode, and only
                                                      stringsAsFactors = FALSE)),
                      con, row.names = FALSE)
     close(con)
+    fetched <<- dest
     TRUE
-  })
+  }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
   expect_identical(calls, 0L)                                      # the frozen copy is read
   expect_true("WCA" %in% out$REF_AREA)
   expect_warning(
-    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", refresh_metadata = TRUE, verbose = FALSE),
+    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", overwrite = TRUE, verbose = FALSE),
     "3 country code(s) in no group of any grouping", fixed = TRUE)
   expect_identical(calls, 1L)
   expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "FETCHED")
@@ -466,12 +468,14 @@ test_that("refresh_metadata fetches the release again in producer mode, and only
 test_that("a first fetch and the request to deposit are shown, and verbose = FALSE hides them", {
   d <- reg_setup()
   local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
+  fetched <- NULL
   local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     con <- file(dest, open = "wb")
     utils::write.csv(region_release_frame(.dw_aggregate_groupings_taxonomy_fixture()), con, row.names = FALSE)
     close(con)
+    fetched <<- dest
     TRUE
-  })
+  }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   shown <- testthat::capture_messages(
     dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("c"), verbose = TRUE))
   expect_true(any(grepl("fetching the region release", shown, fixed = TRUE)))
@@ -486,13 +490,15 @@ test_that("the release is fetched without dw_apis_allowed, and never in reviewer
   # the fetch. The population cache still needs no network here.
   d <- reg_setup()
   calls <- 0L
+  fetched <- NULL
   local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     calls <<- calls + 1L
     con <- file(dest, open = "wb")
     utils::write.csv(region_release_frame(.dw_aggregate_groupings_taxonomy_fixture()), con, row.names = FALSE)
     close(con)
+    fetched <<- dest
     TRUE
-  })
+  }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   local_state(dw_mode = "producer", dw_apis_allowed = FALSE, dw_frozen_root = file.path(d, "_frozen"))
   dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("c"), verbose = FALSE)
   expect_identical(calls, 1L)
@@ -518,24 +524,4 @@ test_that("a region code in two groupings is refused until one grouping is named
     out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "G_B", verbose = FALSE),
     "3 country code(s) in no group of grouping(s) G_B", fixed = TRUE)
   expect_equal(reg_value(out, "SHARED"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
-})
-
-test_that("dw_regions() still works, warns once a session, and passes taxonomy on as groupings", {
-  reg_setup()
-  suppressWarnings(rm(list = "dw_regions", envir = .dw_deprecated_seen))
-  new <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
-  w <- expect_warning(old <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
-                      "dw_regions() is deprecated; use dw_aggregate_groupings()", fixed = TRUE)
-  expect_envelope(w, "dw_regions")
-  expect_identical(old, new)
-  # The second call of the session does not warn again.
-  expect_no_warning(again <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE))
-  expect_identical(again, new)
-  # taxonomy is the old name of groupings.
-  expect_identical(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "TEST_GROUPING", verbose = FALSE),
-                   dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "TEST_GROUPING",
-                                          verbose = FALSE))
-  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "NO_SUCH", verbose = FALSE),
-                      "Unknown grouping(s): NO_SUCH", fixed = TRUE)
-  expect_envelope(err, "dw_groupings")
 })

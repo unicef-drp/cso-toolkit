@@ -1,0 +1,53 @@
+{
+  "id": "places_publish",
+  "title": "In a project that sets places, a publisher needs the committed manifest of the deposit's file, and a reviewer hears when the branch has another one",
+  "surface": [
+    "dw_publish",
+    "dw_use",
+    "dw_save"
+  ],
+  "surface_detail": "by a reviewer and a publisher whose cso_project.yml sets places",
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "not_committed_producer": "decision: stopped PUBLISH_MANIFEST_MISSING",
+    "not_committed": "stopped PUBLISH_MANIFEST_MISSING",
+    "not_committed_record": "not committed|work|this commit",
+    "not_committed_report": "- t.csv: not committed, branch work, commit <commit>.",
+    "committed_producer": "decision: ready",
+    "committed": "decision: ready",
+    "committed_record": "same|work|this commit",
+    "committed_report": "- t.csv: same, branch work, commit <commit>.",
+    "other_branch": "stopped PUBLISH_MANIFEST_MISSING",
+    "other_branch_record": "missing|work|this commit",
+    "other_branch_report": "- t.csv: missing, branch work, commit <commit>.",
+    "newer_deposit": "stopped PUBLISH_MANIFEST_DIFFERS",
+    "newer_deposit_record": "differs|work|this commit",
+    "newer_deposit_report": "- t.csv: differs, branch work, commit <commit>.",
+    "read_reviewer": "2 REVIEW_MANIFEST_DIFFERS",
+    "read_publisher": "2 REVIEW_MANIFEST_DIFFERS",
+    "read_producer": "2 USE_COPY_UPDATED",
+    "read_reviewer_b": "2",
+    "review": "saved REVIEW_MANIFEST_DIFFERS",
+    "review_b": "saved",
+    "kept_out": "decision: ready",
+    "kept_out_record": "kept out of Git|work|this commit",
+    "kept_out_report": "- t.csv: kept out of Git, branch work, commit <commit>.",
+    "kept_out_old": "decision: ready",
+    "kept_out_old_record": "kept out of Git|work|this commit",
+    "kept_out_old_report": "- t.csv: kept out of Git, branch work, commit <commit>.",
+    "kept_out_read": "3",
+    "no_git": "stopped PUBLISH_NOT_CHECKED",
+    "no_places": "decision: ready",
+    "no_places_record": "none",
+    "no_places_report": "none"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Two clones of one project, a and b. Each answer is the decision of dw_publish, the value read, or stopped, and the codes; a producer's call to dw_publish gives warnings where a publisher's stops. _record is what the publication record says of the manifest, _report its line in the publisher's report. other_branch: b has no manifest of the file that a saved. newer_deposit: b replaced the deposit's file after a committed. review: a reviewer's save that reproduces the deposit, while the manifest of a is another one. kept_out: .gitignore of b leaves out the records of the working data, so there is nothing to commit. no_places: the project does not set places, so nothing is said of a manifest. kept_out_old: a newer version is on Teams, and an ignored manifest cannot be brought up to date, so nothing is asked of it. no_git: git does not answer, so nobody can tell.",
+  "gaps": {},
+  "divergences": {}
+}

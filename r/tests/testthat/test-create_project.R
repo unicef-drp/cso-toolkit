@@ -135,7 +135,8 @@ test_that("AUDIT_MODE: a violation warns in a research project, fails in officia
 		create(root, collaboration = "single-producer", git = TRUE, verbose = FALSE)
 		# Stand-ins for the vendored helpers: an auditor that always finds
 		# one violation.
-		td <- file.path(root, "00_functions")
+		td <- file.path(root, "00_functions", "R")
+		dir.create(td)
 		writeLines("# dw_io stand-in", file.path(td, "dw_io.R"))
 		writeLines(c("dw_test_scripts <- function(path, ...) {",
 		             "  data.frame(file = file.path(path, 'a.R'), line = 1L, rule = 'io-read-csv')",
@@ -159,6 +160,48 @@ test_that("AUDIT_MODE: a violation warns in a research project, fails in officia
 	bad <- run_audit(create_research_project, "R", c(AUDIT_MODE = "strict"))
 	expect_identical(bad$status, 1L)
 	expect_true(any(grepl("AUDIT_MODE is \"strict\"", bad$out, fixed = TRUE)))
+})
+
+test_that("contract-audit names the Python and Stata files it does not read (#571)", {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", git = TRUE, verbose = FALSE)
+	td <- file.path(root, "00_functions", "R")
+	dir.create(td)
+	writeLines("# dw_io stand-in", file.path(td, "dw_io.R"))
+	# A stand-in auditor that finds a violation only when told to.
+	writeLines(c("dw_test_scripts <- function(path, ...) {",
+	             "  if (nzchar(Sys.getenv('STANDIN_HIT'))) return(data.frame(file = file.path(path, 'a.R'), line = 1L, rule = 'io-read-csv'))",
+	             "  data.frame(file = character(), line = integer(), rule = character())",
+	             "}"), file.path(td, "test_scripts.R"))
+	dir.create(file.path(root, "R", "sub"), recursive = TRUE, showWarnings = FALSE)
+	writeLines("x <- 1", file.path(root, "R", "clean.R"))
+	audit <- function(env = character()) {
+		out <- withr::with_dir(root, withr::with_envvar(env, suppressWarnings(
+			system2(rscript, c("--no-init-file", "tools/check.R", "--only", "contract-audit"),
+			        stdout = TRUE, stderr = TRUE))))
+		list(status = attr(out, "status") %||% 0L, out = out)
+	}
+	only_r <- audit()
+	expect_identical(only_r$status, 0L, info = paste(only_r$out, collapse = "\n"))
+	expect_true(any(grepl("^\\[PASS\\] contract-audit", only_r$out)))
+	writeLines("import pandas", file.path(root, "R", "clean.py"))
+	writeLines("use x", file.path(root, "R", "sub", "run.DO"))
+	writeLines("program x", file.path(td, "helper.ado"))    # the vendored folder: not named
+	mixed <- audit()
+	expect_identical(mixed$status, 0L, info = paste(mixed$out, collapse = "\n"))
+	expect_true(any(grepl("^\\[WARN\\] contract-audit", mixed$out)))
+	expect_true(any(grepl("2 Python or Stata file(s) not audited", mixed$out, fixed = TRUE)))
+	expect_true(any(grepl("R/clean.py", mixed$out, fixed = TRUE)))
+	expect_true(any(grepl("R/sub/run.DO", mixed$out, fixed = TRUE)))
+	expect_false(any(grepl("helper.ado", mixed$out, fixed = TRUE)))
+	expect_true(any(grepl("cso_toolkit.dw_test_scripts(", mixed$out, fixed = TRUE)))
+	# A violation in blocking mode still fails, and still names the unread files.
+	hit <- audit(c(STANDIN_HIT = "1", AUDIT_MODE = "blocking"))
+	expect_identical(hit$status, 1L)
+	expect_true(any(grepl("^\\[FAIL\\] contract-audit", hit$out)))
+	expect_true(any(grepl("2 Python or Stata file(s) not audited", hit$out, fixed = TRUE)))
 })
 
 test_that("REG-413: a fresh project of each kind has no contract-audit findings", {
@@ -375,17 +418,46 @@ test_that("workflows = TRUE adds the opt-in workflows, byte for byte", {
 	expect_length(grep("^\\.github/workflows/", res2$path), 4)          # 3 opt-in + check-record
 })
 
+test_that("the lintr job runs the local lint check, which runs unvendored (#571)", {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", git = TRUE, workflows = TRUE, verbose = FALSE)
+	wf <- file.path(root, ".github", "workflows", "ci-r-tests.yml")
+	steps <- yaml::read_yaml(wf)$jobs$lintr$steps
+	run <- Filter(function(s) identical(s$name, "lintr"), steps)[[1]]$run
+	expect_identical(trimws(run), "Rscript --no-init-file tools/check.R --only lint")
+	expect_false(any(grepl("lint_dir", readLines(wf), fixed = TRUE)))
+	# Unvendored, TOOLKIT_DIR holds only its README: the check once stopped there.
+	skip_if_not_installed("lintr")
+	rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+	out <- withr::with_dir(root, suppressWarnings(
+		system2(rscript, c("--no-init-file", "tools/check.R", "--only", "lint"), stdout = TRUE, stderr = TRUE)))
+	expect_identical(attr(out, "status") %||% 0L, 0L, info = paste(out, collapse = "\n"))
+	expect_true(any(grepl("^\\[(PASS|WARN)\\] lint", out)), info = paste(out, collapse = "\n"))
+})
+
+test_that("every action in the workflow templates is pinned to a commit SHA (#571)", {
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", workflows = TRUE, verbose = FALSE)
+	files <- list.files(file.path(root, ".github", "workflows"), pattern = "\\.yml$", full.names = TRUE)
+	expect_length(files, 5)
+	uses <- unlist(lapply(files, function(f) grep("uses:", readLines(f), value = TRUE, fixed = TRUE)))
+	expect_gt(length(uses), 0)
+	pinned <- grepl("uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v?[0-9]+\\.[0-9]+\\.[0-9]+$", uses)
+	expect_true(all(pinned), info = paste(uses[!pinned], collapse = "\n"))
+})
+
 test_that("vendor = TRUE copies the helpers of the latest tag and records it", {
 	k <- .CSO_PROJECT_KINDS$research$vendor
 	clone <- fake_clone(k)
 	root <- new_root()
 	res <- create_research_project(root, collaboration = "single-producer", vendor = TRUE,
 	                               toolkit_source = clone, verbose = FALSE)
-	expect_true(all(file.path("00_functions", c(k, ".toolkit_manifest.yml")) %in% res$path))
+	expect_true(all(file.path("00_functions/R", c(k, ".toolkit_manifest.yml")) %in% res$path))
 	for (f in k) {
-		expect_identical(bytes(file.path(root, "00_functions", f)), stub_bytes(f, "v9.8.7"))
+		expect_identical(bytes(file.path(root, "00_functions", "R", f)), stub_bytes(f, "v9.8.7"))
 	}
-	m <- yaml::read_yaml(file.path(root, "00_functions", ".toolkit_manifest.yml"))
+	m <- yaml::read_yaml(file.path(root, "00_functions", "R", ".toolkit_manifest.yml"))
 	expect_identical(m$source, "unicef-drp/cso-toolkit")
 	# The tag, not r/DESCRIPTION's version (9.9.9 here).
 	expect_identical(m$pulled_version, "v9.8.7")
@@ -408,9 +480,9 @@ test_that("vendoring reads the tag, whatever the clone's branch and working tree
 	create_research_project(root, collaboration = "single-producer", vendor = TRUE,
 	                        toolkit_source = clone, toolkit_version = "v9.8.7", verbose = FALSE)
 	for (f in k) {
-		expect_identical(bytes(file.path(root, "00_functions", f)), stub_bytes(f, "v9.8.7"))
+		expect_identical(bytes(file.path(root, "00_functions", "R", f)), stub_bytes(f, "v9.8.7"))
 	}
-	m <- yaml::read_yaml(file.path(root, "00_functions", ".toolkit_manifest.yml"))
+	m <- yaml::read_yaml(file.path(root, "00_functions", "R", ".toolkit_manifest.yml"))
 	expect_identical(m$pulled_commit, test_git(clone, "rev-list", "-n", "1", "v9.8.7"))
 	expect_false(identical(m$pulled_commit, test_git(clone, "rev-parse", "HEAD")))
 })
@@ -427,8 +499,8 @@ test_that("toolkit_version picks the tag; the default is the latest release tag"
 		root <- new_root(.frame = parent.frame())
 		create_research_project(root, collaboration = "single-producer", vendor = k,
 		                        toolkit_source = clone, verbose = FALSE, ...)
-		m <- yaml::read_yaml(file.path(root, "00_functions", ".toolkit_manifest.yml"))
-		list(version = m$pulled_version, bytes = bytes(file.path(root, "00_functions", "dw_io.R")))
+		m <- yaml::read_yaml(file.path(root, "00_functions", "R", ".toolkit_manifest.yml"))
+		list(version = m$pulled_version, bytes = bytes(file.path(root, "00_functions", "R", "dw_io.R")))
 	}
 	# v1.10.0 sorts after v1.2.0 (version order), and the -rc1 tag is passed over.
 	expect_identical(pulled()$version, "v1.10.0")
@@ -461,7 +533,7 @@ test_that("the default set skips helpers the tag lacks; a listed file must exist
 		create_research_project(root, collaboration = "single-producer", vendor = TRUE,
 		                        toolkit_source = clone, verbose = TRUE),
 		"not in v9.8.7, so not vendored: .*dw_project.R")
-	m <- yaml::read_yaml(file.path(root, "00_functions", ".toolkit_manifest.yml"))
+	m <- yaml::read_yaml(file.path(root, "00_functions", "R", ".toolkit_manifest.yml"))
 	expect_identical(unlist(m$vendored),
 	                 intersect(.CSO_PROJECT_KINDS$research$vendor, .CSO_VENDOR_REQUIRED))
 
@@ -481,7 +553,7 @@ test_that("a vendor list always includes what tools/check.R needs", {
 	root <- new_root()
 	create_official_stats_project(root, collaboration = "single-producer", vendor = "dw_pop.R",
 	                              toolkit_source = clone, verbose = FALSE)
-	m <- yaml::read_yaml(file.path(root, "00_functions", ".toolkit_manifest.yml"))
+	m <- yaml::read_yaml(file.path(root, "00_functions", "R", ".toolkit_manifest.yml"))
 	expect_identical(unlist(m$vendored), c(.CSO_VENDOR_REQUIRED, "dw_pop.R"))
 })
 
@@ -571,4 +643,71 @@ test_that("agent files: AGENTS.md (embargo in official statistics), CLAUDE.md, d
 	# The generated profile warns when a Claude Code session is a producer.
 	p <- readLines(file.path(r, paste0("profile_", basename(r), ".R")), warn = FALSE)
 	expect_true(any(grepl('Sys.getenv("CLAUDE_CODE_CHILD_SESSION")', p, fixed = TRUE)))
+})
+
+test_that("vendor_layout: one folder per language by default, one flat folder on request (#454)", {
+	k <- .CSO_VENDOR_REQUIRED
+	clone <- fake_clone(k)
+	named <- function(root) c(
+		check = grep("TOOLKIT_DIR =", readLines(file.path(root, "tools", "check.R")), value = TRUE, fixed = TRUE),
+		tests = grep("TOOLKIT_DIR <-", readLines(file.path(root, "tests", "testthat.R")), value = TRUE, fixed = TRUE),
+		profile = grep("^dwFunct <-", readLines(file.path(root, paste0("profile_", basename(root), ".R"))), value = TRUE))
+	for (vendor in list(k, FALSE)) {
+		root <- new_root()
+		res <- create_research_project(root, collaboration = "single-producer", vendor = vendor,
+		                               toolkit_source = clone, verbose = FALSE)
+		expect_true(all(grepl('"00_functions/R"', named(root), fixed = TRUE)))
+		expect_identical("00_functions/R/dw_io.R" %in% res$path, !isFALSE(vendor))
+		flat <- new_root()
+		res <- create_official_stats_project(flat, collaboration = "single-producer", vendor = vendor,
+		                                     toolkit_source = clone, verbose = FALSE, vendor_layout = "flat")
+		expect_true(all(grepl('"00_functions"', named(flat), fixed = TRUE)))
+		expect_identical("00_functions/dw_io.R" %in% res$path, !isFALSE(vendor))
+		expect_false(any(startsWith(res$path, "00_functions/R/")))
+	}
+	bad <- new_root()
+	err <- tryCatch(create_research_project(bad, collaboration = "single-producer", vendor_layout = "both"),
+	                error = identity)
+	expect_envelope(err, "create_research_project")
+	expect_match(conditionMessage(err), "`vendor_layout` must be")
+	expect_false(dir.exists(bad))
+})
+
+test_that("tools/check.R reads several TOOLKIT_DIR folders, and still audits the project's R/ (#454)", {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", git = TRUE, verbose = FALSE)
+	put <- function(lang, pin, files) {
+		td <- file.path(root, "00_functions", lang)
+		dir.create(td, showWarnings = FALSE)
+		for (f in names(files)) writeLines(files[[f]], file.path(td, f))
+		writeLines(c('source: "unicef-drp/cso-toolkit"', sprintf('pulled_version: "%s"', pin),
+		             "vendored:", paste0("  - ", names(files))), file.path(td, ".toolkit_manifest.yml"))
+	}
+	r_files <- list(dw_io.R = "# stand-in", cso_toolkit_sync.R = "cso_toolkit_check <- function(...) invisible(NULL)",
+	                # A stand-in auditor that records the folder names it is told to leave out.
+	                test_scripts.R = "dw_test_scripts <- function(path, ignore_dirs, ...) { cat('IGN', ignore_dirs, '\n'); NULL }")
+	put("R", "v0.21.0", r_files)
+	put("python", "v0.21.0", list(mod.py = "x = 1"))
+	check <- function(only, dirs = "00_functions/R 00_functions/python") {
+		out <- withr::with_dir(root, withr::with_envvar(c(TOOLKIT_DIR = dirs), suppressWarnings(
+			system2(rscript, c("--no-init-file", "tools/check.R", "--only", only), stdout = TRUE, stderr = TRUE))))
+		list(status = attr(out, "status") %||% 0L, out = paste(out, collapse = "\n"))
+	}
+	audit <- check("contract-audit")
+	expect_match(audit$out, "IGN [^\n]*00_functions")
+	expect_no_match(audit$out, "IGN [^\n]* R( |\n)")
+	ok <- check("vintage")
+	expect_identical(ok$status, 0L, info = ok$out)
+	expect_match(ok$out, "manifests well-formed; pinned v0.21.0", fixed = TRUE)
+	put("python", "v0.20.2", list(mod.py = "x = 1"))
+	differ <- check("vintage")
+	expect_identical(differ$status, 1L)
+	expect_match(differ$out, "pinned to different releases", fixed = TRUE)
+	expect_match(differ$out, "00_functions/python: v0.20.2", fixed = TRUE)
+	# One folder named: only that one is read here.
+	expect_identical(check("vintage", "00_functions/R")$status, 0L)
+	unlink(file.path(root, "00_functions", "python", "mod.py"))
+	expect_match(check("vintage")$out, "missing from 00_functions/python/: mod.py", fixed = TRUE)
 })

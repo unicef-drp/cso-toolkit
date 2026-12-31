@@ -30,7 +30,9 @@ store, {it:teamsroot}{cmd:/}{it:reldir} on Teams and
 {phang2}1. lists the input files ({cmd:pattern()} is matched on the file
 name) locally, on Teams and on Z:; a {bf:.gitkeep} placeholder is never an
 input;{p_end}
-{phang2}2. stops when Teams and Z: hold different versions of a file;{p_end}
+{phang2}2. stops when Teams and Z: hold different versions of a file (a
+provenance record that differs only by the block {bf:z_copy}, the mark of a
+copy that a review added to Z:, is the same);{p_end}
 {phang2}3. copies each input that is only in the deposit into
 {cmd:localroot()}, from Z: when it has it, else from Teams, and checks the
 copy's SHA-256 (twice at most); with {cmd:nocopy} it reads those inputs in

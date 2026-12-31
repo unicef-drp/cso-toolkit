@@ -60,8 +60,10 @@ material.
    `permissions: contents: read` and widens a single job only when it must
    write; actions are pinned to a major version tag at least
    (`actions/checkout@v4`), third-party actions and binaries to an exact
-   release or commit SHA. *Why:* a compromised or changed dependency should
-   not be able to write to the repo or alter results unnoticed.
+   release or commit SHA. The consumer templates in `templates/workflows/`
+   pin every action to a commit SHA, with its release in a comment (#571).
+   *Why:* a compromised or changed dependency should not be able to write to
+   the repo or alter results unnoticed.
 7. **No secrets in logs.** Prefer checks that need no secret at all; when one
    is needed, pass it through `secrets.*` (masked) and never echo it; scanners
    run with `--redact`. *Why:* Actions logs are readable by everyone with
@@ -93,12 +95,12 @@ GitHub Actions template that runs the same check.
 
 | Check | `tools/check.R` | Workflow | What it does |
 |---|---|---|---|
-| Repository hygiene: tracked data | `tracked-data` | [`ci-hygiene.yml`](../templates/workflows/ci-hygiene.yml) | Fails when a file inside `data/`, `inputs/`, `_apis/` or `_frozen/` is tracked other than `README.md`, `.gitkeep`, `*.provenance.json` or `input_manifest.*`; when a data format (`.dta`, `.rds`, `.parquet`, …) is tracked anywhere; when a secret file (`.env`, `*.pem`, `*.key`, `user_config.yml`, `.Renviron`) is tracked; and, in an official-statistics repo (`OUTPUT_DIRS` set), when anything is tracked in an embargoed output folder (`releases/` excepted). `tests/` (fixtures) and `_config_template/` are exempt by default (`ALLOW_PATHS`). |
+| Repository hygiene: tracked data | `tracked-data` | [`ci-hygiene.yml`](../templates/workflows/ci-hygiene.yml) | Fails when a file inside `data/`, `inputs/`, `_apis/` or `_frozen/` is tracked other than `README.md`, `.gitkeep`, `*.provenance.json` or `input_manifest.*`; when a data format (`.dta`, `.rds`, `.parquet`, …) is tracked anywhere; when a secret file (`.env`, `*.pem`, `*.key`, `user_config.yml`, `.Renviron`) is tracked; and, in an official-statistics repo (`OUTPUT_DIRS` set), when anything is tracked in an embargoed output folder (`releases/` and the files named in `OUTPUT_ALLOW` excepted). `tests/` (fixtures) and `_config_template/` are exempt by default (`ALLOW_PATHS`). |
 | Repository hygiene: large files | `large-files` | `ci-hygiene.yml` | Fails on any tracked file over 50 MB (`MAX_FILE_MB`). GitHub warns at 50 MB and rejects at 100 MB. |
 | Secret scan | `secret-scan` | `ci-hygiene.yml` | Runs [gitleaks](https://github.com/gitleaks/gitleaks) over the full history with findings redacted. Locally it runs when `gitleaks` is on the PATH and is skipped (`[SKIP]`) otherwise; in CI the workflow installs the pinned binary and a missing one fails. (The gitleaks GitHub Action needs a licence key on organisation repos; the binary does not.) GitHub's own secret scanning and push protection are worth turning on too where available: free on public repos, part of GitHub Secret Protection on private ones. |
 | Provenance sidecar validation | `sidecars` | `ci-hygiene.yml` | Every tracked `*.provenance.json` parses, and has the core keys `path`, `format`, `written_at`, `dw_mode` and a 64-hex `sha256`. Stata sidecars (`format: dw_save.provenance/1`) need `datasignature` instead of `sha256`; API-fetch sidecars need `url`, `fetched_at`, `dw_mode`, `sha256` ([Appendix B](https://unicef-drp.github.io/cso-toolkit/handbook/appendices/b-provenance-schema.html)). **Hashes are not re-computed here**, because the data are not in the repo; they are verified in reviewer mode (`dw_provenance_read()`, `dw_check_deposit()`, `dw_provenance_diff()`). |
-| Contract audit | `contract-audit` | [`ci-contract-audit.yml`](../templates/workflows/ci-contract-audit.yml) | Sources the vendored `00_functions/dw_io.R` and `test_scripts.R` and runs `dw_test_scripts()` over `AUDIT_PATHS`: any raw IO or HTTP call that should go through a `dw_*` wrapper fails, or, with `AUDIT_MODE = "advisory"` (the setting for a new research project), is listed as a warning without failing the run ([handbook chapter *Checks and CI*](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/checks-and-ci.html)). Uses the vendored copy, so it audits with the pinned vintage. The check in `tools/check.R` is R only; the Python (`dw_test_scripts()` on `.py` files) and Stata (`dw_test_scripts` on `.do` and `.ado` files) auditors are described in the same chapter. |
-| Toolkit vintage | `vintage` | `ci-contract-audit.yml` | `00_functions/.toolkit_manifest.yml` exists, parses, has `source`, `pulled_version`, `vendored`, and every `vendored:` file is present; then `cso_toolkit_check()` runs offline in reviewer mode and the check fails if `pulled_version` is behind `target_version` (needs the v0.10.0+ `cso_toolkit_sync.R`). A newer upstream tag is not a failure: refreshing is the producer's decision ([chapter 44](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/44-versioning-release.html)). |
+| Contract audit | `contract-audit` | [`ci-contract-audit.yml`](../templates/workflows/ci-contract-audit.yml) | Sources the vendored `00_functions/R/dw_io.R` and `test_scripts.R` and runs `dw_test_scripts()` over `AUDIT_PATHS`: any raw IO or HTTP call that should go through a `dw_*` wrapper fails, or, with `AUDIT_MODE = "advisory"` (the setting for a new research project), is listed as a warning without failing the run ([handbook chapter *Checks and CI*](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/checks-and-ci.html)). Uses the vendored copy, so it audits with the pinned vintage. The check in `tools/check.R` is R only; the Python (`dw_test_scripts()` on `.py` files) and Stata (`dw_test_scripts` on `.do` and `.ado` files) auditors are described in the same chapter. |
+| Toolkit vintage | `vintage` | `ci-contract-audit.yml` | The manifest of each `TOOLKIT_DIR` folder (`00_functions/R/.toolkit_manifest.yml`) exists, parses, has `source`, `pulled_version`, `vendored`, and every `vendored:` file is present; then `cso_toolkit_check()` runs offline in reviewer mode and the check fails if `pulled_version` is behind `target_version` (needs the v0.10.0+ `cso_toolkit_sync.R`). A newer upstream tag is not a failure: refreshing is the producer's decision ([chapter 44](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/44-versioning-release.html)). |
 
 ### Tier 1: repos with code
 
@@ -152,7 +154,7 @@ Rscript --no-init-file tools/check.R --only lint     # an opt-in check
   `.Renviron` and the library path it sets. `check.R` activates the
   project's renv library itself.
 - Configure the checks at the top of `tools/check.R` (`CHECKS`,
-  `DATA_DIRS`, `OUTPUT_DIRS`, `ALLOW_PATHS`, `MAX_FILE_MB`, `TOOLKIT_DIR`,
+  `DATA_DIRS`, `OUTPUT_DIRS`, `OUTPUT_ALLOW`, `ALLOW_PATHS`, `MAX_FILE_MB`, `TOOLKIT_DIR`,
   `AUDIT_PATHS`, …); an environment variable of the same name overrides a
   value for one run. An official-statistics repo sets
   `OUTPUT_DIRS = "output outputs results wrk 013_wrkdata"`, so a tracked

@@ -1,4 +1,4 @@
-*! version 1.0 14DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _cso_project -- the engine of create_research_project and
@@ -26,9 +26,10 @@ program define _cso_project, rclass
     gettoken __kind 0 : 0
     syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) ///
         TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) ///
-        TOOLKITVersion(string) WORKflows GIT OVERwrite]
+        TOOLKITVersion(string) WORKflows GIT OVERwrite VENDORLayout(string)]
 
     local __fn = cond("`__kind'" == "research", "create_research_project", "create_official_stats_project")
+    if `"`vendorlayout'"' == "" local vendorlayout "language"
     local __npath : word count `path'
     local __path ""
     if `__npath' == 1 {
@@ -38,11 +39,7 @@ program define _cso_project, rclass
 
     * The session, read here and handed to Mata in locals.
     local __envroot : env CSO_TOOLKIT_ROOT
-    local __user : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`__user'"' == "" local __user : env `v'
-    }
-    if `"`__user'"' == "" local __user `"`c(username)'"'
+    _dw_current_user __user
     if `"`__user'"' == "" local __user "unknown"
     local __today = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD")
     local __verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -92,7 +89,7 @@ string rowvector _csop_vendor_set(string scalar kind)
     return(v)
 }
 
-// tools/check.R needs these three in 00_functions/ (contract-audit, vintage).
+// tools/check.R needs these three in TOOLKIT_DIR (contract-audit, vintage).
 string rowvector _csop_required()
 {
     return(("dw_io.R", "cso_toolkit_sync.R", "test_scripts.R"))
@@ -214,9 +211,12 @@ void _csop_files(string scalar kind, string scalar name, string scalar title,
 {
     string rowvector keys, vals, W, man
     string colvector L
-    string scalar nl, today, base, s, prof, chk, proj, agents, mfst
-    real scalar i, j
+    string scalar nl, today, base, s, prof, chk, proj, agents, mfst, tests, vdir
+    real scalar i, j, flat
     string rowvector layers
+
+    flat = (st_local("vendorlayout") == "flat")
+    vdir = (flat ? "00_functions" : "00_functions/R")
 
     nl = char(10)
     today = st_local("__today")
@@ -239,6 +239,11 @@ void _csop_files(string scalar kind, string scalar name, string scalar title,
     // profile_<project>.R: one template; official statistics add the deposit block.
     prof = _csop_edit(_csop_read(tpl + "/profile/profile.R", fn), "{{deposit_block}}" + nl,
                       (kind == "official-stats" ? _csop_read(tpl + "/profile/deposit.R", fn) : ""),
+                      "profile/profile.R", fn)
+    // The templates have one folder per language; the flat layout edits the
+    // line of each file that names the vendored folder.
+    s = `"dwFunct <- file.path(rootFolder, "00_functions/R")   #"'
+    prof = _csop_edit(prof, s, (flat ? `"dwFunct <- file.path(rootFolder, "00_functions")     #"' : s),
                       "profile/profile.R", fn)
     _csop_put(F, K, "profile_" + name + ".R", _csop_fill(prof, keys, vals))
 
@@ -274,16 +279,22 @@ void _csop_files(string scalar kind, string scalar name, string scalar title,
     if (!cols(vfiles)) {
         chk = _csop_edit(chk,
             `"  CHECKS      = "tracked-data large-files secret-scan sidecars contract-audit vintage tests","',
-            "  # contract-audit and vintage need the vendored toolkit in 00_functions/:" + nl +
+            "  # contract-audit and vintage need the vendored toolkit (TOOLKIT_DIR):" + nl +
             "  # add them back here once it is vendored (see 00_functions/README.md)." + nl +
             `"  CHECKS      = "tracked-data large-files secret-scan sidecars tests","', "tools/check.R", fn)
     }
+    s = `"  TOOLKIT_DIR = "00_functions/R","'
+    chk = _csop_edit(chk, s, (flat ? `"  TOOLKIT_DIR = "00_functions","' : s), "tools/check.R", fn)
     _csop_put(F, K, "tools/check.R", chk)
 
-    _csop_put(F, K, "tests/testthat.R", _csop_edit(_csop_read(tpl + "/testthat/tests/testthat.R", fn),
+    tests = _csop_edit(_csop_read(tpl + "/testthat/tests/testthat.R", fn),
         `"SOURCE_DIRS <- c("R")"',
         (kind == "research" ? `"SOURCE_DIRS <- c("R/functions")"' : "SOURCE_DIRS <- character(0)"),
-        "testthat/tests/testthat.R", fn))
+        "testthat/tests/testthat.R", fn)
+    s = `"TOOLKIT_DIR <- "00_functions/R" #"'
+    tests = _csop_edit(tests, s, (flat ? `"TOOLKIT_DIR <- "00_functions"   #"' : s),
+                       "testthat/tests/testthat.R", fn)
+    _csop_put(F, K, "tests/testthat.R", tests)
     _csop_put(F, K, "tests/testthat/helper-project.R",
               _csop_read(tpl + "/testthat/tests/testthat/helper-project.R", fn))
 
@@ -296,7 +307,7 @@ void _csop_files(string scalar kind, string scalar name, string scalar title,
     if (cols(members)) {
         s = "members:" + nl
         for (i = 1; i <= cols(members); i++) s = s + "  - " + members[i] + nl
-        proj = _csop_edit(proj, "# members:" + nl + "#   - jpazevedo" + nl + "#   - kbarnes" + nl, s,
+        proj = _csop_edit(proj, "# members:" + nl + "#   - jdoe" + nl + "#   - kbarnes" + nl, s,
                           "cso_project.yml", fn)
     }
     _csop_put(F, K, "cso_project.yml", proj)
@@ -309,7 +320,7 @@ void _csop_files(string scalar kind, string scalar name, string scalar title,
     }
 
     if (cols(vfiles)) {
-        for (i = 1; i <= cols(vfiles); i++) _csop_put(F, K, "00_functions/" + vfiles[i], asarray(B, vfiles[i]))
+        for (i = 1; i <= cols(vfiles); i++) _csop_put(F, K, vdir + "/" + vfiles[i], asarray(B, vfiles[i]))
         man = ("# .toolkit_manifest.yml -- the cso-toolkit vintage this repository vendors.",
                "# Written by " + fn + "(); fields: cso-toolkit templates/.toolkit_manifest.yml.",
                "# Update it every time you re-vendor, in the same pull request.",
@@ -320,12 +331,12 @@ void _csop_files(string scalar kind, string scalar name, string scalar title,
                `"pulled_by: ""' + st_local("__user") + `"""',
                `"# target_version: ""' + tag + `""   # optional: warn when pulled_version is behind"',
                "",
-               "# Files vendored from cso-toolkit/r/R/ at pulled_version into 00_functions/",
+               "# Files vendored from cso-toolkit/r/R/ at pulled_version into " + vdir + "/",
                "vendored:")
         for (i = 1; i <= cols(vfiles); i++) man = man, "  - " + vfiles[i]
         man = man, ("", "# Vendored files edited locally (cso_toolkit_pull() skips them).", "local_edits: []")
         mfst = _csov_join(man, nl) + nl
-        _csop_put(F, K, "00_functions/.toolkit_manifest.yml", mfst)
+        _csop_put(F, K, vdir + "/.toolkit_manifest.yml", mfst)
     }
     K = _csov_sorted(K)
 }
@@ -400,6 +411,11 @@ void _csop_main()
             "cso_project.yml, and the toolkit does not guess it (as dw_mode has no default)." + char(10) +
             "  Fix: pass collaboration(single-producer) (one producer, the others review) or " +
             "collaboration(multi-producer) (several co-authors produce).", 198)
+    }
+    if (!_csov_in(st_local("vendorlayout"), ("language", "flat"))) {
+        _csov_fail(_csov_fname(fn) + "vendorlayout() must be language or flat." + char(10) +
+            "  Fix: language (the default) puts the R helpers in 00_functions/R/, so that Python and " +
+            "Stata copies can have their own folders beside it; flat puts them in 00_functions/.", 198)
     }
     members = J(1, 0, "")
     for (i = 1; i <= strtoreal(st_local("__nmem")); i++) members = members, st_local("__mem" + strofreal(i))
@@ -551,7 +567,8 @@ void _csop_main()
             "on GitHub require the status @@check-record@@ and up-to-date branches for develop and main " +
             "(handbook chapter 'Checks and CI')"))
         _csov_say(_csov_fname(fn) + "next: README.md > Quick start" +
-            (cols(kept) ? "" : "; vendor the toolkit into 00_functions/ (00_functions/README.md)"))
+            (cols(kept) ? "" : "; vendor the toolkit into 00_functions/" +
+            (st_local("vendorlayout") == "flat" ? "" : "R/") + " (00_functions/README.md)"))
     }
     _csov_publish()
 }

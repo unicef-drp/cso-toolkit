@@ -1,0 +1,70 @@
+{
+  "id": "analysis_warning_codes",
+  "title": "The warnings of aggregation, country groups, reports and the vendored copy carry the same codes",
+  "surface": [
+    "cso_toolkit_check",
+    "dw_aggregate_data_v2",
+    "dw_aggregate_groupings",
+    "dw_apply_time_window",
+    "dw_generate_markdown_report",
+    "dw_nestweight",
+    "dw_warnings"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "codes": [
+      "AGGREGATE_NO_COUNTRY_COLUMN",
+      "AGGREGATE_ROWS_DROPPED",
+      "NESTWEIGHT_MISSING_STRATUM",
+      "REPORT_COLUMN_NOT_FOUND",
+      "REPORT_COLUMN_NOT_FOUND",
+      "REPORT_COLUMN_NOT_FOUND",
+      "GROUP_COUNTRY_OUTSIDE",
+      "SYNC_PINS_DIFFER",
+      "SYNC_BEHIND_TARGET"
+    ],
+    "functions": [
+      "dw_aggregate_data_v2",
+      "dw_apply_time_window",
+      "dw_nestweight",
+      "dw_generate_markdown_report",
+      "dw_generate_markdown_report",
+      "dw_generate_markdown_report",
+      "dw_aggregate_groupings",
+      "cso_toolkit_check",
+      "cso_toolkit_check"
+    ],
+    "levels": [
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning",
+      "warning"
+    ],
+    "about_a_file": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "clean_calls_silent": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "In this order: an aggregation whose column of countries is absent; a time window with two rows for a country's latest year; a weight with a missing stratum; a report whose value column is absent, which warns for each of its three summaries; an aggregation by group with a country in no group; and a reviewer's check of a repository whose Stata folder is pinned to an older release and whose target is newer. The same functions, called with nothing wrong at the end, raise nothing (#602).",
+  "gaps": {},
+  "divergences": {}
+}

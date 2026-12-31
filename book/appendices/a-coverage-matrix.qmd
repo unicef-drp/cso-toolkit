@@ -40,7 +40,7 @@ The repository version is carried by the R package (`csotoolkit`, `r/DESCRIPTION
 
 ## Function coverage matrix
 
-The tables below are grouped by the five capability families. Each row is one public function; each cell is the state of that function in that language. They are generated from the code (`r/NAMESPACE`, Python's `__all__`, `stata/src/*.ado`) by `sh tools/docs-tables`, with the notes kept in `book/_data/coverage.json`; the check fails when a function has no row or a note contradicts the code. (R and Python also export the old names of the functions renamed in v0.16.0, such as `aggregate_data` for `dw_aggregate_data`. Each runs the function under its new name and warns once a session; the old names are left out of the rows below. `dw_regions`, the name `dw_aggregate_groupings` had in R up to v0.14.0, has a row of its own.)
+The tables below are grouped by the five capability families. Each row is one public function; each cell is the state of that function in that language. They are generated from the code (`r/NAMESPACE`, Python's `__all__`, `stata/src/*.ado`) by `sh tools/docs-tables`, with the notes kept in `book/_data/coverage.json`; the check fails when a function has no row or a note contradicts the code. (The old names of renamed functions, such as `aggregate_data` for `dw_aggregate_data` and `dw_regions` for `dw_aggregate_groupings`, were removed in v0.20.0 and have no rows. R keeps each as a stub that stops with a message naming the new function; Python no longer has them.)
 
 ### IO contract
 
@@ -48,7 +48,6 @@ The tables below are grouped by the five capability families. Each row is one pu
 
 A few caveats sit behind the "Yes" cells:
 
-- **`dw_merge` treats a shared column differently in each language.** A column in both inputs that is not a key keeps the value in memory in Stata (`joinby`'s rule); R adds `.x`/`.y` suffixes and Python `_x`/`_y`.
 - **`dw_mkdir` creates only the folders under an existing parent**, in each language. Stata's built-in `mkdir` cannot nest; R's `dir.create(recursive = TRUE)` and Python's `os.makedirs` would also create a mistyped parent without a word.
 - **Stata's `dw_use` has no `stage` option.** A Stata reviewer calls `dw_stage` and reads the path it returns; R and Python can also stage through `dw_use(stage = TRUE)` or the `dw_autostage` session key. The `.staged.json` sidecar is the same in each language; the parity cases `stage_lifecycle` and `stage_canonical_target` check that the three agree.
 - **Sidecars compare across languages.** Stata sidecars carry `sha256` when `shell` can run (#334), and Stata's `dw_save` records the input files with `inputs()`, so `dw_provenance_diff` in one language can compare outputs written in another. The parity case `provenance_diff_status` checks the three agree on all five statuses.
@@ -85,7 +84,7 @@ Note the surface difference in how metadata is passed: R and Python accept a sin
 
 {{< include ../_generated/functions-api.md >}}
 
-For a source that Stata does not fetch, an R or Python producer writes the deposit cache (`teamsRawData/_apis/<api>/<cache_key>.<ext>`, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with `dw_api_fetch` or `dw_api_cached`.
+For a source that Stata does not fetch, an R or Python producer writes the deposit cache (`teamsRawData/_apis/<api>/<fetch_key>.<ext>`, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with `dw_api_fetch`.
 
 In a reviewer session, Stata's `dw_api_fetch` refuses a live call with error 459, as R and Python do. `dw_require_no_api` is the preflight gate for a `.do` script that would reach a live API by other means: in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its `context()` option.
 
@@ -98,18 +97,18 @@ The eleven `api =` keys, and the languages that fetch each, are listed in the ex
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-df <- dw_api_fetch(api = "wb", cache_key = "wb_SI.POV.DDAY",
+df <- dw_api_fetch(api = "wb", fetch_key = "wb_SI.POV.DDAY",
                    indicator = "SI.POV.DDAY")
 ```
 #### Python {.unnumbered .unlisted}
 ```python
-df = dw_api_fetch(api="wb", cache_key="wb_SI.POV.DDAY",
+df = dw_api_fetch(api="wb", fetch_key="wb_SI.POV.DDAY",
                   indicator="SI.POV.DDAY")
 ```
 #### Stata {.unnumbered .unlisted}
 ```stata
 * Stata does not fetch from the World Bank. Pull in R/Python, then:
-dw_api_fetch wb, cachekey(wb_SI.POV.DDAY)
+dw_api_fetch wb, fetchkey(wb_SI.POV.DDAY)
 ```
 :::
 
@@ -168,6 +167,7 @@ Auto-dispatch by file extension is the heart of the IO contract: you call `dw_sa
 | Gzipped CSV/TSV | `.csv.gz`, `.tsv.gz` | Yes | Yes | Yes (needs Stata 17 or later) |
 | TSV / tab-delimited | `.tsv`, `.txt` | Yes | Yes | `.tsv` only |
 | Excel | `.xlsx` | Yes | Yes (needs `openpyxl`) | Read only (`dw_use`) |
+| Excel with macros | `.xlsm` | Read only | Read only (needs `openpyxl`) | Read only (`dw_use`) |
 | Stata | `.dta` | Yes | Yes | Yes (native) |
 | Parquet | `.parquet` | Yes | Yes (needs `pyarrow`) | Route via R/Python |
 | JSON | `.json` | Yes | Yes | n/a |
@@ -218,8 +218,8 @@ The headline gaps:
 
 ## Summary: how complete is each sibling?
 
-- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.16.0, level with Python. If a behaviour is ambiguous, R defines it.
-- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.16.0, as the three siblings are versioned together.
+- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.23.0, level with Python. If a behaviour is ambiguous, R defines it.
+- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.23.0, as the three siblings are versioned together.
 - **Stata** installs with `net install` (`stata/cso_toolkit.pkg`) or by copying the files. Its tests (`stata/tests/`) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.
 
 When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks "Route via R/Python," plan that crossing explicitly. [Vendoring and updates](../chapters/vendoring-and-updates.qmd) and [Starting a repository](../chapters/40-new-repository.qmd) walk through how to wire a multi-language sector so the crossings are clean.

@@ -1,10 +1,10 @@
 Package: csotoolkit
 Type: Package
 Title: Shared Helpers for UNICEF DW-Production Database Managers
-Version: 0.16.0
-Date: 2026-12-14
+Version: 0.23.0
+Date: 2026-12-31
 Authors@R: c(
-    person("Joao Pedro", "Azevedo", email = "jazevedo@unicef.org",
+    person("Joao Pedro", "Azevedo", email = "jpazevedo@unicef.org",
            role = c("aut", "cre"),
            comment = "UNICEF Chief Statistician"),
     person("UNICEF Data & Analytics", role = "cph")
@@ -35,7 +35,9 @@ Suggests:
     arrow,
     codetools,
     haven,
+    lintr,
     openxlsx,
+    R.utils,
     readxl,
     rsdmx,
     testthat (>= 3.0.0),
@@ -43,4 +45,4 @@ Suggests:
     withr,
     writexl
 Config/testthat/edition: 3
-RoxygenNote: 7.3.3
+Config/roxygen2/version: 8.1.0

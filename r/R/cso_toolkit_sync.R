@@ -42,9 +42,11 @@
 #' Locate the toolkit manifest next to vendored helpers
 #'
 #' Internal. Looks for `.toolkit_manifest.yml` in the same directory as the
-#' vendored helpers -- typically `<repo>/00_functions/`. Resolves the
-#' directory via the `dwFunct` global when set by the profile, otherwise
-#' falls back to `<getwd()>/00_functions`.
+#' vendored helpers -- typically `<repo>/00_functions/R/`, or
+#' `<repo>/00_functions/` in a flat layout. Resolves the directory via the
+#' `dwFunct` global when set by the profile, otherwise falls back to
+#' `<getwd()>/00_functions`. When that folder has no manifest, its `R/`
+#' folder is tried: the flat layout first, then one folder per language.
 #'
 #' @return Character. Absolute or relative path to
 #'   `.toolkit_manifest.yml` (may not exist).
@@ -61,7 +63,56 @@
 	} else {
 		file.path(getwd(), "00_functions")
 	}
-	file.path(root, ".toolkit_manifest.yml")
+	flat <- file.path(root, ".toolkit_manifest.yml")
+	own <- file.path(root, "R", ".toolkit_manifest.yml")
+	if (!file.exists(flat) && file.exists(own)) own else flat
+}
+
+# The folder of each language's vendored copy, in a one-folder-per-language
+# layout (<repo>/00_functions/R/, python/, stata/).
+.CSO_LANG_DIRS <- c("R", "python", "stata")
+
+#' The other languages' vendored folders beside this one
+#'
+#' Internal. Empty unless `mdir` is itself a language folder (`R`, `python`
+#' or `stata`), so a flat layout has none.
+#'
+#' @param mdir Folder of the manifest in use.
+#' @return Character vector of folders that hold a manifest.
+#' @keywords internal
+#' @noRd
+.cso_sibling_dirs <- function(mdir) {
+	mdir <- normalizePath(mdir, winslash = "/", mustWork = FALSE)
+	if (!basename(mdir) %in% .CSO_LANG_DIRS) return(character(0))
+	d <- file.path(dirname(mdir), setdiff(.CSO_LANG_DIRS, basename(mdir)))
+	d[file.exists(file.path(d, ".toolkit_manifest.yml"))]
+}
+
+#' Warn when the languages' vendored copies are pinned to different releases
+#'
+#' Internal, for [cso_toolkit_check()]. Offline. A sibling manifest that
+#' cannot be read, or whose `pulled_version` is not a version (`inrepo`), is
+#' left out.
+#'
+#' @keywords internal
+#' @noRd
+.cso_warn_pins <- function(mdir, pinned) {
+	pins <- c(pinned)
+	names(pins) <- basename(normalizePath(mdir, winslash = "/", mustWork = FALSE))
+	for (s in .cso_sibling_dirs(mdir)) {
+		p <- tryCatch(yaml::read_yaml(file.path(s, ".toolkit_manifest.yml"))$pulled_version,
+		              error = function(e) NULL)
+		if (!is.null(p) && nzchar(p)) pins[basename(s)] <- as.character(p)
+	}
+	pins <- pins[intersect(.CSO_LANG_DIRS, names(pins))]
+	pins <- pins[!is.na(vapply(pins, .cso_version_norm, character(1)))]   # "inrepo"
+	if (length(unique(vapply(pins, .cso_tag, character(1)))) < 2L) return(invisible(FALSE))
+	.dw_warn("SYNC_PINS_DIFFER", "cso_toolkit_check",
+		sprintf("The languages' vendored copies are pinned to different cso-toolkit releases: %s.",
+		        paste(sprintf("%s/ %s", names(pins), vapply(pins, .cso_tag, character(1))), collapse = ", ")),
+		why = "the toolkit behaves the same in R, Python and Stata only within one release.",
+		fix = "in producer mode, update the older copies to the same release (the handbook, \"Vendoring and updates\", One folder per language).")
+	invisible(TRUE)
 }
 
 #' Read the toolkit manifest into a named list
@@ -75,7 +126,9 @@
 #' @noRd
 .cso_load_manifest <- function() {
 	if (!requireNamespace("yaml", quietly = TRUE)) {
-		warning("cso_toolkit_sync: yaml package not installed; skipping checks")
+		.dw_warn("SYNC_NO_YAML", "cso_toolkit_check", "The package yaml is not installed, so the vendored copy was not checked.",
+			why = "the manifest that says which release is vendored is a YAML file.",
+			fix = "install.packages(\"yaml\"), then run it again.")
 		return(NULL)
 	}
 	mpath <- .cso_manifest_path()
@@ -462,9 +515,9 @@
 	}
 	tag <- .cso_upstream_latest_tag(m$source)
 	if (is.null(tag)) {
-		stop(sprintf(
+		.dw_stop("SOURCE_NO_ANSWER", sprintf(
 			"[cso_toolkit.%s] Could not find the latest release of %s.\n Why: neither the gh CLI, the GitHub API nor `git ls-remote` over HTTPS reached GitHub.\n Fix: check the network, or pass `target_version = \"vX.Y.Z\"`, or `toolkit_source = \"<a local cso-toolkit clone>\"`.",
-			fn, m$source), call. = FALSE)
+			fn, m$source))
 	}
 	.cso_norm_tag(tag)
 }
@@ -510,9 +563,11 @@
 		                      "--no-checkout", url, shQuote(dir)), 300)
 		if (!identical(as.integer(attr(out, "status")), 0L)) {
 			unlink(dir, recursive = TRUE, force = TRUE)
-			stop(sprintf(
+			# git's words for a tag the source does not have; otherwise it was not reached
+			gone <- any(grepl("not found in upstream", out, fixed = TRUE))
+			.dw_stop(if (gone) "SOURCE_REFUSED" else "SOURCE_NO_ANSWER", sprintf(
 				"[cso_toolkit.%s] Could not read tag %s from %s.\n   git: %s\n Why: the tag does not exist there, or GitHub is not reachable over HTTPS from this machine.\n Fix: check the tag name (cso_toolkit_check(quiet = FALSE) shows the latest) and the network; or pass `toolkit_source = \"<a local cso-toolkit clone>\"` after `git -C <clone> fetch --tags`.",
-				fn, tag, url, paste(utils::tail(out, 3), collapse = " | ")), call. = FALSE)
+				fn, tag, url, paste(utils::tail(out, 3), collapse = " | ")))
 		}
 		sha <- .cso_git_out(dir, "rev-parse", "HEAD")
 		tree <- list(dir = normalizePath(dir, winslash = "/"), tag = tag, sha = sha[1], local = FALSE,
@@ -1013,9 +1068,9 @@ cso_toolkit_diff <- function(target_version = NULL, toolkit_source = NULL,
 	if (is.null(m)) return(invisible(NULL))
 	local <- .cso_local_source(toolkit_source)
 	if (is.null(local) && !isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("NETWORK_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode without a local clone.\n Why: reading a release from GitHub is a network call, which the reviewer-mode contract forbids.\n Fix: pass `toolkit_source = \"<a local cso-toolkit clone>\"` (read offline), or switch the profile to producer mode (dw_mode: producer in user_config.yml).",
-			fn), call. = FALSE)
+			fn))
 	}
 	m <- .cso_require_manifest(fn)
 	mdir <- dirname(.cso_manifest_path())
@@ -1185,9 +1240,9 @@ cso_toolkit_sync <- function(target_version = NULL,
                            allow_downgrade, verbose, debug, sync, ctx = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode.\n Why: an update changes the vendored helpers and re-pins the manifest, a producer's decision (and reading a release from GitHub is a network call, which reviewer mode forbids).\n Fix: switch the profile to producer mode (set dw_mode: producer in user_config.yml) before re-running; to inspect only, use cso_toolkit_diff(toolkit_source = \"<a local clone>\").",
-			fn), call. = FALSE)
+			fn))
 	}
 	m <- if (!is.null(ctx$m)) ctx$m else .cso_require_manifest(fn)
 	mpath <- .cso_manifest_path()
@@ -1244,9 +1299,11 @@ cso_toolkit_sync <- function(target_version = NULL,
 
 	if (same) {
 		if (!is.null(m$pulled_commit) && !identical(m$pulled_commit, tree$sha)) {
-			warning(sprintf(
-				"[cso_toolkit.%s] Tag %s now points to %s, but the manifest records pulled_commit %s.\n Why: the tag was moved or re-created upstream after this repository vendored it.\n Fix: compare with cso_toolkit_diff(target_version = \"%s\") and ask the toolkit maintainers which commit is the release.",
-				fn, tag, substr(tree$sha, 1, 7), substr(m$pulled_commit, 1, 7), tag), call. = FALSE)
+			.dw_warn("SYNC_TAG_MOVED", fn,
+				sprintf("Tag %s now points to %s, but the manifest records pulled_commit %s.",
+				        tag, substr(tree$sha, 1, 7), substr(m$pulled_commit, 1, 7)),
+				why = "the tag was moved or re-created upstream after this repository vendored it.",
+				fix = sprintf("compare with cso_toolkit_diff(target_version = \"%s\") and ask the toolkit maintainers which commit is the release.", tag))
 		}
 		.dw_msg(fn, "already at ", tag, ": nothing written", v = v)
 		return(invisible(df))
@@ -1280,9 +1337,10 @@ cso_toolkit_sync <- function(target_version = NULL,
 
 	kept <- df$file[df$status == "missing_upstream"]
 	if (length(kept)) {
-		warning(sprintf(
-			"[cso_toolkit.%s] Not in cso-toolkit %s, kept as vendored: %s\n Why: the release no longer has these files (removed or renamed upstream).\n Fix: read NEWS.md for %s; delete them and their `vendored:` entries if nothing uses them.",
-			fn, tag, paste(kept, collapse = ", "), tag), call. = FALSE)
+		.dw_warn("SYNC_FILES_REMOVED", fn,
+			sprintf("Not in cso-toolkit %s, kept as vendored: %s", tag, paste(kept, collapse = ", ")),
+			why = "the release no longer has these files (removed or renamed upstream).",
+			fix = sprintf("read NEWS.md for %s; delete them and their `vendored:` entries if nothing uses them.", tag))
 	}
 	declined <- df$file[df$action == "skipped"]
 
@@ -1470,7 +1528,312 @@ cso_toolkit_sync <- function(target_version = NULL,
 #' The commit message and pull-request body of an update
 #' @keywords internal
 #' @noRd
-.cso_update_text <- function(from, tag, sha, source, l, verified, tests, flagged) {
+# ---------------------------------------------------------------------------
+# Calls to removed names (#363). Before anything is vendored, an update or a
+# check lists the consumer's calls to the names the target release removes:
+# file, line, old name and new name. A name the consumer defines itself is
+# its own: it is listed apart, and its calls are not flagged. The names come
+# from the target release's conformance/removed_names.json. The scan reads R
+# and Python code (.R, .py, and the r and python chunks of .Rmd and .qmd);
+# Stata never had the removed names. The list is a report: renaming the
+# calls stays a human edit.
+# Mirror: python/src/cso_toolkit_sync.py (_cso_removed_*).
+# ---------------------------------------------------------------------------
+
+.CSO_REMOVED_LIST <- "conformance/removed_names.json"
+
+# Strings and comments, matched left to right, so that a # inside a string
+# is not a comment and a quote inside a comment is not a string. R keeps
+# backticked names as they are; Python's triple-quoted strings come first.
+# Python's _CSO_TOKENS holds the same patterns.
+.CSO_TOKENS <- c(
+	r = paste0("`[^`\\n]*`",
+	           "|\"[^\"\\\\]*(?:\\\\[\\s\\S][^\"\\\\]*)*\"",
+	           "|'[^'\\\\]*(?:\\\\[\\s\\S][^'\\\\]*)*'",
+	           "|#[^\\n]*"),
+	python = paste0("'''[^'\\\\]*(?:(?:\\\\[\\s\\S]|'(?!''))[^'\\\\]*)*'''",
+	                "|\"\"\"[^\"\\\\]*(?:(?:\\\\[\\s\\S]|\"(?!\"\"))[^\"\\\\]*)*\"\"\"",
+	                "|'[^'\\\\\\n]*(?:\\\\[\\s\\S][^'\\\\\\n]*)*'",
+	                "|\"[^\"\\\\\\n]*(?:\\\\[\\s\\S][^\"\\\\\\n]*)*\"",
+	                "|#[^\\n]*"))
+
+#' A release's list of removed names (conformance/removed_names.json)
+#'
+#' @return The rows (`name`, `replacement`, `removed_in`, `languages`), or
+#'   `NULL` when the release has no list (releases before v0.20.0) or it
+#'   cannot be read.
+#' @keywords internal
+#' @noRd
+.cso_removed_list <- function(dir, sha) {
+	b <- .cso_git_blob(dir, sha, .CSO_REMOVED_LIST)
+	if (is.null(b)) return(NULL)
+	rows <- tryCatch(jsonlite::fromJSON(rawToChar(b), simplifyVector = FALSE)$removed,
+	                 error = function(e) NULL)
+	if (!is.list(rows)) return(NULL)
+	Filter(function(r) is.list(r) && is.character(r$name) && is.character(r$replacement) &&
+	       is.character(r$removed_in), rows)
+}
+
+#' A release's list of removed names, read over the network
+#'
+#' A shallow clone without file contents, then the one file. `FALSE` when
+#' the tag cannot be read; otherwise as `.cso_removed_list()`.
+#' @keywords internal
+#' @noRd
+.cso_removed_list_remote <- function(source_repo, tag) {
+	if (!nzchar(Sys.which("git")) ||
+	    !grepl("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", source_repo %||% "")) return(FALSE)
+	dir <- tempfile("cso_removed_")
+	on.exit(unlink(dir, recursive = TRUE, force = TRUE))
+	out <- .cso_git_net(c("clone", "--quiet", "--depth", "1", "--filter=blob:none", "--no-checkout",
+	                      "--branch", tag, .cso_remote_url(source_repo), shQuote(dir)), 120)
+	if (!identical(as.integer(attr(out, "status")), 0L)) return(FALSE)
+	sha <- .cso_git_out(dir, "rev-parse", "HEAD")
+	if (!length(sha)) return(FALSE)
+	# Reading the file fetches its contents: no credential prompt.
+	old <- Sys.getenv("GIT_TERMINAL_PROMPT", unset = NA)
+	Sys.setenv(GIT_TERMINAL_PROMPT = "0")
+	on.exit(if (is.na(old)) Sys.unsetenv("GIT_TERMINAL_PROMPT") else Sys.setenv(GIT_TERMINAL_PROMPT = old),
+	        add = TRUE)
+	.cso_removed_list(dir, sha[1])
+}
+
+#' Where a scan reads: the repository's root, and the vendored copy left out
+#'
+#' The root is the git work tree that holds the manifest, or else the
+#' working folder. The vendored folder is left out; when the manifest is at
+#' the root, the files under `vendored:` are.
+#' @keywords internal
+#' @noRd
+.cso_scan_root <- function(mdir, m) {
+	top <- .cso_git_out(mdir, "rev-parse", "--show-toplevel")
+	if (length(top)) {
+		root <- normalizePath(top[1], winslash = "/")
+		rel <- sub("/$", "", (.cso_git_out(mdir, "rev-parse", "--show-prefix") %||% "")[1] %||% "")
+		if (is.na(rel) || !nzchar(rel)) rel <- "."
+	} else {
+		root <- normalizePath(getwd(), winslash = "/")
+		md <- normalizePath(mdir, winslash = "/")
+		rel <- if (identical(md, root)) "." else if (startsWith(md, paste0(root, "/")))
+			substring(md, nchar(root) + 2L) else NA_character_
+	}
+	exclude <- if (is.na(rel)) character(0) else if (identical(rel, ".")) as.character(unlist(m$vendored)) else {
+		# One folder per language: the other languages' copies are vendored too.
+		c(rel, if (length(sib <- .cso_sibling_dirs(mdir)))
+			sub("^\\./", "", file.path(dirname(rel), basename(sib))))
+	}
+	list(root = root, exclude = exclude)
+}
+
+#' The files a scan reads, relative to `root` and sorted
+#'
+#' In a git work tree, the tracked files and the untracked ones git does not
+#' ignore; elsewhere, every file not hidden. Less `exclude` (folders or
+#' files, relative to `root`).
+#' @keywords internal
+#' @noRd
+.cso_scan_files <- function(root, exclude = character(0)) {
+	files <- if (nzchar(Sys.which("git")) && !is.null(.cso_git_out(root, "rev-parse", "--show-toplevel"))) {
+		out <- .cso_git_out(root, "-c", "core.quotepath=off", "ls-files", "--cached", "--others",
+		                    "--exclude-standard") %||% character(0)
+		unique(out[!startsWith(out, "\"")])   # a name git had to quote is skipped
+	} else {
+		list.files(root, recursive = TRUE, all.files = FALSE)
+	}
+	files <- gsub("\\", "/", files, fixed = TRUE)
+	ex <- sub("/+$", "", gsub("\\", "/", exclude, fixed = TRUE))
+	ex <- ex[nzchar(ex) & ex != "."]
+	if (length(ex)) {
+		files <- files[!vapply(files, function(f) any(f == ex | startsWith(f, paste0(ex, "/"))),
+		                       logical(1), USE.NAMES = FALSE)]
+	}
+	sort(files, method = "radix")
+}
+
+#' What a file holds: "r", "python", "chunks" (.Rmd, .qmd) or NA
+#' @keywords internal
+#' @noRd
+.cso_scan_kind <- function(f) {
+	ext <- tolower(regmatches(f, regexpr("\\.[^./]+$", f)))
+	if (!length(ext)) return(NA_character_)
+	switch(ext, ".r" = "r", ".py" = "python", ".rmd" = "chunks", ".qmd" = "chunks", NA_character_)
+}
+
+#' The r and python chunks of a .Rmd or .qmd, each as the file's lines with
+#' every other line blank, so that line numbers stay the file's
+#' @keywords internal
+#' @noRd
+.cso_chunk_lines <- function(lines) {
+	out <- list(r = rep("", length(lines)), python = rep("", length(lines)))
+	cur <- NA_character_
+	for (i in seq_along(lines)) {
+		l <- lines[i]
+		if (is.na(cur)) {
+			mm <- regmatches(l, regexec("^[ \t]*```+[ \t]*\\{[ \t]*([A-Za-z]+)", l))[[1]]
+			if (length(mm)) cur <- switch(tolower(mm[2]), r = "r", python = "python", "other")
+		} else if (grepl("^[ \t]*```+[ \t\r]*$", l)) {
+			cur <- NA_character_
+		} else if (cur != "other") {
+			out[[cur]][i] <- l
+		}
+	}
+	out
+}
+
+#' Code without its comments, as lines: `code` with the strings emptied,
+#' `keep` with them as they are
+#' @keywords internal
+#' @noRd
+.cso_strip_code <- function(text, lang) {
+	m <- gregexpr(.CSO_TOKENS[[lang]], text, perl = TRUE)
+	tok <- regmatches(text, m)[[1]]
+	code <- keep <- text
+	if (length(tok)) {
+		nl <- strrep("\n", nchar(tok) - nchar(gsub("\n", "", tok, fixed = TRUE)))
+		comment <- startsWith(tok, "#")
+		tick <- startsWith(tok, "`")
+		regmatches(code, m) <- list(ifelse(comment, "", ifelse(tick, tok, paste0("\"", nl, "\""))))
+		regmatches(keep, m) <- list(ifelse(comment, "", tok))
+	}
+	list(code = strsplit(code, "\n", fixed = TRUE)[[1]], keep = strsplit(keep, "\n", fixed = TRUE)[[1]])
+}
+
+#' The lines that call, and that define, each name
+#' @param names Named character: old name -> new name.
+#' @keywords internal
+#' @noRd
+.cso_scan_text <- function(code, keep, names, lang) {
+	calls <- list(line = integer(0), old = character(0))
+	defs <- list(line = integer(0), name = character(0))
+	pre <- if (lang == "r") "(?<![A-Za-z0-9._$@])" else "(?<![A-Za-z0-9_])"
+	for (old in names(names)) {
+		e <- gsub(".", "\\.", old, fixed = TRUE)
+		g <- gregexpr(paste0(pre, e, "\\s*\\("), code, perl = TRUE)
+		for (i in which(vapply(g, function(x) x[1] > 0, logical(1)))) {
+			ok <- lang == "r" || any(!vapply(as.integer(g[[i]]), function(s)
+				grepl("(?:^|[^A-Za-z0-9_])(?:def|class)\\s+$", substr(code[i], 1, s - 1), perl = TRUE), logical(1)))
+			if (ok) { calls$line <- c(calls$line, i); calls$old <- c(calls$old, old) }
+		}
+		d <- if (lang == "r") {
+			grepl(paste0(pre, e, "\\s*(?:<<-|<-|=)\\s*(?:function\\b|\\\\\\()"), code, perl = TRUE) |
+				grepl(paste0("^\\s*", e, "\\s*(?:<<-|<-)"), code, perl = TRUE) |
+				grepl(paste0("\\bassign\\s*\\(\\s*[\"']", e, "[\"']"), keep, perl = TRUE)
+		} else {
+			grepl(paste0("^\\s*(?:(?:async\\s+)?def\\s+", e, "\\s*\\(|class\\s+", e, "\\b|", e,
+			             "\\s*(?::[^=]*)?=(?!=))"), code, perl = TRUE)
+		}
+		if (any(d)) { defs$line <- c(defs$line, which(d)); defs$name <- c(defs$name, rep(old, sum(d))) }
+	}
+	list(calls = calls, defs = defs)
+}
+
+#' The consumer's calls to the names removed after `from`, up to `to`
+#'
+#' @param rows The removal list (`.cso_removed_list()`).
+#' @param from,to Versions: the names with `removed_in` after `from` (any,
+#'   when `from` is not a version) and at most `to` are looked for.
+#' @return A list: `calls`, a data frame of `file`, `line`, `language`,
+#'   `old` and `new`, one row per line and name, in file and line order;
+#'   `own`, a data frame of `name`, `language`, `file` and `line`: each name
+#'   the consumer defines itself, with its first definition. Calls to such a
+#'   name are left out of `calls`.
+#' @keywords internal
+#' @noRd
+.cso_removed_calls <- function(root, rows, from, to, exclude = character(0)) {
+	in_range <- function(ri) {
+		b <- .cso_version_behind(from, ri)
+		identical(.cso_version_behind(to, ri), FALSE) && (is.na(b) || isTRUE(b))
+	}
+	tab <- list(r = character(0), python = character(0))
+	for (r in rows) {
+		if (!in_range(r$removed_in)) next
+		for (lg in intersect(as.character(unlist(r$languages)), names(tab))) tab[[lg]][r$name] <- r$replacement
+	}
+	calls <- data.frame(file = character(0), line = integer(0), language = character(0),
+	                    old = character(0), new = character(0), stringsAsFactors = FALSE)
+	defs <- data.frame(name = character(0), language = character(0), file = character(0),
+	                   line = integer(0), stringsAsFactors = FALSE)
+	if (length(tab$r) || length(tab$python)) {
+		for (f in .cso_scan_files(root, exclude)) {
+			kind <- .cso_scan_kind(f)
+			p <- file.path(root, f)
+			if (is.na(kind) || !file.exists(p) || dir.exists(p)) next
+			b <- .cso_bytes(p)
+			if (any(b == as.raw(0L))) next
+			text <- iconv(rawToChar(b), "UTF-8", "UTF-8", sub = "?")
+			texts <- if (kind == "chunks") {
+				lapply(.cso_chunk_lines(strsplit(text, "\n", fixed = TRUE)[[1]]), paste, collapse = "\n")
+			} else stats::setNames(list(text), kind)
+			for (lg in names(texts)) {
+				if (!length(tab[[lg]]) || !nzchar(texts[[lg]])) next
+				s <- .cso_strip_code(texts[[lg]], lg)
+				h <- .cso_scan_text(s$code, s$keep, tab[[lg]], lg)
+				if (length(h$calls$line)) {
+					calls <- rbind(calls, data.frame(file = f, line = h$calls$line, language = lg,
+					                                 old = h$calls$old, new = unname(tab[[lg]][h$calls$old]),
+					                                 stringsAsFactors = FALSE))
+				}
+				if (length(h$defs$line)) {
+					defs <- rbind(defs, data.frame(name = h$defs$name, language = lg, file = f,
+					                               line = h$defs$line, stringsAsFactors = FALSE))
+				}
+			}
+		}
+	}
+	defs <- defs[order(defs$file, defs$line, defs$name, method = "radix"), , drop = FALSE]
+	own <- defs[!duplicated(paste(defs$language, defs$name)), , drop = FALSE]
+	own <- own[order(own$name, own$language, method = "radix"), , drop = FALSE]
+	calls <- calls[!paste(calls$language, calls$old) %in% paste(own$language, own$name), , drop = FALSE]
+	calls <- calls[order(calls$file, calls$line, calls$old, method = "radix"), , drop = FALSE]
+	rownames(calls) <- NULL
+	rownames(own) <- NULL
+	calls$line <- as.integer(calls$line)
+	own$line <- as.integer(own$line)
+	list(calls = calls, own = own)
+}
+
+#' The scan an update or a check runs: `NULL` when the release has no list
+#' @keywords internal
+#' @noRd
+.cso_removed_scan <- function(mdir, m, dir, sha, from, to) {
+	rows <- .cso_removed_list(dir, sha)
+	if (is.null(rows)) return(NULL)
+	sr <- .cso_scan_root(mdir, m)
+	.cso_removed_calls(sr$root, rows, from, to, sr$exclude)
+}
+
+#' The calls as console lines: at most `max`, then how many more
+#' @keywords internal
+#' @noRd
+.cso_removed_lines <- function(rc, indent, max = 20L) {
+	n <- nrow(rc$calls)
+	k <- min(n, max)
+	c(if (k) sprintf("%s%s:%d  %s() -> %s()", indent, rc$calls$file[seq_len(k)], rc$calls$line[seq_len(k)],
+	                 rc$calls$old[seq_len(k)], rc$calls$new[seq_len(k)]),
+	  if (n > k) sprintf("%s... and %d more (the result's removed_calls lists them all)", indent, n - k),
+	  if (nrow(rc$own)) paste0(indent, "defined in this repository, not flagged: ",
+	                          paste(unique(rc$own$name), collapse = ", ")))
+}
+
+#' The scan in the pull-request body of an update (the same bytes as
+#' Python's `_cso_removed_body()`); nothing when the release has no list
+#' @keywords internal
+#' @noRd
+.cso_removed_body <- function(rc, tag) {
+	if (is.null(rc)) return(character(0))
+	n <- nrow(rc$calls)
+	out <- if (n) c(sprintf("Calls to names %s removes (rename each; the update does not):", tag),
+	                sprintf("- `%s:%d`: `%s()` -> `%s()`", rc$calls$file, rc$calls$line, rc$calls$old, rc$calls$new)) else
+		sprintf("Calls to names %s removes: none.", tag)
+	if (nrow(rc$own)) {
+		out <- c(out, paste0("Names this repository defines itself, not flagged: ",
+		                     paste(sprintf("`%s` (`%s:%d`)", rc$own$name, rc$own$file, rc$own$line), collapse = ", "),
+		                     "."))
+	}
+	c("", out)
+}
+
+.cso_update_text <- function(from, tag, sha, source, l, verified, tests, flagged, removed = NULL) {
 	j <- function(x) if (length(x)) paste(x, collapse = ", ") else "none"
 	rows <- c(
 		paste0("Updated: ", j(l$updated)),
@@ -1488,7 +1851,8 @@ cso_toolkit_sync <- function(target_version = NULL,
 	                  from, tag, source, substr(sha, 1, 7)),
 	          "", paste0("- ", rows), "",
 	          if (length(flagged)) c("Release notes flagged Breaking or Changed (read them before merging):",
-	                                 paste0("- ", flagged)) else "Release notes flagged Breaking or Changed: none.")
+	                                 paste0("- ", flagged)) else "Release notes flagged Breaking or Changed: none.",
+	          .cso_removed_body(removed, tag))
 	list(title = title, message = paste0(paste(msg, collapse = "\n"), "\n"),
 	     body = paste0(paste(body, collapse = "\n"), "\n"))
 }
@@ -1510,7 +1874,8 @@ cso_toolkit_sync <- function(target_version = NULL,
 #'     command cannot be found; and stops, saying so, when `pulled_version`
 #'     is already the target;
 #'   \item prints the release notes since `pulled_version`, as
-#'     [cso_toolkit_sync()] does, and the plan;
+#'     [cso_toolkit_sync()] does, and the plan, with the calls to the names
+#'     the release removes (below);
 #'   \item makes the branch (`chore/vendor-cso-toolkit-<tag>` unless
 #'     `branch` is given) from the current one;
 #'   \item handles the files the release drops: a file that
@@ -1543,6 +1908,17 @@ cso_toolkit_sync <- function(target_version = NULL,
 #' When a step after the branch fails, nothing is committed: the branch
 #' and the changes stay for inspection, and the error says how to go back.
 #'
+#' **Calls to removed names.** When the release lists the names it removes
+#' (`conformance/removed_names.json`, from v0.20.0), the update reads the
+#' repository's R and Python code before anything is vendored: `.R` and
+#' `.py` files and the r and python chunks of `.Rmd` and `.qmd` files that
+#' git tracks or does not ignore, the vendored folder left out. It lists
+#' each call to a name removed after `pulled_version`: file, line, old
+#' name and new name. Comments and strings are not read as code. A name
+#' the repository defines itself is listed as its own, and its calls are
+#' not flagged. The list is in the plan, in the result (`removed_calls`)
+#' and in the pull-request body; renaming the calls stays a human edit.
+#'
 #' @param target_version Character. Release tag to update to (e.g.
 #'   `"v0.16.0"`; `"0.16.0"` gets a `v`). Required.
 #' @param add Character or `NULL`. Files to start vendoring, by their
@@ -1564,7 +1940,11 @@ cso_toolkit_sync <- function(target_version = NULL,
 #'   (the [cso_toolkit_pull()] data frame), `updated`, `added`, `dropped`,
 #'   `skipped`, `kept`, `not_taken` (`NULL` when it cannot tell),
 #'   `verified`, `tests`, `message`, `pr_body`, `pr_body_file`, `commands`,
-#'   `news`, and with `dry_run = TRUE` `problems` (what would stop a real
+#'   `news`, `removed_calls` (`NULL` when the release lists no removed
+#'   names; otherwise a list: `calls`, a data frame of `file`, `line`,
+#'   `language`, `old` and `new`, and `own`, the names the repository
+#'   defines itself, with `name`, `language`, `file` and `line`), and
+#'   with `dry_run = TRUE` `problems` (what would stop a real
 #'   run).
 #'
 #' @section Errors:
@@ -1594,9 +1974,9 @@ cso_toolkit_update <- function(target_version,
 	fn <- "cso_toolkit_update"
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!isTRUE(.try_get("dw_apis_allowed"))) {
-		stop(sprintf(
+		.dw_stop("WRITE_NOT_ALLOWED", sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode.\n Why: an update changes the vendored helpers, makes a branch and commits, a producer's decision.\n Fix: switch the profile to producer mode (set dw_mode: producer in user_config.yml) before re-running; to inspect only, use cso_toolkit_diff(toolkit_source = \"<a local clone>\").",
-			fn), call. = FALSE)
+			fn))
 	}
 	if (missing(target_version) || is.null(target_version)) {
 		stop(sprintf(
@@ -1699,6 +2079,8 @@ cso_toolkit_update <- function(target_version,
 	                           base_commit = m$pulled_commit, d = d)
 	on.exit(tree$cleanup(), add = TRUE)
 	nw <- .cso_news_show(fn, tree, pinned, tag, v)
+	# Calls to the names the release removes, read before anything is vendored.
+	rc <- .cso_removed_scan(mdir, m, tree$dir, tree$sha, pinned, tag)
 	pre <- .cso_diff_core(m, mdir, tree, fn)$frame
 	# A file not in the release is deleted only when pulled_version shipped it
 	# and it is unchanged since: a file the release never had (the consumer's
@@ -1764,7 +2146,11 @@ cso_toolkit_update <- function(target_version,
 			paste0("   new in ", tag, ", not taken: ",
 			       if (is.null(not_taken)) "cannot tell (the pulled_version tag is not readable)" else
 			       	paste0(j(not_taken), if (length(not_taken)) " (pass add = to take them)" else "")),
-			paste0("   tests: ", if (is.null(tests$cmd)) tests$text else paste(tests$cmd, collapse = " "))),
+			paste0("   tests: ", if (is.null(tests$cmd)) tests$text else paste(tests$cmd, collapse = " ")),
+			if (!is.null(rc)) c(
+				sprintf("   calls to names %s removes: %s", tag,
+				        if (nrow(rc$calls)) sprintf("%d (rename them; the update does not)", nrow(rc$calls)) else "none"),
+				.cso_removed_lines(rc, "      "))),
 			collapse = "\n"))
 	}
 	ctx <- list(tree = tree, m = m2, skip_dirty = TRUE, drop = drop)
@@ -1780,7 +2166,7 @@ cso_toolkit_update <- function(target_version,
 		return(invisible(list(from = from, to = tag, branch = br, base = base, commit = NA_character_,
 		                      files = df, dropped = drop, kept = kept, added = add, not_taken = not_taken,
 		                      tests = if (is.null(tests$cmd)) tests$text else paste(tests$cmd, collapse = " "),
-		                      news = nw$lines, problems = problems)))
+		                      news = nw$lines, problems = problems, removed_calls = rc)))
 	}
 
 	# --- branch, drops and adds, pull ----------------------------------------------
@@ -1844,7 +2230,7 @@ cso_toolkit_update <- function(target_version,
 	l <- list(updated = df$file[df$action == "updated"], added = df$file[df$action == "added"],
 	          dropped = drop, skipped = df$file[df$action == "skipped_local_edit"], kept = kept,
 	          not_taken = not_taken)
-	txt <- .cso_update_text(from, tag, tree$sha, m$source, l, verified, tests$text, nw$flagged)
+	txt <- .cso_update_text(from, tag, tree$sha, m$source, l, verified, tests$text, nw$flagged, rc)
 	mf <- tempfile("cso_update_msg_")
 	on.exit(unlink(mf), add = TRUE)
 	writeBin(charToRaw(enc2utf8(txt$message)), mf)
@@ -1878,7 +2264,7 @@ cso_toolkit_update <- function(target_version,
 	               updated = l$updated, added = l$added, dropped = drop, skipped = l$skipped,
 	               kept = kept, not_taken = not_taken, verified = verified, tests = tests$text,
 	               message = txt$message, pr_body = txt$body, pr_body_file = body_file,
-	               commands = cmds, news = nw$lines))
+	               commands = cmds, news = nw$lines, removed_calls = rc))
 }
 
 #' Check whether the vendored toolkit is behind a target or upstream
@@ -1891,23 +2277,35 @@ cso_toolkit_update <- function(target_version,
 #'     manifest's optional `target_version:` key: the version a project
 #'     has decided it must run on. The comparison is offline, so it runs in
 #'     **both** producer and reviewer mode. When the vendored copy is
-#'     behind the target, the check is loud: it raises a warning (error
-#'     envelope) carrying the exact `cso_toolkit_sync(target_version = ...)`
+#'     behind the target, the check is loud: it raises a warning
+#'     (`SYNC_BEHIND_TARGET`) carrying the exact `cso_toolkit_sync(target_version = ...)`
 #'     command and, with `quiet = FALSE`, prints a boxed alert. Reviewer
 #'     mode only warns: it never polls GitHub or changes any file.}
 #'   \item{The latest upstream tag}{Producer mode only (the mode contract
 #'     forbids API calls in reviewer mode). The lookup tries the gh CLI,
 #'     the GitHub API, then `git ls-remote --tags` over HTTPS (for networks
 #'     that block api.github.com). A newer tag is informational: with
-#'     `quiet = FALSE` it prints a boxed notice with the same commands, but
-#'     it does not warn.}
+#'     `quiet = FALSE` it shows a note, `SYNC_NEWER_RELEASE`, with the same
+#'     commands, but it does not warn.}
 #' }
 #'
 #' Versions are compared numerically (`0.10.0` is newer than `0.9.1`); a
 #' `pulled_version` of `"inrepo"` is never reported as behind.
 #'
+#' A repository can keep one folder per language (`00_functions/R/`,
+#' `python/`, `stata/`), each with its own manifest. The check then also
+#' compares their pins, offline and in both modes, and warns when they are
+#' different releases: the languages behave the same only within one release.
+#'
 #' Returns `NULL` (invisibly) when the manifest is missing, and in reviewer
 #' mode when no target version is set (nothing can be checked offline).
+#'
+#' With `quiet = FALSE`, a producer whose vendored copy is behind its
+#' target version, or behind the latest release, also gets the
+#' repository's calls to the names that release removes, as
+#' [cso_toolkit_update()] lists them. The list of removed names is read
+#' from the release (a shallow clone without file contents), so reviewer
+#' mode skips the scan, and so does `quiet = TRUE`.
 #'
 #' @param quiet Logical. If `TRUE` (default), print no messages and return
 #'   the result invisibly. Being behind a target version still raises a
@@ -1926,11 +2324,14 @@ cso_toolkit_update <- function(target_version,
 #'   `upstream_version` (`NA` when not polled), `updates_available`
 #'   (`NA` when not polled), `target_version`, `target_source`
 #'   (`"argument"`, `"manifest"` or `NA`), `behind_target` (`NA` when there
-#'   is no target), and `updated_files`; or `NULL` (see above).
+#'   is no target), `updated_files`, and `removed_calls` (`NULL` when the
+#'   calls were not looked for; otherwise as in [cso_toolkit_update()]); or
+#'   `NULL` (see above).
 #'
 #' @section Warnings:
 #' `[cso_toolkit.cso_toolkit_check]` when the vendored copy is behind the
-#' target version, with the `cso_toolkit_sync()` command in its `Fix:`.
+#' target version, with the `cso_toolkit_sync()` command in its `Fix:`, and
+#' when the languages' copies are pinned to different releases.
 #'
 #' @examples
 #' # Outside a project with a vendor manifest there is nothing to check
@@ -1960,6 +2361,7 @@ cso_toolkit_check <- function(quiet = TRUE, target_version = NULL,
 	if (is.null(m)) return(invisible(NULL))
 
 	pinned <- m$pulled_version %||% "0.0.0"
+	.cso_warn_pins(dirname(.cso_manifest_path()), pinned)
 	target <- target_version %||% m$target_version
 	target_source <- if (!is.null(target_version)) "argument" else
 		if (!is.null(m$target_version)) "manifest" else NA_character_
@@ -1975,7 +2377,8 @@ cso_toolkit_check <- function(quiet = TRUE, target_version = NULL,
 		target_version    = target %||% NA_character_,
 		target_source     = target_source,
 		behind_target     = behind_target,
-		updated_files     = NULL  # see cso_toolkit_diff()
+		updated_files     = NULL, # see cso_toolkit_diff()
+		removed_calls     = NULL  # set by the scan below
 	)
 
 	# --- Upstream poll (producer mode only) ----------------------------------
@@ -2011,26 +2414,49 @@ cso_toolkit_check <- function(quiet = TRUE, target_version = NULL,
 				sprintf("  cso_toolkit_sync(target_version = \"%s\")", tag)
 			)))
 		}
-		warning(sprintf(
-			"[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (%s) is behind its target version %s (from the %s).\n %s\n Fix: in producer mode, run cso_toolkit_sync(target_version = \"%s\"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring %s by hand also means updating pulled_version in .toolkit_manifest.yml.)",
-			.cso_tag(pinned), tag,
-			if (identical(target_source, "argument")) "target_version argument" else "manifest's target_version key",
-			if (reviewer) "Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor." else "Pipelines run on the older helpers until the re-vendor.",
-			tag, tag), call. = FALSE)
+		.dw_warn("SYNC_BEHIND_TARGET", "cso_toolkit_check",
+			sprintf("The vendored cso-toolkit (%s) is behind its target version %s (from the %s).", .cso_tag(pinned), tag,
+			        if (identical(target_source, "argument")) "target_version argument" else "manifest's target_version key"),
+			why = if (reviewer) "a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor." else
+				"pipelines run on the older helpers until the re-vendor.",
+			fix = sprintf("in producer mode, run cso_toolkit_sync(target_version = \"%s\"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring %s by hand also means updating pulled_version in .toolkit_manifest.yml.)", tag, tag))
 	} else if (isTRUE(res$updates_available) && !quiet) {
 		tag <- .cso_tag(res$upstream_version)
-		message(.cso_box(c(
-			"A newer cso-toolkit release is available",
-			sprintf("  vendored : %s", .cso_tag(pinned)),
-			sprintf("  latest   : %s  (%s)", tag, res$source),
-			"",
-			"To see the changes and update:",
-			sprintf("  cso_toolkit_diff(target_version = \"%s\")", tag),
-			sprintf("  cso_toolkit_sync(target_version = \"%s\")", tag)
-		)))
+		.dw_warn("SYNC_NEWER_RELEASE", "cso_toolkit_check",
+			sprintf("A newer cso-toolkit release is available: %s has %s, and %s is vendored here.", res$source, tag, .cso_tag(pinned)),
+			why = "the vendored copy has no target version, or has reached it, so nothing here asks for the newer release.",
+			fix = sprintf("nothing, to stay. To see the changes and update: cso_toolkit_diff(target_version = \"%s\"), then cso_toolkit_sync(target_version = \"%s\").", tag, tag))
 	} else if (!quiet && !is.na(res$upstream_version)) {
 		message(sprintf("[cso-toolkit] %s: vendored %s, latest upstream %s (up to date)",
 		                res$source, .cso_tag(pinned), .cso_tag(res$upstream_version)))
+	}
+
+	# --- Calls to the names the release removes (quiet = FALSE only) ---------
+	scan_tag <- if (isTRUE(behind_target)) .cso_tag(target) else
+		if (isTRUE(res$updates_available)) .cso_tag(res$upstream_version) else NULL
+	if (!quiet && !is.null(scan_tag)) {
+		if (reviewer) {
+			message("cso_toolkit_check: the scan for calls to removed names was skipped (reviewer mode forbids network calls)")
+		} else {
+			rows <- .cso_removed_list_remote(m$source, scan_tag)
+			if (isFALSE(rows)) {
+				message(sprintf("cso_toolkit_check: could not read the list of names %s removes from '%s'.",
+				                scan_tag, m$source))
+			} else if (!is.null(rows)) {
+				sr <- .cso_scan_root(dirname(.cso_manifest_path()), m)
+				rc <- .cso_removed_calls(sr$root, rows, pinned, scan_tag, sr$exclude)
+				res$removed_calls <- rc
+				n <- nrow(rc$calls)
+				message(.cso_box(c(
+					if (n) sprintf("%d call(s) to names %s removes", n, scan_tag) else
+						sprintf("No calls to names %s removes", scan_tag),
+					.cso_removed_lines(rc, "  "))))
+				if (n) .dw_warn("SYNC_NAMES_REMOVED", "cso_toolkit_check",
+					sprintf("%d call(s) here use names that %s removes.", n, scan_tag),
+					why = "these calls stop once that release is vendored.",
+					fix = "rename each call to its new name before updating; cso_toolkit_update() lists them too, and does not rename them.")
+			}
+		}
 	}
 
 	# Reviewer mode with no target: nothing could be checked (as before).

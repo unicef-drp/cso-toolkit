@@ -90,7 +90,7 @@ def test_producer_stops_when_neither_teams_nor_z_is_configured(tmp_path):
     with pytest.raises(PermissionError) as err:
         m.dw_save(pd.DataFrame({"a": [1, 2, 3]}), str(tmp_path / "isolated.csv"))
     msg = _envelope(err.value)
-    assert "requires at least one of Teams (preferred) or Z: drive" in msg
+    assert "neither has a place for" in msg
     assert _files(tmp_path) == []
 
 
@@ -144,10 +144,45 @@ def test_overwrite_gate_refuses_when_any_copy_exists_and_touches_none(producer_r
     assert not primary.exists()
     assert teams.read_bytes() == before[1]
 
-    # overwrite=True replaces every copy.
-    m.dw_save(second, str(primary), isid=["REF_AREA"], overwrite=True)
+    # overwrite=True alone stops too: nobody can answer a prompt here (#614).
+    with pytest.raises(FileExistsError) as err:
+        m.dw_save(second, str(primary), isid=["REF_AREA"], overwrite=True)
+    msg = _envelope(err.value)
+    assert "non-interactively" in msg and "force=True" in msg and "wrk-canon" in msg
+    assert not primary.exists() and teams.read_bytes() == before[1]
+
+    # overwrite=True and force=True replace every copy.
+    m.dw_save(second, str(primary), isid=["REF_AREA"], overwrite=True, force=True)
     for p in (primary, teams, z):
         assert pd.read_csv(p)["REF_AREA"].tolist() == ["BFA"], p
+
+
+@pytest.mark.parametrize("answer, replaced", [("y", True), (" YES ", True), ("", False), ("n", False)])
+def test_an_interactive_producer_is_asked(producer_roots, monkeypatch, answer, replaced):
+    p = producer_roots["wrk-local"] / "sec" / "x.csv"
+    m.dw_save(pd.DataFrame({"a": [1]}), str(p))
+    monkeypatch.setattr(m.dw_io, "_interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt="": answer)
+    if replaced:
+        m.dw_save(pd.DataFrame({"a": [2]}), str(p), overwrite=True)
+    else:
+        with pytest.raises(FileExistsError, match="declined at the prompt"):
+            m.dw_save(pd.DataFrame({"a": [2]}), str(p), overwrite=True)
+    assert pd.read_csv(p)["a"].tolist() == [2 if replaced else 1]
+
+
+def test_a_prompt_nobody_can_answer_stops(producer_roots, monkeypatch):
+    p = producer_roots["wrk-local"] / "sec" / "x.csv"
+    m.dw_save(pd.DataFrame({"a": [1]}), str(p))
+
+    def no_stdin(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr(m.dw_io, "_interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", no_stdin)
+    with pytest.raises(FileExistsError, match="non-interactively"):
+        m.dw_save(pd.DataFrame({"a": [2]}), str(p), overwrite=True)
+    assert pd.read_csv(p)["a"].tolist() == [1]
 
 
 def test_reviewer_resave_replaces_the_sandbox_file_by_default(tmp_path):
@@ -238,9 +273,8 @@ def test_reviewer_local_fallback_warns_about_provenance(tmp_path):
     (local / "sec" / "x.csv").write_text("REF_AREA,value\nAGO,99\n", encoding="utf-8")
     with pytest.warns(UserWarning) as rec:
         df = m.dw_use(str(local / "sec" / "x.csv"), verify_z=False)
-    msgs = [str(w.message) for w in rec]
-    assert any(s.startswith("[cso_toolkit.dw_use] Reviewer mode: falling back to local copy")
-               and "provenance is unverified" in s for s in msgs), msgs
+    assert [w.message.code for w in rec] == ["USE_LOCAL_COPY"]
+    assert "falling back to local copy" in str(rec[0].message)
     assert df["value"].tolist() == [99]
 
 
@@ -304,3 +338,28 @@ def test_a_failed_sidecar_write_warns_and_keeps_the_primary(tmp_path):
     msgs = [str(w.message) for w in rec if "Provenance sidecar write failed" in str(w.message)]
     assert msgs, [str(w.message) for w in rec]
     _envelope(msgs[0])
+
+
+def test_a_publisher_read_is_not_called_a_reviewers_and_a_read_from_z_says_so(tmp_path):
+    for p in ("t/sec", "z/sec"):
+        (tmp_path / p).mkdir(parents=True)
+    (tmp_path / "z/sec/x.csv").write_text("a\n1\n", encoding="utf-8")
+    _state.configure(dw_mode="publisher", teamsWrkData=str(tmp_path / "t"), teamsWrkDataCanonical=str(tmp_path / "t"),
+                     teamsFolderCanonical=str(tmp_path / "t"), dwZDrive=str(tmp_path / "z"), dw_z_available=True)
+    with pytest.raises(FileNotFoundError, match="Publisher mode could not resolve"):
+        m.dw_use(str(tmp_path / "t/sec/no.csv"))
+    with pytest.warns(UserWarning) as rec:
+        m.dw_use(str(tmp_path / "t/sec/x.csv"))
+    assert [w.message.code for w in rec] == ["USE_Z_COPY"]
+    assert "The deposit does not have x.csv" in str(rec[0].message)
+
+
+def test_a_producer_does_not_save_straight_on_z(tmp_path):
+    for p in ("t", "z"):
+        (tmp_path / p).mkdir()
+    _state.configure(dw_mode="producer", teamsWrkData=str(tmp_path / "t"), teamsWrkDataCanonical=str(tmp_path / "t"),
+                     teamsFolderCanonical=str(tmp_path / "t"), dwZDrive=str(tmp_path / "z"), dw_z_available=True)
+    with pytest.raises(PermissionError) as err:
+        m.dw_save(pd.DataFrame({"a": [1]}), str(tmp_path / "z/x.csv"))
+    assert "not saved straight on the Z: drive" in _envelope(err.value)
+    assert _files(tmp_path) == []

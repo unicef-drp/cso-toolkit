@@ -3,6 +3,7 @@ shape, and the dw_nestweight weight check."""
 
 from __future__ import annotations
 
+import json
 import types
 import warnings
 from pathlib import Path
@@ -25,15 +26,9 @@ def _set(monkeypatch, **values):
 def test_fetchers_take_a_timeout(monkeypatch):
     seen = []
 
-    class Resp:
-        text = "a\n1\n"
-
-        def json(self):
-            return {"ok": True}
-
     def fake_call(method, url, **kw):
         seen.append(kw.get("timeout"))
-        return Resp()
+        return types.SimpleNamespace(content=b"{}" if url.endswith("json") else b"a\n1\n", headers={}, url=url)
 
     monkeypatch.setattr(dw_api, "_http_call", fake_call)
     dw_api._fetch_json_get("https://example.org/a.json")
@@ -41,39 +36,36 @@ def test_fetchers_take_a_timeout(monkeypatch):
     dw_api._fetch_http("https://example.org/a.txt", timeout=7)
     out = dw_api._fetch_csv("https://example.org/a.csv", timeout=9)
     assert seen == [120, 5, 7, 9]
-    assert out["a"].tolist() == [1]            # timeout did not reach read_csv
+    assert out["a"].tolist() == ["1"]          # timeout did not reach read_csv
 
 
 def test_timeout_passes_through_dw_api_fetch(tmp_path, monkeypatch):
     seen = []
 
-    class Resp:
-        def json(self):
-            return {"ok": True}
-
+    resp = types.SimpleNamespace(content=b"{}", headers={}, url="u")
     monkeypatch.setattr(dw_api, "_http_call",
-                        lambda method, url, **kw: (seen.append(kw.get("timeout")), Resp())[1])
+                        lambda method, url, **kw: (seen.append(kw.get("timeout")), resp)[1])
     _set(monkeypatch, teamsRawData=str(tmp_path), teamsRawDataCanonical=str(tmp_path),
          teamsWrkDataCanonical=str(tmp_path), teamsFolderCanonical=None,
          dw_mode="producer", dw_apis_allowed=True, dw_z_available=False, dwZDrive=None)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
-        m.dw_api_fetch("json_get", cache_key="k", url="https://example.org/a.json", timeout=30)
+        m.dw_api_fetch("json_get", fetch_key="k", url="https://example.org/a.json", timeout=30)
     assert seen == [30]
 
 
 # ---- 2. the reviewer stop says why ---------------------------------------
 
-def test_reviewer_refresh_with_a_cache_says_refresh(tmp_path, monkeypatch):
+def test_overwrite_with_a_cache_and_apis_off_says_overwrite(tmp_path, monkeypatch):
     cache = tmp_path / "_apis" / "csv"
     cache.mkdir(parents=True)
     (cache / "k.csv").write_text("a\n1\n", encoding="utf-8")
     _set(monkeypatch, teamsRawData=str(tmp_path), teamsRawDataCanonical=str(tmp_path),
-         dw_mode="reviewer", dw_apis_allowed=False)
-    with pytest.raises(PermissionError, match="refresh requested"):
-        m.dw_api_fetch("csv", cache_key="k", url="x.csv", refresh=True)
-    with pytest.raises(PermissionError, match="cache missing"):
-        m.dw_api_fetch("csv", cache_key="other", url="x.csv")
+         dw_mode="producer", dw_apis_allowed=False)
+    with pytest.raises(PermissionError, match="overwrite requested"):
+        m.dw_api_fetch("csv", fetch_key="k", url="x.csv", overwrite=True)
+    with pytest.raises(PermissionError, match="no frozen copy"):
+        m.dw_api_fetch("csv", fetch_key="other", url="x.csv")
 
 
 # ---- 3. sdmx version is not dropped silently -----------------------------
@@ -122,42 +114,67 @@ def test_reg_471_ilo_sends_1_0_or_the_callers_version_without_a_warning(monkeypa
 
 # ---- 4. a Python wb cache has the long wbstats layout --------------------
 
-def _fake_wbgapi(asked):
-    """Returns what wbgapi 1.0.14 returned for SP.POP.TOTL, AGO and BRA,
-    2021-2022 (recorded 2026-11-24): the wide frame by default, the long
-    frame with columns="series"."""
-    wide = pd.DataFrame({"Country": ["Brazil", "Angola"],
-                         "YR2021": [209550294.0, 34532429.0],
-                         "YR2022": [210306415.0, 35635029.0]},
-                        index=pd.Index(["BRA", "AGO"], name="economy"))
-    long = pd.DataFrame({"Country": ["Brazil", "Brazil", "Angola", "Angola"],
-                         "Time": [2022, 2021, 2022, 2021],
-                         "SP.POP.TOTL": [210306415.0, 209550294.0, 35635029.0, 34532429.0]},
-                        index=pd.MultiIndex.from_tuples(
-                            [("BRA", "YR2022"), ("BRA", "YR2021"), ("AGO", "YR2022"), ("AGO", "YR2021")],
-                            names=["economy", "time"]))
+FIX = Path(__file__).resolve().parents[2] / "conformance" / "fixtures"
 
-    def DataFrame(series, time=None, labels=False, columns=None, **_):
-        asked.append(columns)
-        return long if columns == "series" else wide
 
-    return types.SimpleNamespace(data=types.SimpleNamespace(DataFrame=DataFrame))
+def _world_bank(monkeypatch, asked):
+    """Answer from wb_answer.json, a made-up answer in the World Bank's format."""
+    answers = json.loads((FIX / "wb_answer.json").read_text(encoding="utf-8"))
+
+    def call(method, url, params=None, timeout=None):
+        asked.append((url.split("/v2/en/")[1], params))
+        return types.SimpleNamespace(json=lambda: answers.get(url.rsplit("/", 1)[1], [{"message": [{"value": "not valid"}]}]))
+
+    monkeypatch.setattr(dw_api, "_http_call", call)
 
 
 def test_wb_fetch_returns_the_wbstats_layout(monkeypatch):
     asked = []
-    monkeypatch.setattr(dw_api, "_require", lambda *a, **k: _fake_wbgapi(asked))
-    out = dw_api._fetch_wb("SP.POP.TOTL", start_date=2021, end_date=2022)
-    assert asked == ["series"]
-    assert list(out.columns) == ["iso3c", "country", "date", "SP.POP.TOTL"]
-    assert out["iso3c"].tolist() == ["AGO", "AGO", "BRA", "BRA"]
-    assert out["date"].tolist() == [2021, 2022, 2021, 2022]
+    _world_bank(monkeypatch, asked)
+    out = dw_api._fetch_wb("SP.POP.TOTL", start_date=2020, end_date=2021)
+    assert [u for u, _ in asked] == ["country", "country/all/indicator/SP.POP.TOTL"]
+    assert asked[1][1]["date"] == "2020:2021"
+    assert list(out.columns) == ["iso2c", "iso3c", "country", "date", "SP.POP.TOTL",
+                                 "unit", "obs_status", "footnote", "last_updated"]
+    assert out["iso3c"].tolist() == ["BRA", "BRA", "NAM", "NAM"]
+    assert out["date"].tolist() == [2020, 2021, 2020, 2021]
+
+
+def test_wb_fetch_country_is_a_word_or_codes_and_names(monkeypatch):
+    asked = []
+    _world_bank(monkeypatch, asked)
+    assert len(dw_api._fetch_wb("SP.POP.TOTL", 2020, 2021, country="ALL")) == 8
+    dw_api._fetch_wb("SP.POP.TOTL", 2020, 2021, country="aggregates_only")
+    dw_api._fetch_wb("SP.POP.TOTL", 2020, 2021, country=["br", "Namibia", "BRA"])
+    assert [u for u, _ in asked if u != "country"] == [f"country/{c}/indicator/SP.POP.TOTL" for c in ("all", "LIC;WLD", "BRA;NAM")]
+    with pytest.raises(ValueError, match=r"Not a World Bank country or aggregate: ZZZ(?s:.*)Fix:"):
+        dw_api._fetch_wb("SP.POP.TOTL", country=["BRA", "ZZZ"])
+    with pytest.raises(RuntimeError, match="SOURCE_REFUSED: (?s:.*)not valid(?s:.*)Fix:"):
+        dw_api._fetch_wb("NO.SUCH")
+
+
+def test_wb_fetch_reads_every_page(monkeypatch):
+    seen = []
+    row = {"indicator": {"id": "X"}, "country": {"id": "BR", "value": "Brazil"}, "countryiso3code": "BRA", "value": 1}
+
+    def call(method, url, params=None, timeout=None):
+        page = int(params.get("page", 1))
+        seen.append(page)
+        return types.SimpleNamespace(json=lambda: [{"pages": 3, "lastupdated": "2026-01-02"}, [{**row, "date": str(2020 + page)}]])
+
+    monkeypatch.setattr(dw_api, "_http_call", call)
+    assert dw_api._fetch_wb("X", country="all")["date"].tolist() == [2021, 2022, 2023]
+    assert seen == [1, 2, 3]
+
+
+def test_a_record_of_r_before_v0220_names_the_countries_as_an_option():
+    rec = {"metadata": {"request": {"indicator": "X", "r:country": "all"}}}
+    assert dw_api._record_request(rec, "wb") == {"country": ["all"], "indicator": ["X"]}
 
 
 def test_dw_pop_reads_a_cache_python_wrote(tmp_path, monkeypatch):
-    asked = []
-    monkeypatch.setattr(dw_api, "_require", lambda *a, **k: _fake_wbgapi(asked))
-    frame = dw_api._fetch_wb("SP.POP.TOTL", start_date=2021, end_date=2022)
+    _world_bank(monkeypatch, [])
+    frame = dw_api._fetch_wb("SP.POP.TOTL", start_date=2020, end_date=2021)
     cache = tmp_path / "_apis" / "wb"
     cache.mkdir(parents=True)
     frame.to_csv(cache / "wb_population_sp_pop_totl.csv", index=False)
@@ -165,8 +182,8 @@ def test_dw_pop_reads_a_cache_python_wrote(tmp_path, monkeypatch):
          dw_apis_allowed=False)
     out = m.dw_pop(verbose=False)
     assert list(out.columns) == ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"]
-    assert set(out["REF_AREA"]) == {"AGO", "BRA"}
-    assert (out["TIME_PERIOD"] == 2022).all()
+    assert set(out["REF_AREA"]) == {"BRA", "NAM"}
+    assert (out["TIME_PERIOD"] == 2021).all()
 
 
 # ---- 5. dw_nestweight refuses a non-numeric weight -----------------------

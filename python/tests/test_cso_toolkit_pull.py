@@ -406,7 +406,7 @@ def test_same_tag_and_moved_tag(env, capsys):
     up, consumer = env
     fd = consumer(date='pulled_date: "2026-01-02"\npulled_commit: "' + "1" * 40 + '"')
     old = mf(fd)
-    with pytest.warns(UserWarning, match="now points to"):
+    with pytest.warns(UserWarning, match="SYNC_TAG_MOVED: .* now points to"):
         res = m.cso_toolkit_pull("v0.1.0", confirm=False, toolkit_source=up)
     assert "already at v0.1.0" in capsys.readouterr().out
     assert set(res["action"]) <= {"none", "skipped_local_edit", "kept"}
@@ -500,7 +500,7 @@ def test_github_path_over_a_url(env, monkeypatch):
     with pytest.warns(UserWarning):
         m.cso_toolkit_pull("v0.2.0", confirm=False, verbose=False)
     assert (fd / "a.R").read_bytes() == tag_blob(up, "v0.2.0", "r/R/a.R")
-    with pytest.raises(ConnectionError, match=r"\[cso_toolkit\.cso_toolkit_diff\] Could not read tag v9\.9\.9"):
+    with pytest.raises(ConnectionError, match=r"\[cso_toolkit\.cso_toolkit_diff\] SOURCE_REFUSED: Could not read tag v9\.9\.9"):
         m.cso_toolkit_diff("v9.9.9", verbose=False)
 
 
@@ -641,7 +641,7 @@ def test_sync_latest_release_not_found(env, monkeypatch):
     fd = consumer()
     monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda source_repo: None)
     old = mf(fd)
-    with pytest.raises(ConnectionError, match=r"\[cso_toolkit\.cso_toolkit_sync\] Could not find the "
+    with pytest.raises(ConnectionError, match=r"\[cso_toolkit\.cso_toolkit_sync\] SOURCE_NO_ANSWER: Could not find the "
                                               r"latest release of unicef-drp/cso-toolkit"):
         m.cso_toolkit_sync(confirm=False, verbose=False)
     assert mf(fd) == old

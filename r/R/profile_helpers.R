@@ -32,7 +32,7 @@
 #' `dw_mode`, and the profile stops with the exact YAML to add, user name
 #' filled in, when neither is set:
 #' \preformatted{
-#' jpazevedo:
+#' jdoe:
 #'   dw_mode: "reviewer"
 #'   dw_mode_by_project:
 #'     My-Sector-Project: "producer"
@@ -99,10 +99,10 @@ dw_profile_create <- function(repo_name,
   if (!dir.exists(output_path)) dir.create(output_path, recursive = TRUE)
   path <- file.path(output_path, filename)
   if (file.exists(path) && !overwrite) {
-    stop(sprintf(
+    .dw_stop("FILE_EXISTS", sprintf(
       "[cso_toolkit.dw_profile_create] File already exists: %s\n  Fix: pass overwrite = TRUE to replace it, or delete the existing profile first.",
       path
-    ), call. = FALSE)
+    ), path = path)
   }
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
@@ -215,12 +215,17 @@ dw_profile_create <- function(repo_name,
     "user_setting <- function(key) {",
     "  if (!is.null(user_block[[key]])) user_block[[key]] else user_config[[key]]",
     "}",
+    "# The name the toolkit records in the files it writes: your user name, or",
+    "# dw_user_id from your user block. CSO_USER_ID wins when it is already set.",
+    "if (!nzchar(trimws(Sys.getenv(\"CSO_USER_ID\"))) && !is.null(user_block[[\"dw_user_id\"]])) {",
+    "  Sys.setenv(CSO_USER_ID = trimws(as.character(user_block[[\"dw_user_id\"]])[1]))",
+    "}",
     ""
   )
 
   mode_block <- if (include_dw_mode) c(
     "#----------------------------------------",
-    "# 6. Producer / reviewer mode (cso-toolkit contract)",
+    "# 6. Producer / reviewer / publisher mode (cso-toolkit contract)",
     "#----------------------------------------",
     "# dw_mode is a SESSION property read from user_config.yml; downstream",
     "# helpers (dw_save / dw_use / dw_api_fetch) route writes and forbid",
@@ -230,14 +235,14 @@ dw_profile_create <- function(repo_name,
     "dw_mode_by_project <- user_setting(\"dw_mode_by_project\")",
     "if (!is.null(dw_mode_by_project) && !is.list(dw_mode_by_project)) {",
     "  stop(\"[X] dw_mode_by_project in \", config_path, \" must map project names to \",",
-    "       \"\\\"producer\\\" or \\\"reviewer\\\", not a single value.\", call. = FALSE)",
+    "       \"\\\"producer\\\", \\\"reviewer\\\" or \\\"publisher\\\", not a single value.\", call. = FALSE)",
     "}",
     "dw_mode <- dw_mode_by_project[[repo_name]]",
     "if (is.null(dw_mode)) dw_mode <- user_setting(\"dw_mode\")",
     "if (!(is.character(dw_mode) && length(dw_mode) == 1 &&",
-    "      dw_mode %in% c(\"producer\", \"reviewer\"))) {",
+    "      dw_mode %in% c(\"producer\", \"reviewer\", \"publisher\"))) {",
     "  stop(sprintf(paste0(",
-    "    \"[X] No valid dw_mode (\\\"producer\\\" or \\\"reviewer\\\") for %s.\\n\",",
+    "    \"[X] No valid dw_mode (\\\"producer\\\", \\\"reviewer\\\" or \\\"publisher\\\") for %s.\\n\",",
     "    \"    Add it to %s, in your user block:\\n\",",
     "    \"      %s:\\n        dw_mode: \\\"reviewer\\\"\\n\",",
     "    \"    or, for this project only:\\n\",",
@@ -254,10 +259,10 @@ dw_profile_create <- function(repo_name,
     "          \"the person running the session chose producer (AGENTS.md).\")",
     "}",
     "",
-    "# Guard used by dw_api_fetch and analysis scripts in reviewer mode.",
+    "# Guard used by dw_api_fetch and analysis scripts in reviewer and publisher mode.",
     "dw_require_no_api <- function(context = NULL) {",
-    "  if (identical(dw_mode, \"reviewer\")) {",
-    "    msg <- \"[X] External API access is forbidden in reviewer mode.\"",
+    "  if (dw_mode %in% c(\"reviewer\", \"publisher\")) {",
+    "    msg <- sprintf(\"[X] External API access is forbidden in %s mode.\", dw_mode)",
     "    if (!is.null(context)) msg <- paste0(msg, \" Context: \", context)",
     "    stop(msg, call. = FALSE)",
     "  }",
@@ -274,7 +279,7 @@ dw_profile_create <- function(repo_name,
     "# single-producer). Resolve it once per session and show it.",
     "if (exists(\"dw_collaboration\", mode = \"function\")) {",
     "  dw_collaboration_model <- dw_collaboration(",
-    "    root = if (exists(\"rootFolder\")) rootFolder else getwd(), refresh = TRUE)",
+    "    root = if (exists(\"rootFolder\")) rootFolder else getwd(), reload = TRUE)",
     "  message(\"[OK] Collaboration model: \", dw_collaboration_model)",
     "} else {",
     "  message(\"[!] cso-toolkit not loaded yet: the collaboration model \",",
@@ -529,49 +534,43 @@ dw_profile_review <- function(path,
 }
 
 # -----------------------------------------------------------------------------
-# Old names (#363): each is a copy of the function under its new name, whose
-# body first warns once a session that the old name is deprecated. Defined in
-# this file so that a repository that vendors only this file keeps them.
+# Old names (#363), removed in v0.20.0: each is a stub that stops with a
+# message naming the function to call. Defined in this file so that a
+# repository that vendors only this file gets the message too.
 # -----------------------------------------------------------------------------
 
-# The helper the old names call is defined in dw_io.R. Every file with an
-# old name carries this same guarded copy, so the old names also work when
-# the file is sourced on its own, without dw_io.R; when dw_io.R or another
-# such file was loaded first, these lines change nothing. A test checks
-# that the copies match dw_io.R.
-if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
-if (!exists(".dw_deprecate_once", mode = "function", inherits = FALSE)) {
-	.dw_deprecate_once <- function(old, new) {
-		if (!isTRUE(.dw_deprecated_seen[[old]])) {
-			assign(old, TRUE, envir = .dw_deprecated_seen)
-			warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
-			                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
-			                old, old, new, new, old), call. = FALSE)
-		}
-		invisible(NULL)
+# The helper the old-name stubs call is defined in dw_io.R. Every file with
+# a stub carries this same guarded copy, so a stub also stops with its
+# message when the file is sourced on its own, without dw_io.R; when
+# dw_io.R or another such file was loaded first, these lines change
+# nothing. A test checks that the copies match dw_io.R.
+if (!exists(".dw_defunct", mode = "function", inherits = FALSE)) {
+	.dw_defunct <- function(old, new, fix = NULL, since = "v0.20.0", same = TRUE) {
+		if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
+		stop(structure(class = c("defunctError", "error", "condition"), list(
+			message = sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.
+  Fix: %s",
+			                  old, old, since, new, if (same) ", the same function under its new name" else "", fix),
+			call = NULL)))
 	}
 }
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-create_profile <- dw_profile_create
-body(create_profile) <- call("{", quote(.dw_deprecate_once("create_profile", "dw_profile_create")), body(dw_profile_create))
+create_profile <- function(...) .dw_defunct("create_profile", "dw_profile_create")
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-dw_create_profile <- dw_profile_create
-body(dw_create_profile) <- call("{", quote(.dw_deprecate_once("dw_create_profile", "dw_profile_create")), body(dw_profile_create))
+dw_create_profile <- function(...) .dw_defunct("dw_create_profile", "dw_profile_create")
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-review_profile <- dw_profile_review
-body(review_profile) <- call("{", quote(.dw_deprecate_once("review_profile", "dw_profile_review")), body(dw_profile_review))
+review_profile <- function(...) .dw_defunct("review_profile", "dw_profile_review")
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-dw_review_profile <- dw_profile_review
-body(dw_review_profile) <- call("{", quote(.dw_deprecate_once("dw_review_profile", "dw_profile_review")), body(dw_profile_review))
+dw_review_profile <- function(...) .dw_defunct("dw_review_profile", "dw_profile_review")

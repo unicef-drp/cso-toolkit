@@ -10,7 +10,7 @@ functions each language has.
 Defined in [`DESCRIPTION`](DESCRIPTION):
 
 - **Name** — `csotoolkit`
-- **Version** — `0.16.0` (`Version` in `DESCRIPTION`;
+- **Version** — `0.23.0` (`Version` in `DESCRIPTION`;
   `dw_toolkit_version()` at run time)
 - **License** — MIT + file [`LICENSE`](LICENSE)
 - **Authors** — Joao Pedro Azevedo (cre, aut); UNICEF Data & Analytics
@@ -24,22 +24,22 @@ The help pages are in [`man/`](man/) (`?dw_save`).
 ## Installation
 
 Vendoring is the **production model** (`source()` the helpers from a
-consumer repo's `00_functions/`). Native R-package installation is
+consumer repo's `00_functions/R/`). Native R-package installation is
 supported for development and CI only.
 
 ### Option A — vendor into a consumer repo (production)
 
-Drop the helpers you need into the consumer's `00_functions/` and pin
+Drop the helpers you need into the consumer's `00_functions/R/` and pin
 the version in `.toolkit_manifest.yml`:
 
 ```r
-source(file.path(rootFolder, "00_functions", "dw_io.R"))
-source(file.path(rootFolder, "00_functions", "dw_api.R"))
-source(file.path(rootFolder, "00_functions", "cso_toolkit_sync.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_io.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_api.R"))
+source(file.path(rootFolder, "00_functions/R", "cso_toolkit_sync.R"))
 ```
 
 ```yaml
-# 00_functions/.toolkit_manifest.yml
+# 00_functions/R/.toolkit_manifest.yml
 source: "unicef-drp/cso-toolkit"
 pulled_version: "vX.Y.Z"
 pulled_date: "YYYY-MM-DD"
@@ -80,14 +80,14 @@ r/
 │   ├── dw_io.R         # IO contract; dw_collaboration; dw_verbosity
 │   ├── dw_log.R        # dw_log_output, dw_log_compare (the run's records)
 │   ├── dw_run.R        # dw_run, dw_run_indicators, dw_run_scope (one function for every level)
-│   ├── dw_indicator_register.R  # dw_indicator_register (the indicator register)
+│   ├── dw_indicator_register.R  # dw_indicator_register, dw_indicator_register_seed (the indicator register)
 │   ├── dw_deposit.R    # dw_fetch_inputs, dw_check_deposit
 │   ├── dw_provenance.R # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.R    # dw_set_collaboration (cso_project.yml)
-│   ├── dw_api.R        # cached external API
+│   ├── dw_api.R        # frozen external API
 │   ├── dw_pop.R        # World Bank population through dw_api_fetch
 │   ├── dw_groupings.R  # the map of groups and member countries
-│   ├── dw_aggregate_groupings.R  # group aggregates; dw_regions (deprecated name)
+│   ├── dw_aggregate_groupings.R  # group aggregates; dw_regions (removed: stops)
 │   ├── dw_publish.R    # dw_publish (stub: dry run only)
 │   ├── dw_mkdir.R      # dw_mkdir
 │   ├── dw_map_drive.R  # dw_map_drive (Windows net use)
@@ -160,19 +160,20 @@ missing; a reviewer session needs it already frozen.
 country-level table for each group with `dw_aggregate_data_v2()`, and
 returns the table with the group rows appended. It aggregates to every
 grouping unless `groupings` names some. `dw_regions()` is the name it
-had up to v0.14.0: it is deprecated and warns once a session.
+had up to v0.14.0: it was removed in v0.20.0 and now stops with a
+message naming `dw_aggregate_groupings()`.
 
 Both exist in R, Python and Stata. Stata's `dw_groupings` reads only
 the frozen release file and never fetches it, and its
-`weight(population)` reads the cached World Bank population with
-`dw_pop`. The deprecated name `dw_regions()` exists in R only.
+`weight(population)` reads the frozen World Bank population with
+`dw_pop`.
 
 ## Mode contract (R side)
 
 `dw_save` raises `stop()` when reviewer-session writes would land under
 canonical, unless `allow_canonical_write = TRUE` is passed. `dw_api_fetch`
 similarly refuses live API calls in reviewer sessions and reads the
-cached deposit instead. The full contract is documented in
+frozen deposit instead. The full contract is documented in
 [`docs/mode_contract_integration.md`](../docs/mode_contract_integration.md)
 and [`docs/roles_and_workflow.md`](../docs/roles_and_workflow.md).
 
@@ -183,7 +184,7 @@ went wrong, and end with a `Fix:` line; most also give the reason
 (`Why`). For example:
 
 ```text
-[cso_toolkit.dw_save] Reviewer mode forbids writes to canonical (Teams) deposit: /path
+[cso_toolkit.dw_save] WRITE_NOT_ALLOWED: Reviewer mode forbids writes to canonical (Teams) deposit: /path
  Reviewer sessions must keep canonical / Z: deposits read-only to preserve
  vintage permanence; writes go to the local repo sandbox.
  Fix:

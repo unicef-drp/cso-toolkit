@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_merge -- a left join that checks the keys' cardinality.
@@ -16,13 +16,15 @@
 *     warns and still joins; -merge- stops;
 *   - no _merge variable is left behind.
 * The using file is read with dw_use (any format it reads) unless it is a
-* .dta. A variable in both files that is not a key keeps the value in
-* memory (-joinby-'s rule; R adds .x/.y suffixes and Python _x/_y).
+* .dta. A variable in both files that is not a key comes back twice, as
+* <name>_x (the data in memory) and <name>_y (the using file), as in R and
+* Python; until v0.21.0 only the value in memory was kept (#614).
 *
 * Returns r(warnings) ("left", "right", both or empty), r(how), r(N).
 
 cap program drop dw_merge
 program define   dw_merge, rclass
+    local n_before = 0$DW_WARN_N
     syntax anything(name=spec) using/
     gettoken how keys : spec
     if !inlist(`"`how'"', "m:1", "1:1", "1:m", "m:m") {
@@ -58,13 +60,35 @@ program define   dw_merge, rclass
     tempfile right
     preserve
     local ulc = lower(`"`using'"')
-    if substr(`"`ulc'"', -4, 4) == ".dta" quietly use `"`using'"', clear
+    if substr(`"`ulc'"', -4, 4) == ".dta" {
+        quietly use `"`using'"', clear
+        _dw_run_list input `"`using'"'
+    }
     else quietly dw_use, filename(`"`using'"')
     capture unab rby : `by'
     if _rc | `"`rby'"' != `"`by'"' {
         noi di as error `"{phang}[cso_toolkit.dw_merge] Key variables not all in `using': `by'.{p_end}"'
         noi di as error "{phang}  Fix: check the keys, or rename them in one of the files to match.{p_end}"
         error 111
+    }
+    * The variables in both files that are not keys: _x and _y.
+    quietly describe, varlist
+    local rightvars "`r(varlist)'"
+    local both : list leftvars & rightvars
+    local both : list both - by
+    local taken : list leftvars | rightvars
+    foreach v of local both {
+        foreach s in x y {
+            local new "`v'_`s'"
+            local clash : list new in taken
+            if ustrlen("`new'") > 32 | `clash' {
+                noi di as error "{phang}[cso_toolkit.dw_merge] The variable `v' is in both files, and it cannot become `new'.{p_end}"
+                noi di as error "{phang}  Why: `=cond(`clash', "a variable `new' is already there", "a name holds at most 32 characters")'.{p_end}"
+                noi di as error "{phang}  Fix: rename or drop `v' in one of the files first.{p_end}"
+                error 110
+            }
+        }
+        rename `v' `v'_y
     }
     quietly gen long `rorder' = _n
     quietly bysort `by': gen long `g' = _N
@@ -73,17 +97,27 @@ program define   dw_merge, rclass
     drop `g'
     quietly save `"`right'"'
     restore
+    foreach v of local both {
+        rename `v' `v'_x
+        local leftvars : subinstr local leftvars "`v'" "`v'_x", word
+    }
 
     local warnings ""
     local x_exp = inlist("`how'", "m:1", "m:m")
     local y_exp = inlist("`how'", "1:m", "m:m")
     if `left_dup' != `x_exp' {
         local warnings "left"
-        noi di as txt "{phang}dw_merge: warning: left-side duplicates on (`by') do not match how='`how''{p_end}"
+        _dw_warn MERGE_HOW_DIFFERS, fn(dw_merge) ///
+            message("left-side duplicates on (`by') do not match how='`how'': the left side has `=cond(`left_dup', "repeated", "no repeated")' keys.") ///
+            why("`=cond(`left_dup', "a key that is repeated where one row is expected multiplies the rows of the result.", "the merge is not of the kind that how() names; the result is right, the description is not.")'") ///
+            fix("check that by() names every key variable; or pass the how() that describes the data.")
     }
     if `right_dup' != `y_exp' {
         local warnings = strtrim("`warnings' right")
-        noi di as txt "{phang}dw_merge: warning: right-side duplicates on (`by') do not match how='`how''{p_end}"
+        _dw_warn MERGE_HOW_DIFFERS, fn(dw_merge) ///
+            message("right-side duplicates on (`by') do not match how='`how'': the right side has `=cond(`right_dup', "repeated", "no repeated")' keys.") ///
+            why("`=cond(`right_dup', "a key that is repeated where one row is expected multiplies the rows of the result.", "the merge is not of the kind that how() names; the result is right, the description is not.")'") ///
+            fix("check that by() names every key variable; or pass the how() that describes the data.")
     }
     if `verbose' noi di as txt "{pstd}dw_merge: merge `how' on [`by']{p_end}"
     capture noisily joinby `by' using `"`right'"', unmatched(master) _merge(`mrg')
@@ -101,4 +135,6 @@ program define   dw_merge, rclass
     return local warnings "`warnings'"
     return local how "`how'"
     return scalar N = _N
+    quietly dw_warnings, from(`n_before')
+    return add
 end

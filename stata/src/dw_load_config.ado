@@ -1,4 +1,4 @@
-*! version 1.3 21NOV2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.3 21NOV2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.3: reads the user's block of user_config.yml (DW-Production's
 *!       layout) with top-level keys as the fallback, and resolves dw_mode
@@ -15,7 +15,7 @@
 * settings sit in a block named after their user name, and top-level
 * keys are read as a fallback (the older, flat layout):
 *
-*     jpazevedo:                         <- the user block
+*     jdoe:                              <- the user block
 *       dw_mode: "reviewer"              <- default for every project
 *       dw_mode_by_project:              <- optional, per repository
 *         learning-mobility: "producer"
@@ -97,6 +97,8 @@ program define   dw_load_config, rclass
     }
 
     if `"`user'"' == "" {
+        * The login, not the recorded name: it is the block's key. Written out
+        * here, so that this file still works on its own.
         local user : env USERNAME
         foreach v in LOGNAME USER LNAME {
             if `"`user'"' == "" local user : env `v'
@@ -136,6 +138,7 @@ program define   dw_load_config, rclass
     local u_bp ""
     local t_bp ""
     local bp_scalar ""
+    local u_user_id ""
 
     tempname fh
     file open `fh' using `"`filepath'"', read text
@@ -214,6 +217,7 @@ program define   dw_load_config, rclass
                     local u_`key' `"`value'"'
                     local u_set_`key' 1
                 }
+                else if "`key'" == "dw_user_id" local u_user_id = strtrim(`"`value'"')
             }
             else if `ind' > `uind' & "`sub'" == "bp" {
                 if `"`key'"' == `"`project'"' & `"`project'"' != "" local u_bp `"`value'"'
@@ -238,7 +242,7 @@ program define   dw_load_config, rclass
     * dw_mode_by_project: the user block's map if it has one, else the
     * top level's (as R's user_setting("dw_mode_by_project")).
     if (`u_has_bp' & "`bp_scalar'" == "user") | (!`u_has_bp' & `t_has_bp' & "`bp_scalar'" == "top") {
-        noi di as error `"[cso_toolkit.dw_load_config] dw_mode_by_project must map project names to "producer" or "reviewer", not a single value (`filepath')."'
+        noi di as error `"[cso_toolkit.dw_load_config] dw_mode_by_project must map project names to "producer", "reviewer" or "publisher", not a single value (`filepath')."'
         _dwcfg_hint, filepath(`"`filepath'"') user(`"`uname'"') project(`"`pname'"')
         error 459
     }
@@ -257,10 +261,10 @@ program define   dw_load_config, rclass
         local mode `"`t_dw_mode'"'
         local source "dw_mode (top level)"
     }
-    if !inlist(`"`mode'"', "producer", "reviewer") {
+    if !inlist(`"`mode'"', "producer", "reviewer", "publisher") {
         local found = cond(`"`mode'"' == "", "none found", `"found "`mode'" in `source'"')
-        noi di as error `"[cso_toolkit.dw_load_config] No valid dw_mode ("producer" or "reviewer") for `where' (`found')."'
-        noi di as error "  Why: every cso-toolkit helper reads \$dw_mode to choose its producer or reviewer behaviour; there is no default."
+        noi di as error `"[cso_toolkit.dw_load_config] No valid dw_mode ("producer", "reviewer" or "publisher") for `where' (`found')."'
+        noi di as error "  Why: every cso-toolkit helper reads \$dw_mode to choose its producer, reviewer or publisher behaviour; there is no default."
         _dwcfg_hint, filepath(`"`filepath'"') user(`"`uname'"') project(`"`pname'"')
         error 459
     }
@@ -278,6 +282,14 @@ program define   dw_load_config, rclass
             global `k' `"`t_`k''"'
             return local `k' `"`t_`k''"'
         }
+    }
+
+    * The name recorded in the files the toolkit writes (#261): dw_user_id of
+    * the user's block, unless CSO_USER_ID is already set.
+    if `"`u_user_id'"' != "" {
+        local idenv : env CSO_USER_ID
+        if strtrim(`"$CSO_USER_ID"') == "" & strtrim(`"`idenv'"') == "" global CSO_USER_ID `"`u_user_id'"'
+        return local dw_user_id `"`u_user_id'"'
     }
 
     return local filepath `"`filepath'"'

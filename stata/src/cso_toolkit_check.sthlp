@@ -35,13 +35,19 @@ Reviewer mode only warns: it calls no network and changes no file.{p_end}
 {pstd}
 In producer mode the latest upstream release is read with
 {cmd:git ls-remote} over HTTPS; a newer one is a notice (with
-{cmd:noquiet}), not a warning. R and Python try the gh CLI and the GitHub
+{cmd:noquiet}), not a warning: its code is {cmd:SYNC_NEWER_RELEASE}. R and Python try the gh CLI and the GitHub
 API first.{p_end}
 
 {pstd}
 Versions compare numerically ({bf:0.10.0} is newer than {bf:0.9.1}); a
 leading {bf:v} and a pre-release suffix ({bf:-rc1}) are ignored; a
 {bf:pulled_version} of {bf:inrepo} is never behind.{p_end}
+
+{pstd}
+The manifest is {bf:$dwFunct/.toolkit_manifest.yml}, else the one in its
+{bf:stata/} folder. When the languages have a folder each
+({bf:00_functions/R/}, {bf:python/}, {bf:stata/}), the check also warns, in
+either mode and without a network, when their pins are different releases.{p_end}
 
 {pstd}
 Nothing is returned without a manifest, and in reviewer mode without a
@@ -71,6 +77,10 @@ The manifest is {bf:.toolkit_manifest.yml} in {bf:$dwFunct}, else in
 {synopt:{cmd:r(target_source)}}{bf:argument} or {bf:manifest}{p_end}
 {synopt:{cmd:r(behind_target)}}1 or 0; missing without a target or when a version is not one (scalar){p_end}
 {synopt:{cmd:r(nwarnings)}, {cmd:r(warning}{it:#}{cmd:)}, {cmd:r(warning)}}the warnings given (each also printed), and all of them joined{p_end}
+
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
 
 {marker author}{...}
 {title:Author}

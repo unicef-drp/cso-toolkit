@@ -1,6 +1,6 @@
 {
   "id": "reviewer_guard_refuses",
-  "title": "dw_require_no_api stops a reviewer session and lets a producer session go on",
+  "title": "dw_require_no_api lets only a producer's session with live calls allowed go on",
   "surface": [
     "dw_require_no_api"
   ],
@@ -9,14 +9,17 @@
   "expect": {
     "refused": true,
     "envelope": true,
-    "producer_passes": true
+    "producer_passes": true,
+    "reviewer_with_flag_refused": true,
+    "producer_without_flag_refused": true,
+    "no_mode_refused": true
   },
   "languages": [
     "r",
     "python",
     "stata"
   ],
-  "notes": "dw_require_no_api(context = \"certify\") with dw_mode reviewer stops with the envelope; with dw_mode producer it returns and the script goes on. This is the guard a script calls before a network call the toolkit does not make; dw_api_fetch's own check is case reviewer_refuses_api.",
+  "notes": "dw_require_no_api(context = \"certify\") with dw_mode reviewer stops with the envelope; with dw_mode producer and dw_apis_allowed true it returns and the script goes on. The mixed states stop too: a reviewer whose flag is true, a producer whose flag is false, and a session with no mode (#607). This is the guard a script calls before a network call the toolkit does not make; dw_api_fetch follows the same rule, case reviewer_refuses_api.",
   "gaps": {},
   "divergences": {}
 }

@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 14DEC2026}{...}
+{* *! version 1.0 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_profile_create##syntax"}{...}
 {viewerjumpto "Description" "dw_profile_create##description"}{...}
 {viewerjumpto "Options" "dw_profile_create##options"}{...}
@@ -17,7 +17,7 @@
 
 {p 8 17 2}
 {cmd:dw_profile_create} {it:repo} [{cmd:,} {opt ti:tle(string)} {opt out:putpath(folder)}
-{opt nodw:mode} {opt zdrive:check} {opt auth:or(string)} {opt replace}]
+{opt nodw:mode} {opt zdrive:check} {opt auth:or(string)} {opt overwrite}]
 
 {marker description}{...}
 {title:Description}
@@ -39,7 +39,7 @@ blocks:{p_end}
 block of {bf:~/.config/user_config.yml} first, then top-level keys;
 {cmd:$dw_mode} as {bf:dw_mode_by_project} for this repository, then
 {bf:dw_mode}, with no default;{p_end}
-{phang2}- the producer / reviewer block: {cmd:$dw_apis_allowed}, the
+{phang2}- the producer / reviewer / publisher block: {cmd:$dw_apis_allowed}, the
 notice when a Claude Code session runs as producer, and the
 {help dw_require_no_api} guard a script runs before a live call;{p_end}
 {phang2}- {help dw_collaboration}, which resolves and shows the project's
@@ -63,7 +63,7 @@ adopath;{p_end}
 default the working directory.{p_end}
 
 {phang}
-{opt nodwmode} leaves out the producer / reviewer block.
+{opt nodwmode} leaves out the producer / reviewer / publisher block.
 {help dw_load_config} still resolves {cmd:$dw_mode}.{p_end}
 
 {phang}
@@ -75,14 +75,15 @@ file-share mirror of the deposit.{p_end}
 user.{p_end}
 
 {phang}
-{opt replace} overwrites an existing profile; without it an existing file
-stops with error 602.{p_end}
+{opt overwrite} replaces an existing profile; without it an existing file
+stops with error 602. It was {opt replace} before v0.21.0; that name stops
+with error 198.{p_end}
 
 {marker examples}{...}
 {title:Examples}
 
 {phang}{cmd:. dw_profile_create My-Sector-Project, title("My Sector Project") outputpath("$tempdir/review")}{p_end}
-{phang}{cmd:. dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") replace}{p_end}
+{phang}{cmd:. dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") overwrite}{p_end}
 
 {marker stored_results}{...}
 {title:Stored results}

@@ -2,66 +2,73 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` |
-| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` |
-| `dw_compare` | `compare_counts`, `compare_diagnose`, `compare_float_text`, `compare_fold_strings`, `compare_same_file` | `compare_counts`, `compare_diagnose`, `compare_float_text`, `compare_fold_strings`, `compare_same_file` | `compare_counts`, `compare_diagnose`, `compare_fold_strings`, `compare_same_file`; gap: `compare_float_text` |
-| `dw_profile_diff` | `compare_diagnose` | `compare_diagnose` | `compare_diagnose` |
+| `dw_save` | `collab_out_of_band`, `defaults_files`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `places_publish`, `places_save`, `produced_report`, `provenance_sidecar`, `publish_check`, `read_records`, `recorded_identity`, `review_file`, `review_z`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_places`, `save_replace_producer`, `stop_codes` | `collab_out_of_band`, `defaults_files`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `places_publish`, `places_save`, `produced_report`, `provenance_sidecar`, `publish_check`, `read_records`, `recorded_identity`, `review_file`, `review_z`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_places`, `save_replace_producer`, `stop_codes` | `collab_out_of_band`, `defaults_files`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `places_publish`, `places_save`, `produced_report`, `provenance_sidecar`, `publish_check`, `read_records`, `recorded_identity`, `review_file`, `review_z`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_places`, `save_replace_producer`, `stop_codes` |
+| `dw_use` | `defaults_files`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `places_publish`, `places_use`, `read_records`, `review_z`, `run_files_read`, `same_content`, `save_line_endings`, `shared_places`, `stop_codes`, `unzip`, `use_blank_text_cell`, `use_excel_codes`, `use_excel_missing`, `use_na_spellings`, `use_number_spellings`, `use_places`, `use_region_release_url`, `use_whitespace_cell` | `defaults_files`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `places_publish`, `places_use`, `read_records`, `review_z`, `run_files_read`, `same_content`, `save_line_endings`, `shared_places`, `stop_codes`, `unzip`, `use_blank_text_cell`, `use_excel_codes`, `use_excel_missing`, `use_na_spellings`, `use_number_spellings`, `use_places`, `use_region_release_url`, `use_whitespace_cell` | `defaults_files`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `io_warning_codes`, `places_publish`, `places_use`, `read_records`, `review_z`, `run_files_read`, `same_content`, `save_line_endings`, `shared_places`, `stop_codes`, `unzip`, `use_blank_text_cell`, `use_excel_codes`, `use_excel_missing`, `use_na_spellings`, `use_number_spellings`, `use_places`, `use_region_release_url`, `use_whitespace_cell` |
+| `dw_compare` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `defaults_analysis`, `io_warning_codes`, `report_header` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `defaults_analysis`, `io_warning_codes`, `report_header` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `defaults_analysis`, `io_warning_codes`, `report_header`; gap: `compare_float_text` |
+| `dw_profile_diff` | `compare_diagnose`, `defaults_analysis` | `compare_diagnose`, `defaults_analysis` | `compare_diagnose`, `defaults_analysis` |
 | `dw_log_output` | `log_records` | — | — |
 | `dw_log_compare` | `log_records` | — | — |
-| `dw_run` | `run_plan_levels` | — | — |
-| `dw_run_indicators` | `run_plan_levels` | — | — |
-| `dw_run_scope` | `run_plan_levels` | — | — |
+| `dw_run` | `run_plan_levels` | — | `run_plan_levels` |
+| `dw_run_indicators` | `run_plan_levels` | — | `run_plan_levels` |
+| `dw_run_scope` | `run_plan_levels` | — | `run_plan_levels` |
 | `dw_indicator_register` | `indicator_register` | — | — |
-| `dw_merge` | `merge_cardinality` | `merge_cardinality` | `merge_cardinality` |
-| `dw_isid` | `isid_keys` | `isid_keys` | `isid_keys` |
-| `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | `verify_z_mirror` |
-| `dw_stage` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` |
-| `dw_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` |
-| `dw_check_deposit` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` |
+| `dw_indicator_register_seed` | `indicator_register_seed` | — | — |
+| `dw_merge` | `defaults_analysis`, `io_warning_codes`, `merge_cardinality`, `merge_shared_column`, `run_files_read` | `defaults_analysis`, `io_warning_codes`, `merge_cardinality`, `merge_shared_column`, `run_files_read` | `defaults_analysis`, `io_warning_codes`, `merge_cardinality`, `merge_shared_column`, `run_files_read` |
+| `dw_isid` | `isid_keys`, `stop_codes` | `isid_keys`, `stop_codes` | `isid_keys`, `stop_codes` |
+| `dw_verify_z` | `defaults_files`, `same_content`, `shared_places`, `verify_z_mirror` | `defaults_files`, `same_content`, `shared_places`, `verify_z_mirror` | `defaults_files`, `same_content`, `shared_places`, `verify_z_mirror` |
+| `dw_stage` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` |
+| `dw_fetch_inputs` | `defaults_files`, `deposit_fetch_inputs`, `shared_places` | `defaults_files`, `deposit_fetch_inputs`, `shared_places` | `defaults_files`, `deposit_fetch_inputs`, `shared_places` |
+| `dw_check_deposit` | `defaults_files`, `deposit_fetch_inputs` | `defaults_files`, `deposit_fetch_inputs` | `defaults_files`, `deposit_fetch_inputs` |
+| `dw_download_raw` | `download_kept`, `download_raw`, `places_again`, `places_fetch`, `review_z`, `run_files_read`, `unzip` | `download_kept`, `download_raw`, `places_again`, `places_fetch`, `review_z`, `run_files_read`, `unzip` | `download_kept`, `download_raw`, `places_again`, `places_fetch`, `review_z`, `run_files_read`, `unzip` |
+| `dw_download_files` | `defaults_files`, `download_raw`, `review_z` | `defaults_files`, `download_raw`, `review_z` | `defaults_files`, `download_raw`, `review_z` |
+| `dw_unzip` | `places_again`, `places_fetch`, `unzip` | `places_again`, `places_fetch`, `unzip` | `places_again`, `places_fetch`, `unzip` |
+| `dw_sync_places` | `places_sync` | `places_sync` | `places_sync` |
+| `dw_commit_manifests` | `places_commit` | `places_commit` | `places_commit` |
 | `dw_provenance_read` | `provenance_diff_status` | `provenance_diff_status` | `provenance_diff_status` |
-| `dw_provenance_diff` | `provenance_diff_status` | `provenance_diff_status` | `provenance_diff_status` |
+| `dw_provenance_diff` | `io_warning_codes`, `provenance_diff_status` | `io_warning_codes`, `provenance_diff_status` | `io_warning_codes`, `provenance_diff_status` |
 | `dw_collaboration` | `collab_project_file` | `collab_project_file` | `collab_out_of_band`, `collab_project_file` |
 | `dw_set_collaboration` | `collab_project_file` | `collab_project_file` | `collab_project_file` |
-| `dw_root` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
-| `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
+| `dw_current_user` | `recorded_identity` | `recorded_identity` | `recorded_identity` |
+| `dw_root` | `defaults_files`, `root_resolve_paths` | `defaults_files`, `root_resolve_paths` | `defaults_files`, `root_resolve_paths` |
+| `dw_resolve_path` | `defaults_files`, `root_resolve_paths` | `defaults_files`, `root_resolve_paths` | `defaults_files`, `root_resolve_paths` |
 | `dw_is_canonical` | `canonical_paths` | `canonical_paths` | `canonical_paths` |
 | `dw_mkdir` | `mkdir_nested` | `mkdir_nested` | `mkdir_nested` |
+| `dw_warnings` | `analysis_warning_codes`, `io_warning_codes`, `stop_codes`, `warning_codes` | `analysis_warning_codes`, `io_warning_codes`, `stop_codes`, `warning_codes` | `analysis_warning_codes`, `io_warning_codes`, `stop_codes`, `warning_codes` |
 | `dw_verbosity` | `verbosity_options` | `verbosity_options` | `verbosity_options` |
 | `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | `toolkit_version_stamp` |
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` |
 | `dw_map_drive` | `map_drive_dryrun` | `map_drive_dryrun` | `map_drive_dryrun` |
-| `dw_api_fetch` | `reviewer_refuses_api` | `reviewer_refuses_api` | `reviewer_refuses_api` |
-| `dw_api_cached` | `api_cached_read` | `api_cached_read` | `api_cached_read` |
-| `dw_api_inventory` | `api_inventory` | `api_inventory` | `api_inventory` |
-| `dw_require_no_api` | `reviewer_guard_refuses` | `reviewer_guard_refuses` | `reviewer_guard_refuses` |
-| `dw_publish` | `publish_dry_run` | `publish_dry_run` | `publish_dry_run` |
-| `dw_aggregate_data` | `aggregate_v1` | `aggregate_v1` | `aggregate_v1` |
-| `dw_aggregate_data_v2` | `aggregate_total`, `aggregate_weighted_mean` | `aggregate_total`, `aggregate_weighted_mean` | `aggregate_total`, `aggregate_weighted_mean` |
-| `dw_apply_time_window` | `time_window_latest` | `time_window_latest` | `time_window_latest` |
+| `dw_api_fetch` | `api_cached_read`, `fetch_age`, `fetch_csv_cells`, `fetch_frozen`, `fetch_kept`, `fetch_own_source`, `fetch_places`, `fetch_text_copy`, `fetch_wb_defaults`, `places_again`, `places_fetch`, `reviewer_refuses_api`, `run_files_read`, `stop_codes`, `warning_codes` | `api_cached_read`, `fetch_age`, `fetch_csv_cells`, `fetch_frozen`, `fetch_kept`, `fetch_own_source`, `fetch_places`, `fetch_text_copy`, `fetch_wb_defaults`, `places_again`, `places_fetch`, `reviewer_refuses_api`, `run_files_read`, `stop_codes`, `warning_codes` | `api_cached_read`, `fetch_age`, `fetch_csv_cells`, `fetch_frozen`, `fetch_kept`, `fetch_own_source`, `fetch_places`, `places_again`, `places_fetch`, `reviewer_refuses_api`, `run_files_read`, `stop_codes`, `warning_codes`; gap: `fetch_text_copy`, `fetch_wb_defaults` |
+| `dw_use_fetch` | `places_again`, `places_fetch` | `places_again`, `places_fetch` | `places_again`, `places_fetch` |
+| `dw_api_inventory` | `api_inventory`, `fetch_age`, `fetch_kept`, `places_fetch` | `api_inventory`, `fetch_age`, `fetch_kept`, `places_fetch` | `api_inventory`, `fetch_age`, `fetch_kept`, `places_fetch` |
+| `dw_require_no_api` | `defaults_files`, `reviewer_guard_refuses`, `stop_codes` | `defaults_files`, `reviewer_guard_refuses`, `stop_codes` | `defaults_files`, `reviewer_guard_refuses`, `stop_codes` |
+| `dw_publish` | `defaults_files`, `places_publish`, `publish_check`, `publish_dry_run`, `publish_fetch_age`, `publish_report`, `read_records` | `defaults_files`, `places_publish`, `publish_check`, `publish_dry_run`, `publish_fetch_age`, `publish_report`, `read_records` | `defaults_files`, `places_publish`, `publish_check`, `publish_dry_run`, `publish_fetch_age`, `publish_report`, `read_records` |
+| `dw_aggregate_data` | `aggregate_v1`, `defaults_analysis` | `aggregate_v1`, `defaults_analysis` | `aggregate_v1`, `defaults_analysis` |
+| `dw_aggregate_data_v2` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes`, `defaults_analysis` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes`, `defaults_analysis` | `aggregate_total`, `aggregate_weighted_mean`, `analysis_warning_codes`, `defaults_analysis` |
+| `dw_apply_time_window` | `analysis_warning_codes`, `defaults_analysis`, `time_window_by`, `time_window_latest`, `time_window_warnings` | `analysis_warning_codes`, `defaults_analysis`, `time_window_by`, `time_window_latest`, `time_window_warnings` | `analysis_warning_codes`, `defaults_analysis`, `time_window_by`, `time_window_latest`, `time_window_warnings` |
 | `dw_generate_agg_footnote` | `agg_footnote` | `agg_footnote` | `agg_footnote` |
-| `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | `nestweight_redistribute` |
-| `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
-| `dw_groupings` | `region_map` | `region_map` | `region_map` |
-| `dw_aggregate_groupings` | `regions_append`, `regions_not_a_frame` | `regions_append`, `regions_not_a_frame` | `regions_append`; gap: `regions_not_a_frame` |
-| `dw_regions` | `regions_old_name` | — | — |
-| `cso_toolkit_check` | `vendor_check_target` | `vendor_check_target` | `vendor_check_target` |
+| `dw_nestweight` | `analysis_warning_codes`, `defaults_analysis`, `nestweight_redistribute` | `analysis_warning_codes`, `defaults_analysis`, `nestweight_redistribute` | `analysis_warning_codes`, `defaults_analysis`, `nestweight_redistribute` |
+| `dw_pop` | `defaults_files`, `pop_from_cache` | `defaults_files`, `pop_from_cache` | `defaults_files`, `pop_from_cache` |
+| `dw_groupings` | `region_fetch_commit_check`, `region_map`, `region_map_live`, `stop_codes` | `region_fetch_commit_check`, `region_map`, `region_map_live`, `stop_codes` | `region_map`, `region_map_live`, `stop_codes`; gap: `region_fetch_commit_check` |
+| `dw_aggregate_groupings` | `analysis_warning_codes`, `regions_append`, `regions_not_a_frame` | `analysis_warning_codes`, `regions_append`, `regions_not_a_frame` | `analysis_warning_codes`, `regions_append`; gap: `regions_not_a_frame` |
+| `cso_toolkit_check` | `analysis_warning_codes`, `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `analysis_warning_codes`, `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `analysis_warning_codes`, `vendor_check_target`, `vendor_language_folders`; gap: `removed_names_scan` |
 | `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_pull` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_sync` | `vendor_update_path` | `vendor_update_path` | `vendor_update_path` |
-| `cso_toolkit_update` | `vendor_update_command` | `vendor_update_command` | `vendor_update_command` |
+| `cso_toolkit_update` | `removed_names_scan`, `vendor_update_command` | `removed_names_scan`, `vendor_update_command` | `vendor_update_command`; gap: `removed_names_scan` |
 | `dw_profile_create` | `config_user_block`, `review_profile_checks` | `config_user_block`, `review_profile_checks` | `review_profile_checks` |
 | `dw_profile_review` | `review_profile_checks` | `review_profile_checks` | `review_profile_checks` |
 | `dw_create_sector_script` | `sector_scripts` | `sector_scripts` | `sector_scripts` |
 | `create_dw_sector_script` | `sector_scripts` | `sector_scripts` | `sector_scripts` |
 | `create_research_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` |
-| `create_official_stats_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` |
-| `dw_generate_markdown_report` | `markdown_report`, `markdown_report_noise` | `markdown_report`, `markdown_report_noise` | `markdown_report`, `markdown_report_noise` |
-| `dw_process_all_csv_files` | `markdown_report` | `markdown_report` | `markdown_report` |
+| `create_official_stats_project` | `defaults_files`, `project_scaffold`, `project_scaffold_guards` | `defaults_files`, `project_scaffold`, `project_scaffold_guards` | `defaults_files`, `project_scaffold`, `project_scaffold_guards` |
+| `dw_generate_markdown_report` | `analysis_warning_codes`, `markdown_report`, `markdown_report_noise`, `report_header` | `analysis_warning_codes`, `markdown_report`, `markdown_report_noise`, `report_header` | `analysis_warning_codes`, `markdown_report`, `markdown_report_noise`, `report_header` |
+| `dw_process_all_csv_files` | `markdown_report`, `report_header` | `markdown_report`, `report_header` | `markdown_report`, `report_header` |
 | `dw_test_scripts` | `script_rules` | `script_rules` | `script_rules` |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 56 of 56; Python 49 of 49; Stata 50 of 50. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
+Functions with at least one case: R 63 of 63; Python 56 of 56; Stata 60 of 60. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
 
-Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
+Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `places_base` (the internal rule: R .dw_base_decide(), .dw_base_key(), .dw_base_get() and .dw_base_set(); Python _base_decide() and the others; Stata _dw_base); `places_setting` (the internal reader of the setting: R .dw_read_project() and .dw_home_of(), Python _read_project() and _home_of(), Stata _dw_homes); `places_where` (the internal function that names a file: R .dw_where(), Python _where(), Stata _dw_where); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
-Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_cso_toolkit_vendoring`, `test_dw_api_cache`, `test_dw_api_fetch_publish`, `test_dw_compare`, `test_dw_deposit`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_review_reports`, `test_dw_save_contract`, `test_dw_set_collaboration`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_project_scaffold`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.
+Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_cso_toolkit_vendoring`, `test_dw_api_cache`, `test_dw_api_fetch_publish`, `test_dw_api_frozen`, `test_dw_api_kept`, `test_dw_api_own`, `test_dw_api_places`, `test_dw_compare`, `test_dw_compare_report`, `test_dw_deposit`, `test_dw_download`, `test_dw_fetch_age`, `test_dw_fetch_homes`, `test_dw_map_drive`, `test_dw_places`, `test_dw_provenance`, `test_dw_publish_check`, `test_dw_require_no_api`, `test_dw_review`, `test_dw_review_reports`, `test_dw_review_z`, `test_dw_run`, `test_dw_save_contract`, `test_dw_save_homes`, `test_dw_save_places`, `test_dw_set_collaboration`, `test_dw_unzip`, `test_dw_use_guards`, `test_dw_use_homes`, `test_dw_use_records`, `test_dw_warnings`, `test_examples`, `test_field_check`, `test_indent_guard`, `test_native_helpers`, `test_places_setting`, `test_project_scaffold`, `test_recorded_identity`, `test_reviewer_guard`, `test_same_content`, `test_shared_places`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.

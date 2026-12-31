@@ -1,4 +1,4 @@
-*! version 1.4 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.9 30DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
@@ -11,6 +11,24 @@
 *! v1.4: a path that starts with http:// or https:// goes through the
 *!       remote-URL freeze (_dw_url_freeze), as in R and Python: allowlisted
 *!       URLs only, a frozen copy read as is, a reviewer never fetches
+*! v1.5: a CSV or TSV cell of whitespace only (spaces, tabs, a no-break
+*!       space or any other Unicode space, quoted or not) is read as
+*!       missing, as in R and Python, and a number column with such a cell
+*!       still becomes numeric. A CSV or TSV is read as UTF-8, as R and
+*!       Python read it; import delimited guessed, and read a UTF-8 file as
+*!       Latin-1 in some sessions (#320)
+*! v1.6: reads .xlsm (#358). In an .xlsx or .xlsm, a cell that is exactly NA
+*!       and a cell of whitespace only are missing, as in a CSV and as in R
+*!       and Python, and a column of numbers or dates with such a cell is
+*!       still one of numbers or dates (#605)
+*! v1.7: in a CSV or TSV, NaN and Excel's error values such as #N/A are missing
+*!       in a column whose other cells are all numbers, with a warning, as in R
+*!       and Python. In an .xlsx or .xlsm, the numbers, dates and logical values
+*!       of a text column are written as in R and Python
+*! v1.8: a read leaves a record of a file of the deposit that has none, and
+*!       lists the file in reads.yml and in the report; norecord turns it off
+*! v1.9: in a project that sets places, a producer reads the file of the
+*!       repository, and the deposit's newer one is brought there first
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -25,7 +43,7 @@
 *   .csv   -> import delimited
 *   .tsv   -> import delimited, delimiters(tab)
 *   .csv.gz / .tsv.gz -> decompressed with Java (Stata 17+), then as above
-*   .xlsx  -> import excel, firstrow
+*   .xlsx / .xlsm -> import excel, firstrow
 *
 * For each canonical read the helper also runs a non-blocking Z:
 * drive integrity check (size by default; Stata `datasignature` deep
@@ -44,13 +62,24 @@
 cap program drop dw_use
 program define   dw_use, rclass
 
+    local n_before = 0$DW_WARN_N
+    * The toolkit's own reads are not among a run's inputs (_dw_run_list).
+    local unlisted "$CSO_UNLISTED"
+    global CSO_UNLISTED ""
     syntax , FILEname(string) ///
         [ Path(string)        ///
           AS(string)          ///
           COLs(string)        ///
           VERIFY_z(string)    ///
           CASE(string)        ///
+          FILLz(string)       ///
+          noRECORD            ///
           noFALLBACK_canonical ]
+    _dw_mode, fn(dw_use)
+    _dw_z_check setting, fn(dw_use) value(`"`fillz'"')
+    local fillz "`r(fill)'"
+    _dw_read_keep setting, `record'
+    local keep = r(record) & "`unlisted'" == ""
 
     *---------------------------------------------------------------
     * 1. Defaults + flag normalisation
@@ -116,132 +145,32 @@ program define   dw_use, rclass
         _dw_url_freeze `"`fullpath'"'
         local resolved `"`r(path)'"'
         local resolution "frozen_url"
-    }
-    else if "$dw_mode" == "reviewer" {
-        * Network-first: Teams canonical -> Z: drive -> repo-local.
-        * If the caller passed a path that is ALREADY canonical or Z:,
-        * skip the prefix-swap and accept the literal first so a
-        * caller doing `dw_use, filename("...", path("$teamsWrkDataCanonical/..."))`
-        * does not falsely hard-stop with `nofallback_canonical`.
-        local is_already_canon 0
-        if "$teamsWrkDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsWrkDataCanonical") == 1 {
-            local is_already_canon 1
-        }
-        else if "$teamsRawDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsRawDataCanonical") == 1 {
-            local is_already_canon 1
-        }
-        else if "$teamsFolderCanonical" != "" & strpos(`"`fullpath'"', "$teamsFolderCanonical") == 1 {
-            local is_already_canon 1
-        }
-        local is_already_z 0
-        if "$dwZDrive" != "" & strpos(`"`fullpath'"', "$dwZDrive") == 1 {
-            local is_already_z 1
-        }
-
-        if `is_already_canon' {
-            capture confirm file `"`fullpath'"'
-            if _rc == 0 {
-                local resolved `"`fullpath'"'
-                local resolution "teams_canonical"
-            }
-        }
-        else if `is_already_z' {
-            capture confirm file `"`fullpath'"'
-            if _rc == 0 {
-                local resolved `"`fullpath'"'
-                local resolution "z_mirror"
-            }
-        }
-
-        local teams_alt ""
-        if "`resolved'" == "" {
-            if "$teamsWrkDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsWrkData") == 1 {
-                local rel = substr(`"`fullpath'"', length("$teamsWrkData") + 1, .)
-                local teams_alt `"$teamsWrkDataCanonical`rel'"'
-            }
-            else if "$teamsRawDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsRawData") == 1 {
-                local rel = substr(`"`fullpath'"', length("$teamsRawData") + 1, .)
-                local teams_alt `"$teamsRawDataCanonical`rel'"'
-            }
-        }
-
-        * 2a. Try Teams canonical
-        if "`resolved'" == "" & `"`teams_alt'"' != "" {
-            capture confirm file `"`teams_alt'"'
-            if _rc == 0 {
-                local resolved `"`teams_alt'"'
-                local resolution "teams_canonical"
-            }
-        }
-
-        * 2b. Try Z: drive mirror (derived from Teams canonical)
-        if "`resolved'" == "" & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" {
-            if `"`teams_alt'"' != "" & strpos(`"`teams_alt'"', "$teamsFolderCanonical") == 1 {
-                local zrel = substr(`"`teams_alt'"', length("$teamsFolderCanonical") + 1, .)
-                local z_alt `"$dwZDrive`zrel'"'
-                capture confirm file `"`z_alt'"'
-                if _rc == 0 {
-                    local resolved `"`z_alt'"'
-                    local resolution "z_mirror"
-                }
-            }
-        }
-
-        * 2c. Repo-local fallback with provenance warning
-        if "`resolved'" == "" & `fb' == 1 {
-            capture confirm file `"`fullpath'"'
-            if _rc == 0 {
-                noi di as text ///
-                    "{phang}[cso_toolkit.dw_use] Reviewer-mode canonical paths unavailable; falling back to repo-local copy at `fullpath'. This breaks provenance -- re-mount Teams / Z: before relying on this output.{p_end}"
-                local resolved `"`fullpath'"'
-                local resolution "local_fallback"
-            }
-        }
-
-        * 2d. Hard-stop
-        if "`resolved'" == "" {
-            noi di as error ///
-                "{phang}[cso_toolkit.dw_use] Reviewer-mode read: file `filename' not found on Teams, Z:, or in the repo.{p_end}"
-            noi di as error ///
-                "{phang}  Fix: the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.{p_end}"
-            error 601
-        }
+        _dw_run_list fetch `"`resolved'"', fn(dw_use) status(`r(status)') url(`"`fullpath'"')
     }
     else {
-        * Producer / unknown mode -- local-first with canonical fallback (v0.3.0)
-        capture confirm file `"`fullpath'"'
-        if _rc == 0 {
-            local resolved `"`fullpath'"'
-            local resolution "literal"
+        * A producer's read in a project that sets places. The toolkit's own
+        * reads, and nofallback_canonical, take the path as given.
+        local placed 0
+        if `fb' & "`unlisted'" == "" {
+            _dw_use_places `"`fullpath'"'
+            local placed = r(set)
         }
-        else if `fb' == 1 {
-            * Try canonical equivalents
-            if "$teamsWrkDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsWrkData") == 1 {
-                local rel = substr(`"`fullpath'"', length("$teamsWrkData") + 1, .)
-                local alt `"$teamsWrkDataCanonical`rel'"'
-                capture confirm file `"`alt'"'
-                if _rc == 0 {
-                    local resolved `"`alt'"'
-                    local resolution "teams_canonical"
-                }
-            }
-            if "`resolved'" == "" & "$teamsRawDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsRawData") == 1 {
-                local rel = substr(`"`fullpath'"', length("$teamsRawData") + 1, .)
-                local alt `"$teamsRawDataCanonical`rel'"'
-                capture confirm file `"`alt'"'
-                if _rc == 0 {
-                    local resolved `"`alt'"'
-                    local resolution "teams_canonical"
-                }
-            }
+        if !`placed' _dw_resolve_read `"`fullpath'"' `"`filename'"' `fb'
+        local resolved `"`r(path)'"'
+        local resolution "`r(resolution)'"
+        if `placed' {
+            local shared `"`r(shared)'"'
+            local warned = r(warned)
         }
-        if "`resolved'" == "" {
-            noi di as error ///
-                "{phang}[cso_toolkit.dw_use] File not found at literal path or under any configured canonical root: `fullpath'.{p_end}"
-            noi di as error ///
-                "{phang}  Fix: confirm the file was produced by the upstream pipeline, or that team*Canonical globals are set to the right roots.{p_end}"
-            error 601
-        }
+    }
+    if "`warned'" == "" {
+        local warned 0
+        local shared `"`resolved'"'
+    }
+    * A reviewer or a publisher: is the deposit's file the one of this branch?
+    if "`unlisted'" == "" & inlist("$dw_mode", "reviewer", "publisher") {
+        quietly dw_is_canonical `"`resolved'"'
+        if r(canonical) _dw_manifest look `"`resolved'"', fn(dw_use)
     }
 
     *---------------------------------------------------------------
@@ -295,10 +224,10 @@ program define   dw_use, rclass
         if substr(`"`inner'"', -4, 4) == ".csv" local ext "csv"
         if substr(`"`inner'"', -4, 4) == ".tsv" local ext "tsv"
         if "`ext'" == "" {
-            noi di as error "{phang}[cso_toolkit.dw_use] Unsupported file extension (path: `resolved').{p_end}"
-            noi di as error "{phang}  Why: of gzipped files, the Stata side reads .csv.gz and .tsv.gz only.{p_end}"
-            noi di as error "{phang}  Fix: decompress the file first, or read it from R or Python.{p_end}"
-            error 198
+            _dw_warn FORMAT_NOT_SUPPORTED, fn(dw_use) rc(198) path(`"`resolved'"') ///
+                message("Unsupported file extension (path: `resolved').") ///
+                why("of gzipped files, the Stata side reads .csv.gz and .tsv.gz only.") ///
+                fix("decompress the file first, or read it from R or Python.")
         }
         tempfile gunz
         local src `"`resolved'"'
@@ -336,7 +265,11 @@ program define   dw_use, rclass
     else if inlist("`ext'", "csv", "tsv") {
         local delim ""
         if "`ext'" == "tsv" local delim "delimiters(tab)"
-        quietly import delimited `"`readpath'"', clear varnames(1) bindquote(strict) stringcols(_all) case(`case') `delim'
+        * Read as UTF-8, as R and Python read it and dw_save writes it (as
+        * dw_groupings reads its CSV). Left to guess, import delimited read
+        * the same UTF-8 file as Latin-1 in some sessions, so a no-break
+        * space became two characters (#320).
+        quietly import delimited `"`readpath'"', clear varnames(1) bindquote(strict) stringcols(_all) case(`case') encoding(utf-8) `delim'
         * Promote each numeric-looking column independently. Wrapping
         * `destring _all` in a single `capture` would let one
         * non-convertible variable abort the whole pass, leaving every
@@ -344,26 +277,28 @@ program define   dw_use, rclass
         * gets its own try.  Variables that can't be cleanly converted
         * stay as strings (no data loss).
         * A cell that is exactly NA is missing, as R's and Python's
-        * readers read it (#410); Stata's missing string is "". It is
-        * cleared before the numeric pass, so a numeric column with an NA
-        * cell still becomes numeric.
+        * readers read it (#410); Stata's missing string is "". So is a
+        * cell of whitespace only (#320). Both are cleared before the
+        * numeric pass, so a numeric column with such a cell still becomes
+        * numeric.
+        _dwu_clear_missing
+        _dwu_no_number `"`resolved'"'
         quietly describe, varlist
-        foreach v of varlist `r(varlist)' {
-            quietly replace `v' = "" if `v' == "NA"
-        }
         foreach v of varlist `r(varlist)' {
             capture quietly destring `v', replace
         }
     }
-    else if "`ext'" == "xlsx" {
+    else if inlist("`ext'", "xlsx", "xlsm") {
         quietly import excel `"`resolved'"', firstrow clear
+        _dwu_clear_missing
+        if "`r(cleared)'" != "" _dwu_excel_types `"`resolved'"' `r(cleared)'
+        _dwu_excel_text `"`resolved'"'
     }
     else {
-        noi di as error ///
-            "{phang}[cso_toolkit.dw_use] Unsupported file extension .`ext' (path: `resolved').{p_end}"
-        noi di as error ///
-            "{phang}  Supported on the Stata side: .dta, .csv, .tsv, .csv.gz, .tsv.gz, .xlsx. For .parquet / .rds route through R / Python and dw_save() to .dta.{p_end}"
-        error 198
+        _dw_warn FORMAT_NOT_SUPPORTED, fn(dw_use) rc(198) path(`"`resolved'"') ///
+            message("Unsupported file extension .`ext' (path: `resolved').") ///
+            d1("Supported on the Stata side: .dta, .csv, .tsv, .csv.gz, .tsv.gz, .xlsx, .xlsm.") ///
+            fix("for .parquet / .rds route through R / Python and dw_save() to .dta.")
     }
 
     quietly count
@@ -388,8 +323,10 @@ program define   dw_use, rclass
             }
             else {
                 local prov_status "mismatch"
-                noi di as text ///
-                    "{phang}[cso_toolkit.dw_use] Provenance datasignature mismatch: sidecar reports `prov_datasig', live `live_datasig'. Read still completed.{p_end}"
+                if !`warned' _dw_warn USE_FILE_CHANGED, fn(dw_use) path(`"`resolved'"') ///
+                    message("Provenance datasignature mismatch: the record says `prov_datasig', the data give `live_datasig'. The data were read.") ///
+                    why("the file was changed after its record was written.") ///
+                    fix("find out who changed it; the producer can save it again.")
             }
         }
         else if "`prov_datasig'" != "" {
@@ -401,31 +338,42 @@ program define   dw_use, rclass
     * 6. Z: integrity check (non-blocking)
     *---------------------------------------------------------------
     local z_status "skipped"
-    if "`verify_z'" != "off" & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" {
-        if strpos(`"`resolved'"', "$teamsFolderCanonical") == 1 {
-            local zrel = substr(`"`resolved'"', length("$teamsFolderCanonical") + 1, .)
-            local z_path `"$dwZDrive`zrel'"'
+    local z_here = inlist(lower(strtrim("$dw_z_available")), "1", "true", "yes", "on", "t")
+    if "`verify_z'" != "off" & `z_here' & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" & `"`shared'"' != "" {
+        _dw_swap_root `"`shared'"' `"$teamsFolderCanonical"' `"$dwZDrive"'
+        local z_path `"`r(path)'"'
+        if `"`z_path'"' != "" {
             capture confirm file `"`z_path'"'
             if _rc != 0 {
                 local z_status "z_missing"
-                noi di as text ///
-                    "{phang}[cso_toolkit.dw_use] Z: mirror missing for: `z_path'. Teams read OK; Z: deposit has not been mirrored yet.{p_end}"
+                _dw_warn USE_COPIES_DIFFER, fn(dw_use) path(`"`resolved'"') ///
+                    message(`"Z: mirror missing: `z_path'. The Teams file was read."') ///
+                    why("the two shared stores should hold the same file; one was not updated, or was changed by hand.") ///
+                    fix("find out which copy is right (dw_verify_z), then ask the producer to save the file again.")
             }
             else if "`verify_z'" == "size" {
                 * -checksum- gives the length in bytes as r(filelen).
                 * (Stata has no filesize() function: calling one stopped
                 * every read of a canonical file with a Z: copy, r(133).)
-                quietly checksum `"`resolved'"'
+                quietly checksum `"`shared'"'
                 local primary_size = r(filelen)
                 quietly checksum `"`z_path'"'
                 local z_size       = r(filelen)
-                if `primary_size' == `z_size' {
+                * An Excel file that SharePoint repackaged is the same file (#679).
+                local same = `primary_size' == `z_size'
+                if !`same' {
+                    _dw_same_record `"`shared'"' `"`z_path'"'
+                    local same = r(same)
+                }
+                if `same' {
                     local z_status "match_size"
                 }
                 else {
                     local z_status "size_mismatch"
-                    noi di as text ///
-                        "{phang}[cso_toolkit.dw_use] Z: mirror size mismatch: Teams `primary_size' bytes vs Z: `z_size' bytes. Read still completed.{p_end}"
+                    _dw_warn USE_COPIES_DIFFER, fn(dw_use) path(`"`resolved'"') ///
+                        message(`"Z: mirror size mismatch: Teams `primary_size' bytes, Z: `z_size' bytes. The Teams file was read."') ///
+                        why("the two shared stores should hold the same file; one was not updated, or was changed by hand.") ///
+                        fix("find out which copy is right (dw_verify_z), then ask the producer to save the file again.")
                 }
             }
             else if "`verify_z'" == "sha256" {
@@ -447,8 +395,10 @@ program define   dw_use, rclass
                         }
                         else {
                             local z_status "sha256_mismatch"
-                            noi di as text ///
-                                "{phang}[cso_toolkit.dw_use] Z: mirror content hash mismatch: Teams `live_datasig' vs Z: `z_sig'. Read still completed.{p_end}"
+                            _dw_warn USE_COPIES_DIFFER, fn(dw_use) path(`"`resolved'"') ///
+                                message(`"Z: mirror content mismatch: the data signature is `live_datasig' on Teams and `z_sig' on Z:. The Teams file was read."') ///
+                                why("the two shared stores should hold the same file; one was not updated, or was changed by hand.") ///
+                                fix("find out which copy is right (dw_verify_z), then ask the producer to save the file again.")
                         }
                     }
                     else {
@@ -461,6 +411,33 @@ program define   dw_use, rclass
             }
         }
     }
+
+    *---------------------------------------------------------------
+    * 6b. What the read leaves behind: a record of a file of the deposit that
+    *     has none, and its line in reads.yml and in the report (_dw_read_keep).
+    *     Without it, a reviewer's read still looks at Z: for the file
+    *     (_dw_review reads).
+    *---------------------------------------------------------------
+    local zfound ""
+    if "`z_status'" == "match_sha256" local zfound "same"
+    if inlist("`z_status'", "size_mismatch", "sha256_mismatch") local zfound "differs"
+    if `keep' {
+        _dw_read_keep read `"`resolved'"', rows(`n_rows') fill(`fillz') `=cond(`"`cols'"' == "", "", "cols")' ///
+            `=cond("`ext'" == "dta", "dta", "")' `=cond("`prov_status'" == "mismatch" | `warned', "warned", "")' zfound(`zfound')
+    }
+    else if "$dw_mode" == "reviewer" {
+        capture noisily _dw_review reads `"`resolved'"', fill(`fillz') zfound(`zfound')
+        if _rc {
+            local rc = _rc
+            _dw_warn REVIEW_CHECK_FAILED, fn(dw_use) path(`"`resolved'"') ///
+                message(`"The list of the files only read could not be brought up to date with `filename' (error `rc'). The file itself was read."') ///
+                why("Z: or the folder for records could not be read or written.") ///
+                fix("check the folder dw_records_dir names, then read the file again.")
+        }
+    }
+
+    * 6c. In a run, the file is one of its inputs.
+    if "`unlisted'" == "" _dw_run_list input `"`resolved'"'
 
     *---------------------------------------------------------------
     * 7. as() coercion (only `as(data.frame)`-equivalent supported in
@@ -487,5 +464,243 @@ program define   dw_use, rclass
     if ("$dw_verbose" != "0" | "$dw_debug" == "1") {
         noi di as txt `"{pstd}dw_use: read `n_rows' x `n_cols' from `resolved' (resolution=`resolution', z=`z_status').{p_end}"'
     }
+    quietly dw_warnings, from(`n_before')
+    return add
+end
 
+* _dwu_clear_missing: a text cell that is exactly NA, or whitespace only,
+* becomes "", Stata's missing string. r(cleared) lists the variables that had
+* one. The class lists the Unicode White_Space characters, as R's
+* .DW_WS_CLASS and Python's _WS_CHARS do, and as dw_compare trims them: tab to
+* carriage return, space, next line, no-break space, ogham space mark, en quad
+* to hair space, the line and paragraph separators, narrow no-break space,
+* medium mathematical space, ideographic space.
+cap program drop _dwu_clear_missing
+program define   _dwu_clear_missing, rclass
+    local ws "[\x{0009}-\x{000D}\x{0020}\x{0085}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]"
+    local cleared
+    quietly ds, has(type string)
+    foreach v in `r(varlist)' {
+        quietly count if `v' == "NA" | ustrregexm(`v', "^`ws'+$")
+        if r(N) == 0 continue
+        quietly replace `v' = "" if `v' == "NA" | ustrregexm(`v', "^`ws'+$")
+        local cleared `cleared' `v'
+    }
+    return local cleared `cleared'
+end
+
+* _dwu_no_number <file>: in a column whose other cells are all numbers, NaN,
+* #N/A and the like are missing, as R's fread() reads them, with a warning. The
+* list is the one of R (.DW_NO_NUMBER) and Python (_NO_NUMBER). In a text
+* column they are text.
+cap program drop _dwu_no_number
+program define   _dwu_no_number
+    gettoken file : 0
+    local none "^[ \t]*[+-]?(NaN|nan|NAN|NaNQ|NaN%|qNaN|sNaN|1\.#(IND|QNAN|SNAN)|#(N/A|VALUE!|REF!|NUM!|NAME\?|NULL!|DIV/0!))[ \t]*$"
+    local n 0
+    local cols
+    local said
+    tempvar hit
+    quietly ds, has(type string)
+    foreach v in `r(varlist)' {
+        capture drop `hit'
+        quietly gen byte `hit' = ustrregexm(`v', "`none'")
+        quietly count if `hit'
+        local k = r(N)
+        if `k' == 0 continue
+        quietly count if !`hit' & `v' != "" & missing(real(`v'))
+        if r(N) > 0 continue
+        quietly levelsof `v' if `hit', local(these) clean
+        local said : list said | these
+        quietly replace `v' = "" if `hit'
+        local n = `n' + `k'
+        local cols `cols' `v'
+    }
+    if `n' == 0 exit
+    capture drop `hit'
+    local said : list sort said
+    local cols : subinstr local cols " " ", ", all
+    local said : subinstr local said " " ", ", all
+    _dw_warn USE_CELLS_AS_MISSING, fn(dw_use) path(`"`file'"') ///
+        message("`n' cell(s) read as missing in the number column(s) `cols': `said'.") ///
+        why("the other cells of each column are numbers, and these spellings, such as NaN and Excel's error values, stand for no number.") ///
+        fix("nothing, if no value is what they mean; otherwise correct them in the file or where it comes from.")
+end
+
+* _dwu_excel_types <file> <varlist>: import excel reads a column of numbers or
+* dates as text when one cell is text. For the variables whose text cells were
+* just cleared, ask the workbook what the other cells are, and give a column
+* of numbers or dates its type back. A column that holds any text cell, a
+* code such as 01 included, stays text.
+* The workbook is opened as a temporary copy: Mata's xl() saves a book it
+* closes, even one it only read.
+cap program drop _dwu_excel_types
+program define   _dwu_excel_types
+    gettoken file vars : 0
+    quietly ds
+    local all `r(varlist)'
+    quietly import excel using `"`file'"', describe
+    local sheet `"`r(worksheet_1)'"'
+    local range "`r(range_1)'"
+    tempfile stub
+    local book "`stub'.xlsx"
+    quietly copy `"`file'"' "`book'"
+    foreach v of local vars {
+        local j : list posof "`v'" in all
+        tempvar num
+        quietly gen double `num' = .
+        local ok 0
+        local dates 0
+        capture mata: _dwu_excel_column(st_local("book"), st_local("sheet"), st_local("range"), `j', st_local("num"))
+        if _rc | "`ok'" != "1" continue
+        * A date comes as text such as 02jan2020 or 02jan2020 12:30:00.
+        quietly count if `v' != "" & !regexm(`v', "^[0-9][0-9][a-z][a-z][a-z][0-9][0-9][0-9][0-9]")
+        if r(N) == 0 {
+            quietly count if strpos(`v', ":")
+            if r(N) > 0 {
+                quietly replace `num' = cond(strpos(`v', ":"), clock(`v', "DMYhms"), cofd(date(`v', "DMY")))
+                format `num' %tc
+            }
+            else {
+                quietly replace `num' = date(`v', "DMY")
+                format `num' %td
+            }
+        }
+        else if "`dates'" == "1" {
+            * Or as Excel's short date, 1/2/2020. The number counts days from
+            * 30 December 1899; the text must name the same day, or the
+            * column stays text (a workbook may count from 1904).
+            quietly replace `num' = floor(`num') + td(30dec1899)
+            quietly count if `v' != "" & `num' != date(`v', "MDY") & `num' != date(`v', "DMY")
+            if r(N) > 0 continue
+            format `num' %td
+        }
+        else quietly compress `num'
+        local lbl : variable label `v'
+        order `num', after(`v')
+        drop `v'
+        rename `num' `v'
+        label variable `v' `"`lbl'"'
+    }
+    capture erase "`book'"
+end
+
+* _dwu_excel_text <file>: a column with a text cell is text, and import excel
+* writes its other cells in Stata's own way: .5, 02jan2020, and 1 for TRUE. They
+* are written as R and Python give them: 0.5, the number Excel holds for the
+* date (43832), TRUE. A text cell stays as it is.
+cap program drop _dwu_excel_text
+program define   _dwu_excel_text
+    gettoken file : 0
+    quietly ds
+    local all `r(varlist)'
+    local look
+    quietly ds, has(type string)
+    foreach v in `r(varlist)' {
+        quietly count if regexm(`v', "^-?[0-9]*[.][0-9]|^[01]$|e[+-][0-9]+$|^[0-9][0-9][a-z][a-z][a-z][0-9][0-9][0-9][0-9]|^[0-9]+[/:][0-9]+[/:][0-9]+|^[0-9]+$")
+        if r(N) > 0 local look `look' `v'
+    }
+    if "`look'" == "" exit
+    quietly import excel using `"`file'"', describe
+    local sheet `"`r(worksheet_1)'"'
+    local range "`r(range_1)'"
+    tempfile stub
+    local book "`stub'.xlsx"
+    quietly copy `"`file'"' "`book'"
+    foreach v of local look {
+        local j : list posof "`v'" in all
+        capture mata: _dwu_excel_retext(st_local("book"), st_local("sheet"), st_local("range"), `j', "`v'")
+    }
+    capture erase "`book'"
+end
+
+version 16
+mata:
+// Local ok is 1, and the variable num holds the numbers, when every cell of
+// column j that is not text cleared by the caller is a number or a date.
+// Local dates is 1 when they are all dates.
+void _dwu_excel_column(string scalar file, string scalar sheet, string scalar range,
+                       real scalar j, string scalar num)
+{
+    class xl scalar b
+    string scalar v, col
+    string colvector type, text
+    real scalar i, c, r
+    v = tokens(st_local("all"))[j]
+    text = st_sdata(., v)
+    if (!any(text :!= "")) return
+    // The first cell of the sheet's range, such as A1.
+    if (!regexm(range, "^([A-Z]+)([0-9]+):")) return
+    col = regexs(1)
+    r = strtoreal(regexs(2))
+    c = 0
+    for (i = 1; i <= strlen(col); i++) c = c * 26 + ascii(substr(col, i, 1)) - 64
+    b = xl()
+    b.load_book(file)
+    b.set_sheet(sheet)
+    b.set_mode("open")
+    type = b.get_cell_type((r + 1, r + st_nobs()), c + j - 1)
+    if (all((type :== "numeric") :| (strpos(type, "date") :> 0) :| (text :== ""))) {
+        st_local("dates", strofreal(all((strpos(type, "date") :> 0) :| (text :== ""))))
+        st_store(., num, b.get_number((r + 1, r + st_nobs()), c + j - 1))
+        st_local("ok", "1")
+    }
+    b.close_book()
+}
+
+// Column j of the sheet is the string variable v: write its cells that are
+// not text in the form R's readxl gives.
+void _dwu_excel_retext(string scalar file, string scalar sheet, string scalar range,
+                       real scalar j, string scalar v)
+{
+    class xl scalar b
+    string scalar col
+    string colvector type, text
+    real colvector num
+    real scalar i, c, r
+    if (!regexm(range, "^([A-Z]+)([0-9]+):")) return
+    col = regexs(1)
+    r = strtoreal(regexs(2))
+    c = 0
+    for (i = 1; i <= strlen(col); i++) c = c * 26 + ascii(substr(col, i, 1)) - 64
+    text = st_sdata(., v)
+    b = xl()
+    b.load_book(file)
+    b.set_sheet(sheet)
+    b.set_mode("open")
+    type = b.get_cell_type((r + 1, r + st_nobs()), c + j - 1)
+    num = b.get_number((r + 1, r + st_nobs()), c + j - 1)
+    b.close_book()
+    for (i = 1; i <= rows(text); i++) {
+        if (text[i] == "") continue
+        // A logical cell has the type blank, and the text 1 or 0.
+        if (type[i] == "blank") {
+            if (text[i] == "1") text[i] = "TRUE"
+            else if (text[i] == "0") text[i] = "FALSE"
+        }
+        else if ((type[i] == "numeric" | strpos(type[i], "date") > 0) & num[i] < .) text[i] = _dwu_g16(num[i])
+    }
+    if (max(strlen(text)) <= 2045) stata("quietly recast str" + strofreal(max(strlen(text) \ 1)) + " " + v + ", force")
+    st_sstore(., v, text)
+}
+
+// A number as C's %.16g writes it: 0.5, 100000, 1e+20.
+string scalar _dwu_g16(real scalar x)
+{
+    string scalar t, d, sign
+    real scalar e
+    if (x == 0) return("0")
+    sign = x < 0 ? "-" : ""
+    t = strtrim(strofreal(abs(x), "%24.15e"))
+    e = strtoreal(substr(t, strpos(t, "e") + 1, .))
+    d = subinstr(substr(t, 1, strpos(t, "e") - 1), ".", "")
+    while (strlen(d) > 1 & substr(d, -1, 1) == "0") d = substr(d, 1, strlen(d) - 1)
+    if (e < -4 | e >= 16) {
+        return(sign + substr(d, 1, 1) + (strlen(d) > 1 ? "." + substr(d, 2, .) : "") +
+               "e" + (e < 0 ? "-" : "+") + (abs(e) < 10 ? "0" : "") + strofreal(abs(e)))
+    }
+    if (e < 0) return(sign + "0." + (-e - 1) * "0" + d)
+    if (strlen(d) <= e + 1) return(sign + d + (e + 1 - strlen(d)) * "0")
+    return(sign + substr(d, 1, e + 1) + "." + substr(d, e + 2, .))
+}
 end

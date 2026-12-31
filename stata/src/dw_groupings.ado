@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_groupings -- the map of groups and member countries every sector uses.
@@ -15,8 +15,8 @@
 * sorted by GROUPING, GROUP and REF_AREA, byte by byte. A group is a region
 * or a thematic set of countries; a grouping is one family of groups.
 *
-* The file is read from the frozen-file store, where R's and Python's
-* dw_use() freeze a remote file:
+* The file is read from the frozen-file store, in the layout of a remote
+* file frozen by dw_use (which refuses this file's URL, #552):
 *
 *   <frozen root>/raw.githubusercontent.com/<repository>/<commit>/country_region.csv
 *
@@ -28,7 +28,7 @@
 * sha256 of its .provenance.json, which it must have.
 *
 * ref() is the full commit hash (40 hexadecimal characters); the default is
-* $dw_grouping_ref, else the toolkit's release of 7 November 2026.
+* $dw_grouping_ref, else the toolkit's release of 22 December 2026.
 * groupings() keeps the groupings named; an unknown one stops. Only the
 * rows marked is_latest = True are read. REF_AREA_NAME is the file's
 * unicef_country_name, one per country over the whole file (the first in
@@ -48,13 +48,15 @@
 
 cap program drop dw_groupings
 program define   dw_groupings, rclass
+    local n_before = 0$DW_WARN_N
     syntax [, groupings(string asis) ref(string) noderive]
     local fn "dw_groupings"
+    _dw_mode, fn(`fn')
     local repo "unicef-drp/Country-and-Region-Metadata-API-DB"
     local file "country_region.csv"
-    local known_ref "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
-    local known_sha "74a5512441d7e2b7d6c2402ed978fbe30ea71f8894eaa2a9701a2f8ed6a928bd"
-    local known_date "2026-11-07"
+    local known_ref "bcb388cbb101b21ae555e6a2222f6b1fefae6564"
+    local known_sha "d9934a4bfab107da38fc834dded06f0d70ccadbf79261bdbe178eb85b94037ca"
+    local known_date "2026-12-22"
     local cols "is_latest unicef_root_code unicef_aggregate_code country_iso3 native_aggregate_name native_country_name unicef_country_name"
 
     if `"`ref'"' == "" local ref `"$dw_grouping_ref"'
@@ -76,24 +78,28 @@ program define   dw_groupings, rclass
     }
     else {
         local root `"`c(pwd)'/_frozen"'
-        noi di as txt `"{phang}[dw_use:remote] Warning: \`dw_frozen_root\` global not set; falling back to `root' ('working folder' tier). Set it in your profile if this is not the canonical location.{p_end}"'
+        _dw_warn USE_FROZEN_ROOT_NOT_SET, fn(dw_use) ///
+            message(`"dw_frozen_root global not set; falling back to `root' ('working folder' tier)."') ///
+            why("a file frozen from the web would be kept under the working folder, where nobody else finds it.") ///
+            fix("set the global dw_frozen_root in your profile.")
     }
     local path `"`root'/raw.githubusercontent.com/`repo'/`ref'/`file'"'
     local path = subinstr(`"`path'"', "\", "/", .)
     if `d' noi di as txt `"{pstd}`fn': frozen file: `path'{p_end}"'
     capture confirm file `"`path'"'
     if _rc {
-        if "$dw_mode" == "reviewer" {
-            noi di as error `"{phang}[cso_toolkit.`fn'] Reviewer mode forbids fetching from the network.{p_end}"'
-            noi di as error `"{phang}  Missing frozen copy: `path'{p_end}"'
-            noi di as error "{phang}  Fix: 1. If the path above is wrong, set the global dw_frozen_root to the canonical frozen folder in your profile. 2. Otherwise, a producer must run dw_groupings() once and deposit the frozen file and its .provenance.json.{p_end}"
+        if inlist("$dw_mode", "reviewer", "publisher") {
+            _dw_warn NETWORK_NOT_ALLOWED, fn(`fn') rc(601) ///
+                message("`=strproper("$dw_mode")' mode forbids fetching from the network.") ///
+                d1(`"Missing frozen copy: `path'"') ///
+                fix("1. If the path above is wrong, set the global dw_frozen_root to the canonical frozen folder in your profile. 2. Otherwise, a producer must run dw_groupings() once and deposit the frozen file and its .provenance.json.")
         }
         else {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The region release is not frozen on this computer, and Stata does not fetch it.{p_end}"'
-            noi di as error `"{phang}  Missing frozen copy: `path'{p_end}"'
-            noi di as error "{phang}  Fix: run dw_groupings() once in R or Python as a producer (it fetches and freezes the file), or copy the frozen file and its .provenance.json from the deposit to the path above.{p_end}"
+            _dw_warn FILE_NOT_FOUND, fn(`fn') rc(601) path(`"`path'"') ///
+                message("The region release is not frozen on this computer, and Stata does not fetch it.") ///
+                d1(`"Missing frozen copy: `path'"') ///
+                fix("run dw_groupings() once in R or Python as a producer (it fetches and freezes the file), or copy the frozen file and its .provenance.json from the deposit to the path above.")
         }
-        error 601
     }
 
     * --- the file's bytes --------------------------------------------------
@@ -107,12 +113,12 @@ program define   dw_groupings, rclass
     }
     if "`ref'" == "`known_ref'" {
         if "`got'" != "`known_sha'" {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The region file is not the release of `known_date'.{p_end}"'
-            noi di as error `"{phang}  File: `path'{p_end}"'
-            noi di as error "{phang}  SHA-256 expected: `known_sha'{p_end}"
-            noi di as error "{phang}  SHA-256 found:    `got'{p_end}"
-            noi di as error "{phang}  Fix: delete the file and its .provenance.json, then fetch it again in producer mode with R or Python, or copy the frozen file from the deposit.{p_end}"
-            error 459
+            _dw_warn COPY_DAMAGED, fn(`fn') rc(459) path(`"`path'"') ///
+                message(`"The region file is not the release of `known_date'."') ///
+                d1(`"File: `path'"') ///
+                d2("SHA-256 expected: `known_sha'") ///
+                d3("SHA-256 found:    `got'") ///
+                fix("delete the file and its .provenance.json, then fetch it again in producer mode with R or Python, or copy the frozen file from the deposit.")
         }
     }
     else {
@@ -123,21 +129,23 @@ program define   dw_groupings, rclass
             if _rc == 0 & "`r(t1)'" == "string" local recorded = lower(`"`r(v1)'"')
         }
         if `"`recorded'"' == "" {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The region file has no provenance record to check it against.{p_end}"'
-            noi di as error `"{phang}  File: `path'{p_end}"'
-            noi di as error "{phang}  The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the sha256 in its .provenance.json, which is missing or cannot be read.{p_end}"
-            noi di as error "{phang}  Fix: copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with R or Python.{p_end}"
-            error 459
+            _dw_warn RECORD_NOT_READABLE, fn(`fn') rc(459) path(`"`path'"') ///
+                message(`"The region file has no provenance record to check it against."') ///
+                d1(`"File: `path'"') ///
+                d2("The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the sha256 in its .provenance.json, which is missing or cannot be read.") ///
+                fix("copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with R or Python.")
         }
         if `"`recorded'"' != "`got'" {
-            noi di as error `"{phang}[cso_toolkit.`fn'] The region file does not match its provenance record.{p_end}"'
-            noi di as error `"{phang}  File: `path'{p_end}"'
-            noi di as error "{phang}  SHA-256 recorded: `recorded'{p_end}"
-            noi di as error "{phang}  SHA-256 found:    `got'{p_end}"
-            noi di as error "{phang}  Fix: delete the file and its .provenance.json, then fetch it again in producer mode with R or Python.{p_end}"
-            error 459
+            _dw_warn COPY_DAMAGED, fn(`fn') rc(459) path(`"`path'"') ///
+                message(`"The region file does not match its provenance record."') ///
+                d1(`"File: `path'"') ///
+                d2("SHA-256 recorded: `recorded'") ///
+                d3("SHA-256 found:    `got'") ///
+                fix("delete the file and its .provenance.json, then fetch it again in producer mode with R or Python.")
         }
     }
+
+    _dw_run_list fetch `"`path'"', fn(dw_groupings) status(frozen) url(`"https://raw.githubusercontent.com/`repo'/`ref'/`file'"')
 
     preserve
     quietly import delimited `"`path'"', clear varnames(1) bindquote(strict) stringcols(_all) case(preserve) encoding(utf-8)
@@ -191,9 +199,10 @@ program define   dw_groupings, rclass
         forvalues i = 1/`=min(10, `n_several')' {
             local first10 = cond("`first10'" == "", "`: word `i' of `several''", "`first10', `: word `i' of `several''")
         }
-        noi di as txt "{phang}[cso_toolkit.`fn'] Warning: `n_several' country code(s) have more than one UNICEF name in this release: `first10'{p_end}"
-        noi di as txt "{phang}  Used: the first name in byte order.{p_end}"
-        noi di as txt "{phang}  Fix: read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.{p_end}"
+        _dw_warn GROUP_SEVERAL_NAMES, fn(`fn') ///
+            message("`n_several' country code(s) have more than one UNICEF name in this release: `first10'") ///
+            why("one name is needed for each country, so the first in byte order is used.") ///
+            fix("read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.")
     }
 
     * --- the map ----------------------------------------------------------
@@ -303,6 +312,8 @@ program define   dw_groupings, rclass
     }
     restore, not
     if `v' noi di as txt "{pstd}`fn': returned `n_groups' groups in `n_groupings' groupings (`=_N' memberships`=cond(`n_derived' > 0, "; `n_derived' derived by rule", "")'){p_end}"
+    quietly dw_warnings, from(`n_before')
+    return add
     return scalar N = _N
     return scalar n_groups = `n_groups'
     return scalar n_groupings = `n_groupings'

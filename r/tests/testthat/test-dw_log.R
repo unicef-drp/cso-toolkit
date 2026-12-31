@@ -66,8 +66,9 @@ local_run_state <- function(.frame = parent.frame()) {
 
 # The project profile's helpers, sourced from the fixture into an environment of
 # their own, where their four registries live and their `<<-` writes. The
-# profile calls dw_diff_profile(), the old name of dw_profile_diff(): bound
-# here to the new name, so that the old name's warning stays out.
+# profile calls dw_diff_profile(), the old name of dw_profile_diff(), which
+# was removed in v0.20.0 and now stops: bound here to the new name, as the
+# fixture is a copy of a consumer's profile from before the removal.
 .profile_helpers <- function() {
 	e <- new.env(parent = asNamespace("csotoolkit"))
 	e$dw_diff_profile <- dw_profile_diff
@@ -168,17 +169,20 @@ test_that("the same inputs give the project profile's records, counts and lines"
 	for (w in t$warnings) expect_envelope(w, "dw_log_compare")
 })
 
-test_that("a missing or repeated key is not compared, unlike the project profile's copy (#455)", {
+test_that("a missing or repeated key is not compared, by this copy or, since dw_compare() refuses it, the project profile's (#455)", {
 	W <- .log_files(local_tempdir())
 	withr::local_options(dw.verbose = FALSE)
 	local_run_state()
 	prof <- .profile_helpers()
 	f <- function(n) file.path(W, n)
 
-	# The project profile's copy drops SEX from the key and compares on the rest.
+	# The project profile's copy left SEX out of the key and compared on the
+	# rest, until dw_compare() itself refused such a key (#455). Now it records
+	# dw_compare()'s error as a failed comparison.
 	suppressMessages(suppressWarnings(prof$dw_log_compare(f("cur.csv"), f("ref.csv"), by = c(KEYS, "SEX"))))
-	expect_length(prof$dw_compare_log, 1L)
-	expect_length(prof$dw_repro_problems, 0L)
+	expect_length(prof$dw_compare_log, 0L)
+	expect_length(prof$dw_repro_problems, 1L)
+	expect_match(prof$dw_repro_problems[[1]]$detail, "missing from current: SEX", fixed = TRUE)
 
 	local_log_globals()
 	r <- .capture(res <- dw_log_compare(f("cur.csv"), f("ref.csv"), by = c(KEYS, "SEX")))
@@ -197,9 +201,11 @@ test_that("a missing or repeated key is not compared, unlike the project profile
 	expect_match(alert, "!!!   Fix: ")
 	expect_length(r$warnings, 0L)
 
-	# A key on several rows: the project profile's copy joins every pair; the toolkit's compares nothing.
+	# A key on several rows: the project profile's copy joined every pair until
+	# dw_compare() refused (#455); neither copy compares now.
 	suppressMessages(suppressWarnings(prof$dw_log_compare(f("cur.csv"), f("ref.csv"), by = "TIME_PERIOD")))
-	expect_length(prof$dw_compare_log, 2L)
+	expect_length(prof$dw_compare_log, 0L)
+	expect_match(prof$dw_repro_problems[[2]]$detail, "the `by` keys are not unique", fixed = TRUE)
 	r <- .capture(dw_log_compare(f("cur.csv"), f("ref.csv"), by = "TIME_PERIOD"))
 	g <- log_globals()
 	expect_length(g$dw_compare_log, 0L)
@@ -572,4 +578,109 @@ test_that("indicators: a run that made some indicators is compared on those only
 	suppressMessages(dw_log_compare(ref[1:2, ], ref, by = keys, indicators = "A"))
 	expect_identical(compare_log()[[5]]$call,
 	                 'dw_compare(current = subset(<data>, INDICATOR %in% c("A")), reference = subset(<data>, INDICATOR %in% c("A")), by = c("INDICATOR", "REF_AREA", "TIME_PERIOD"), tol = 1e-05)')
+})
+
+test_that("report_to: the detailed report is written, recorded and named in the lines", {
+	local_log_globals()
+	local_run_state()
+	d <- tempfile("dw_log_report_")
+	dir.create(d)
+	withr::defer(unlink(d, recursive = TRUE, force = TRUE))
+	cur <- file.path(d, "cur.csv")
+	ref <- file.path(d, "ref.csv")
+	file.copy(fixture_path("compare_report_current.csv"), cur)
+	file.copy(fixture_path("compare_report_reference.csv"), ref)
+	keys <- c("REF_AREA", "INDICATOR", "TIME_PERIOD")
+	rep_run <- function(out, ...) {
+		.capture(dw_log_compare(cur, ref, by = keys, numeric_value_cols = "OBS_VALUE", label = "compare_report",
+		                        report_to = out, unit_col = "REF_AREA", group_col = "INDICATOR",
+		                        level_names = c("countries", "aggregates"), ...))
+	}
+	same_as_expected <- function(out) {
+		md <- file.path(out, "compare_report_compare.md")
+		# the file without its header (#615)
+		text <- sub("(> [^\n]*\n)+\n", "", rawToChar(readBin(md, "raw", file.size(md))))
+		identical(text, rawToChar(fixture_bytes("expected", "compare_report.md")))
+	}
+
+	# A pattern for the base units: three capital letters are AAA, BBB, CCC and DDD.
+	out <- file.path(d, "by_pattern")
+	r <- rep_run(out, base_units_pattern = "^[A-Z]{3}$")
+	expect_true(same_as_expected(out))
+	expect_true(file.exists(file.path(out, "compare_report_changed_rows.csv")))
+	expect_true(file.exists(file.path(out, "compare_report_by_unit.csv")))
+	expect_true(is.list(r$value$report))
+	md <- file.path(out, "compare_report_compare.md")
+	rec <- log_globals()$dw_compare_log[[1]]
+	expect_identical(rec$report, md)
+	expect_identical(.dw_run_state_read()$active, FALSE)
+	expect_true(any(r$messages == paste0("  report: ", md)) || any(grepl(paste0("report: ", md), r$messages, fixed = TRUE)))
+	alert <- paste(r$messages, collapse = "\n")
+	expect_match(alert, "REPRODUCIBILITY ALERT: compare_report DIFFERS", fixed = TRUE)
+	expect_match(alert, "Fix: read the report, which lists the units that differ", fixed = TRUE)
+	for (w in r$warnings) expect_envelope(w, "dw_log_compare")
+
+	# The codes themselves give the same file.
+	out <- file.path(d, "by_codes")
+	rep_run(out, base_units = c("AAA", "BBB", "CCC", "DDD"))
+	expect_true(same_as_expected(out))
+
+	# The header names who produced the deposit, from its record (#615).
+	expect_true("> - **Produced by:** not recorded" %in% readLines(md))
+	writeLines('{"user": "alice", "written_at": "2026-12-01T10:00:00Z"}', paste0(ref, ".provenance.json"))
+	rep_run(out, base_units = c("AAA", "BBB", "CCC", "DDD"))
+	md <- file.path(out, "compare_report_compare.md")
+	expect_true("> - **Produced by:** alice, 2026-12-01T10:00:00Z" %in% readLines(md))
+	rep_run(out, base_units = c("AAA", "BBB", "CCC", "DDD"), indicators = "POP", indicator_col = "INDICATOR")
+	expect_true("> - **Produced by:** alice, 2026-12-01T10:00:00Z" %in% readLines(md))
+	unlink(paste0(ref, ".provenance.json"))
+
+	# refresh = FALSE keeps the report, and the lines say it is an earlier one.
+	writeLines("kept", md)
+	r <- rep_run(out, base_units = c("AAA", "BBB", "CCC", "DDD"), refresh = FALSE)
+	expect_identical(readLines(md), "kept")
+	expect_match(paste(r$messages, collapse = "\n"), "(of an earlier run, kept: `refresh` is FALSE)", fixed = TRUE)
+	expect_no_match(paste(r$messages, collapse = "\n"), "Fix: read the report", fixed = TRUE)
+	e <- expect_error(dw_log_compare(cur, ref, by = keys, refresh = FALSE), "`report_to` was not given", fixed = TRUE)
+	expect_envelope(e, "dw_log_compare")
+
+	# No difference: the report is written all the same, and says so.
+	ref2 <- file.path(d, "ref2.csv")
+	file.copy(ref, ref2)
+	out <- file.path(d, "none")
+	r <- .capture(dw_log_compare(ref2, ref, by = keys, numeric_value_cols = "OBS_VALUE", report_to = out,
+	                             unit_col = "REF_AREA"))
+	expect_length(r$warnings, 0L)
+	txt <- readLines(file.path(out, "ref2.csv_compare.md"))
+	expect_true("No column differs." %in% txt)
+	expect_true("No row of the units differs (6 units)." %in% txt)
+
+	# Without report_to: no report in the record.
+	.capture(dw_log_compare(cur, ref, by = keys, numeric_value_cols = "OBS_VALUE"))
+	expect_null(log_globals()$dw_compare_log[[7]]$report)
+})
+
+test_that("report_to: settings that cannot work stop before anything is read", {
+	local_log_globals()
+	keys <- c("REF_AREA", "INDICATOR", "TIME_PERIOD")
+	d <- tempfile("dw_log_report_")
+	bad <- function(..., what) {
+		e <- expect_error(dw_log_compare("not_there.csv", "nor_this.csv", by = keys, ...), what, fixed = TRUE)
+		expect_envelope(e, "dw_log_compare")
+	}
+	bad(unit_col = "REF_AREA", what = "`report_to` was not given")
+	bad(base_units_pattern = "^A", what = "`report_to` was not given")
+	bad(report_to = c("a", "b"), what = "`report_to` must be one folder path")
+	bad(report_to = d, base_units = "AAA", what = "need `unit_col`")
+	bad(report_to = d, base_units_pattern = "^A", what = "need `unit_col`")
+	bad(report_to = d, unit_col = "REF_AREA", base_units = "AAA", base_units_pattern = "^A",
+	    what = "`base_units` and `base_units_pattern` were both given")
+	bad(report_to = d, unit_col = "REF_AREA", base_units_pattern = "(", what = "must be one regular expression")
+	bad(report_to = d, unit_col = "OBS_VALUE", what = "`unit_col` must be one of the `by` columns")
+	bad(report_to = d, unit_col = "REF_AREA", group_col = "REF_AREA", what = "same column as `unit_col`")
+	bad(report_to = d, unit_col = "REF_AREA", max_lines = 0, what = "`max_lines` must be 1 or more")
+	expect_false(dir.exists(d))
+	g <- log_globals()
+	expect_length(g$dw_compare_log, 0L)
+	expect_length(g$dw_repro_problems, 0L)
 })

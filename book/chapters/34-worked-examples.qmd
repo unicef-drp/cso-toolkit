@@ -1,6 +1,6 @@
 # Worked examples
 
-The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
+The chapters before this one take the helpers one at a time. This one shows how they combine: nine everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
 
 The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so every version must reach the same results. A Stata twin reports some of the steps, and each step it reports must match. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
 
@@ -13,11 +13,11 @@ python examples/a-produce-an-indicator/python.py
 
 In Stata, from the same folder: `do examples/a-produce-an-indicator/stata.do`.
 
-Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions are the exception: R's `dw_regions()`, the old name of `dw_aggregate_groupings()`, which use case B calls, and the names renamed in v0.16.0, listed in [Contributing](contributing.qmd#naming-a-function) and in NEWS.
+Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The names removed in v0.20.0 and v0.21.0 are the exception: R keeps each one only to stop with a message naming the function to call. `conformance/removed_names.json` and NEWS list them.
 
 ## A. Produce an indicator file {#sec-uc-a}
 
-A producer's everyday step. The script starts a producer session, asks where an output belongs (`dw_root()`, `dw_resolve_path()`, `dw_is_canonical()`), and reads an API download that is already in the cache (`dw_api_cached()`; `dw_api_fetch()` would have put it there). It checks that the keys identify rows (`dw_isid()`), joins a country list (`dw_merge()`), and saves the result with `dw_save()`, which writes the provenance sidecar and copies the file to Z:. Then it compares the new file with the previous vintage (`dw_compare()`) and checks that the Z: copy is the same file (`dw_verify_z()`).
+A producer's everyday step. The script starts a producer session, asks where an output belongs (`dw_root()`, `dw_resolve_path()`, `dw_is_canonical()`), and reads an API download that is already frozen (`dw_api_fetch()`). It checks that the keys identify rows (`dw_isid()`), joins a country list (`dw_merge()`), and saves the result with `dw_save()`, which writes the provenance sidecar and copies the file to Z:. Then it compares the new file with the previous vintage (`dw_compare()`) and checks that the Z: copy is the same file (`dw_verify_z()`). The frozen download was copied by hand and has no record, so the toolkit warns with a code, which the script reads from `dw_warnings()`.
 
 On a Windows laptop the network share behind Z: is mapped once with `dw_map_drive()`; the scripts show it as a dry run. The Stata version starts as a laptop does, from a user config read by `dw_load_config`, and makes its folders with `dw_mkdir`.
 
@@ -25,7 +25,7 @@ On a Windows laptop the network share behind Z: is mapped once with `dw_map_driv
 
 ## B. Regional and global aggregates {#sec-uc-b}
 
-From national values to regional and world aggregates. The script keeps the latest value for each country within 2018–2023 (`dw_apply_time_window()`), with one country exempted, so its older value is kept. It reads population weights from the cached World Bank series (`dw_pop()`) and the regions from the pinned grouping release (`dw_groupings()`). It computes population-weighted means with their coverage (`dw_aggregate_data_v2()`), and checks the first version, `dw_aggregate_data()`, against it. It gets the same regional means in one call with `dw_aggregate_groupings()`, writes the footnote for the world figure (`dw_generate_agg_footnote()`), turns survey rows into a national value with `dw_nestweight()`, and saves the result.
+From national values to regional and world aggregates. The national table holds two indicators, so the script keeps the latest value of each indicator for each country within 2018–2023 (`dw_apply_time_window()` with `by = "INDICATOR"`), with one country exempted, so its older value is kept, and goes on with one of the two. It reads population weights from the cached World Bank series (`dw_pop()`) and the regions from the pinned grouping release (`dw_groupings()`). It computes population-weighted means with their coverage (`dw_aggregate_data_v2()`), and checks the first version, `dw_aggregate_data()`, against it. It gets the same regional means in one call with `dw_aggregate_groupings()`, writes the footnote for the world figure (`dw_generate_agg_footnote()`), turns survey rows into a national value with `dw_nestweight()`, and saves the result.
 
 [Aggregation](33-aggregation.qmd) explains each of these functions.
 
@@ -49,7 +49,7 @@ The script scaffolds a new official-statistics project, which comes with a profi
 
 ## E. Work with several producers {#sec-uc-e}
 
-A project switches from one producer to several (`dw_set_collaboration()`, then `dw_collaboration()` to read the model back). From then on `dw_save()` guards each output. It refuses to replace a file that was changed outside `dw_save()`, or written by another producer since the session started, until the producer has looked and says so with `takeover`. The new provenance sidecar records the takeover.
+A project switches from one producer to several (`dw_set_collaboration()`, then `dw_collaboration()` to read the model back). From then on `dw_save()` guards each output. It refuses to replace a file that was changed outside `dw_save()`, or written by another producer since the session started, until the producer has looked and says so with `takeover`. The new provenance sidecar records the takeover. `dw_current_user()` gives the name each producer is recorded under.
 
 {{< include ../_generated/use-cases/e-several-producers.md >}}
 
@@ -63,6 +63,22 @@ The toolkit source in the script is the repository's own checkout, read at two r
 
 ## G. Describe and publish outputs {#sec-uc-g}
 
-Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Then it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything. The R version also starts an [indicator register](indicator-register.qmd) from the toolkit's template, which registers the published code, and checks that it reads with no finding (`dw_indicator_register()`).
+Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Then the producer saves the output, which puts the file and its record in the deposit and on Z:, and makes a dry run of the publication (`dw_publish()`): this checks that the two places hold the same file and record, and returns the submission it would send, without contacting anything. The R version also starts an [indicator register](indicator-register.qmd) from the toolkit's template, which registers the published code, and checks that it reads with no finding (`dw_indicator_register()`).
 
 {{< include ../_generated/use-cases/g-describe-and-publish.md >}}
+
+## H. Bring in the files a source publishes {#sec-uc-h}
+
+A source publishes its files at web addresses, and the project keeps them as published. A producer downloads one file (`dw_download_raw()`), then the files of an edition from a list (`dw_download_files()`). Each file is checked before it is saved under the raw data folder, with a record of the download beside it and a copy on Z:, and the list leaves a manifest, `download.json`, beside the records of the runs. One of the files is a zip, and `dw_unzip()` extracts its files beside it, each with a record. Then the source corrects a file. The next download stops, because a file that is there is never replaced unless asked, and it goes through once the producer names the file; the record keeps the checksum of the file that was replaced. Last, a reviewer downloads the same list into a sandbox, and each file says whether it equals the one in the deposit.
+
+In the scripts the site is a folder of made-up files, read through `file://` addresses, so nothing is fetched from the network. The Stata version needs Stata 17 or later. [Input and output](31-io.qmd) describes the three functions.
+
+{{< include ../_generated/use-cases/h-download-source-files.md >}}
+
+## I. Keep the files in the repository {#sec-uc-i}
+
+A project can keep the original of each data file in the repository, where Git ignores it, with copies on Teams and Z:. The block `places` in `cso_project.yml` says so. A producer placed a small table on Teams by hand: `dw_sync_places()` copies it to the other places and writes its record, after a dry run that only says what would be done. The producer reads the table with `dw_use()` and saves an indicator with `dw_save()`, which goes to the three places in one call. The copy on Z: goes missing, and a second synchronisation puts it back. Last, `dw_commit_manifests()` commits the records, and none of the data.
+
+The scripts need git. The Stata version does not read a record back or ask Git what it tracks, which R and Python do. [Input and output](31-io.qmd) describes where a project keeps its files.
+
+{{< include ../_generated/use-cases/i-keep-files-in-the-repository.md >}}

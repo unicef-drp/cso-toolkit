@@ -6,12 +6,12 @@
 # the per-user OneDrive UNC pattern.
 
 test_that("dw_is_canonical recognises OneDrive-mounted Teams Documents path", {
-  p <- "C:/Users/jpazevedo/UNICEF/Chief Statistician Office - Documents/060.DW-MASTER/01_dw_prep/013_wrkdata/hva/2025/dw_hiv.csv"
+  p <- "C:/Users/jdoe/UNICEF/Chief Statistician Office - Documents/060.DW-MASTER/01_dw_prep/013_wrkdata/hva/2025/dw_hiv.csv"
   expect_true(dw_is_canonical(p))
 })
 
 test_that("dw_is_canonical handles backslash variant", {
-  p <- "C:\\Users\\jpazevedo\\UNICEF\\Chief Statistician Office - Documents\\060.DW-MASTER\\01_dw_prep\\013_wrkdata\\hva\\dw_hiv.csv"
+  p <- "C:\\Users\\jdoe\\UNICEF\\Chief Statistician Office - Documents\\060.DW-MASTER\\01_dw_prep\\013_wrkdata\\hva\\dw_hiv.csv"
   expect_true(dw_is_canonical(p))
 })
 

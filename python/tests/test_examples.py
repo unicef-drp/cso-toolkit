@@ -16,7 +16,6 @@ import pytest
 
 import cso_toolkit
 from cso_toolkit import _state
-from cso_toolkit._deprecation import RENAMED
 
 MODULES = sorted(m.name for m in pkgutil.iter_modules(cso_toolkit.__path__))
 
@@ -54,8 +53,8 @@ def test_every_public_function_has_an_example_that_runs():
     missing = []
     for name in cso_toolkit.__all__:
         obj = getattr(cso_toolkit, name)
-        if not callable(obj) or name in RENAMED:
-            continue  # an old name is shown by its new name's example
+        if not callable(obj):
+            continue
         examples = parser.get_examples(obj.__doc__ or "")
         runs = [e for e in examples if not e.options.get(doctest.SKIP)]
         if not examples or (name not in NETWORK_ONLY and not runs):

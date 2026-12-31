@@ -27,13 +27,13 @@ preserved; signature adapted to pandas conventions.
 
 from __future__ import annotations
 
-import warnings
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 
 from . import _state
+from .dw_warnings import _warn
 
 
 def dw_nestweight(
@@ -151,11 +151,11 @@ def dw_nestweight(
 
     stratum = df[by]
     if stratum.isna().any():
-        warnings.warn(
-            f"[cso_toolkit.dw_nestweight] `{by}` has "
-            f"{int(stratum.isna().sum())} NA stratum value(s); "
-            "those rows get weight 0.",
-            stacklevel=2,
+        _warn(
+            "NESTWEIGHT_MISSING_STRATUM", "dw_nestweight",
+            f"`{by}` has {int(stratum.isna().sum())} NA stratum value(s); those rows get weight 0.",
+            why="weights are shared out within a stratum, and these rows are in none.",
+            fix=f"fill `{by}` for these rows, or drop them before the call; nothing to do if they should not count.",
         )
 
     eligible = v_obs & w_orig.notna() & stratum.notna()
