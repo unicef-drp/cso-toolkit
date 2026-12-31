@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-56fd40b4869018bf9392d9342dd79123.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -971,7 +971,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_pop</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes: reads the cache only (no fetch); a producer fetches it with R or Python</td>
+<td>Yes: fetches the UN’s figures; reads the World Bank’s from the frozen copy, which a producer fetches with R or Python</td>
 </tr>
 <tr class="odd">
 <td><code>dw_groupings</code></td>
@@ -983,11 +983,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_aggregate_groupings</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes (<code>weight(population)</code> reads the cached World Bank population with <code>dw_pop</code>)</td>
+<td>Yes (<code>popsource(wb)</code> reads the World Bank’s population from the frozen copy)</td>
 </tr>
 </tbody>
 </table>
-<p><code>dw_nestweight</code> ports the World Bank EduAnalyticsToolkit’s Stata command <code>edukit_nestweight</code>. <code>dw_pop</code> wraps <code>dw_api_fetch()</code> for the World Bank total-population indicator (<code>SP.POP.TOTL</code>); <code>dw_aggregate_groupings</code> reads the groups of countries from <code>dw_groupings()</code> and appends the aggregate of each group, computed via <code>dw_aggregate_data_v2()</code>.</p>
+<p><code>dw_nestweight</code> ports the World Bank EduAnalyticsToolkit’s Stata command <code>edukit_nestweight</code>. <code>dw_pop</code> reads the population of the UN Population Division, or with <code>source = "wb"</code> the World Bank’s (<code>SP.POP.TOTL</code>), through <code>dw_api_fetch()</code>; <code>dw_aggregate_groupings</code> reads the groups of countries from <code>dw_groupings()</code> and appends the aggregate of each group, computed via <code>dw_aggregate_data_v2()</code>.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-3" role="tab" aria-controls="tabset-3-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
