@@ -6,6 +6,24 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Handbook
+
+- **Chapter 52 showed the collection registry's comments as headings.**
+  Since 12 July the chapter has included the vendored
+  `config/collections.yml` as plain text, so each of its `#` comment
+  lines was rendered as a heading, numbered 22 to 42 on the page. The
+  registry is now shown as a YAML block inside a callout, and the
+  chapter's own headings run 21.1 to 21.6.
+- **Chapter 52's collection table names each module's survey design
+  variables.** Three columns, Strata, Cluster (PSU) and Weight (type), give
+  the variable names for every HLT and IPUMS module, and say "from
+  household" where a module has none of its own. They are not in the
+  registry: they were read from the headers of every HLT and IPUMS module
+  file in the archive's inventory of 20 December, and from the values in
+  every HLT file and every IPUMS v04 file. A paragraph under the table
+  lists where a variable is missing or empty, where the PSU differs from
+  the cluster, and which weights are not normalised.
+
 ## v0.23.0 (2026-12-31)
 
 Files in the repository first. A project can now say where the original of
