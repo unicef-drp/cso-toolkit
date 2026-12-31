@@ -6,6 +6,11 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Records
+
+- **Stata: a read that lists nothing no longer leaves an empty folder** in the
+  folder for records. R and Python never did.
+
 ### Handbook
 
 - **Chapter 52 showed the collection registry's comments as headings.**

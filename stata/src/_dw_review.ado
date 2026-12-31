@@ -496,7 +496,6 @@ program define   _dw_reads, rclass
     }
     local rfile `"`dir'/`folder'/reads.yml"'
     local put 0
-    quietly _dw_files mkdir `"`dir'/`folder'"'
     mata: _dwrd_lines()
     if `put' exit `put'
 end
@@ -1185,6 +1184,12 @@ void _dwrd_lines()
     if (e[6] + e[7] + e[8] != "" | (!own & anyof(("missing", "no record", "differs", "filled"), e[2]))) R = R \ e
     if (rows(R)) R = sort(R, 1)
     else if (!fileexists(file)) return
+    // The folder is made only when there is something to write.
+    rc = _stata("quietly _dw_files mkdir " + char(96) + char(34) + char(96) + "dir'/" + char(96) + "folder'" + char(34) + char(39))
+    if (rc) {
+        st_local("put", strofreal(rc))
+        return
+    }
     F = ("", "z", "filled_by", "record", "sha256", "producer", "reviewer", "publisher")
     out = ("# Files of " + st_local("folder") + " that were read, and who first read this content in each role.") \
           "# Written by dw_use(), one entry per file. Reading a file does not confirm it. Do not edit." \
