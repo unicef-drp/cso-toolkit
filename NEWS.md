@@ -8,6 +8,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Handbook
 
+- **What 1.0 promises is written down,** in chapter 44, with a summary in the
+  README: what the promise covers, what it leaves out, and which kind of change
+  needs which version number. It takes effect at v1.0.0.
 - **Text overtaken by v0.25.0.** Appendix C explains the stop when the years of
   the data need a projection that the call did not ask for. Chapter 44 lists the
   releases that carried the breaking changes, and Appendix A and the README say

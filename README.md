@@ -615,6 +615,14 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.25.0` | 2026-12-31 | Population by age and sex, from the UN. `dw_pop()` reads the UN Population Division's figures by default, by sex and by any range of ages, as estimates or, when asked for by name, projections; `source = "wb"` gives the World Bank's, as before. The default weights of `dw_aggregate_groupings()` are the UN's population too, and data for years after its latest estimate stop the call until it names `pop_type`. Every call shows the options it used (R, Python, Stata; [#727](https://github.com/unicef-drp/cso-toolkit/pull/727), for #589). Has a "Before you update" list |
 | `v1.0.0` | _committed API_ | After the first sector pilot (met on 24 December 2026), `dw_publish()` gains its publisher mode (met in `v0.22.0`), a second repository vendors the helpers without modification, and the other gates in [#447](https://github.com/unicef-drp/cso-toolkit/issues/447) are met. |
 
+**What 1.0 will promise.** From `v1.0.0`, code that calls the toolkit as
+documented keeps working until `v2.0.0`: the public functions and their
+defaults, the rules of the three roles, the codes of errors and warnings,
+and the files the toolkit writes. The run plan and the indicator register
+stay outside the promise until a second repository uses them. The full list,
+and which kind of change needs which version number, is in the handbook:
+[What 1.0 promises](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/44-versioning-release.html#sec-promise).
+
 **Changelog.** Per-release notes — including breaking-change migration
 notes and per-PR provenance — live in [`NEWS.md`](NEWS.md) (the
 toolkit follows the R-ecosystem `NEWS.md` convention; there is no

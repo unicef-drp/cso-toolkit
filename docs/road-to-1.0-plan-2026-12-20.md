@@ -460,6 +460,12 @@ Updated with each pull request that carries out a step. Dates are in 2026.
   - v0.21.0 is one release, and DW-Production tries a release candidate before the tag, so that consumers migrate once.
   - A patch release carries fixes only. v0.19.2 stays the one exception.
   - A new optional field in a record is a MINOR change: readers ignore a field they do not know and never require a new one. This joins "What 1.0 covers" (step 5).
+- **The scope of the promise is written** (step 5, 31 December), in ch. Versioning, "What 1.0 promises", with a summary in the README. The lead took five more decisions with it:
+  - the default edition of reference data (the region release, the UN's population) may move in a minor release, with a "Before you update" note;
+  - `dw_run()`, `dw_run_scope()`, `dw_run_indicators()` and the two register functions stay outside the promise, with the files they read (D10), until a second repository uses them;
+  - a fix that can change a figure may ship in a patch, and `NEWS.md` says which figures and why;
+  - a function or an argument that is to go is kept, with a warning, until the next major version;
+  - a newer minimum version of Python or Stata may come in a minor release, with a note.
 
 | Step | State |
 |---|---|
@@ -468,4 +474,4 @@ Updated with each pull request that carries out a step. Dates are in 2026.
 | 2. The gates that need people | Decided on 28 December (above). The pilot has landed (D2). Waiting: the second repository's name (D6), and a person and a date for the Stata field check (D7). |
 | 3. v0.20.0 (was v0.18.0, then v0.19.0), then v0.21.0 | Done. v0.20.0 was released on 28 December, and v0.21.0, with steps 3b and 3f, on 29 December. 3e is done: `dw_compare()`'s keys (#455) shipped in v0.18.0 (#498), with its rows on ch. IO, ch. Running and App. C. Its row on ch. New repository :412 needs no change: the example compares on the columns it saves with. Decided on 22 December: 3a (D4, remove), 3b (#307, convert old caches on first read; Stata leaves the `.json` and `.txt` caches to R and Python for now) and 3d (D9). 3d is done (#320, 25 December), with its rows on ch. IO, ch. Running and App. C; the row on ch. IO "Key columns" needs no change, since key folding was not unified with Stata. 3a is done (#363, 25 December), with the rows of its "If the names are removed" table, except that ch. Aggregation keeps a short "Old names" section, without its badge, as a migration note for code that still calls them. 3c is done: #512 merged in #514 (22 December) and shipped in v0.19.0, with `idvars(..., missok)` still accepted and changing nothing, as the lead chose; its rows on ch. IO :87 and :277 to :286 and on App. C are done with it. The Stata 17 run recorded in #512 settles section 6's open point on what `isid, missok` accepts: it gave the same result as `dw_isid` in every case run, one missing key accepted and two refused. 3f (#261) was decided on 23 December. On 28 December the lead moved 3b and 3f to v0.21.0; the code for each is still to do. |
 | 4. The quiet cycle | Decided on 28 December (D11): four weeks, which start at v0.25.0 (31 December). |
-| 5. v1.0.0 | Not started. |
+| 5. v1.0.0 | The scope is written (31 December). The rest, the wording that changes with the tag, waits for the other gates. |
