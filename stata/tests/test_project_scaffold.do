@@ -279,7 +279,7 @@ assert `ok'
 * SYNC-03. no tag given: the latest release of the clone is vendored
 * No tag given: the clone's latest release.
 create_research_project "`d'/latest", collaboration(single-producer) vendor toolkitsource("`tk'")
-assert "`r(pulled_version)'" == "v0.2.0" & r(nvendored) == 8
+assert "`r(pulled_version)'" == "v0.2.0" & r(nvendored) == 10
 
 * SYNC-04. vendorlayout(flat): the helpers and their manifest go to 00_functions/ itself, and the three files that name the folder say so
 create_research_project "`d'/flat", collaboration(single-producer) vendorfiles(zzz.R) toolkitsource("`tk'") vendorlayout(flat)
