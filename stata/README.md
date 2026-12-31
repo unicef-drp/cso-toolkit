@@ -12,7 +12,7 @@ copy a producer fetched with R or Python), and has no Parquet or RDS formats.
 ## Status
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
-- **Current release** — `v0.24.0`.
+- **Current release** — `v0.25.0`.
 - **Public commands** — the 53 `.ado` files in [`src/`](src/) whose
   names do not start with `_`, each with a `.sthlp` help file.
   [`src/README.md`](src/README.md) describes each one.

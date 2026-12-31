@@ -1,12 +1,10 @@
 # `dw_pop()` reference: UN and World Bank population
 
-**Status: proposal for v0.25.0, open for comments in
-[issue 589](https://github.com/unicef-drp/cso-toolkit/issues/589).** It is not
-in a release. The last section says what already works on the branch
-`feat/dw-pop-un`.
+**From v0.25.0.** Comments are welcome in
+[issue 589](https://github.com/unicef-drp/cso-toolkit/issues/589).
 
 `dw_pop()` returns the population of each country: a denominator for a rate, or
-a weight for a regional average. Up to v0.24.0 it has the World Bank's total
+a weight for a regional average. Up to v0.24.0 it had the World Bank's total
 population only. From v0.25.0 it reads the figures of the UN Population
 Division by default, by age and sex, as estimates or projections. The World
 Bank stays available with `source = "wb"`.
@@ -165,14 +163,3 @@ Single ages are one file for each year, of about 25 MB.
   scenarios only, in large files.
 - Prediction intervals, urban and rural population, births, fertility and
   dependency ratios.
-
-## What works today
-
-On the branch `feat/dw-pop-un`, on 31 December 2026:
-
-| Part | State |
-|---|---|
-| `dw_pop()` in R, Python and Stata: every option above | Works, tried on the live data. For all 13 scenarios, 2024 to 2100, women, men and both, the three languages return the same 702,702 rows |
-| The weights of `dw_aggregate_groupings()` in R, Python and Stata | Works |
-| Tests | One shared case in the three languages, and a test file in each |
-| Help pages, handbook, release notes | Written |
