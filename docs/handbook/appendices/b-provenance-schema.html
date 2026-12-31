@@ -458,8 +458,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#the-baseline-object" id="toc-the-baseline-object" class="nav-link" data-scroll-target="#the-baseline-object"><span class="header-section-number">B.4.2</span> The <code>baseline</code> object</a></li>
   <li><a href="#sec-z-copy" id="toc-sec-z-copy" class="nav-link" data-scroll-target="#sec-z-copy"><span class="header-section-number">B.4.3</span> The <code>z_copy</code> object</a></li>
   <li><a href="#sec-places-record" id="toc-sec-places-record" class="nav-link" data-scroll-target="#sec-places-record"><span class="header-section-number">B.4.4</span> The <code>places</code> object</a></li>
-  <li><a href="#sec-read-record" id="toc-sec-read-record" class="nav-link" data-scroll-target="#sec-read-record"><span class="header-section-number">B.4.5</span> A record that a read made</a></li>
-  <li><a href="#sec-unzip-record" id="toc-sec-unzip-record" class="nav-link" data-scroll-target="#sec-unzip-record"><span class="header-section-number">B.4.6</span> The <code>metadata</code> of an extracted file</a></li>
+  <li><a href="#sec-by-hand-record" id="toc-sec-by-hand-record" class="nav-link" data-scroll-target="#sec-by-hand-record"><span class="header-section-number">B.4.5</span> The record of a file placed by hand</a></li>
+  <li><a href="#sec-read-record" id="toc-sec-read-record" class="nav-link" data-scroll-target="#sec-read-record"><span class="header-section-number">B.4.6</span> A record that a read made</a></li>
+  <li><a href="#sec-unzip-record" id="toc-sec-unzip-record" class="nav-link" data-scroll-target="#sec-unzip-record"><span class="header-section-number">B.4.7</span> The <code>metadata</code> of an extracted file</a></li>
   </ul></li>
   <li><a href="#the-stata-sidecar-same-shape-one-difference-that-matters" id="toc-the-stata-sidecar-same-shape-one-difference-that-matters" class="nav-link" data-scroll-target="#the-stata-sidecar-same-shape-one-difference-that-matters"><span class="header-section-number">B.5</span> The Stata sidecar: same shape, one difference that matters</a></li>
   <li><a href="#a-note-on-the-remote-url-freeze-sidecar" id="toc-a-note-on-the-remote-url-freeze-sidecar" class="nav-link" data-scroll-target="#a-note-on-the-remote-url-freeze-sidecar"><span class="header-section-number">B.6</span> A note on the remote-URL freeze sidecar</a></li>
@@ -1033,15 +1034,50 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>These records have LF line ends in the three languages, since Git keeps them. A save that changes nothing leaves the earlier record as it was, so there is nothing to commit. In these projects <code>takeover.overrode</code> can also say <code>never_read</code>, <code>deposit_changed</code> or <code>local_changed</code>.</p>
 </section>
-<section id="sec-read-record" class="level3" data-number="B.4.5">
-<h3 data-number="B.4.5" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.5</span> A record that a read made</h3>
-<p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>. It says what was read, and nothing of who saved the file.</p>
+<section id="sec-by-hand-record" class="level3" data-number="B.4.5">
+<h3 data-number="B.4.5" class="anchored" data-anchor-id="sec-by-hand-record"><span class="header-section-number">B.4.5</span> The record of a file placed by hand</h3>
+<p>From v0.23.0. <a href="../chapters/31-io.html#sec-sync-places"><code>dw_sync_places(by_hand = ...)</code></a> writes this record for a file that no function of the toolkit wrote. It has <code>path</code>, <code>format</code> (the file’s extension), <code>written_at</code>, <code>user</code>, <code>dw_mode</code>, <code>written_with</code>, <code>sha256</code> and <code>places</code> as other records do, <code>content_sha256</code> for a workbook, and <code>takeover</code> when a file of the deposit was passed over. <code>user</code> and <code>written_at</code> are the producer who said that the file is theirs, and when. It has no rows or columns, because the file was not read.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
 <col style="width: 33%">
 <col style="width: 33%">
 </colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>record_origin</code></td>
+<td>string</td>
+<td><code>by hand</code></td>
+</tr>
+<tr class="even">
+<td><code>metadata.placed_in</code></td>
+<td>string</td>
+<td>where the file was placed: <code>repo</code>, <code>teams</code> or <code>z</code></td>
+</tr>
+<tr class="odd">
+<td><code>metadata.file_time</code></td>
+<td>string</td>
+<td>when the file was last changed (UTC)</td>
+</tr>
+<tr class="even">
+<td><code>metadata.bytes</code></td>
+<td>number</td>
+<td>its size</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-read-record" class="level3" data-number="B.4.6">
+<h3 data-number="B.4.6" class="anchored" data-anchor-id="sec-read-record"><span class="header-section-number">B.4.6</span> A record that a read made</h3>
+<p>From v0.22.0. <code>dw_use()</code> leaves this record for <a href="../chapters/31-io.html#sec-read-records">a file of the deposit that had none</a>. It says what was read, and nothing of who saved the file.</p>
+<table class="caption-top table">
 <thead>
 <tr class="header">
 <th>Field</th>
@@ -1063,7 +1099,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>record_origin</code></td>
 <td>string</td>
-<td><code>read</code>. No other record has this field</td>
+<td><code>read</code>. One other record has this field: that of <a href="#sec-by-hand-record">a file placed by hand</a></td>
 </tr>
 <tr class="even">
 <td><code>written_at</code>, <code>user</code></td>
@@ -1109,8 +1145,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>Such a record is not the producer’s. <code>dw_publish()</code> stops on it, <code>dw_api_fetch()</code> treats the file as one with no record, and the lists of inputs and of outputs leave it out. <code>dw_save()</code>, a download or a fetch writes its own record in its place.</p>
 </section>
-<section id="sec-unzip-record" class="level3" data-number="B.4.6">
-<h3 data-number="B.4.6" class="anchored" data-anchor-id="sec-unzip-record"><span class="header-section-number">B.4.6</span> The <code>metadata</code> of an extracted file</h3>
+<section id="sec-unzip-record" class="level3" data-number="B.4.7">
+<h3 data-number="B.4.7" class="anchored" data-anchor-id="sec-unzip-record"><span class="header-section-number">B.4.7</span> The <code>metadata</code> of an extracted file</h3>
 <p>A file that <a href="../chapters/31-io.html#sec-unzip"><code>dw_unzip()</code></a> extracted has the fields of a saved file, and in <code>metadata</code>: <code>zip</code>, the zip’s name from the project’s folders; <code>zip_sha256</code>; <code>zip_member</code>, the file’s name in the zip; <code>bytes</code>; and <code>url</code> and <code>fetched_at</code> from the zip’s own record, null when it has none. The folder’s <code>unzip_manifest.json</code> has <code>format</code> (<code>dw_unzip.manifest/1</code>), <code>zip</code>, <code>zip_sha256</code>, <code>zip_bytes</code>, <code>url</code>, <code>fetched_at</code>, <code>unzipped_at</code>, <code>unzipped_by</code>, <code>written_with</code>, and <code>files</code>: for each file its name, <code>bytes</code>, <code>sha256</code> and the <code>zip_sha256</code> of the zip it came from.</p>
 </section>
 </section>
