@@ -339,5 +339,84 @@ global dw_records_dir "$D/records"
 _use ""
 _is_there "$Z" 0
 
+* dw_replace_z, #680. The parity case replace_z compares the answers of the
+* three languages for each situation; here, what follows from a call.
+* _old_on_z: the producer saved a new version while Z: was away.
+capture program drop _old_on_z
+program define _old_on_z
+    mata: _t_put("$Z", "ISO3,V" + char(10) + "AAA,9" + char(10))
+    quietly _dw_sha256 using "$Z"
+    mata: _t_put("$Z.provenance.json", subinstr("{'user': 'alice', 'written_at': '2026-12-01T10:00:00Z', 'sha256': '`r(sha256)''}", "'", char(34)) + char(10))
+end
+* _stops <rc> <code> "<path>" [<options>]: dw_replace_z stops; "" is no code.
+capture program drop _stops
+program define _stops
+    args rc code path options
+    quietly dw_warnings, clear
+    if "`options'" == "" capture noisily dw_replace_z "`path'"
+    else capture noisily dw_replace_z "`path'", `options'
+    assert _rc == `rc'
+    quietly dw_warnings
+    assert "`r(stop_codes)'" == "`code'"
+end
+
+* DET-06. an old copy is replaced and kept; a review and dw_publish then agree
+di as txt "== 10. dw_replace_z: an old copy is replaced and kept; a review and dw_publish then agree"
+_project 21
+_old_on_z
+_data
+_review differs "" REVIEW_Z_DIFFERS
+global dw_mode "publisher"
+capture noisily dw_publish "$X", indicator(IND) vintage(2026) sector(s1)
+assert _rc != 0
+global dw_mode "reviewer"
+mata: st_global("was", _t_get("$Z.provenance.json")); st_global("dep", _t_get("$X.provenance.json"))
+dw_replace_z "$D/sand/wrk/s1/v 1/x.csv", dryrun
+assert "`r(status)'" == "replaced" & "`r(kept_as)'" == ""
+mata: assert(_t_get("$Z.provenance.json") == st_global("was"))
+dw_replace_z "$D/sand/wrk/s1/v 1/x.csv"
+assert "`r(status)'" == "replaced" & "`r(z_at)'" == "2026-12-01T10:00:00Z"
+local kept "`r(kept_as)'"
+mata: assert(_t_get("$Z") == _t_get("$X")); assert(_t_get("$X.provenance.json") == st_global("dep"))
+mata: assert(_t_get("$D/z/wrk/s1/v 1/`kept'.provenance.json") == st_global("was"))
+mata: assert(_t_get("$D/z/wrk/s1/v 1/`kept'") == "ISO3,V" + char(10) + "AAA,9" + char(10))
+_dw_json using "$Z.provenance.json", under(z_copy) keys(z_copy.copied_by z_copy.review z_copy.method z_copy.kept_as z_copy.reviewed_sha256)
+local names `"`r(under)'"'
+local names : list clean names
+assert "`names'" == "agent code_commit copied_at copied_by copied_from dw_mode file kept_as method reason replaced_at replaced_sha256 review reviewed_sha256 run sha256 what written_with"
+assert "`r(v1)'" == "bob" & "`r(v2)'" == "not reproduced" & "`r(v3)'" == "dw_replace_z" & "`r(v4)'" == "`kept'" & "`r(t5)'" == "null"
+_data
+_review filled bob ""
+global dw_mode "publisher"
+dw_publish "$X", indicator(IND) vintage(2026) sector(s1)
+global dw_mode "reviewer"
+
+* DET-07. a copy that cannot be kept or made leaves Z: as it was
+di as txt "== 11. dw_replace_z: a copy that cannot be kept or made leaves Z: as it was"
+foreach what in keep make {
+    _project 22`what'
+    _old_on_z
+    mata: st_global("was", _t_get("$Z") + _t_get("$Z.provenance.json"))
+    if "`what'" == "keep" mata: _t_put("$D/z/wrk/s1/v 1/_superseded", "x")
+    else _dw_files mkdir "$Z.tmp"
+    _stops 459 REVIEW_Z_NOT_REPLACED "$X"
+    mata: assert(_t_get("$Z") + _t_get("$Z.provenance.json") == st_global("was"))
+}
+
+* ERR-02. what it refuses
+di as txt "== 12. dw_replace_z: what it refuses"
+_project 23
+_old_on_z
+erase "$Z.provenance.json"
+_stops 459 REVIEW_Z_NO_DATE "$X"
+_stops 198 "" "$X" norecord
+_stops 459 "" "$D/Teams (CSO)/wrk/s1/v 1"
+_stops 459 "" "$D/x.csv"
+global dw_mode "producer"
+_stops 459 WRITE_NOT_ALLOWED "$X" no_record
+global dw_mode "reviewer"
+_dw_files list "$D/z", pattern("_superseded")
+assert r(n) == 0
+
 di as res "test_dw_review_z: all checks passed"
 global cert_suite_done 1

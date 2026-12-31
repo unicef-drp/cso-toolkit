@@ -1,0 +1,254 @@
+{
+  "id": "replace_z",
+  "title": "dw_replace_z() replaces an old copy on Z: with the deposit's file and record, and nothing else",
+  "surface": [
+    "dw_replace_z"
+  ],
+  "surface_detail": "by a reviewer",
+  "kind": "json",
+  "fixtures": [
+    "replace_z_steps.csv",
+    "workbook/as_saved.xlsx",
+    "workbook/repackaged.xlsx",
+    "workbook/one_cell.xlsx"
+  ],
+  "expect": {
+    "older": [
+      "wrk/s1/a.csv|replaced|older than the deposit's file|2026-12-30T10:00:00Z|2026-12-01T10:00:00Z|_superseded/a__20261201T100000Z__147e0064.csv REVIEW_Z_REPLACED",
+      "wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "older_record": [
+      "{",
+      "  \"user\": \"ana\",",
+      "  \"written_at\": \"2026-12-30T10:00:00Z\",",
+      "  \"sha256\": \"0ae70da9f16f52abed3e2eb52e73b545fe12c89f345137293cbdceb5275208c4\",",
+      "  \"z_copy\": {",
+      "    \"what\": \"copied to Z: by a reviewer\",",
+      "    \"reason\": \"older than the deposit's file\",",
+      "    \"copied_by\": \"<user>\",",
+      "    \"copied_at\": <value>,",
+      "    \"dw_mode\": \"reviewer\",",
+      "    \"agent\": <value>,",
+      "    \"copied_from\": \"Teams folder\",",
+      "    \"file\": \"wrk/s1/a.csv\",",
+      "    \"sha256\": \"0ae70da9f16f52abed3e2eb52e73b545fe12c89f345137293cbdceb5275208c4\",",
+      "    \"review\": \"not reproduced\",",
+      "    \"reviewed_sha256\": null,",
+      "    \"code_commit\": <value>,",
+      "    \"run\": null,",
+      "    \"method\": \"dw_replace_z\",",
+      "    \"written_with\": <value>,",
+      "    \"replaced_sha256\": \"147e0064c2bc8d39851c107073c082eb2de0d4329fee793442e81acef4f0a3c2\",",
+      "    \"replaced_at\": \"2026-12-01T10:00:00Z\",",
+      "    \"kept_as\": \"_superseded/a__20261201T100000Z__147e0064.csv\"",
+      "  }",
+      "}"
+    ],
+    "older_kept": [
+      "1",
+      "2026-12-01T10:00:00Z"
+    ],
+    "again": [
+      "wrk/s1/a.csv|same||2026-12-30T10:00:00Z||",
+      "wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json"
+    ],
+    "reviewed_after": "codes:",
+    "dry_run": [
+      "wrk/s1/a.csv|replaced|older than the deposit's file|2026-12-30T10:00:00Z|2026-12-01T10:00:00Z|",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "older_by_the_zone": [
+      "wrk/s1/a.csv|replaced|older than the deposit's file|2026-12-30T10:00:00Z|2026-12-30T11:59:59+0200|_superseded/a__<time>__147e0064.csv REVIEW_Z_REPLACED",
+      "wrk/s1/_superseded/a__<time>__147e0064.csv wrk/s1/_superseded/a__<time>__147e0064.csv.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "same_time": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "newer": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "newer_no_record": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "fetched": [
+      "wrk/s1/a.csv|replaced|older than the deposit's file|2026-12-30T10:00:00Z|2026-12-01T10:00:00Z|_superseded/a__20261201T100000Z__147e0064.csv REVIEW_Z_REPLACED",
+      "wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "mark": [
+      "wrk/s1/a.csv|replaced|a reviewer's copy, older than the deposit's file|2026-12-30T10:00:00Z|2026-12-01T10:00:00Z|_superseded/a__<time>__147e0064.csv REVIEW_Z_REPLACED",
+      "wrk/s1/_superseded/a__<time>__147e0064.csv wrk/s1/_superseded/a__<time>__147e0064.csv.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "mark_newer": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "mark_of_another_file": [
+      "stopped REVIEW_Z_NO_DATE",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "record_and_mark": [
+      "wrk/s1/a.csv|replaced|older than the deposit's file|2026-12-30T10:00:00Z|2026-12-01T10:00:00Z|_superseded/a__20261201T100000Z__147e0064.csv REVIEW_Z_REPLACED",
+      "wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv wrk/s1/_superseded/a__20261201T100000Z__147e0064.csv.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "no_record": [
+      "stopped REVIEW_Z_NO_DATE",
+      "wrk/s1/a.csv",
+      "1"
+    ],
+    "no_record_dry_run": [
+      "stopped REVIEW_Z_NO_DATE",
+      "wrk/s1/a.csv",
+      "1"
+    ],
+    "no_record_said": [
+      "wrk/s1/a.csv|replaced|no record to compare with; the reviewer compared the files|2026-12-30T10:00:00Z||_superseded/a__<time>__147e0064.csv REVIEW_Z_REPLACED",
+      "wrk/s1/_superseded/a__<time>__147e0064.csv wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "record_of_another_file": [
+      "stopped REVIEW_Z_NO_DATE",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "record_of_a_read": [
+      "stopped REVIEW_Z_NO_DATE",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "record_without_a_date": [
+      "stopped REVIEW_Z_NO_DATE",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "only_the_record_is_old": [
+      "wrk/s1/a.csv|replaced|older than the deposit's file|2026-12-30T10:00:00Z|2026-12-01T10:00:00Z|_superseded/a__20261201T100000Z__0ae70da9.csv REVIEW_Z_REPLACED",
+      "wrk/s1/_superseded/a__20261201T100000Z__0ae70da9.csv wrk/s1/_superseded/a__20261201T100000Z__0ae70da9.csv.provenance.json wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "same": [
+      "wrk/s1/a.csv|same||2026-12-30T10:00:00Z||",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "same_with_a_mark": [
+      "wrk/s1/a.csv|same||2026-12-30T10:00:00Z||",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "2"
+    ],
+    "same_without_records": [
+      "wrk/s1/a.csv|same||||",
+      "wrk/s1/a.csv",
+      "2"
+    ],
+    "deposit_changed": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "deposit_no_record": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "deposit_record_of_a_read": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "deposit_no_date": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "original_on_z": [
+      "stopped REVIEW_Z_NOT_REPLACED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "not_on_z": [
+      "stopped FILE_NOT_FOUND",
+      "",
+      "none"
+    ],
+    "only_a_record_on_z": [
+      "stopped FILE_NOT_FOUND",
+      "wrk/s1/a.csv.provenance.json",
+      "none"
+    ],
+    "only_the_record_is_missing": [
+      "stopped FILE_NOT_FOUND",
+      "wrk/s1/a.csv",
+      "2"
+    ],
+    "not_in_the_deposit": [
+      "stopped FILE_NOT_FOUND",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "folder": [
+      "stopped",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "outside": [
+      "stopped",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "z_away": [
+      "stopped SAVE_PLACE_NOT_REACHED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "no_z": [
+      "stopped",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "producer": [
+      "stopped WRITE_NOT_ALLOWED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "publisher": [
+      "stopped WRITE_NOT_ALLOWED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "no_mode": [
+      "stopped WRITE_NOT_ALLOWED",
+      "wrk/s1/a.csv wrk/s1/a.csv.provenance.json",
+      "1"
+    ],
+    "packed_again": [
+      "wrk/s1/b.xlsx|same||||",
+      "wrk/s1/b.xlsx"
+    ],
+    "one_cell": [
+      "wrk/s1/b.xlsx|replaced|older than the deposit's file|2026-12-30T10:00:00Z|2026-12-01T10:00:00Z|_superseded/b__20261201T100000Z__c6f94a01.xlsx REVIEW_Z_REPLACED",
+      "wrk/s1/_superseded/b__20261201T100000Z__c6f94a01.xlsx wrk/s1/_superseded/b__20261201T100000Z__c6f94a01.xlsx.provenance.json wrk/s1/b.xlsx wrk/s1/b.xlsx.provenance.json"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "replace_z_steps.csv has one situation per row: the value in the deposit's file and in the copy on Z:, their records, the path and the option of the call, and the session. A record is a kind and a time: own is the producer's; nodate has no time; read was left by a read; fetch has the time in metadata.fetched_at; original says that Z: has the original; mark is the block z_copy alone; filled is the producer's record with that block; @9 after the kind means that it describes a file with that value. Each answer has the file, the status, the reason, the two dates and the kept copy, or stopped, then the codes; the files on Z: afterwards; and the value in the copy there. The driver stops when a call changes the deposit. <time> in a kept copy's name is the time of the file itself, used when no record gives one. older_record: the record on Z: afterwards. older_kept: the value in the kept copy and the time in its record. again: a second call. reviewed_after: a reviewer's save of the same data then finds Z: in step, with no code. packed_again: SharePoint changed the workbook's bytes, not its content, so the copy counts as the same file. one_cell: another workbook, which is replaced.",
+  "gaps": {},
+  "divergences": {}
+}

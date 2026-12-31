@@ -16,6 +16,7 @@
 | `dw_merge` | `defaults_analysis`, `io_warning_codes`, `merge_cardinality`, `merge_shared_column`, `run_files_read` | `defaults_analysis`, `io_warning_codes`, `merge_cardinality`, `merge_shared_column`, `run_files_read` | `defaults_analysis`, `io_warning_codes`, `merge_cardinality`, `merge_shared_column`, `run_files_read` |
 | `dw_isid` | `isid_keys`, `stop_codes` | `isid_keys`, `stop_codes` | `isid_keys`, `stop_codes` |
 | `dw_verify_z` | `defaults_files`, `same_content`, `shared_places`, `verify_z_mirror` | `defaults_files`, `same_content`, `shared_places`, `verify_z_mirror` | `defaults_files`, `same_content`, `shared_places`, `verify_z_mirror` |
+| `dw_replace_z` | `replace_z` | `replace_z` | `replace_z` |
 | `dw_stage` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` | `io_warning_codes`, `stage_canonical_target`, `stage_lifecycle`, `stop_codes` |
 | `dw_fetch_inputs` | `defaults_files`, `deposit_fetch_inputs`, `shared_places` | `defaults_files`, `deposit_fetch_inputs`, `shared_places` | `defaults_files`, `deposit_fetch_inputs`, `shared_places` |
 | `dw_check_deposit` | `defaults_files`, `deposit_fetch_inputs` | `defaults_files`, `deposit_fetch_inputs` | `defaults_files`, `deposit_fetch_inputs` |
@@ -67,7 +68,7 @@
 | `dw_test_scripts` | `script_rules` | `script_rules` | `script_rules` |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 63 of 63; Python 56 of 56; Stata 60 of 60. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
+Functions with at least one case: R 64 of 64; Python 57 of 57; Stata 61 of 61. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `places_base` (the internal rule: R .dw_base_decide(), .dw_base_key(), .dw_base_get() and .dw_base_set(); Python _base_decide() and the others; Stata _dw_base); `places_setting` (the internal reader of the setting: R .dw_read_project() and .dw_home_of(), Python _read_project() and _home_of(), Stata _dw_homes); `places_where` (the internal function that names a file: R .dw_where(), Python _where(), Stata _dw_where); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 

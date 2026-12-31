@@ -19,6 +19,7 @@
         "dw_merge",
         "dw_isid",
         "dw_verify_z",
+        "dw_replace_z",
         "dw_stage",
         "dw_fetch_inputs",
         "dw_check_deposit",
@@ -175,6 +176,9 @@
     },
     "dw_sync_places": {
       "stata": "Yes: the files in `r()`, numbered; replacing a file needs Stata 17 or later (Java)"
+    },
+    "dw_replace_z": {
+      "stata": "Yes: the result in `r()`; replacing a file needs Stata 17 or later (Java)"
     },
     "dw_commit_manifests": {
       "stata": "Yes: the records in `r()`, numbered, and `r(commit)`"

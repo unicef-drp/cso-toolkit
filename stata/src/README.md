@@ -167,6 +167,10 @@ the same behaviour, checked by the parity certificate:
   [`_dw_manifest.ado`](_dw_manifest.ado). Companion help:
   [`dw_sync_places.sthlp`](dw_sync_places.sthlp),
   [`dw_commit_manifests.sthlp`](dw_commit_manifests.sthlp).
+- [`dw_replace_z.ado`](dw_replace_z.ado) — for a reviewer: replaces one old
+  copy on Z: with the deposit's file and record, and keeps the old copy. Needs
+  Stata 17 or later (Java). Companion help:
+  [`dw_replace_z.sthlp`](dw_replace_z.sthlp).
 - Internal: [`_dw_download.ado`](_dw_download.ado) (one download, returned
   without stopping, so that a list goes on with its other files).
 

@@ -1,0 +1,38 @@
+step,teams,teams_record,z,z_record,path,option,session
+older,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,sandbox,,reviewer
+dry_run,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,dry_run,reviewer
+older_by_the_zone,2,own 2026-12-30T10:00:00Z,1,own 2026-12-30T11:59:59+0200,z,,reviewer
+same_time,2,own 2026-12-30T10:00:00Z,1,own 2026-12-30T12:00:00+0200,teams,,reviewer
+newer,2,own 2026-12-30T10:00:00Z,1,own 2026-12-31T10:00:00Z,teams,,reviewer
+newer_no_record,2,own 2026-12-30T10:00:00Z,1,own 2026-12-31T10:00:00Z,teams,no_record,reviewer
+fetched,2,fetch 2026-12-30T10:00:00Z,1,fetch 2026-12-01T10:00:00Z,teams,,reviewer
+mark,2,own 2026-12-30T10:00:00Z,1,mark 2026-12-01T10:00:00Z,teams,,reviewer
+mark_newer,2,own 2026-12-30T10:00:00Z,1,mark 2026-12-31T10:00:00Z,teams,,reviewer
+mark_of_another_file,2,own 2026-12-30T10:00:00Z,1,mark@9 2026-12-01T10:00:00Z,teams,,reviewer
+record_and_mark,2,own 2026-12-30T10:00:00Z,1,filled 2026-12-01T10:00:00Z,teams,,reviewer
+no_record,2,own 2026-12-30T10:00:00Z,1,,teams,,reviewer
+no_record_dry_run,2,own 2026-12-30T10:00:00Z,1,,teams,dry_run,reviewer
+no_record_said,2,own 2026-12-30T10:00:00Z,1,,teams,no_record,reviewer
+record_of_another_file,2,own 2026-12-30T10:00:00Z,1,own@9 2026-12-01T10:00:00Z,teams,,reviewer
+record_of_a_read,2,own 2026-12-30T10:00:00Z,1,read 2026-12-01T10:00:00Z,teams,,reviewer
+record_without_a_date,2,own 2026-12-30T10:00:00Z,1,nodate -,teams,,reviewer
+only_the_record_is_old,2,own 2026-12-30T10:00:00Z,2,own 2026-12-01T10:00:00Z,teams,,reviewer
+same,2,own 2026-12-30T10:00:00Z,2,own 2026-12-30T10:00:00Z,teams,,reviewer
+same_with_a_mark,2,own 2026-12-30T10:00:00Z,2,filled 2026-12-30T10:00:00Z,teams,,reviewer
+same_without_records,2,,2,,teams,,reviewer
+deposit_changed,2,own@9 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,no_record,reviewer
+deposit_no_record,2,,1,own 2026-12-01T10:00:00Z,teams,no_record,reviewer
+deposit_record_of_a_read,2,read 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,no_record,reviewer
+deposit_no_date,2,nodate -,1,own 2026-12-01T10:00:00Z,teams,no_record,reviewer
+original_on_z,2,original 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,no_record,reviewer
+not_on_z,2,own 2026-12-30T10:00:00Z,,,teams,,reviewer
+only_a_record_on_z,2,own 2026-12-30T10:00:00Z,,own@1 2026-12-01T10:00:00Z,teams,,reviewer
+only_the_record_is_missing,2,own 2026-12-30T10:00:00Z,2,,teams,,reviewer
+not_in_the_deposit,,,1,own 2026-12-01T10:00:00Z,teams,,reviewer
+folder,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,folder,,reviewer
+outside,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,outside,,reviewer
+z_away,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,,z_away
+no_z,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,,no_z
+producer,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,,producer
+publisher,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,,publisher
+no_mode,2,own 2026-12-30T10:00:00Z,1,own 2026-12-01T10:00:00Z,teams,,none
