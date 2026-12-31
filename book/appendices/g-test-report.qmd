@@ -2,24 +2,24 @@
 
 # Test report {#sec-test-report}
 
-**cso-toolkit 0.24.0: every test passed.**
+**cso-toolkit 0.25.0: every test passed.**
 
 A release needs two records: a parity certificate, which shows that R, Python and Stata give the same results, and a green run of the Stata QA. This report is made from those two records.
 
 | | Parity certificate | Stata QA |
 |:---|:------|:------|
 | Result | pass | GATE GREEN |
-| When | 2026-12-31 14:09 UTC | 31 Dec 2026, 14:27:50 to 14:48:56, local time |
-| Commit tested | `441866ca` | `441866ca` |
-| What ran | 126 shared cases, 46 Stata suites | 46 suites, 580 of 580 checks |
-| Record | `.parity/cdf2aca9629e...json` | `stata/qa/test_history.txt` |
+| When | 2026-12-31 17:57 UTC | 31 Dec 2026, 18:02:30 to 18:22:04, local time |
+| Commit tested | `bfc535b2` | `d42ee67b` |
+| What ran | 127 shared cases, 47 Stata suites | 47 suites, 588 of 588 checks |
+| Record | `.parity/f0bddaa71d67...json` | `stata/qa/test_history.txt` |
 
 ## The three languages
 
 | | R | Python | Stata |
 |:---|---:|---:|---:|
 | Language version | 4.6.1 | 3.14.6 | 17 |
-| Cases that pass | 126 | 122 | 117 |
+| Cases that pass | 127 | 123 | 118 |
 | Known gaps | 0 | 4 | 9 |
 
 ## Known gaps and differences
@@ -48,52 +48,53 @@ Both records run the same suites. The checks and the seconds are those of the QA
 
 | Suite | Certificate | QA | Checks | Seconds |
 |:------|:---|:---|---:|---:|
-| `collab_guards` | pass | passed | 15 | 37 |
-| `config_user_block` | pass | passed | 9 | 37 |
-| `cso_toolkit_vendoring` | pass | passed | 10 | 93 |
-| `dw_api_cache` | pass | passed | 6 | 26 |
-| `dw_api_fetch_publish` | pass | passed | 11 | 40 |
-| `dw_api_frozen` | pass | passed | 12 | 208 |
-| `dw_api_kept` | pass | passed | 15 | 128 |
-| `dw_api_own` | pass | passed | 9 | 17 |
-| `dw_api_places` | pass | passed | 6 | 19 |
-| `dw_compare` | pass | passed | 20 | 3 |
-| `dw_compare_report` | pass | passed | 20 | 3 |
-| `dw_deposit` | pass | passed | 8 | 10 |
-| `dw_download` | pass | passed | 33 | 83 |
-| `dw_fetch_age` | pass | passed | 11 | 13 |
-| `dw_fetch_homes` | pass | passed | 11 | 57 |
-| `dw_map_drive` | pass | passed | 6 | 8 |
-| `dw_places` | pass | passed | 10 | 43 |
-| `dw_provenance` | pass | passed | 7 | 2 |
-| `dw_publish_check` | pass | passed | 8 | 22 |
+| `collab_guards` | pass | passed | 15 | 26 |
+| `config_user_block` | pass | passed | 9 | 7 |
+| `cso_toolkit_vendoring` | pass | passed | 10 | 32 |
+| `dw_api_cache` | pass | passed | 6 | 8 |
+| `dw_api_fetch_publish` | pass | passed | 11 | 17 |
+| `dw_api_frozen` | pass | passed | 12 | 57 |
+| `dw_api_kept` | pass | passed | 15 | 70 |
+| `dw_api_own` | pass | passed | 9 | 23 |
+| `dw_api_places` | pass | passed | 6 | 34 |
+| `dw_compare` | pass | passed | 20 | 7 |
+| `dw_compare_report` | pass | passed | 20 | 5 |
+| `dw_deposit` | pass | passed | 8 | 19 |
+| `dw_download` | pass | passed | 33 | 112 |
+| `dw_fetch_age` | pass | passed | 11 | 17 |
+| `dw_fetch_homes` | pass | passed | 11 | 82 |
+| `dw_map_drive` | pass | passed | 6 | 9 |
+| `dw_places` | pass | passed | 10 | 50 |
+| `dw_pop` | pass | passed | 6 | 6 |
+| `dw_provenance` | pass | passed | 7 | 3 |
+| `dw_publish_check` | pass | passed | 8 | 21 |
 | `dw_require_no_api` | pass | passed | 5 | 2 |
-| `dw_review` | pass | passed | 13 | 21 |
+| `dw_review` | pass | passed | 13 | 23 |
 | `dw_review_reports` | pass | passed | 8 | 2 |
-| `dw_review_z` | pass | passed | 12 | 33 |
-| `dw_run` | pass | passed | 109 | 68 |
+| `dw_review_z` | pass | passed | 12 | 36 |
+| `dw_run` | pass | passed | 109 | 98 |
 | `dw_save_contract` | pass | passed | 11 | 4 |
-| `dw_save_homes` | pass | passed | 4 | 10 |
-| `dw_save_places` | pass | passed | 8 | 8 |
-| `dw_set_collaboration` | pass | passed | 6 | 2 |
-| `dw_unzip` | pass | passed | 11 | 21 |
-| `dw_use_guards` | pass | passed | 22 | 13 |
-| `dw_use_homes` | pass | passed | 5 | 23 |
-| `dw_use_records` | pass | passed | 8 | 11 |
-| `dw_warnings` | pass | passed | 8 | 5 |
-| `examples` | pass | passed | 39 | 28 |
-| `field_check` | pass | passed | 1 | 15 |
+| `dw_save_homes` | pass | passed | 4 | 12 |
+| `dw_save_places` | pass | passed | 8 | 12 |
+| `dw_set_collaboration` | pass | passed | 6 | 3 |
+| `dw_unzip` | pass | passed | 11 | 32 |
+| `dw_use_guards` | pass | passed | 22 | 17 |
+| `dw_use_homes` | pass | passed | 5 | 40 |
+| `dw_use_records` | pass | passed | 8 | 16 |
+| `dw_warnings` | pass | passed | 8 | 8 |
+| `examples` | pass | passed | 39 | 45 |
+| `field_check` | pass | passed | 1 | 23 |
 | `indent_guard` | pass | passed | 1 | 2 |
-| `native_helpers` | pass | passed | 6 | 23 |
-| `places_setting` | pass | passed | 3 | 1 |
-| `project_scaffold` | pass | passed | 17 | 12 |
-| `recorded_identity` | pass | passed | 5 | 3 |
-| `reviewer_guard` | pass | passed | 9 | 1 |
-| `same_content` | pass | passed | 9 | 21 |
-| `shared_places` | pass | passed | 4 | 1 |
-| `stata_aggregation` | pass | passed | 12 | 20 |
-| `stata_core` | pass | passed | 16 | 7 |
-| `use_cases` | pass | passed | 1 | 37 |
+| `native_helpers` | pass | passed | 6 | 33 |
+| `places_setting` | pass | passed | 3 | 3 |
+| `project_scaffold` | pass | passed | 17 | 25 |
+| `recorded_identity` | pass | passed | 5 | 4 |
+| `reviewer_guard` | pass | passed | 9 | 3 |
+| `same_content` | pass | passed | 9 | 35 |
+| `shared_places` | pass | passed | 4 | 2 |
+| `stata_aggregation` | pass | passed | 14 | 20 |
+| `stata_core` | pass | passed | 16 | 11 |
+| `use_cases` | pass | passed | 1 | 46 |
 
 ## Shared cases
 
@@ -160,7 +161,8 @@ Both records run the same suites. The checks and the seconds are those of the QA
 | `places_sync` | dw_sync_places() brings a folder's files and records into the repository, Teams and Z:, and says what it leaves alone | pass | pass | pass |
 | `places_use` | In a project that sets places, a read takes the file of the repository, brings the deposit's newer one first, and stops when both have changed | pass | pass | pass |
 | `places_where` | A path in the repository, on Teams or on Z: is the same file, with the same home, in every language | pass | pass | pass |
-| `pop_from_cache` | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | pass | pass | pass |
+| `pop_from_cache` | dw_pop with the World Bank as its source reads the frozen copy, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | pass | pass | pass |
+| `pop_un` | dw_pop reads the frozen UN population by default: estimates, projections by name, sex, ages added up, scenarios; it says which options it used and where ages or scenarios do not fit the totals, and stops on a call that does not say what it wants | pass | pass | pass |
 | `produced_report` | A producer's dw_save keeps one entry per file in the folder for records, and the producer's report made from them, the same lines in each language | pass | pass | pass |
 | `project_scaffold` | create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included | pass | pass | pass |
 | `project_scaffold_guards` | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | pass | pass | pass |
@@ -175,7 +177,7 @@ Both records run the same suites. The checks and the seconds are those of the QA
 | `region_fetch_commit_check` | dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused | pass | pass | gap |
 | `region_map` | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | pass | pass | pass |
 | `region_map_live` | dw_groupings fetches the toolkit's default region release from GitHub, checks it against its recorded SHA-256, and returns the same full table in R, Python and Stata | pass | pass | pass |
-| `regions_append` | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope | pass | pass | pass |
+| `regions_append` | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the frozen UN population, warns with the envelope about countries in no group, and refuses bad input with the envelope | pass | pass | pass |
 | `regions_not_a_frame` | dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope | pass | pass | gap |
 | `removed_names_scan` | cso_toolkit_update() and cso_toolkit_check() list a consumer's calls to the names a release removes, and leave out the names it defines itself | pass | pass | gap |
 | `replace_z` | dw_replace_z() replaces an old copy on Z: with the deposit's file and record, and nothing else | pass | pass | pass |

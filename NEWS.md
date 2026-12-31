@@ -6,6 +6,13 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.25.0 (2026-12-31)
+
+Population by age and sex, from the UN. `dw_pop()` now reads the figures of the
+UN Population Division by default, as estimates or projections, and the default
+weights of `dw_aggregate_groupings()` come from them. The World Bank's total
+population stays available by name. The same in R, Python and Stata.
+
 **Before you update**, check these. Each has its entry below:
 
 1. A script that calls `dw_pop()` without naming the source: it now gets the
