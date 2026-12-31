@@ -274,7 +274,7 @@ dw_aggregate_groupings <- function(data,
 				pairs <- expand.grid(REF_AREA = unique(working$REF_AREA), TIME_PERIOD = years,
 				                     stringsAsFactors = FALSE)
 				pairs <- pairs[!paste(pairs$REF_AREA, pairs$TIME_PERIOD, sep = "::") %in%
-				               	paste(pop$REF_AREA, pop$TIME_PERIOD, sep = "::"), , drop = FALSE]
+				                 paste(pop$REF_AREA, pop$TIME_PERIOD, sep = "::"), , drop = FALSE]
 				latest <- pop_of()
 				pairs$OBS_VALUE <- latest$OBS_VALUE[match(pairs$REF_AREA, latest$REF_AREA)]
 				pop <- dplyr::bind_rows(pop, pairs)
@@ -283,10 +283,10 @@ dw_aggregate_groupings <- function(data,
 			pop <- pop_of()
 		}
 		pop <- pop[!duplicated(pop[, keys]), c(keys, "OBS_VALUE"), drop = FALSE]
-		working <- merge(working, pop, by = keys, all.x = TRUE, suffixes = c("", ".pop"))
-		# When the data have an OBS_VALUE, the merge named the population
-		# OBS_VALUE.pop.  Otherwise it is just OBS_VALUE.
-		weight_col <- if ("OBS_VALUE.pop" %in% names(working)) "OBS_VALUE.pop" else "OBS_VALUE"
+		# A name of its own: the data may have an OBS_VALUE too.
+		weight_col <- ".cso_population"
+		names(pop)[names(pop) == "OBS_VALUE"] <- weight_col
+		working <- merge(working, pop, by = keys, all.x = TRUE)
 	}
 	if (identical(weight, "population")) {
 		.dw_warn("POP_OPTIONS", "dw_aggregate_groupings",
@@ -355,11 +355,8 @@ dw_aggregate_groupings <- function(data,
 	if ("Aggregate" %in% names(regional)) {
 		names(regional)[names(regional) == "Aggregate"] <- value
 	}
-	# Drop the merged .pop weight column from the regional rows so the
-	# schema matches the input.
-	if (weight_col == "OBS_VALUE.pop" && "OBS_VALUE.pop" %in% names(regional)) {
-		regional[["OBS_VALUE.pop"]] <- NULL
-	}
+	# The attached population is not a column of the output.
+	regional[[".cso_population"]] <- NULL
 
 	# --- 5. Concatenate -----------------------------------------------------
 	# bind_rows is forgiving about column mismatches (NA-fills); use it so

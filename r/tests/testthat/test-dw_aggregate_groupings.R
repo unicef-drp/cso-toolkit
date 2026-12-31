@@ -371,7 +371,7 @@ test_that("country rows come back unchanged, first; no weight or Aggregate colum
   out <- as.data.frame(dw_aggregate_groupings(national, value = "OBS_VALUE", pop_source = "wb", verbose = FALSE))
   expect_identical(out[seq_len(nrow(national)), names(national)], national)
   expect_identical(out$REF_AREA[-seq_len(nrow(national))], c("ESA", "WCA"))
-  expect_false(any(c("Aggregate", "OBS_VALUE.pop") %in% names(out)))
+  expect_false(any(c("Aggregate", ".cso_population") %in% names(out)))
   expect_true(all(names(national) %in% names(out)))
 })
 
