@@ -2,26 +2,24 @@
 
 # Test report {#sec-test-report}
 
-**cso-toolkit 0.22.0: every test passed.**
-
-The toolkit or its tests have changed since v0.22.0 was released. This report is about the changed code.
+**cso-toolkit 0.23.0: every test passed.**
 
 A release needs two records: a parity certificate, which shows that R, Python and Stata give the same results, and a green run of the Stata QA. This report is made from those two records.
 
 | | Parity certificate | Stata QA |
 |:---|:------|:------|
 | Result | pass | GATE GREEN |
-| When | 2026-12-30 13:58 UTC | 30 Dec 2026, 14:25:09 to 14:35:29, local time |
-| Commit tested | `8471b091` | `964d132f` |
-| What ran | 113 shared cases, 39 Stata suites | 39 suites, 530 of 530 checks |
-| Record | `.parity/6dcdfa2ddade...json` | `stata/qa/test_history.txt` |
+| When | 2026-12-31 01:24 UTC | 31 Dec 2026, 01:34:56 to 01:51:50, local time |
+| Commit tested | `9ca71a11` | `9ca71a11` |
+| What ran | 124 shared cases, 46 Stata suites | 46 suites, 573 of 573 checks |
+| Record | `.parity/1812f2bf4586...json` | `stata/qa/test_history.txt` |
 
 ## The three languages
 
 | | R | Python | Stata |
 |:---|---:|---:|---:|
 | Language version | 4.6.1 | 3.14.6 | 17 |
-| Cases that pass | 113 | 109 | 104 |
+| Cases that pass | 124 | 120 | 115 |
 | Known gaps | 0 | 4 | 9 |
 
 ## Known gaps and differences
@@ -50,45 +48,52 @@ Both records run the same suites. The checks and the seconds are those of the QA
 
 | Suite | Certificate | QA | Checks | Seconds |
 |:------|:---|:---|---:|---:|
-| `collab_guards` | pass | passed | 15 | 24 |
+| `collab_guards` | pass | passed | 15 | 25 |
 | `config_user_block` | pass | passed | 9 | 5 |
 | `cso_toolkit_vendoring` | pass | passed | 10 | 18 |
-| `dw_api_cache` | pass | passed | 6 | 5 |
-| `dw_api_fetch_publish` | pass | passed | 11 | 10 |
-| `dw_api_frozen` | pass | passed | 12 | 29 |
+| `dw_api_cache` | pass | passed | 6 | 7 |
+| `dw_api_fetch_publish` | pass | passed | 11 | 14 |
+| `dw_api_frozen` | pass | passed | 12 | 39 |
 | `dw_api_kept` | pass | passed | 15 | 49 |
-| `dw_api_own` | pass | passed | 9 | 14 |
-| `dw_api_places` | pass | passed | 6 | 16 |
-| `dw_compare` | pass | passed | 20 | 3 |
+| `dw_api_own` | pass | passed | 9 | 21 |
+| `dw_api_places` | pass | passed | 6 | 22 |
+| `dw_compare` | pass | passed | 20 | 4 |
 | `dw_compare_report` | pass | passed | 20 | 3 |
-| `dw_deposit` | pass | passed | 8 | 12 |
-| `dw_download` | pass | passed | 33 | 80 |
-| `dw_fetch_age` | pass | passed | 11 | 14 |
+| `dw_deposit` | pass | passed | 8 | 11 |
+| `dw_download` | pass | passed | 33 | 100 |
+| `dw_fetch_age` | pass | passed | 11 | 22 |
+| `dw_fetch_homes` | pass | passed | 11 | 71 |
 | `dw_map_drive` | pass | passed | 6 | 7 |
-| `dw_provenance` | pass | passed | 7 | 3 |
-| `dw_publish_check` | pass | passed | 8 | 32 |
+| `dw_places` | pass | passed | 10 | 56 |
+| `dw_provenance` | pass | passed | 7 | 4 |
+| `dw_publish_check` | pass | passed | 8 | 39 |
 | `dw_require_no_api` | pass | passed | 5 | 2 |
-| `dw_review` | pass | passed | 13 | 23 |
+| `dw_review` | pass | passed | 13 | 35 |
 | `dw_review_reports` | pass | passed | 8 | 4 |
-| `dw_review_z` | pass | passed | 9 | 25 |
-| `dw_run` | pass | passed | 109 | 69 |
-| `dw_save_contract` | pass | passed | 11 | 3 |
-| `dw_save_places` | pass | passed | 8 | 10 |
-| `dw_set_collaboration` | pass | passed | 6 | 2 |
-| `dw_unzip` | pass | passed | 7 | 16 |
-| `dw_use_guards` | pass | passed | 22 | 13 |
-| `dw_use_records` | pass | passed | 8 | 11 |
-| `dw_warnings` | pass | passed | 8 | 5 |
-| `examples` | pass | passed | 39 | 28 |
+| `dw_review_z` | pass | passed | 9 | 39 |
+| `dw_run` | pass | passed | 109 | 80 |
+| `dw_save_contract` | pass | passed | 11 | 4 |
+| `dw_save_homes` | pass | passed | 4 | 10 |
+| `dw_save_places` | pass | passed | 8 | 12 |
+| `dw_set_collaboration` | pass | passed | 6 | 3 |
+| `dw_unzip` | pass | passed | 7 | 18 |
+| `dw_use_guards` | pass | passed | 22 | 17 |
+| `dw_use_homes` | pass | passed | 5 | 27 |
+| `dw_use_records` | pass | passed | 8 | 14 |
+| `dw_warnings` | pass | passed | 8 | 6 |
+| `examples` | pass | passed | 39 | 34 |
+| `field_check` | pass | passed | 1 | 31 |
 | `indent_guard` | pass | passed | 1 | 2 |
-| `native_helpers` | pass | passed | 6 | 22 |
-| `project_scaffold` | pass | passed | 17 | 12 |
-| `recorded_identity` | pass | passed | 5 | 2 |
-| `reviewer_guard` | pass | passed | 9 | 1 |
+| `native_helpers` | pass | passed | 6 | 28 |
+| `places_setting` | pass | passed | 3 | 2 |
+| `project_scaffold` | pass | passed | 17 | 14 |
+| `recorded_identity` | pass | passed | 5 | 3 |
+| `reviewer_guard` | pass | passed | 9 | 4 |
+| `same_content` | pass | passed | 9 | 35 |
 | `shared_places` | pass | passed | 4 | 1 |
-| `stata_aggregation` | pass | passed | 12 | 9 |
-| `stata_core` | pass | passed | 16 | 6 |
-| `use_cases` | pass | passed | 1 | 29 |
+| `stata_aggregation` | pass | passed | 12 | 17 |
+| `stata_core` | pass | passed | 16 | 9 |
+| `use_cases` | pass | passed | 1 | 43 |
 
 ## Shared cases
 
@@ -145,6 +150,16 @@ Both records run the same suites. The checks and the seconds are those of the QA
 | `merge_shared_column` | dw_merge keeps both copies of a column that is in both sides and not a key, as _x and _y | pass | pass | pass |
 | `mkdir_nested` | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | pass | pass | pass |
 | `nestweight_redistribute` | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | pass | pass | pass |
+| `places_again` | In a project that sets places, a second download, unzip or fetch describes a file that stays as it is, and a file only on Z: is read | pass | pass | pass |
+| `places_base` | What this clone last read or saved decides what a read and a save do, the same in every language | pass | pass | pass |
+| `places_commit` | dw_commit_manifests() commits the records of the data files, and nothing else | pass | pass | pass |
+| `places_fetch` | In a project that sets places, fetches, downloads and the files of a zip are kept in the three places, and a saved fetch is read by the rule of dw_use() | pass | pass | pass |
+| `places_publish` | In a project that sets places, a publisher needs the committed manifest of the deposit's file, and a reviewer hears when the branch has another one | pass | pass | pass |
+| `places_save` | In a project that sets places, a save goes to the file's home, is copied from there, and never replaces a file this clone has not read | pass | pass | pass |
+| `places_setting` | The block places of cso_project.yml gives each file the same home in every language, and a mistake in it stops | pass | pass | pass |
+| `places_sync` | dw_sync_places() brings a folder's files and records into the repository, Teams and Z:, and says what it leaves alone | pass | pass | pass |
+| `places_use` | In a project that sets places, a read takes the file of the repository, brings the deposit's newer one first, and stops when both have changed | pass | pass | pass |
+| `places_where` | A path in the repository, on Teams or on Z: is the same file, with the same home, in every language | pass | pass | pass |
 | `pop_from_cache` | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | pass | pass | pass |
 | `produced_report` | A producer's dw_save keeps one entry per file in the folder for records, and the producer's report made from them, the same lines in each language | pass | pass | pass |
 | `project_scaffold` | create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included | pass | pass | pass |
@@ -172,6 +187,7 @@ Both records run the same suites. The checks and the seconds are those of the QA
 | `root_resolve_paths` | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | pass | pass | pass |
 | `run_files_read` | In a run, every file dw_use reads and every file fetched is listed, with its SHA-256, dates and node | pass | pass | pass |
 | `run_plan_levels` | dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_* | pass | gap | pass |
+| `same_content` | An Excel file that SharePoint repackaged is the same file, and a record that differs only in places is the same record; one changed cell, or another user, is a difference | pass | pass | pass |
 | `save_isid_duplicate` | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | pass | pass | pass |
 | `save_isid_missing_key` | dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing | pass | pass | pass |
 | `save_line_endings` | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | pass | pass | pass |
