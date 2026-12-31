@@ -2,24 +2,24 @@
 
 # Test report {#sec-test-report}
 
-**cso-toolkit 0.23.0: every test passed.**
+**cso-toolkit 0.24.0: every test passed.**
 
 A release needs two records: a parity certificate, which shows that R, Python and Stata give the same results, and a green run of the Stata QA. This report is made from those two records.
 
 | | Parity certificate | Stata QA |
 |:---|:------|:------|
 | Result | pass | GATE GREEN |
-| When | 2026-12-31 01:24 UTC | 31 Dec 2026, 01:34:56 to 01:51:50, local time |
-| Commit tested | `9ca71a11` | `9ca71a11` |
-| What ran | 124 shared cases, 46 Stata suites | 46 suites, 573 of 573 checks |
-| Record | `.parity/1812f2bf4586...json` | `stata/qa/test_history.txt` |
+| When | 2026-12-31 14:09 UTC | 31 Dec 2026, 14:27:50 to 14:48:56, local time |
+| Commit tested | `441866ca` | `441866ca` |
+| What ran | 126 shared cases, 46 Stata suites | 46 suites, 580 of 580 checks |
+| Record | `.parity/cdf2aca9629e...json` | `stata/qa/test_history.txt` |
 
 ## The three languages
 
 | | R | Python | Stata |
 |:---|---:|---:|---:|
 | Language version | 4.6.1 | 3.14.6 | 17 |
-| Cases that pass | 124 | 120 | 115 |
+| Cases that pass | 126 | 122 | 117 |
 | Known gaps | 0 | 4 | 9 |
 
 ## Known gaps and differences
@@ -48,52 +48,52 @@ Both records run the same suites. The checks and the seconds are those of the QA
 
 | Suite | Certificate | QA | Checks | Seconds |
 |:------|:---|:---|---:|---:|
-| `collab_guards` | pass | passed | 15 | 25 |
-| `config_user_block` | pass | passed | 9 | 5 |
-| `cso_toolkit_vendoring` | pass | passed | 10 | 18 |
-| `dw_api_cache` | pass | passed | 6 | 7 |
-| `dw_api_fetch_publish` | pass | passed | 11 | 14 |
-| `dw_api_frozen` | pass | passed | 12 | 39 |
-| `dw_api_kept` | pass | passed | 15 | 49 |
-| `dw_api_own` | pass | passed | 9 | 21 |
-| `dw_api_places` | pass | passed | 6 | 22 |
-| `dw_compare` | pass | passed | 20 | 4 |
+| `collab_guards` | pass | passed | 15 | 37 |
+| `config_user_block` | pass | passed | 9 | 37 |
+| `cso_toolkit_vendoring` | pass | passed | 10 | 93 |
+| `dw_api_cache` | pass | passed | 6 | 26 |
+| `dw_api_fetch_publish` | pass | passed | 11 | 40 |
+| `dw_api_frozen` | pass | passed | 12 | 208 |
+| `dw_api_kept` | pass | passed | 15 | 128 |
+| `dw_api_own` | pass | passed | 9 | 17 |
+| `dw_api_places` | pass | passed | 6 | 19 |
+| `dw_compare` | pass | passed | 20 | 3 |
 | `dw_compare_report` | pass | passed | 20 | 3 |
-| `dw_deposit` | pass | passed | 8 | 11 |
-| `dw_download` | pass | passed | 33 | 100 |
-| `dw_fetch_age` | pass | passed | 11 | 22 |
-| `dw_fetch_homes` | pass | passed | 11 | 71 |
-| `dw_map_drive` | pass | passed | 6 | 7 |
-| `dw_places` | pass | passed | 10 | 56 |
-| `dw_provenance` | pass | passed | 7 | 4 |
-| `dw_publish_check` | pass | passed | 8 | 39 |
+| `dw_deposit` | pass | passed | 8 | 10 |
+| `dw_download` | pass | passed | 33 | 83 |
+| `dw_fetch_age` | pass | passed | 11 | 13 |
+| `dw_fetch_homes` | pass | passed | 11 | 57 |
+| `dw_map_drive` | pass | passed | 6 | 8 |
+| `dw_places` | pass | passed | 10 | 43 |
+| `dw_provenance` | pass | passed | 7 | 2 |
+| `dw_publish_check` | pass | passed | 8 | 22 |
 | `dw_require_no_api` | pass | passed | 5 | 2 |
-| `dw_review` | pass | passed | 13 | 35 |
-| `dw_review_reports` | pass | passed | 8 | 4 |
-| `dw_review_z` | pass | passed | 9 | 39 |
-| `dw_run` | pass | passed | 109 | 80 |
+| `dw_review` | pass | passed | 13 | 21 |
+| `dw_review_reports` | pass | passed | 8 | 2 |
+| `dw_review_z` | pass | passed | 12 | 33 |
+| `dw_run` | pass | passed | 109 | 68 |
 | `dw_save_contract` | pass | passed | 11 | 4 |
 | `dw_save_homes` | pass | passed | 4 | 10 |
-| `dw_save_places` | pass | passed | 8 | 12 |
-| `dw_set_collaboration` | pass | passed | 6 | 3 |
-| `dw_unzip` | pass | passed | 7 | 18 |
-| `dw_use_guards` | pass | passed | 22 | 17 |
-| `dw_use_homes` | pass | passed | 5 | 27 |
-| `dw_use_records` | pass | passed | 8 | 14 |
-| `dw_warnings` | pass | passed | 8 | 6 |
-| `examples` | pass | passed | 39 | 34 |
-| `field_check` | pass | passed | 1 | 31 |
+| `dw_save_places` | pass | passed | 8 | 8 |
+| `dw_set_collaboration` | pass | passed | 6 | 2 |
+| `dw_unzip` | pass | passed | 11 | 21 |
+| `dw_use_guards` | pass | passed | 22 | 13 |
+| `dw_use_homes` | pass | passed | 5 | 23 |
+| `dw_use_records` | pass | passed | 8 | 11 |
+| `dw_warnings` | pass | passed | 8 | 5 |
+| `examples` | pass | passed | 39 | 28 |
+| `field_check` | pass | passed | 1 | 15 |
 | `indent_guard` | pass | passed | 1 | 2 |
-| `native_helpers` | pass | passed | 6 | 28 |
-| `places_setting` | pass | passed | 3 | 2 |
-| `project_scaffold` | pass | passed | 17 | 14 |
+| `native_helpers` | pass | passed | 6 | 23 |
+| `places_setting` | pass | passed | 3 | 1 |
+| `project_scaffold` | pass | passed | 17 | 12 |
 | `recorded_identity` | pass | passed | 5 | 3 |
-| `reviewer_guard` | pass | passed | 9 | 4 |
-| `same_content` | pass | passed | 9 | 35 |
+| `reviewer_guard` | pass | passed | 9 | 1 |
+| `same_content` | pass | passed | 9 | 21 |
 | `shared_places` | pass | passed | 4 | 1 |
-| `stata_aggregation` | pass | passed | 12 | 17 |
-| `stata_core` | pass | passed | 16 | 9 |
-| `use_cases` | pass | passed | 1 | 43 |
+| `stata_aggregation` | pass | passed | 12 | 20 |
+| `stata_core` | pass | passed | 16 | 7 |
+| `use_cases` | pass | passed | 1 | 37 |
 
 ## Shared cases
 
@@ -178,6 +178,7 @@ Both records run the same suites. The checks and the seconds are those of the QA
 | `regions_append` | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope | pass | pass | pass |
 | `regions_not_a_frame` | dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope | pass | pass | gap |
 | `removed_names_scan` | cso_toolkit_update() and cso_toolkit_check() list a consumer's calls to the names a release removes, and leave out the names it defines itself | pass | pass | gap |
+| `replace_z` | dw_replace_z() replaces an old copy on Z: with the deposit's file and record, and nothing else | pass | pass | pass |
 | `report_header` | A Markdown report names who produced the data and who reviewed it, and refresh says whether it is written again | pass | pass | pass |
 | `review_file` | A reviewer's dw_save checks each file against the deposit and keeps one review file, the same bytes in each language | pass | pass | pass |
 | `review_profile_checks` | dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | pass | pass | pass |
@@ -206,6 +207,7 @@ Both records run the same suites. The checks and the seconds are those of the QA
 | `toolkit_version_stamp` | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | pass | pass | pass |
 | `unicef_allowlist` | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | pass | pass | pass |
 | `unzip` | dw_unzip extracts a zip of the raw data folder beside it, with a record of each file and a list of all, and says when the files are of an earlier zip | pass | pass | pass |
+| `unzip_reads` | The zip that dw_unzip extracts is listed in reads.yml and in the report of its role, and a file of that zip gets no line of its own | pass | pass | pass |
 | `use_blank_text_cell` | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | pass | pass | pass |
 | `use_excel_codes` | dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is | pass | pass | pass |
 | `use_excel_missing` | dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else | pass | pass | pass |
