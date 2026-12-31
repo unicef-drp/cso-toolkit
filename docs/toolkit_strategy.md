@@ -67,7 +67,7 @@ The `.toolkit_manifest.yml` in each language's folder records the vendored vinta
                              ▼
               ┌──────────────────────────────────────────┐
               │ Behind the manifest's target_version?    │
-              │   offline; both modes: a warning with    │
+              │   offline; every mode: a warning with    │
               │   the cso_toolkit_sync() command         │
               │ Newer upstream tag? (producer mode only) │
               │   a notice with cso_toolkit_diff() and   │
@@ -90,7 +90,7 @@ The `.toolkit_manifest.yml` in each language's folder records the vendored vinta
 
 The latest-tag lookup is producer-only: reviewer mode forbids the
 network call (`dw_apis_allowed = FALSE`). The `target_version`
-comparison is offline, so it runs, and warns, in both modes. Reviewers
+comparison is offline, so it runs, and warns, in every mode. Reviewers
 run against whatever vintage the producer has pinned; to validate
 against a different vintage, they use a separate producer-mode session.
 `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`,

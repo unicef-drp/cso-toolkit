@@ -174,4 +174,4 @@ __all__ = [
     # is listed here (a test checks).
 ]
 
-__version__ = "0.22.0"
+__version__ = "0.23.0"

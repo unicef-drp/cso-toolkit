@@ -6,6 +6,34 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.23.0 (2026-12-31)
+
+Files in the repository first. A project can now say where the original of
+each data file is kept: in the repository, where Git ignores it, on Teams or
+on Z:. The toolkit saves the file there, copies it to the other places and
+writes one record that says which is which. The record is what Git keeps. The
+same in R, Python and Stata.
+
+**Without the block `places` in `cso_project.yml`, files are kept where they
+were.** To turn it on: add the block (`templates/cso_project.yml` has an
+example), check that `.gitignore` leaves the data out, run `dw_sync_places()` on
+each data folder, and then `dw_commit_manifests()`. The official-statistics
+`.gitignore` leaves out the records of the work data until publication; a
+private repository can turn on three commented lines to commit them at once.
+
+**Before you update**, check these. Each has its entry below:
+
+1. A script that opens a file from the `path` of its record: in a project that
+   sets `places`, `path` is the file's name in the project, such as
+   `wrk/ed/t.csv`, and no longer a full path.
+2. Code that reads the columns of `dw_api_inventory()` by position: there is
+   one more, `path`, after `age_days`.
+3. Code that reads `reads.yml`: the copy on Z: can now be `there`, when the
+   file was found and nothing was compared.
+4. A script that changes a workbook saved with this version, outside the
+   toolkit: `dw_use()` now warns, and `dw_publish()` stops, until the producer
+   saves it again.
+
 ### Stata QA
 
 - **A release needs a green run of the Stata QA.** A pull request into `main`,
@@ -99,8 +127,6 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   whole route in R, Python and Stata (`examples/i-keep-files-in-the-repository`).
 - Other new codes: `MANIFEST_NOT_COMMITTED`, `MANIFEST_NOT_FINISHED`,
   `PLACES_DIFFER` and `PLACES_NO_RECORD`.
-- The switch of a private repository in the official-statistics `.gitignore`
-  has a third line: the earlier files kept in `_superseded` stay out of Git.
 
 ### Saved fetches
 
@@ -151,7 +177,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 ### Templates
 
 - **A private repository can commit the sidecars of its work data.** The
-  official-statistics `.gitignore` has two commented lines for it, and
+  official-statistics `.gitignore` has three commented lines for it, and
   `tools/check.R` has a setting, `OUTPUT_ALLOW`. Both are off, so nothing
   changes until a repository turns them on; the data stay ignored either way.
 - `cso_project.yml` has a commented `places` block (where the original of each
