@@ -37,7 +37,7 @@ cap program drop dw_aggregate_groupings
 program define   dw_aggregate_groupings, rclass
     local n_before = 0$DW_WARN_N
     syntax , value(string) ///
-        [weight(string) method(string) groupings(string asis) by(string) ref(string)]
+        [weight(string) method(string) groupings(string asis) by(string) ref(string) popsource(string) poptype(string)]
     local fn "dw_aggregate_groupings"
     if `"`weight'"' == "" local weight "population"
     if `"`method'"' == "" local method "weighted_mean"
@@ -78,9 +78,17 @@ program define   dw_aggregate_groupings, rclass
         if _rc {
             noi di as error "{phang}[cso_toolkit.`fn'] Weight column '`weight'' not in data.{p_end}"
             noi di as error "{phang}  Available: `first10'{p_end}"
-            noi di as error "{phang}  Fix: pass weight(population) to use the World Bank SP.POP.TOTL cache (dw_pop), or name an existing variable.{p_end}"
+            noi di as error "{phang}  Fix: pass weight(population) for the population of each country (dw_pop), or name an existing variable.{p_end}"
             error 111
         }
+    }
+
+    local psource = cond(`"`popsource'"' == "", "un", `"`popsource'"')
+    local ptype = cond(`"`poptype'"' == "", "estimate", `"`poptype'"')
+    if `bypop' & !inlist(`"`ptype'"', "estimate", "projection") {
+        noi di as error "{phang}[cso_toolkit.`fn'] poptype() must be estimate or projection.{p_end}"
+        noi di as error "{phang}  Fix: pass poptype(projection) for projected weights in the years after the last estimate.{p_end}"
+        error 198
     }
 
     * --- 1. Map of groups and countries ----------------------------------
@@ -121,7 +129,7 @@ program define   dw_aggregate_groupings, rclass
         save `map'
     }
 
-    * --- 2. Weight: World Bank population, or a variable of the data ------
+    * --- 2. Weight: the population, or a variable of the data --------------
     * As R and Python: by REF_AREA and year when the data have TIME_PERIOD,
     * a (country, year) the cache has no figure for taking the country's
     * latest year; by REF_AREA alone (the latest year) otherwise. A row whose
@@ -144,7 +152,7 @@ program define   dw_aggregate_groupings, rclass
         quietly save `work'
         local oldv "$dw_verbose"
         global dw_verbose "0"
-        capture noisily dw_pop
+        capture noisily _dw_pop_get, fn(`fn') source(`psource') nostrict
         local rc = _rc
         if !`rc' {
             quietly {
@@ -153,13 +161,15 @@ program define   dw_aggregate_groupings, rclass
                 save `plt'
             }
             if `"`years'"' != "" {
-                capture noisily dw_pop, year(`years')
+                local both = cond("`ptype'" == "projection", "estimate projection", "estimate")
+                capture noisily _dw_pop_get, fn(`fn') source(`psource') type(`both') year(`years') nostrict
                 local rc = _rc
                 if !`rc' {
                     quietly {
                         keep REF_AREA TIME_PERIOD OBS_VALUE
                         rename (TIME_PERIOD OBS_VALUE) (`ptp' `px')
                         bysort REF_AREA `ptp': keep if _n == 1
+                        levelsof `ptp', local(had)
                         save `pex'
                     }
                 }
@@ -167,6 +177,18 @@ program define   dw_aggregate_groupings, rclass
         }
         global dw_verbose "`oldv'"
         if `rc' exit `rc'
+        local late : list years - had
+        local late : list sort late
+        local late = subinstr("`late'", " ", ",", .)
+        _dw_warn POP_OPTIONS, fn(`fn') ///
+            message("weight=population; pop_source=`psource'`=cond(`"`popsource'"' == "", " (default)", "")'; pop_type=`ptype'`=cond(`"`poptype'"' == "", " (default)", "")'`=cond("`ptype'" == "projection", "; scenario=medium (default)", "")'`=cond("`late'" == "", "", "; for `late' each country has its latest population")'.") ///
+            why("The averages depend on these weights.") ///
+            fix("Nothing to fix. Name an option in the call to choose another value.")
+        if `"`popsource'"' == "" {
+            _dw_warn POP_SOURCE_DEFAULT, fn(`fn') message("popsource() is not given, so the population is the UN's.") ///
+                why("Before v0.25.0 it was the World Bank's, and the two differ for some countries.") ///
+                fix("Pass popsource(un) to confirm, or popsource(wb) for the figures of before.")
+        }
         quietly {
             use `work', clear
             merge m:1 REF_AREA using `plt', keep(master match) nogenerate
