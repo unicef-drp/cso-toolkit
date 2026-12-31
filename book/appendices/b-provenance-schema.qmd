@@ -206,7 +206,7 @@ From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposi
 | `reviewed_sha256` | string | the checksum of the reviewer's own file |
 | `code_commit` | string or null | the commit of the project's code |
 | `run` | string or null | the name of the run's folder, when the file was saved in a `dw_run` that keeps one |
-| `method` | string | the function that made the check: `dw_save` or `dw_download_raw` |
+| `method` | string | the function that made the check or read the file, such as `dw_save`, `dw_download_raw`, `dw_use` or `dw_unzip` |
 | `written_with` | object | the language, its version and the toolkit's |
 
 When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.
