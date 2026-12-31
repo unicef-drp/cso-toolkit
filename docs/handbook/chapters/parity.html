@@ -1546,6 +1546,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="even">
+<td><code>unzip_reads</code></td>
+<td>json</td>
+<td>The zip that dw_unzip extracts is listed in reads.yml and in the report of its role, and a file of that zip gets no line of its own</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="odd">
 <td><code>use_blank_text_cell</code></td>
 <td>json</td>
 <td>dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing</td>
@@ -1553,7 +1561,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_excel_codes</code></td>
 <td>json</td>
 <td>dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is</td>
@@ -1561,7 +1569,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_excel_missing</code></td>
 <td>json</td>
 <td>dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else</td>
@@ -1569,7 +1577,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_na_spellings</code></td>
 <td>json</td>
 <td>dw_use reads None, NULL, N/A, nan and the like as text; only a cell that is exactly NA is missing</td>
@@ -1577,7 +1585,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_number_spellings</code></td>
 <td>json</td>
 <td>dw_use by default reads NaN, #N/A and the like as missing in a column of numbers only, and says so</td>
@@ -1585,7 +1593,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_places</code></td>
 <td>json</td>
 <td>dw_use finds a file in the same place in every language: with and without Z:, by the path in the deposit, and in the project’s own folder</td>
@@ -1593,7 +1601,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_region_release_url</code></td>
 <td>json</td>
 <td>dw_use refuses the region release file’s URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist</td>
@@ -1601,7 +1609,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_whitespace_cell</code></td>
 <td>json</td>
 <td>dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric</td>
@@ -1609,7 +1617,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_check_target</code></td>
 <td>json</td>
 <td>cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically</td>
@@ -1617,7 +1625,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_language_folders</code></td>
 <td>json</td>
 <td>One folder per language: without a manifest in the vendored folder each engine reads its own language folder’s, the flat manifest comes first, and cso_toolkit_check warns when the languages are pinned to different releases</td>
@@ -1625,7 +1633,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_package_folder</code></td>
 <td>json</td>
 <td>The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way</td>
@@ -1633,7 +1641,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_update_command</code></td>
 <td>json</td>
 <td>cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals</td>
@@ -1641,7 +1649,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_update_path</code></td>
 <td>json</td>
 <td>cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals</td>
@@ -1649,7 +1657,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>verbosity_options</code></td>
 <td>json</td>
 <td>dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose</td>
@@ -1657,7 +1665,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>verify_z_mirror</code></td>
 <td>json</td>
 <td>dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops</td>
@@ -1665,7 +1673,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -1673,7 +1681,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>warning_codes</code></td>
 <td>json</td>
 <td>Warnings with a code: the level by mode, what is known of the file, the session’s list and the run’s file</td>
@@ -1683,7 +1691,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>124 cases: 359 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>125 cases: 362 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>compare_float_text</code>, Stata: The case builds data frames of two column types in memory; Stata’s dw_compare reads the reference from a file and sets the types itself. (#399)</li>
@@ -1728,9 +1736,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
-<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>places_publish</code>, <code>places_use</code>, <code>read_records</code>, <code>review_z</code>, <code>run_files_read</code>, <code>same_content</code>, <code>save_line_endings</code>, <code>shared_places</code>, <code>stop_codes</code>, <code>unzip</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_places</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
-<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>places_publish</code>, <code>places_use</code>, <code>read_records</code>, <code>review_z</code>, <code>run_files_read</code>, <code>same_content</code>, <code>save_line_endings</code>, <code>shared_places</code>, <code>stop_codes</code>, <code>unzip</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_places</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
-<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>places_publish</code>, <code>places_use</code>, <code>read_records</code>, <code>review_z</code>, <code>run_files_read</code>, <code>same_content</code>, <code>save_line_endings</code>, <code>shared_places</code>, <code>stop_codes</code>, <code>unzip</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_places</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>places_publish</code>, <code>places_use</code>, <code>read_records</code>, <code>review_z</code>, <code>run_files_read</code>, <code>same_content</code>, <code>save_line_endings</code>, <code>shared_places</code>, <code>stop_codes</code>, <code>unzip</code>, <code>unzip_reads</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_places</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>places_publish</code>, <code>places_use</code>, <code>read_records</code>, <code>review_z</code>, <code>run_files_read</code>, <code>same_content</code>, <code>save_line_endings</code>, <code>shared_places</code>, <code>stop_codes</code>, <code>unzip</code>, <code>unzip_reads</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_places</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
+<td><code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>places_publish</code>, <code>places_use</code>, <code>read_records</code>, <code>review_z</code>, <code>run_files_read</code>, <code>same_content</code>, <code>save_line_endings</code>, <code>shared_places</code>, <code>stop_codes</code>, <code>unzip</code>, <code>unzip_reads</code>, <code>use_blank_text_cell</code>, <code>use_excel_codes</code>, <code>use_excel_missing</code>, <code>use_na_spellings</code>, <code>use_number_spellings</code>, <code>use_places</code>, <code>use_region_release_url</code>, <code>use_whitespace_cell</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_compare</code></td>
@@ -1836,9 +1844,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_unzip</code></td>
-<td><code>places_again</code>, <code>places_fetch</code>, <code>unzip</code></td>
-<td><code>places_again</code>, <code>places_fetch</code>, <code>unzip</code></td>
-<td><code>places_again</code>, <code>places_fetch</code>, <code>unzip</code></td>
+<td><code>places_again</code>, <code>places_fetch</code>, <code>unzip</code>, <code>unzip_reads</code></td>
+<td><code>places_again</code>, <code>places_fetch</code>, <code>unzip</code>, <code>unzip_reads</code></td>
+<td><code>places_again</code>, <code>places_fetch</code>, <code>unzip</code>, <code>unzip_reads</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_sync_places</code></td>
