@@ -6,6 +6,24 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.24.0 (2026-12-31)
+
+Old copies on Z:, and zip files among the inputs. A reviewer can replace one
+old copy on Z: with the deposit's file, where before only the producer could.
+The list of the files a run read now names the zip that `dw_unzip()` extracted.
+Both are the same in R, Python and Stata. In R, `dw_isid()` is much faster on
+large tables.
+
+**Before you update**, check these. Each has its entry below:
+
+1. A repository that lists its R packages by hand, in a setup script, a lock
+   file or a CI step: add `vctrs`. `dplyr` already installs it.
+2. Code that reads `reads.yml`: a file taken from a zip by `dw_unzip()` has no
+   line of its own any more, unless it was changed afterwards. The zip has one.
+3. A script that lists or counts the files of a folder with zips: a producer's
+   `dw_unzip()` now writes `<zip>.provenance.json` beside a zip that has no
+   record.
+
 ### Records
 
 - **`dw_replace_z()` replaces an old copy on Z: (#680).** A producer without Z:
