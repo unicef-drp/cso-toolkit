@@ -74,13 +74,10 @@ adopath ++ "00_functions/stata"
 
 * Also possible: net install from a release tag or a local copy. The files go
 * to your PLUS folder, outside the project, so the project no longer pins the
-* release. Install all three packages, from the same release: the commands,
-* the internal files they call, and the help files. It does not work in
-* releases v0.16.0 to v0.25.1 ("package file too long").
-local from "https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata"
-net install cso_toolkit, from("`from'") replace
-net install cso_toolkit_helpers, from("`from'") replace
-net install cso_toolkit_help, from("`from'") replace
+* release. This do-file installs the three packages: the commands, the
+* internal files they call, and the help files. Releases up to v0.25.1 do not
+* have it, and net install does not work in v0.16.0 to v0.25.1.
+do "https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata/install_cso_toolkit.do"
 dw_toolkit_version
 ```
 

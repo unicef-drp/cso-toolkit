@@ -115,16 +115,18 @@ without it.
 ### Option C — `net install` from a release or a folder
 
 ```stata
-* From a release tag (replace vX.Y.Z), or from a clone: "C:/Github/myados/cso-toolkit/stata"
-local from "https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata"
-net install cso_toolkit, from("`from'") replace
-net install cso_toolkit_helpers, from("`from'") replace
-net install cso_toolkit_help, from("`from'") replace
+* From a release tag (replace vX.Y.Z):
+do "https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata/install_cso_toolkit.do"
+* Or from a clone, naming its stata folder:
+do "C:/Github/myados/cso-toolkit/stata/install_cso_toolkit.do" "C:/Github/myados/cso-toolkit/stata"
 dw_toolkit_version
 ```
 
-Install all three, from the same release: without `cso_toolkit_helpers` the
-commands stop with `command _dw_... is unrecognized`. In releases v0.16.0 to
+[`install_cso_toolkit.do`](install_cso_toolkit.do) runs `net install` for the
+three packages and stops if one fails. You can also install them one by one
+(`net install cso_toolkit, from("<folder>") replace`, and the same for the
+other two): take all three, from the same release, because the commands stop
+without `cso_toolkit_helpers`. In releases v0.16.0 to
 v0.25.1 `net install` does not work ("package file too long", r(640)): use
 option A or B for those.
 
@@ -136,6 +138,7 @@ release the commands came from.
 ```text
 stata/
 ├── README.md                   # this file
+├── install_cso_toolkit.do      # installs the three packages below
 ├── cso_toolkit.pkg             # net install: the commands
 ├── cso_toolkit_helpers.pkg     # net install: the internal files they call
 ├── cso_toolkit_help.pkg        # net install: the help files

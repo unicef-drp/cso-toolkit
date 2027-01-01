@@ -556,8 +556,8 @@ and pin a version in each folder's `.toolkit_manifest.yml`. Why not `source()` /
 
 For local development, each language also supports a native install
 path (`devtools::install_local("r/")`, `pip install -e python/`,
-`adopath ++ "stata/src"`, or `net install` for the three packages in
-[`stata/`](stata/README.md)).
+`adopath ++ "stata/src"`, or `stata/install_cso_toolkit.do`, which runs
+`net install`; see [`stata/README.md`](stata/README.md)).
 Vendoring stays the production model.
 
 See [`docs/toolkit_strategy.md`](docs/toolkit_strategy.md) for the full

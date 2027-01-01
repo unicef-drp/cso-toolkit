@@ -27,13 +27,9 @@ foreach g in dw_mode dw_verbose dw_debug teamsWrkData teamsRawData dwMetaData //
 }
 local PKGS cso_toolkit cso_toolkit_helpers cso_toolkit_help
 
-* SMOKE-01. Does each package install, one after the other, and a second time over itself?
-foreach p of local PKGS {
-    net install `p', from("`repo'/stata")
-}
-foreach p of local PKGS {
-    net install `p', from("`repo'/stata") replace
-}
+* SMOKE-01. Does install_cso_toolkit.do install the packages, and a second time over the first?
+do "stata/install_cso_toolkit.do" "`repo'/stata"
+do "stata/install_cso_toolkit.do" "`repo'/stata"
 
 * META-01. Does stata.toc offer these three packages and no other?
 mata:
@@ -81,6 +77,20 @@ dw_save, filename(installed) path("`d'/out") idvars(id)
 clear
 dw_use, filename(installed) path("`d'/out")
 assert _N == 3 & x == id / 4
+
+* ERR-01. Does the do-file stop, and name the package, when the folder has no packages?
+capture noisily do "stata/install_cso_toolkit.do" "`d'/out"
+assert _rc != 0
+
+* ERR-02. Does it say so when another copy comes first on the adopath?
+mkdir "`d'/other"
+copy "`src'/dw_toolkit_version.ado" "`d'/other/dw_toolkit_version.ado"
+adopath ++ "`d'/other"
+run "`repo'/stata/tests/_helpers.do"
+_run "`d'/other.log" do "stata/install_cso_toolkit.do" "`repo'/stata"
+assert r(rc) == 0
+_log_has "`d'/other.log" "another copy of the toolkit first"
+assert "`r(found)'" == "1"
 
 display as result "PASS: net install."
 

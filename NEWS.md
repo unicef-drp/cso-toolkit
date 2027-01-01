@@ -12,8 +12,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   with "package file too long", r(640): Stata takes at most 100 files in a
   package, and `cso_toolkit` listed up to 171. The files are now three
   packages: `cso_toolkit` (the 62 commands), `cso_toolkit_helpers` (the 47
-  internal files they call) and `cso_toolkit_help` (the 62 help files). Install
-  all three, from the same release; `stata/README.md`, Option C, has the lines.
+  internal files they call) and `cso_toolkit_help` (the 62 help files). The new
+  do-file `stata/install_cso_toolkit.do` installs all three with one line;
+  `stata/README.md`, Option C, has it.
   A copy on the adopath or vendored in a project was never affected. A check
   stops a package that lists more than 100 files, and a new suite installs the
   three packages and compares every file.
