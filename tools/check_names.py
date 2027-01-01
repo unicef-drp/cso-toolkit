@@ -21,9 +21,9 @@ Fails when:
 4. a function is missing from a language without a note saying why
    (book/_data/coverage.json; the same check `sh tools/docs-tables --check`
    makes);
-5. a public Stata command has no help file, or stata/cso_toolkit.pkg (what
-   `net install` copies) does not list exactly the .ado and .sthlp files in
-   stata/src/;
+5. a public Stata command has no help file, or the packages in stata/ (what
+   `net install` copies) do not list each .ado and .sthlp file of stata/src/
+   once, in its own package, or one lists more files than Stata takes;
 6. a public function or command is not named in README.md (in backticks,
    as `name` or `name()`), so the README's function lists stay complete.
 
@@ -40,6 +40,16 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# What net install copies: each package of stata/ and the files that belong in
+# it. Stata refuses a package of more than 100 files ("package file too long",
+# r(640)), so the commands, their helpers and their help are three packages.
+STATA_PACKAGE_MAX = 100
+STATA_PACKAGES = {
+    "cso_toolkit": lambda n: n.endswith(".ado") and not n.startswith("_"),
+    "cso_toolkit_helpers": lambda n: n.endswith(".ado") and n.startswith("_"),
+    "cso_toolkit_help": lambda n: n.endswith(".sthlp"),
+}
 
 # Exported names outside the scheme, each with its reason.
 EXCEPTIONS = {
@@ -194,12 +204,28 @@ def stata_package_problems(root: Path = ROOT) -> list:
     files = {p.name for p in src.iterdir() if p.suffix in (".ado", ".sthlp")}
     out = [f"stata: `{c}` has no help file ({c}.sthlp)"
            for c in sorted(stata_exports(root)) if f"{c}.sthlp" not in files]
-    pkg = root / "stata" / "cso_toolkit.pkg"
-    if not pkg.exists():
-        return out + ["stata: stata/cso_toolkit.pkg is missing"]
-    listed = set(re.findall(r"^[fF] src/(\S+)\s*$", pkg.read_text(encoding="utf-8"), re.M))
-    out += [f"stata: cso_toolkit.pkg does not list src/{n}" for n in sorted(files - listed)]
-    out += [f"stata: cso_toolkit.pkg lists src/{n}, which is not in stata/src" for n in sorted(listed - files)]
+    toc = root / "stata" / "stata.toc"
+    offered = re.findall(r"^p (\S+)", toc.read_text(encoding="utf-8"), re.M) if toc.exists() else []
+    for name, belongs in STATA_PACKAGES.items():
+        pkg = root / "stata" / f"{name}.pkg"
+        if name not in offered:
+            out.append(f"stata: stata.toc does not list the package {name}")
+        if not pkg.exists():
+            out.append(f"stata: stata/{name}.pkg is missing")
+            continue
+        # Every file line counts: f and F, and g and G, which name a platform first.
+        paths = re.findall(r"^(?:[fF]|[gG]\s+\S+)\s+(\S+)", pkg.read_text(encoding="utf-8"), re.M)
+        lines = [p[len("src/"):] if p.startswith("src/") else p for p in paths]
+        listed, want = set(lines), {n for n in files if belongs(n)}
+        out += [f"stata: {name}.pkg does not list src/{n}" for n in sorted(want - listed)]
+        out += [f"stata: {name}.pkg lists {p}, which is not in stata/src"
+                for p in sorted(set(paths)) if p not in {f"src/{n}" for n in files}]
+        out += [f"stata: {name}.pkg lists src/{n}, which belongs in another package"
+                for n in sorted((listed & files) - want)]
+        out += [f"stata: {name}.pkg lists src/{n} more than once" for n in sorted(listed) if lines.count(n) > 1]
+        if len(lines) > STATA_PACKAGE_MAX:
+            out.append(f"stata: {name}.pkg lists {len(lines)} files, and net install takes at most "
+                       f"{STATA_PACKAGE_MAX}: split it")
     return out
 
 

@@ -60,7 +60,7 @@ def repo(tmp_path):
 
     git("init", "-q")
     for p in rr.certify.CERT_PATHS:
-        put(p if p.endswith(".py") else f"{p}/x.txt", "one")
+        put(p if "." in p.rsplit("/", 1)[-1] else f"{p}/x.txt", "one")
     put("stata/tests/test_a.do", "* DET-01. asks")
     put(rr.qa.PKG, "d Version: 1.0.0\n")
     return type("R", (), {"path": tmp_path, "put": staticmethod(put), "commit": staticmethod(commit),

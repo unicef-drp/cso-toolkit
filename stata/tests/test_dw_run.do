@@ -1551,7 +1551,7 @@ foreach r in verdict log_file run_dir n_steps n_ok n_error n_skipped n_nodes n_o
 foreach c in dw_run dw_run_indicators dw_run_scope {
     _has "$REPO/stata/src/`c'.sthlp" "{title:Examples}"
     _has "$REPO/stata/cso_toolkit.pkg" "src/`c'.ado"
-    _has "$REPO/stata/cso_toolkit.pkg" "src/`c'.sthlp"
+    _has "$REPO/stata/cso_toolkit_help.pkg" "src/`c'.sthlp"
 }
 
 *========================================================================

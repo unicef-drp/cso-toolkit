@@ -71,6 +71,8 @@ def repo(tmp_path):
     git("init", "-q")
     put("stata/src/a.ado", "one")
     put("stata/tests/test_a.do", "* DET-01. asks")
+    for p in qa.INSTALL:
+        put(p, "one")
     put(qa.PKG, "d Version: 1.0.0\n")
     commit()
     return type("R", (), {"path": tmp_path, "put": staticmethod(put), "commit": staticmethod(commit),
@@ -128,6 +130,20 @@ def test_changed_code_needs_a_higher_version(repo):
         repo.put(qa.PKG, f"d Version: {version}\n")
         repo.commit()
         assert (qa.newer(repo.path, "HEAD", old) == []) is ok, version
+
+
+@pytest.mark.parametrize("path", [p for p in qa.INSTALL if p != qa.PKG])
+def test_a_changed_install_file_needs_a_new_run(repo, path):
+    repo.run()
+    repo.put(path, "two")
+    repo.commit()
+    assert "no full run of this Stata code" in qa.verify(repo.path)[0]
+
+
+def test_the_record_covers_every_file_net_install_reads():
+    st = qa.REPO / "stata"
+    files = {f"stata/{p.name}" for p in [*st.glob("*.pkg"), *st.glob("*.toc"), *st.glob("*.do")]}
+    assert files == set(qa.INSTALL) <= set(qa.CODE)
 
 
 def test_a_base_that_is_no_commit_is_an_error(repo):
