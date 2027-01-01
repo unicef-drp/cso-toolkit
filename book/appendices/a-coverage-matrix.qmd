@@ -35,7 +35,7 @@ The mode contract itself is at parity across all three languages: a reviewer-ses
 
 ::: {.callout-note}
 ## A version skew worth knowing
-The repository version is carried by the R package (`csotoolkit`, `r/DESCRIPTION`), the Python package (`__version__` in `python/src/__init__.py`, and `python/pyproject.toml`), the Stata package (`d Version:` in `stata/cso_toolkit.pkg`, and `dw_toolkit_version.ado`) and the shared `NEWS.md`; `tools/check_versions.py` checks that they all name the same release. Each Stata `.ado` file also has its own `*! version` line (`dw_use` is at 1.4), which counts that command's changes, not the release. A matching release number does not mean matching features: the tables below say which language has each function.
+The repository version is carried by the R package (`csotoolkit`, `r/DESCRIPTION`), the Python package (`__version__` in `python/src/__init__.py`, and `python/pyproject.toml`), the Stata package (`d Version:` in the three `.pkg` files of `stata/`, and `dw_toolkit_version.ado`) and the shared `NEWS.md`; `tools/check_versions.py` checks that they all name the same release. Each Stata `.ado` file also has its own `*! version` line (`dw_use` is at 1.4), which counts that command's changes, not the release. A matching release number does not mean matching features: the tables below say which language has each function.
 :::
 
 ## Function coverage matrix
@@ -201,7 +201,7 @@ Parity is about more than the functions. The scaffolding around each language �
 
 | Capability | R | Python | Stata |
 |---|---|---|---|
-| Native package install | `devtools::install_local("r/")` | `pip install -e python/` | `net install cso_toolkit, from("<clone>/stata")` (`stata/cso_toolkit.pkg`) |
+| Native package install | `devtools::install_local("r/")` | `pip install -e python/` | `do "<clone>/stata/install_cso_toolkit.do" "<clone>/stata"` (three packages: `cso_toolkit`, `cso_toolkit_helpers`, `cso_toolkit_help`) |
 | Generated API reference | Yes (Roxygen → a help page in `r/man/` for every exported function; `r/_pkgdown.yml` groups them, but no pkgdown site is built or published) | No autodoc; prose reference in `docs/` only | `.sthlp` help file per command |
 | Type/interface metadata | NAMESPACE exports | PEP 561 `py.typed`, full type hints | n/a |
 | Unit/regression test suite | Yes (`testthat` suite in `r/tests/testthat/`) | pytest suite (`python/tests/`) + manual smoke and error-envelope scripts (`python/tests/manual/`) | Suites in `stata/tests/` (`test_*.do`), run by `sh tools/certify` and recorded in the parity certificate |
@@ -218,9 +218,9 @@ The headline gaps:
 
 ## Summary: how complete is each sibling?
 
-- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.25.1, level with Python. If a behaviour is ambiguous, R defines it.
-- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.25.1, as the three siblings are versioned together.
-- **Stata** installs with `net install` (`stata/cso_toolkit.pkg`) or by copying the files. Its tests (`stata/tests/`) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.
+- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.25.2, level with Python. If a behaviour is ambiguous, R defines it.
+- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.25.2, as the three siblings are versioned together.
+- **Stata** installs with `net install` (three packages, which `stata/install_cso_toolkit.do` installs together) or by copying the files. Its tests (`stata/tests/`) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.
 
 When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks "Route via R/Python," plan that crossing explicitly. [Vendoring and updates](../chapters/vendoring-and-updates.qmd) and [Starting a repository](../chapters/40-new-repository.qmd) walk through how to wire a multi-language sector so the crossings are clean.
 

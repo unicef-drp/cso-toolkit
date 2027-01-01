@@ -38,7 +38,7 @@ authors:
   - family-names: Zandinia
     given-names: Sahar
     affiliation: "UNICEF Data & Analytics"
-version: "0.25.1"
+version: "0.25.2"
 date-released: "2027-01-01"
 license: CC-BY-4.0
 repository-code: "https://github.com/unicef-drp/cso-toolkit"
@@ -62,7 +62,7 @@ preferred-citation:
   year: 2027
   publisher:
     name: "UNICEF Chief Statistician Office"
-  version: "0.25.1"
+  version: "0.25.2"
   date-released: "2027-01-01"
   license: CC-BY-4.0
   url: "https://unicef-drp.github.io/cso-toolkit/handbook/"

@@ -83,14 +83,48 @@ def test_the_stata_package_must_list_every_file_and_every_command_needs_help(tmp
     src.mkdir(parents=True)
     for n in ("dw_a.ado", "dw_a.sthlp", "dw_b.ado", "_dw_helper.ado"):
         (src / n).write_text("")
-    pkg = tmp_path / "stata" / "cso_toolkit.pkg"
-    pkg.write_text("v 3\nd x\nf src/dw_a.ado\nf src/dw_a.sthlp\nf src/gone.ado\n")
+    st = tmp_path / "stata"
+    (st / "stata.toc").write_text("v 3\np cso_toolkit x\np cso_toolkit_help x\n")
+    (st / "cso_toolkit.pkg").write_text("v 3\nd x\nf src/dw_a.ado\nf src/dw_a.ado\nf src/dw_a.sthlp\nf src/gone.ado\n")
+    (st / "cso_toolkit_help.pkg").write_text("v 3\nd x\nf src/dw_a.sthlp\n")
     out = cn.stata_package_problems(tmp_path)
     assert "stata: `dw_b` has no help file (dw_b.sthlp)" in out
     assert "stata: cso_toolkit.pkg does not list src/dw_b.ado" in out
-    assert "stata: cso_toolkit.pkg does not list src/_dw_helper.ado" in out
     assert "stata: cso_toolkit.pkg lists src/gone.ado, which is not in stata/src" in out
-    assert len(out) == 4
+    assert "stata: cso_toolkit.pkg lists src/dw_a.sthlp, which belongs in another package" in out
+    assert "stata: cso_toolkit.pkg lists src/dw_a.ado more than once" in out
+    assert "stata: stata/cso_toolkit_helpers.pkg is missing" in out
+    assert "stata: stata.toc does not list the package cso_toolkit_helpers" in out
+    (st / "cso_toolkit_helpers.pkg").write_text("v 3\nd x\n")
+    out2 = cn.stata_package_problems(tmp_path)
+    assert "stata: cso_toolkit_helpers.pkg does not list src/_dw_helper.ado" in out2
+    assert len(out) == len(out2) == 7
+
+
+def test_a_stata_package_of_more_than_100_files_is_reported(tmp_path):
+    src = tmp_path / "stata" / "src"
+    src.mkdir(parents=True)
+    names = [f"_dw_{i}.ado" for i in range(101)]
+    for n in names:
+        (src / n).write_text("")
+    st = tmp_path / "stata"
+    (st / "stata.toc").write_text("".join(f"p {p} x\n" for p in cn.STATA_PACKAGES))
+    for p in cn.STATA_PACKAGES:
+        (st / f"{p}.pkg").write_text("v 3\n")
+    pkg = st / "cso_toolkit_helpers.pkg"
+    pkg.write_text("v 3\n" + "".join(f"f src/{n}\n" for n in names))
+    assert cn.stata_package_problems(tmp_path) == [
+        "stata: cso_toolkit_helpers.pkg lists 101 files, and net install takes at most 100: split it"]
+    (src / names[-1]).unlink()
+    full = "v 3\n" + "".join(f"f src/{n}\n" for n in names[:-1])
+    pkg.write_text(full)
+    assert cn.stata_package_problems(tmp_path) == []
+    # A file from another folder, or for one platform, takes a place too.
+    for line, path in (("F extras/a.dta", "extras/a.dta"), ("g WIN64 a.plugin", "a.plugin")):
+        pkg.write_text(full + line + "\n")
+        assert cn.stata_package_problems(tmp_path) == [
+            f"stata: cso_toolkit_helpers.pkg lists {path}, which is not in stata/src",
+            "stata: cso_toolkit_helpers.pkg lists 101 files, and net install takes at most 100: split it"]
 
 
 def test_a_function_missing_from_the_readme_is_reported(tmp_path):

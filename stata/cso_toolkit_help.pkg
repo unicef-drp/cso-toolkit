@@ -1,0 +1,75 @@
+v 3
+d 'CSO_TOOLKIT_HELP': the help files of the cso-toolkit Stata commands
+d
+d One help file for each command of the package cso_toolkit. Install it with
+d cso_toolkit and cso_toolkit_helpers, from the same release.
+d
+d Version: 0.25.2
+d Distribution-Date: 20270101
+d License: MIT
+d
+d Author: UNICEF Chief Statistician Office
+d Support: https://github.com/unicef-drp/cso-toolkit/issues
+d
+f src/create_dw_sector_script.sthlp
+f src/create_official_stats_project.sthlp
+f src/create_research_project.sthlp
+f src/cso_toolkit_check.sthlp
+f src/cso_toolkit_diff.sthlp
+f src/cso_toolkit_pull.sthlp
+f src/cso_toolkit_sync.sthlp
+f src/cso_toolkit_update.sthlp
+f src/dw_aggregate_data.sthlp
+f src/dw_aggregate_data_v2.sthlp
+f src/dw_aggregate_groupings.sthlp
+f src/dw_api_cached.sthlp
+f src/dw_api_fetch.sthlp
+f src/dw_api_inventory.sthlp
+f src/dw_apply_time_window.sthlp
+f src/dw_check_deposit.sthlp
+f src/dw_collaboration.sthlp
+f src/dw_commit_manifests.sthlp
+f src/dw_compare.sthlp
+f src/dw_create_sector_script.sthlp
+f src/dw_current_user.sthlp
+f src/dw_default_unicef_allowlist.sthlp
+f src/dw_download_files.sthlp
+f src/dw_download_raw.sthlp
+f src/dw_fetch_inputs.sthlp
+f src/dw_generate_agg_footnote.sthlp
+f src/dw_generate_markdown_report.sthlp
+f src/dw_groupings.sthlp
+f src/dw_is_canonical.sthlp
+f src/dw_isid.sthlp
+f src/dw_load_config.sthlp
+f src/dw_map_drive.sthlp
+f src/dw_merge.sthlp
+f src/dw_mkdir.sthlp
+f src/dw_nestweight.sthlp
+f src/dw_pop.sthlp
+f src/dw_process_all_csv_files.sthlp
+f src/dw_profile_create.sthlp
+f src/dw_profile_diff.sthlp
+f src/dw_profile_review.sthlp
+f src/dw_provenance_diff.sthlp
+f src/dw_provenance_read.sthlp
+f src/dw_publish.sthlp
+f src/dw_replace_z.sthlp
+f src/dw_require_no_api.sthlp
+f src/dw_resolve_path.sthlp
+f src/dw_root.sthlp
+f src/dw_run.sthlp
+f src/dw_run_indicators.sthlp
+f src/dw_run_scope.sthlp
+f src/dw_save.sthlp
+f src/dw_set_collaboration.sthlp
+f src/dw_stage.sthlp
+f src/dw_sync_places.sthlp
+f src/dw_test_scripts.sthlp
+f src/dw_toolkit_version.sthlp
+f src/dw_unzip.sthlp
+f src/dw_use.sthlp
+f src/dw_use_fetch.sthlp
+f src/dw_verbosity.sthlp
+f src/dw_verify_z.sthlp
+f src/dw_warnings.sthlp

@@ -6,6 +6,26 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.25.2 (2027-01-01)
+
+A fix for Stata: `net install` works again, and one line installs the toolkit.
+Nothing to check before you update: no command and no figure changes. If you use
+the toolkit in R or Python, or keep the Stata files in your project, you can stay
+on v0.25.1.
+
+### Fixed
+
+- **`net install` works again in Stata.** From v0.16.0 to v0.25.1 it stopped
+  with "package file too long", r(640): Stata takes at most 100 files in a
+  package, and `cso_toolkit` listed up to 171. The files are now three
+  packages: `cso_toolkit` (the 62 commands), `cso_toolkit_helpers` (the 47
+  internal files they call) and `cso_toolkit_help` (the 62 help files). The new
+  do-file `stata/install_cso_toolkit.do` installs all three with one line;
+  `stata/README.md`, Option C, has it.
+  A copy on the adopath or vendored in a project was never affected. A check
+  stops a package that lists more than 100 files, and a new suite installs the
+  three packages and compares every file.
+
 ## v0.25.1 (2027-01-01)
 
 A fix for R: `dw_use()` stopped in every new project, and `dw_save()` stopped on a

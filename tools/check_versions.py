@@ -53,6 +53,9 @@ STAMPS = [
                                                r"Its version stamp matches R at {V},"]),
     ("stata/src/dw_toolkit_version.ado", [r"^\s*local v \"{V}\"\s*$"]),
     ("stata/cso_toolkit.pkg", [r"^d Version: {V}\s*$"]),
+    ("stata/cso_toolkit_helpers.pkg", [r"^d Version: {V}\s*$"]),
+    ("stata/cso_toolkit_help.pkg", [r"^d Version: {V}\s*$"]),
+    ("stata/install_cso_toolkit.do", [r'^local release "v{V}"\s*$']),
 ]
 
 # Dates that must equal the release date: (file, pattern with one group).
@@ -65,6 +68,8 @@ DATES = [
 # Dates written without dashes (YYYYMMDD), as Stata's net install shows them.
 DATES_COMPACT = [
     ("stata/cso_toolkit.pkg", r"^d Distribution-Date: (\d{8})\s*$"),
+    ("stata/cso_toolkit_helpers.pkg", r"^d Distribution-Date: (\d{8})\s*$"),
+    ("stata/cso_toolkit_help.pkg", r"^d Distribution-Date: (\d{8})\s*$"),
 ]
 # The README's suggested citation gives the release's year.
 README_YEAR = r", v\S+ \((\d{4})\),"

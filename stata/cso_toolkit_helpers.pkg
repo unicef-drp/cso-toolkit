@@ -1,0 +1,60 @@
+v 3
+d 'CSO_TOOLKIT_HELPERS': the internal helpers of the cso-toolkit Stata commands
+d
+d The commands of the package cso_toolkit call these files. Install both, and
+d cso_toolkit_help, from the same release.
+d
+d Version: 0.25.2
+d Distribution-Date: 20270101
+d License: MIT
+d
+d Author: UNICEF Chief Statistician Office
+d Support: https://github.com/unicef-drp/cso-toolkit/issues
+d
+f src/_cso_project.ado
+f src/_cso_vendor.ado
+f src/_cso_version_behind.ado
+f src/_dw_api_cache_path.ado
+f src/_dw_api_versions.ado
+f src/_dw_args.ado
+f src/_dw_base.ado
+f src/_dw_content_sha256.ado
+f src/_dw_csv_write.ado
+f src/_dw_current_user.ado
+f src/_dw_deposit_compare.ado
+f src/_dw_deposit_dirs.ado
+f src/_dw_download.ado
+f src/_dw_fetch_age.ado
+f src/_dw_files.ado
+f src/_dw_fits_record.ado
+f src/_dw_git.ado
+f src/_dw_homes.ado
+f src/_dw_iso_ms.ado
+f src/_dw_json.ado
+f src/_dw_manifest.ado
+f src/_dw_mirror.ado
+f src/_dw_mode.ado
+f src/_dw_normpath.ado
+f src/_dw_places.ado
+f src/_dw_pop_get.ado
+f src/_dw_pop_wpp.ado
+f src/_dw_preflight.ado
+f src/_dw_publish_check.ado
+f src/_dw_read_keep.ado
+f src/_dw_report_header.ado
+f src/_dw_resolve_read.ado
+f src/_dw_review.ado
+f src/_dw_run_list.ado
+f src/_dw_same_record.ado
+f src/_dw_save_places.ado
+f src/_dw_sha256.ado
+f src/_dw_shell.ado
+f src/_dw_swap_root.ado
+f src/_dw_url_allowed.ado
+f src/_dw_url_freeze.ado
+f src/_dw_use_places.ado
+f src/_dw_utc.ado
+f src/_dw_warn.ado
+f src/_dw_where.ado
+f src/_dw_written_with.ado
+f src/_dw_z_check.ado

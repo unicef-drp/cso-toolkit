@@ -220,8 +220,9 @@ Logs:      stata/qa/logs/test_<suite>.log
 
 - **No time limit.** A suite that hangs holds the run. `sh tools/certify`
   stops a suite after 15 minutes; use it when a suite may hang.
-- **No test of an installed copy.** The suites test `stata/src/` in this
-  checkout. `net install` from a release is not tested here.
+- **No installation over the network.** The suites test `stata/src/` in this
+  checkout, and `test_net_install.do` installs the packages from its folder.
+  The published release is installed by hand (see `test_protocol.md`).
 - **A suite cannot run one check alone.** A suite is a sequence in which a
   later check may use what an earlier one made, so the smallest unit the
   runner runs is a suite. A failure names the suite, its return code and the

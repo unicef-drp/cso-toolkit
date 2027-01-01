@@ -111,8 +111,8 @@ for s in $shas $rshas; do
   case " $rshas " in
     *" $s "*) fail "parity certificate ($short)" ;;
     *) echo "   (a warning here: record one with sh tools/certify --record before the pull request"
-       echo "    merges, if the branch changes r/R, python/src, stata/src, stata/tests or the"
-       echo "    conformance harness)" ;;
+       echo "    merges, if the branch changes r/R, python/src, stata/src, stata/tests, the Stata"
+       echo "    packages or their installer, or the conformance harness)" ;;
   esac
 done
 

@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-56fd40b4869018bf9392d9342dd79123.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -548,7 +548,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The repository version is carried by the R package (<code>csotoolkit</code>, <code>r/DESCRIPTION</code>), the Python package (<code>__version__</code> in <code>python/src/__init__.py</code>, and <code>python/pyproject.toml</code>), the Stata package (<code>d Version:</code> in <code>stata/cso_toolkit.pkg</code>, and <code>dw_toolkit_version.ado</code>) and the shared <code>NEWS.md</code>; <code>tools/check_versions.py</code> checks that they all name the same release. Each Stata <code>.ado</code> file also has its own <code>*! version</code> line (<code>dw_use</code> is at 1.4), which counts that command’s changes, not the release. A matching release number does not mean matching features: the tables below say which language has each function.</p>
+<p>The repository version is carried by the R package (<code>csotoolkit</code>, <code>r/DESCRIPTION</code>), the Python package (<code>__version__</code> in <code>python/src/__init__.py</code>, and <code>python/pyproject.toml</code>), the Stata package (<code>d Version:</code> in the three <code>.pkg</code> files of <code>stata/</code>, and <code>dw_toolkit_version.ado</code>) and the shared <code>NEWS.md</code>; <code>tools/check_versions.py</code> checks that they all name the same release. Each Stata <code>.ado</code> file also has its own <code>*! version</code> line (<code>dw_use</code> is at 1.4), which counts that command’s changes, not the release. A matching release number does not mean matching features: the tables below say which language has each function.</p>
 </div>
 </div>
 </section>
@@ -1326,7 +1326,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Native package install</td>
 <td><code>devtools::install_local("r/")</code></td>
 <td><code>pip install -e python/</code></td>
-<td><code>net install cso_toolkit, from("&lt;clone&gt;/stata")</code> (<code>stata/cso_toolkit.pkg</code>)</td>
+<td><code>do "&lt;clone&gt;/stata/install_cso_toolkit.do" "&lt;clone&gt;/stata"</code> (three packages: <code>cso_toolkit</code>, <code>cso_toolkit_helpers</code>, <code>cso_toolkit_help</code>)</td>
 </tr>
 <tr class="even">
 <td>Generated API reference</td>
@@ -1377,9 +1377,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="summary-how-complete-is-each-sibling" class="level2" data-number="A.7">
 <h2 data-number="A.7" class="anchored" data-anchor-id="summary-how-complete-is-each-sibling"><span class="header-section-number">A.7</span> Summary: how complete is each sibling?</h2>
 <ul>
-<li><strong>R</strong> is the reference implementation, with the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.25.1, level with Python. If a behaviour is ambiguous, R defines it.</li>
-<li><strong>Python</strong> has full type hints, but no generated reference site. Its version stamp matches R at 0.25.1, as the three siblings are versioned together.</li>
-<li><strong>Stata</strong> installs with <code>net install</code> (<code>stata/cso_toolkit.pkg</code>) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.</li>
+<li><strong>R</strong> is the reference implementation, with the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.25.2, level with Python. If a behaviour is ambiguous, R defines it.</li>
+<li><strong>Python</strong> has full type hints, but no generated reference site. Its version stamp matches R at 0.25.2, as the three siblings are versioned together.</li>
+<li><strong>Stata</strong> installs with <code>net install</code> (three packages, which <code>stata/install_cso_toolkit.do</code> installs together) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.</li>
 </ul>
 <p>When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks “Route via R/Python,” plan that crossing explicitly. <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> and <a href="../chapters/40-new-repository.html">Starting a repository</a> walk through how to wire a multi-language sector so the crossings are clean.</p>
 </section>

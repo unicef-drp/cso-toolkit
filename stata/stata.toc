@@ -1,4 +1,7 @@
 v 3
 d cso-toolkit: UNICEF Chief Statistician Office toolkit, Stata commands
-d Install: net install cso_toolkit, from("<this folder>")
+d Install all three packages. One do-file does it:
+d   do "<this folder>/install_cso_toolkit.do" "<this folder>"
 p cso_toolkit cso-toolkit Stata commands (dw_save, dw_use, dw_compare, ...)
+p cso_toolkit_helpers the internal helpers that the commands need
+p cso_toolkit_help the help files of the commands

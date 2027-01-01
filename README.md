@@ -21,10 +21,10 @@ documents the contract once for all three languages.
 
 | Component | Folder | Version | Requires | README | Changelog |
 |---|---|---|---|---|---|
-| **R** package `csotoolkit` | [`r/`](r/) | 0.25.1 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
-| **Python** package `cso_toolkit` | [`python/`](python/) | 0.25.1 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
-| **Stata** commands | [`stata/`](stata/) | 0.25.1 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
-| **The CSO Handbook** | [`book/`](book/) | 0.25.1 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
+| **R** package `csotoolkit` | [`r/`](r/) | 0.25.2 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
+| **Python** package `cso_toolkit` | [`python/`](python/) | 0.25.2 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
+| **Stata** commands | [`stata/`](stata/) | 0.25.2 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
+| **The CSO Handbook** | [`book/`](book/) | 0.25.2 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
 
 The three libraries and the handbook ship together in one release and
 carry one version number. What each language implements is in the
@@ -556,7 +556,8 @@ and pin a version in each folder's `.toolkit_manifest.yml`. Why not `source()` /
 
 For local development, each language also supports a native install
 path (`devtools::install_local("r/")`, `pip install -e python/`,
-`adopath ++ "stata/src"`, or `net install cso_toolkit, from("<clone>/stata")`).
+`adopath ++ "stata/src"`, or `stata/install_cso_toolkit.do`, which runs
+`net install`; see [`stata/README.md`](stata/README.md)).
 Vendoring stays the production model.
 
 See [`docs/toolkit_strategy.md`](docs/toolkit_strategy.md) for the full
@@ -614,6 +615,7 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.24.0` | 2026-12-31 | Old copies on Z:, and zip files among the inputs. A reviewer can replace one old copy on Z: with the deposit's file, with `dw_replace_z()`; the old copy is kept (R, Python, Stata; [#721](https://github.com/unicef-drp/cso-toolkit/pull/721), for #680). `reads.yml` and the report list the zip that `dw_unzip()` extracted, no longer each file taken from it, and a zip without a record gets one (R, Python, Stata; [#719](https://github.com/unicef-drp/cso-toolkit/pull/719), for #717). `dw_isid()` is much faster on large tables, and needs the package `vctrs` (R; [#723](https://github.com/unicef-drp/cso-toolkit/pull/723), for #708). |
 | `v0.25.0` | 2026-12-31 | Population by age and sex, from the UN. `dw_pop()` reads the UN Population Division's figures by default, by sex and by any range of ages, as estimates or, when asked for by name, projections; `source = "wb"` gives the World Bank's, as before. The default weights of `dw_aggregate_groupings()` are the UN's population too, and data for years after its latest estimate stop the call until it names `pop_type`. Every call shows the options it used (R, Python, Stata; [#727](https://github.com/unicef-drp/cso-toolkit/pull/727), for #589). Has a "Before you update" list |
 | `v0.25.1` | 2027-01-01 | `dw_use()` works in new projects again. In R, v0.22.0 to v0.25.0 stopped it wherever `dw_review.R` was not vendored, which is every project created with `vendor = TRUE`; `dw_api_fetch()` had the same fault for a reviewer's frozen text file, and since v0.23.0 `dw_save()` for `.xlsx` files. New projects get `dw_publish.R` and `dw_review.R` (R, Python, Stata; [#739](https://github.com/unicef-drp/cso-toolkit/pull/739), for #737). No figure changes |
+| `v0.25.2` | 2027-01-01 | `net install` works again in Stata. From v0.16.0 to v0.25.1 it stopped with "package file too long": Stata takes at most 100 files in a package. The Stata files are now three packages, and `stata/install_cso_toolkit.do` installs them with one line ([#746](https://github.com/unicef-drp/cso-toolkit/pull/746)). No command and no figure changes |
 | `v1.0.0` | _committed API_ | Still open: a second repository vendors the helpers without modification (chosen on 31 December 2026; it has to move to `v0.25.1`), the Stata field check passes ([#334](https://github.com/unicef-drp/cso-toolkit/issues/334)), and four quiet weeks from `v0.25.0`. The other gates are met; see [#447](https://github.com/unicef-drp/cso-toolkit/issues/447). |
 
 **What 1.0 will promise.** From `v1.0.0`, code that calls the toolkit as
@@ -641,7 +643,7 @@ layer runs.
 | **R `testthat` suite** (`r/tests/testthat/`) | Unit + regression coverage for every helper. `expect_envelope()` asserts the `[cso_toolkit.<func>] WHAT / Why / Fix` shape on every raise. |
 | **R `R CMD check`** | Rd syntax, NAMESPACE drift, undefined globals, `\examples{}` blocks. Target: 0 errors / 0 warnings / 0 notes. |
 | **Python pytest suite** (`python/tests/`) | Unit and regression tests for the Python port. CI runs them on Windows, macOS and Linux (`.github/workflows/python-tests.yml`). Local: `pytest python/tests`. |
-| **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour, in 47 suites, one per command family: the IO contract and guards, collaboration, paths and keys, provenance, deposit checks, frozen API fetches, aggregation, vendoring, scaffolding, profiles, reports and the auditor, the help-file examples and use cases. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
+| **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour, in 48 suites, one per command family: the IO contract and guards, collaboration, paths and keys, provenance, deposit checks, frozen API fetches, aggregation, vendoring, scaffolding, profiles, reports and the auditor, the help-file examples and use cases, and an installation with `net install`. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
 | **Conformance harness** (`conformance/`, `.github/workflows/conformance.yml`) | R and Python round-trip the shared fixture and must agree within 1e-9; runs on push / PR to `main` and `develop`. Stata has no CI job ([#133](https://github.com/unicef-drp/cso-toolkit/issues/133)). |
 | **Parity certificate** (`sh tools/certify`, `.github/workflows/parity-certificate.yml`) | The cross-language cases in `conformance/cases/` run in R, Python and Stata locally; `--record` commits `.parity/<hash>.json`; CI verifies a passing certificate on PRs into `main`. |
 | **Coverage floors** (`tools/coverage.R`, `tools/coverage_gate.py`) | CI measures how much of the R and Python code the tests run, on Linux, and fails below the floors in `tools/coverage_floors.json` (R 90% of lines, Python 85% of lines and branches). Stata is not measured. |
@@ -706,7 +708,7 @@ give the detail.
 Code under [MIT](LICENSE); documentation under CC BY 4.0.
 
 > UNICEF Chief Statistician Office, *cso-toolkit: Shared helpers and
-> operating model for child-indicator data warehousing*, v0.25.1 (2027),
+> operating model for child-indicator data warehousing*, v0.25.2 (2027),
 > <https://github.com/unicef-drp/cso-toolkit>
 
 ---

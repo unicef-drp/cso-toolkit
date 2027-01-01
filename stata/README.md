@@ -12,7 +12,7 @@ copy a producer fetched with R or Python), and has no Parquet or RDS formats.
 ## Status
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
-- **Current release** — `v0.25.1`.
+- **Current release** — `v0.25.2`.
 - **Public commands** — the 53 `.ado` files in [`src/`](src/) whose
   names do not start with `_`, each with a `.sthlp` help file.
   [`src/README.md`](src/README.md) describes each one.
@@ -64,8 +64,12 @@ and multi-producer guards run the operating system's hasher, clock and
 git through `shell` (#334), with the Java that ships with Stata and a
 Mata routine as fallbacks for the hash; no Python is needed.
 
-[`cso_toolkit.pkg`](cso_toolkit.pkg) and [`stata.toc`](stata.toc) also
-let Stata's `net install` copy the commands (Option C). A `net install`ed
+Three packages, listed in [`stata.toc`](stata.toc), also let Stata's
+`net install` copy the files (Option C):
+[`cso_toolkit`](cso_toolkit.pkg) has the commands,
+[`cso_toolkit_helpers`](cso_toolkit_helpers.pkg) the internal files they
+call, and [`cso_toolkit_help`](cso_toolkit_help.pkg) the help files. They
+are three because Stata takes at most 100 files in a package. A `net install`ed
 copy lives in your own ado folder, outside the project, so the project no
 longer records which release it ran: vendoring stays the production
 model.
@@ -112,13 +116,22 @@ without it.
 
 ```stata
 * From a release tag (replace vX.Y.Z):
-net install cso_toolkit, from("https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata") replace
-* Or from a local copy of this folder (a clone or a vendored copy):
-net install cso_toolkit, from("C:/Github/myados/cso-toolkit/stata") replace
+do "https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata/install_cso_toolkit.do"
+* Or from a clone, naming its stata folder:
+do "C:/Github/myados/cso-toolkit/stata/install_cso_toolkit.do" "C:/Github/myados/cso-toolkit/stata"
 dw_toolkit_version
 ```
 
-The files go to your PLUS ado folder. `dw_toolkit_version` reports the
+[`install_cso_toolkit.do`](install_cso_toolkit.do) runs `net install` for the
+three packages and stops if one fails. You can also install them one by one
+(`net install cso_toolkit, from("<folder>") replace`, and the same for the
+other two): take all three, from the same release, because the commands stop
+without `cso_toolkit_helpers`. In releases v0.16.0 to
+v0.25.1 `net install` does not work ("package file too long", r(640)): use
+option A or B for those.
+
+The files go to your PLUS ado folder, or to the folder you set with
+`net set ado`; the do-file names it. `dw_toolkit_version` reports the
 release the commands came from.
 
 ## Layout
@@ -126,7 +139,10 @@ release the commands came from.
 ```text
 stata/
 ├── README.md                   # this file
-├── cso_toolkit.pkg             # what net install copies (every file in src/)
+├── install_cso_toolkit.do      # installs the three packages below
+├── cso_toolkit.pkg             # net install: the commands
+├── cso_toolkit_helpers.pkg     # net install: the internal files they call
+├── cso_toolkit_help.pkg        # net install: the help files
 ├── stata.toc                   # the package list net from shows
 ├── field_check/                # one-off check of a user's computer (#334); see Testing
 │   ├── README.md
