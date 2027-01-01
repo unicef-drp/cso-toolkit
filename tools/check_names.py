@@ -213,10 +213,13 @@ def stata_package_problems(root: Path = ROOT) -> list:
         if not pkg.exists():
             out.append(f"stata: stata/{name}.pkg is missing")
             continue
-        lines = re.findall(r"^[fF] src/(\S+)\s*$", pkg.read_text(encoding="utf-8"), re.M)
+        # Every file line counts: f and F, and g and G, which name a platform first.
+        paths = re.findall(r"^(?:[fF]|[gG]\s+\S+)\s+(\S+)", pkg.read_text(encoding="utf-8"), re.M)
+        lines = [p[len("src/"):] if p.startswith("src/") else p for p in paths]
         listed, want = set(lines), {n for n in files if belongs(n)}
         out += [f"stata: {name}.pkg does not list src/{n}" for n in sorted(want - listed)]
-        out += [f"stata: {name}.pkg lists src/{n}, which is not in stata/src" for n in sorted(listed - files)]
+        out += [f"stata: {name}.pkg lists {p}, which is not in stata/src"
+                for p in sorted(set(paths)) if p not in {f"src/{n}" for n in files}]
         out += [f"stata: {name}.pkg lists src/{n}, which belongs in another package"
                 for n in sorted((listed & files) - want)]
         out += [f"stata: {name}.pkg lists src/{n} more than once" for n in sorted(listed) if lines.count(n) > 1]

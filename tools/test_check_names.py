@@ -116,8 +116,15 @@ def test_a_stata_package_of_more_than_100_files_is_reported(tmp_path):
     assert cn.stata_package_problems(tmp_path) == [
         "stata: cso_toolkit_helpers.pkg lists 101 files, and net install takes at most 100: split it"]
     (src / names[-1]).unlink()
-    pkg.write_text("v 3\n" + "".join(f"f src/{n}\n" for n in names[:-1]))
+    full = "v 3\n" + "".join(f"f src/{n}\n" for n in names[:-1])
+    pkg.write_text(full)
     assert cn.stata_package_problems(tmp_path) == []
+    # A file from another folder, or for one platform, takes a place too.
+    for line, path in (("F extras/a.dta", "extras/a.dta"), ("g WIN64 a.plugin", "a.plugin")):
+        pkg.write_text(full + line + "\n")
+        assert cn.stata_package_problems(tmp_path) == [
+            f"stata: cso_toolkit_helpers.pkg lists {path}, which is not in stata/src",
+            "stata: cso_toolkit_helpers.pkg lists 101 files, and net install takes at most 100: split it"]
 
 
 def test_a_function_missing_from_the_readme_is_reported(tmp_path):

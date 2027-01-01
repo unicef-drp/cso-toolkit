@@ -280,6 +280,12 @@ def test_the_certificate_covers_the_stata_suites():
     assert certify.lint_suites(HERE.parent) == []
 
 
+def test_the_certificate_covers_every_file_net_install_reads():
+    st = HERE.parent / "stata"
+    files = {f"stata/{p.name}" for p in [*st.glob("*.pkg"), *st.glob("*.toc"), *st.glob("*.do")]}
+    assert files == set(certify.STATA_INSTALL) <= set(certify.CERT_PATHS)
+
+
 def test_lint_needs_the_completion_line_last(tmp_path):
     t = tmp_path / "stata" / "tests"
     t.mkdir(parents=True)
