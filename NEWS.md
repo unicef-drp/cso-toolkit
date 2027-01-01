@@ -28,9 +28,10 @@ call has to change.
   #737), so that they keep that list, and a reviewer's `dw_save()` checks its
   file against the deposit. To add them to a project that you have:
   `cso_toolkit_update("v0.25.1", add = c("dw_publish.R", "dw_review.R"))`.
-- **Three tests hold this.** One saves and reads with the files a new project
-  gets, as a producer and as a reviewer. One saves and publishes without the
-  files that `dw_publish.R` looks for. The third finds a call to a function of a
+- **Four tests hold this.** One saves and reads with the files a new project
+  gets, as a producer and as a reviewer. One has a reviewer read a frozen text
+  file without `dw_review.R`. One saves and publishes without the files that
+  `dw_publish.R` looks for. The fourth finds a call to a function of a
   file that `r/R/README.md` does not list, unless a check for that file controls
   the call.
 

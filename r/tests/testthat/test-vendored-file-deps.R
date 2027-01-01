@@ -431,3 +431,41 @@ test_that("the files that a new project gets can save and read, in each mode (#7
     expect_identical(length(list.files(file.path(W, "records"), "^reads[.]yml$", recursive = TRUE)) > 0L, s != "before", info = info)
   }
 })
+
+# A frozen text file, which dw_api_fetch() reads without dw_use(): a
+# producer freezes it (nothing goes to the network), a reviewer reads it twice.
+.deps_fetch_driver <- '
+a <- commandArgs(TRUE); spec <- readRDS(a[1]); d <- spec$dir
+for (x in c("raw", "box/raw")) dir.create(file.path(d, x), recursive = TRUE)
+rootFolder <- projectFolder <- d; dw_records_dir <- "records"
+teamsRawData <- teamsRawDataCanonical <- file.path(d, "raw")
+for (f in c("zzz.R", "dw_io.R", "dw_api.R", spec$extra)) source(file.path(spec$src, f))
+.dw_http_call <- function(method, url, ...) { cat("call\\t", url, "\\n", sep = ""); url }
+.dw_http_text <- function(resp) { force(resp); "one\\ntwo\\n" }
+try_ <- function(what, e) cat(what, "\\t", tryCatch(if (identical(e, "one\\ntwo\\n")) "ok" else "another text", error = function(err) gsub("\\n", " ", conditionMessage(err))), "\\n", sep = "")
+get_ <- function() dw_api_fetch("http", "note", url = "https://x.org/a.txt")
+dw_mode <- "producer"; dw_apis_allowed <- TRUE
+try_("freeze", get_())
+dw_mode <- "reviewer"; dw_apis_allowed <- FALSE; teamsRawData <- file.path(d, "box/raw")
+try_("read", get_())
+try_("read again", get_())
+'
+
+test_that("a reviewer reads a frozen text file with zzz.R, dw_io.R and dw_api.R alone (#743)", {
+  src <- .deps_src()
+  rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+  for (extra in list(character(), "dw_review.R")) {
+    W <- withr::local_tempdir()
+    spec <- file.path(W, "spec.rds"); driver <- file.path(W, "driver.R")
+    saveRDS(list(src = src, extra = extra, dir = normalizePath(W, winslash = "/")), spec)
+    writeLines(.deps_fetch_driver, driver)
+    out <- suppressWarnings(system2(rscript, c("--no-init-file", shQuote(driver), shQuote(spec)), stdout = TRUE, stderr = TRUE))
+    info <- paste(c(extra, out), collapse = "\n")
+    # One call, by the producer; the reviewer reads the frozen file
+    expect_identical(grep("^(call|freeze|read|read again)\t", out, value = TRUE),
+                     c("call\thttps://x.org/a.txt", "freeze\tok", "read\tok", "read again\tok"), info = info)
+    # Without dw_review.R the list of files read is not kept, and that is said once
+    expect_identical(sum(grepl("the list of the files read is not kept", out, fixed = TRUE)),
+                     if (length(extra)) 0L else 1L, info = info)
+  }
+})
