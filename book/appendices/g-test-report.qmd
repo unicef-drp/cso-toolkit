@@ -9,10 +9,10 @@ A release needs two records: a parity certificate, which shows that R, Python an
 | | Parity certificate | Stata QA |
 |:---|:------|:------|
 | Result | pass | GATE GREEN |
-| When | 2027-01-01 04:52 UTC | 1 Jan 2027, 05:08:50 to 05:24:30, local time |
-| Commit tested | `b3c27d39` | `4404049a` |
+| When | 2027-01-01 07:10 UTC | 1 Jan 2027, 07:29:26 to 07:42:04, local time |
+| Commit tested | `53dde512` | `851012a2` |
 | What ran | 127 shared cases, 48 Stata suites | 48 suites, 595 of 595 checks |
-| Record | `.parity/e0483253060b...json` | `stata/qa/test_history.txt` |
+| Record | `.parity/9c3dc423ea41...json` | `stata/qa/test_history.txt` |
 
 ## The three languages
 
@@ -48,54 +48,54 @@ Both records run the same suites. The checks and the seconds are those of the QA
 
 | Suite | Certificate | QA | Checks | Seconds |
 |:------|:---|:---|---:|---:|
-| `collab_guards` | pass | passed | 15 | 22 |
-| `config_user_block` | pass | passed | 9 | 7 |
-| `cso_toolkit_vendoring` | pass | passed | 10 | 18 |
-| `dw_api_cache` | pass | passed | 6 | 5 |
-| `dw_api_fetch_publish` | pass | passed | 11 | 14 |
-| `dw_api_frozen` | pass | passed | 12 | 47 |
-| `dw_api_kept` | pass | passed | 15 | 65 |
-| `dw_api_own` | pass | passed | 9 | 18 |
-| `dw_api_places` | pass | passed | 6 | 24 |
-| `dw_compare` | pass | passed | 20 | 3 |
+| `collab_guards` | pass | passed | 15 | 15 |
+| `config_user_block` | pass | passed | 9 | 4 |
+| `cso_toolkit_vendoring` | pass | passed | 10 | 15 |
+| `dw_api_cache` | pass | passed | 6 | 6 |
+| `dw_api_fetch_publish` | pass | passed | 11 | 9 |
+| `dw_api_frozen` | pass | passed | 12 | 27 |
+| `dw_api_kept` | pass | passed | 15 | 35 |
+| `dw_api_own` | pass | passed | 9 | 13 |
+| `dw_api_places` | pass | passed | 6 | 15 |
+| `dw_compare` | pass | passed | 20 | 2 |
 | `dw_compare_report` | pass | passed | 20 | 4 |
-| `dw_deposit` | pass | passed | 8 | 16 |
-| `dw_download` | pass | passed | 33 | 86 |
-| `dw_fetch_age` | pass | passed | 11 | 19 |
-| `dw_fetch_homes` | pass | passed | 11 | 136 |
+| `dw_deposit` | pass | passed | 8 | 10 |
+| `dw_download` | pass | passed | 33 | 72 |
+| `dw_fetch_age` | pass | passed | 11 | 13 |
+| `dw_fetch_homes` | pass | passed | 11 | 52 |
 | `dw_map_drive` | pass | passed | 6 | 10 |
-| `dw_places` | pass | passed | 10 | 41 |
+| `dw_places` | pass | passed | 10 | 40 |
 | `dw_pop` | pass | passed | 6 | 7 |
-| `dw_provenance` | pass | passed | 7 | 3 |
-| `dw_publish_check` | pass | passed | 8 | 22 |
+| `dw_provenance` | pass | passed | 7 | 4 |
+| `dw_publish_check` | pass | passed | 8 | 21 |
 | `dw_require_no_api` | pass | passed | 5 | 2 |
 | `dw_review` | pass | passed | 13 | 20 |
 | `dw_review_reports` | pass | passed | 8 | 3 |
 | `dw_review_z` | pass | passed | 12 | 31 |
-| `dw_run` | pass | passed | 109 | 55 |
-| `dw_save_contract` | pass | passed | 11 | 3 |
-| `dw_save_homes` | pass | passed | 4 | 9 |
-| `dw_save_places` | pass | passed | 8 | 8 |
+| `dw_run` | pass | passed | 109 | 61 |
+| `dw_save_contract` | pass | passed | 11 | 4 |
+| `dw_save_homes` | pass | passed | 4 | 8 |
+| `dw_save_places` | pass | passed | 8 | 7 |
 | `dw_set_collaboration` | pass | passed | 6 | 3 |
 | `dw_unzip` | pass | passed | 11 | 21 |
 | `dw_use_guards` | pass | passed | 22 | 12 |
-| `dw_use_homes` | pass | passed | 5 | 21 |
-| `dw_use_records` | pass | passed | 8 | 11 |
-| `dw_warnings` | pass | passed | 8 | 4 |
-| `examples` | pass | passed | 39 | 25 |
+| `dw_use_homes` | pass | passed | 5 | 20 |
+| `dw_use_records` | pass | passed | 8 | 10 |
+| `dw_warnings` | pass | passed | 8 | 5 |
+| `examples` | pass | passed | 39 | 26 |
 | `field_check` | pass | passed | 1 | 14 |
 | `indent_guard` | pass | passed | 1 | 2 |
-| `native_helpers` | pass | passed | 6 | 19 |
-| `net_install` | pass | passed | 7 | 17 |
-| `places_setting` | pass | passed | 3 | 1 |
-| `project_scaffold` | pass | passed | 17 | 12 |
-| `recorded_identity` | pass | passed | 5 | 4 |
+| `native_helpers` | pass | passed | 6 | 20 |
+| `net_install` | pass | passed | 7 | 16 |
+| `places_setting` | pass | passed | 3 | 2 |
+| `project_scaffold` | pass | passed | 17 | 11 |
+| `recorded_identity` | pass | passed | 5 | 3 |
 | `reviewer_guard` | pass | passed | 9 | 2 |
-| `same_content` | pass | passed | 9 | 18 |
+| `same_content` | pass | passed | 9 | 20 |
 | `shared_places` | pass | passed | 4 | 3 |
-| `stata_aggregation` | pass | passed | 14 | 13 |
-| `stata_core` | pass | passed | 16 | 5 |
-| `use_cases` | pass | passed | 1 | 35 |
+| `stata_aggregation` | pass | passed | 14 | 14 |
+| `stata_core` | pass | passed | 16 | 7 |
+| `use_cases` | pass | passed | 1 | 34 |
 
 ## Shared cases
 
