@@ -11,6 +11,42 @@
 *     do stata/tests/test_net_install.do
 
 version 16
+
+* The checks change the adopath, PLUS, the folder of net install and the line
+* size. So the file calls itself for the checks, and then puts the four back as
+* this session had them, also when a check fails. Only the screen output of
+* -net query- names the folder of net install, so it is read from a log.
+* The data and the toolkit's globals are cleared, as in every suite.
+if "`1'" != "checks" {
+    local plus "`c(sysdir_plus)'"
+    local ado `"$S_ADO"'
+    local ls = c(linesize)
+    foreach when in before after {
+        set linesize 255
+        tempfile q
+        quietly log using "`q'", text replace name(_cso_tnet)
+        net query
+        quietly log close _cso_tnet
+        set linesize `ls'
+        * A long path goes on in lines that start with "> ".
+        mata: q = cat("`q'"); i = selectindex(substr(q, 1, 4) :== "ado ")[1]; at = strtrim(substr(q[i], 5, .))
+        mata: while (substr(q[++i], 1, 2) == "> ") at = at + substr(q[i], 3, .)
+        mata: st_local("`when'", subinstr(at, "\", "/"))
+        mata: mata drop q i at
+        if "`when'" == "before" {
+            capture noisily do "stata/tests/test_net_install.do" checks
+            local rc = _rc
+            set linesize `ls'
+            sysdir set PLUS "`plus'"
+            global S_ADO `"`ado'"'
+            if "`before'" == subinstr("`plus'", "\", "/", .) net set ado PLUS
+            else net set ado "`=regexr("`before'", "/$", "")'"
+        }
+    }
+    if !`rc' assert "`after'" == "`before'"
+    exit `rc'
+}
+
 clear all
 local repo = subinstr(c(pwd), "\", "/", .)
 local src "`repo'/stata/src"
@@ -21,6 +57,8 @@ mkdir "`d'"
 mkdir "`d'/plus"
 mkdir "`d'/out"
 sysdir set PLUS "`d'/plus"
+* Stata's own folder and the new one only: another suite leaves stata/src first on the adopath.
+global S_ADO "BASE;PLUS"
 * Also when the session has sent net install elsewhere with -net set ado-.
 net set ado PLUS
 foreach g in dw_mode dw_verbose dw_debug teamsWrkData teamsRawData dwMetaData ///
@@ -83,7 +121,6 @@ assert _N == 3 & x == id / 4
 * The log of a do-file repeats its lines, so each text looked for below holds a
 * value that only the message has: a folder in place of the macro's name.
 run "`repo'/stata/tests/_helpers.do"
-local ls = c(linesize)
 set linesize 255
 
 * ERR-01. Does the do-file stop, and name the package, when the folder has no packages?
@@ -127,8 +164,6 @@ _log_has "`d'/there.log" `"adopath ++ "`d'"'
 assert "`r(found)'" == "0"
 _log_has "`d'/there.log" "another copy of the toolkit first: `d'"
 assert "`r(found)'" == "0"
-net set ado PLUS
-set linesize `ls'
 
 display as result "PASS: net install."
 
