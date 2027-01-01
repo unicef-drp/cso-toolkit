@@ -20,7 +20,11 @@ local d = regexr("`d'", "/$", "") + "/cso_net_`stamp'"
 mkdir "`d'"
 mkdir "`d'/plus"
 mkdir "`d'/out"
+local plus0 "`c(sysdir_plus)'"
+local ado0 `"$S_ADO"'
 sysdir set PLUS "`d'/plus"
+* Stata's own folder and the new one only: another suite leaves stata/src first on the adopath.
+global S_ADO "BASE;PLUS"
 * Also when the session has sent net install elsewhere with -net set ado-.
 net set ado PLUS
 foreach g in dw_mode dw_verbose dw_debug teamsWrkData teamsRawData dwMetaData ///
@@ -128,6 +132,8 @@ assert "`r(found)'" == "0"
 _log_has "`d'/there.log" "another copy of the toolkit first: `d'"
 assert "`r(found)'" == "0"
 net set ado PLUS
+sysdir set PLUS "`plus0'"
+global S_ADO `"`ado0'"'
 set linesize `ls'
 
 display as result "PASS: net install."
