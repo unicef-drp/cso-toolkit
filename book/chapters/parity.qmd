@@ -127,9 +127,10 @@ It then commits the file on its own, with the message `Parity certificate <hash>
 
 **One case needs the network.** `region_map_live` fetches the toolkit's default region release from GitHub, so recording a certificate also needs read access to the private repository `unicef-drp/Country-and-Region-Metadata-API-DB`: the GitHub CLI signed in, or a token in `GH_TOKEN`, `GITHUB_TOKEN` or `GITHUB_PAT`. Without it the case errors and no certificate is written. Every other case runs offline.
 
-**The name is a content hash:** SHA-256 over the git trees, at `HEAD`, of the eight certified paths:
+**The name is a content hash:** SHA-256 over the git trees, at `HEAD`, of the certified paths:
 - `r/R`, `python/src` and `stata/src`, the three implementations;
 - `stata/tests`, Stata's own suites;
+- the files that `net install` reads, which one suite installs: `stata/stata.toc`, the three `.pkg` files and `stata/install_cso_toolkit.do` (from v0.25.2);
 - `conformance/certify.py`, `conformance/cases`, `conformance/drivers` and `conformance/fixtures`, the harness.
 
 Any change to an implementation, a Stata suite, a case, a driver or a fixture needs a new certificate. Changes elsewhere keep the old one: the handbook, READMEs, NEWS, templates, CI.
@@ -142,7 +143,7 @@ Any change to an implementation, a Stata suite, a case, a driver or a fixture ne
 - `cases`: per case and language, the status, a note, and the SHA-256 of the output file;
 - `stata_suites`: per suite, the status and a note.
 
-Certificates up to v0.12.1 have schema `cso_toolkit.parity/1`: seven certified paths, and no suites. Their hash leaves out `stata/tests`, so check an older tag with the `certify.py` of that tag.
+Certificates up to v0.12.1 have schema `cso_toolkit.parity/1`: seven certified paths, and no suites. Their hash leaves out `stata/tests`, so check an older tag with the `certify.py` of that tag. The same goes for a tag up to v0.25.1, whose hash leaves out the files `net install` reads.
 
 The output hashes let anyone check, later, that a re-run produced byte-identical outputs.
 

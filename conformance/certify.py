@@ -39,7 +39,10 @@ LANGS = ("r", "python", "stata")
 REFERENCE = "r"
 # What a certificate is about: the three implementations and the harness.
 # Docs (README, handbook) are left out, so editing them keeps the certificate.
-CERT_PATHS = ("r/R", "python/src", "stata/src", "stata/tests", "conformance/certify.py",
+# What net install reads, which the suite test_net_install.do runs.
+STATA_INSTALL = ("stata/stata.toc", "stata/cso_toolkit.pkg", "stata/cso_toolkit_helpers.pkg",
+                 "stata/cso_toolkit_help.pkg", "stata/install_cso_toolkit.do")
+CERT_PATHS = ("r/R", "python/src", "stata/src", "stata/tests", *STATA_INSTALL, "conformance/certify.py",
               "conformance/cases", "conformance/drivers", "conformance/fixtures")
 CERT_DIR = ".parity"
 SCHEMA = "cso_toolkit.parity/2"

@@ -33,8 +33,11 @@ RUNNER = "stata/qa/run_tests.do"
 GUIDE = "stata/qa/TESTING_GUIDE.md"
 HISTORY = "stata/qa/test_history.txt"
 PKG = "stata/cso_toolkit.pkg"
-CODE = ("stata/src", "stata/tests")
-SHIPPED = ("r/R", "python/src", "stata/src")
+# What net install reads, which the suite test_net_install.do runs.
+INSTALL = ("stata/stata.toc", "stata/cso_toolkit.pkg", "stata/cso_toolkit_helpers.pkg",
+           "stata/cso_toolkit_help.pkg", "stata/install_cso_toolkit.do")
+CODE = ("stata/src", "stata/tests", *INSTALL)
+SHIPPED = ("r/R", "python/src", "stata/src", *INSTALL)
 
 _NAME = re.compile(r"^\* ([A-Z][A-Z0-9]*)-([0-9]{2,})([a-z]?)\. ")
 
