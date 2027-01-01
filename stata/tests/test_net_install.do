@@ -21,6 +21,8 @@ mkdir "`d'"
 mkdir "`d'/plus"
 mkdir "`d'/out"
 sysdir set PLUS "`d'/plus"
+* Also when the session has sent net install elsewhere with -net set ado-.
+net set ado PLUS
 foreach g in dw_mode dw_verbose dw_debug teamsWrkData teamsRawData dwMetaData ///
     teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical dwZDrive dw_z_available {
     global `g' ""
