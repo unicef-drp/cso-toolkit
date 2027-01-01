@@ -99,7 +99,7 @@ python/pyproject.toml            version
 python/src/__init__.py           __version__
 python/src/dw_io.py              header banner, docstrings, _TOOLKIT_VERSION
 stata/src/dw_toolkit_version.ado local v "X.Y.Z"
-stata/cso_toolkit.pkg            d Version: X.Y.Z, and d Distribution-Date: YYYYMMDD
+stata/cso_toolkit*.pkg (three)   d Version: X.Y.Z, and d Distribution-Date: YYYYMMDD
 NEWS.md                          ## vX.Y.Z (YYYY-MM-DD)
 README.md                        the libraries table (four versions), the version table row, and the citation's vX.Y.Z (YYYY)
 book/introduction.qmd            "currently vX.Y.Z"

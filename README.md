@@ -556,7 +556,8 @@ and pin a version in each folder's `.toolkit_manifest.yml`. Why not `source()` /
 
 For local development, each language also supports a native install
 path (`devtools::install_local("r/")`, `pip install -e python/`,
-`adopath ++ "stata/src"`, or `net install cso_toolkit, from("<clone>/stata")`).
+`adopath ++ "stata/src"`, or `net install` for the three packages in
+[`stata/`](stata/README.md)).
 Vendoring stays the production model.
 
 See [`docs/toolkit_strategy.md`](docs/toolkit_strategy.md) for the full
@@ -641,7 +642,7 @@ layer runs.
 | **R `testthat` suite** (`r/tests/testthat/`) | Unit + regression coverage for every helper. `expect_envelope()` asserts the `[cso_toolkit.<func>] WHAT / Why / Fix` shape on every raise. |
 | **R `R CMD check`** | Rd syntax, NAMESPACE drift, undefined globals, `\examples{}` blocks. Target: 0 errors / 0 warnings / 0 notes. |
 | **Python pytest suite** (`python/tests/`) | Unit and regression tests for the Python port. CI runs them on Windows, macOS and Linux (`.github/workflows/python-tests.yml`). Local: `pytest python/tests`. |
-| **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour, in 47 suites, one per command family: the IO contract and guards, collaboration, paths and keys, provenance, deposit checks, frozen API fetches, aggregation, vendoring, scaffolding, profiles, reports and the auditor, the help-file examples and use cases. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
+| **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour, in 48 suites, one per command family: the IO contract and guards, collaboration, paths and keys, provenance, deposit checks, frozen API fetches, aggregation, vendoring, scaffolding, profiles, reports and the auditor, the help-file examples and use cases, and an installation with `net install`. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
 | **Conformance harness** (`conformance/`, `.github/workflows/conformance.yml`) | R and Python round-trip the shared fixture and must agree within 1e-9; runs on push / PR to `main` and `develop`. Stata has no CI job ([#133](https://github.com/unicef-drp/cso-toolkit/issues/133)). |
 | **Parity certificate** (`sh tools/certify`, `.github/workflows/parity-certificate.yml`) | The cross-language cases in `conformance/cases/` run in R, Python and Stata locally; `--record` commits `.parity/<hash>.json`; CI verifies a passing certificate on PRs into `main`. |
 | **Coverage floors** (`tools/coverage.R`, `tools/coverage_gate.py`) | CI measures how much of the R and Python code the tests run, on Linux, and fails below the floors in `tools/coverage_floors.json` (R 90% of lines, Python 85% of lines and branches). Stata is not measured. |

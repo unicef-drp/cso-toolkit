@@ -1,0 +1,88 @@
+*! test_net_install.do -- does net install copy every command, helper and help file, and do the copies work?
+*
+* The other suites run stata/src/ from this checkout. This one installs the
+* packages of stata/ into an empty folder and uses only what arrived there.
+* Up to v0.25.1 the one package listed 171 files, more than the 100 that Stata
+* takes, and net install stopped with "package file too long", r(640).
+* tools/check_names.py checks the lists; this suite checks the installation.
+* Your own PLUS folder is not touched.
+*
+* A local gate (no Stata runner in CI, #133). From the repository root:
+*     do stata/tests/test_net_install.do
+
+version 16
+clear all
+local repo = subinstr(c(pwd), "\", "/", .)
+local src "`repo'/stata/src"
+local d = subinstr(c(tmpdir), "\", "/", .)
+local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")
+local d = regexr("`d'", "/$", "") + "/cso_net_`stamp'"
+mkdir "`d'"
+mkdir "`d'/plus"
+mkdir "`d'/out"
+sysdir set PLUS "`d'/plus"
+foreach g in dw_mode dw_verbose dw_debug teamsWrkData teamsRawData dwMetaData ///
+    teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical dwZDrive dw_z_available {
+    global `g' ""
+}
+local PKGS cso_toolkit cso_toolkit_helpers cso_toolkit_help
+
+* SMOKE-01. Does each package install, one after the other, and a second time over itself?
+foreach p of local PKGS {
+    net install `p', from("`repo'/stata")
+}
+foreach p of local PKGS {
+    net install `p', from("`repo'/stata") replace
+}
+
+* META-01. Does stata.toc offer these three packages and no other?
+mata:
+toc = cat("stata/stata.toc")
+toc = select(toc, substr(toc, 1, 2) :== "p ")
+st_local("offered", invtokens(sort(substr(toc, 3, strpos(substr(toc, 3, .), " ") :- 1), 1)'))
+end
+local want : list sort PKGS
+assert "`offered'" == "`want'"
+
+* DATA-01. Is every .ado and .sthlp file of stata/src installed, with the same lines?
+local n 0
+foreach ext in ado sthlp {
+    local files : dir "`src'" files "*.`ext'", respectcase
+    foreach f of local files {
+        local to "`d'/plus/`=lower(substr("`f'", 1, 1))'/`f'"
+        confirm file "`to'"
+        mata: st_local("same", strofreal(cat(st_local("src") + "/" + st_local("f")) == cat(st_local("to"))))
+        if !`same' {
+            display as error "the installed copy differs: `f'"
+            exit 9
+        }
+        local ++n
+    }
+}
+assert `n' > 100
+
+* INT-01. Do the installed commands run, with no other copy of the toolkit on the adopath?
+foreach c in dw_toolkit_version dw_save dw_use _dw_homes {
+    quietly findfile `c'.ado
+    local at = subinstr("`r(fn)'", "\", "/", .)
+    assert strpos("`at'", "`d'/plus/") == 1
+}
+quietly findfile dw_save.sthlp
+quietly dw_toolkit_version
+local v "`r(version)'"
+foreach p of local PKGS {
+    mata: st_local("ok", strofreal(anyof(cat("stata/" + st_local("p") + ".pkg"), "d Version: " + st_local("v"))))
+    assert `ok'
+}
+quietly set obs 3
+quietly generate id = _n
+quietly generate x = id / 4
+dw_save, filename(installed) path("`d'/out") idvars(id)
+clear
+dw_use, filename(installed) path("`d'/out")
+assert _N == 3 & x == id / 4
+
+display as result "PASS: net install."
+
+* Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
+global cert_suite_done 1

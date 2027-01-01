@@ -58,8 +58,8 @@ and must keep doing it. Three things show that:
 - [ ] `python tools/stata_qa.py --verify` passes for the release commit. It checks the two lines above, and that the run was of exactly this Stata code.
 - [ ] `sh tools/certify --verify` passes for the release commit. CI enforces this and the line above on a pull request into `main`.
 - [ ] `python tools/release_report.py --verify` passes: the test report in the handbook is the report of these two records.
-- [ ] The version stamps agree (`sh tools/check`): `stata/cso_toolkit.pkg`, `dw_toolkit_version.ado` and the rest.
-- [ ] By hand, on a computer that does not have the toolkit: install the release with `net install`, run `dw_toolkit_version`, and open one help file. No suite does this.
+- [ ] The version stamps agree (`sh tools/check`): the three `.pkg` files in `stata/`, `dw_toolkit_version.ado` and the rest.
+- [ ] By hand, once the release is published: install its three packages with `net install` from the release tag, run `dw_toolkit_version`, and open one help file. `test_net_install.do` installs them from the folder, not over the network.
 
 ## Success criteria
 

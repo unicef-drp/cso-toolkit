@@ -64,8 +64,12 @@ and multi-producer guards run the operating system's hasher, clock and
 git through `shell` (#334), with the Java that ships with Stata and a
 Mata routine as fallbacks for the hash; no Python is needed.
 
-[`cso_toolkit.pkg`](cso_toolkit.pkg) and [`stata.toc`](stata.toc) also
-let Stata's `net install` copy the commands (Option C). A `net install`ed
+Three packages, listed in [`stata.toc`](stata.toc), also let Stata's
+`net install` copy the files (Option C):
+[`cso_toolkit`](cso_toolkit.pkg) has the commands,
+[`cso_toolkit_helpers`](cso_toolkit_helpers.pkg) the internal files they
+call, and [`cso_toolkit_help`](cso_toolkit_help.pkg) the help files. They
+are three because Stata takes at most 100 files in a package. A `net install`ed
 copy lives in your own ado folder, outside the project, so the project no
 longer records which release it ran: vendoring stays the production
 model.
@@ -111,12 +115,18 @@ without it.
 ### Option C — `net install` from a release or a folder
 
 ```stata
-* From a release tag (replace vX.Y.Z):
-net install cso_toolkit, from("https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata") replace
-* Or from a local copy of this folder (a clone or a vendored copy):
-net install cso_toolkit, from("C:/Github/myados/cso-toolkit/stata") replace
+* From a release tag (replace vX.Y.Z), or from a clone: "C:/Github/myados/cso-toolkit/stata"
+local from "https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata"
+net install cso_toolkit, from("`from'") replace
+net install cso_toolkit_helpers, from("`from'") replace
+net install cso_toolkit_help, from("`from'") replace
 dw_toolkit_version
 ```
+
+Install all three, from the same release: without `cso_toolkit_helpers` the
+commands stop with `command _dw_... is unrecognized`. In releases v0.16.0 to
+v0.25.1 `net install` does not work ("package file too long", r(640)): use
+option A or B for those.
 
 The files go to your PLUS ado folder. `dw_toolkit_version` reports the
 release the commands came from.
@@ -126,7 +136,9 @@ release the commands came from.
 ```text
 stata/
 ├── README.md                   # this file
-├── cso_toolkit.pkg             # what net install copies (every file in src/)
+├── cso_toolkit.pkg             # net install: the commands
+├── cso_toolkit_helpers.pkg     # net install: the internal files they call
+├── cso_toolkit_help.pkg        # net install: the help files
 ├── stata.toc                   # the package list net from shows
 ├── field_check/                # one-off check of a user's computer (#334); see Testing
 │   ├── README.md
