@@ -78,19 +78,32 @@ clear
 dw_use, filename(installed) path("`d'/out")
 assert _N == 3 & x == id / 4
 
-* ERR-01. Does the do-file stop, and name the package, when the folder has no packages?
-capture noisily do "stata/install_cso_toolkit.do" "`d'/out"
-assert _rc != 0
+* The log of a do-file repeats its lines, so each text looked for below holds a
+* value that only the message has: a folder in place of the macro's name.
+run "`repo'/stata/tests/_helpers.do"
+local ls = c(linesize)
+set linesize 255
 
-* ERR-02. Does it say so when another copy comes first on the adopath?
+* ERR-01. Does the do-file stop, and name the package, when the folder has no packages?
+_run "`d'/empty.log" do "stata/install_cso_toolkit.do" "`d'/out"
+assert r(rc) != 0
+_log_has "`d'/empty.log" "the package cso_toolkit was not installed from `d'/out"
+assert "`r(found)'" == "1"
+
+* ERR-02. Does it say so when another copy comes first on the adopath, and only then?
+local says "another copy of the toolkit first: `d'/other/dw_toolkit_version.ado"
+_run "`d'/alone.log" do "stata/install_cso_toolkit.do" "`repo'/stata"
+assert r(rc) == 0
+_log_has "`d'/alone.log" "another copy of the toolkit first: `d'"
+assert "`r(found)'" == "0"
 mkdir "`d'/other"
 copy "`src'/dw_toolkit_version.ado" "`d'/other/dw_toolkit_version.ado"
 adopath ++ "`d'/other"
-run "`repo'/stata/tests/_helpers.do"
 _run "`d'/other.log" do "stata/install_cso_toolkit.do" "`repo'/stata"
 assert r(rc) == 0
-_log_has "`d'/other.log" "another copy of the toolkit first"
+_log_has "`d'/other.log" "`says'"
 assert "`r(found)'" == "1"
+set linesize `ls'
 
 display as result "PASS: net install."
 
