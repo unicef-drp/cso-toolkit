@@ -6,6 +6,12 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.25.1 (2027-01-01)
+
+A fix for R: `dw_use()` stopped in every new project, and `dw_save()` stopped on a
+workbook there. Nothing to check before you update: no figure changes, and no
+call has to change.
+
 ### Fixed
 
 - **`dw_use()` works in a new project again, and `dw_save()` saves a workbook

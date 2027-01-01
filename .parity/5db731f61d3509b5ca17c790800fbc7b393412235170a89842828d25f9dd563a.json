@@ -1,0 +1,2890 @@
+{
+  "schema": "cso_toolkit.parity/2",
+  "content_hash": "5db731f61d3509b5ca17c790800fbc7b393412235170a89842828d25f9dd563a",
+  "trees": {
+    "r/R": "23a6245a0f660d5ee79ef96fea01534f1305503f",
+    "python/src": "6802f7011085a0440a33133b193893202363f778",
+    "stata/src": "830f114e6c65d55e6388e276cfabf970ea3661f6",
+    "stata/tests": "6f80c0902795f1a9a5ce17562e92aea667194ada",
+    "conformance/certify.py": "44aeeb1f8c8fb124928ae9bd70d92302fde52e14",
+    "conformance/cases": "2432693babc10a8ba0b1f6395bdba185a305a80c",
+    "conformance/drivers": "3f064ee91821dfc498d7661ab64102f127e8221d",
+    "conformance/fixtures": "5d2afd4feddac67e765511668f39b23a1399d9d6"
+  },
+  "commit": "1c8daf27311b6942b464d58c617e7fbab073dfce",
+  "created_at": "2027-01-01T00:02:47Z",
+  "created_by": "Joao Pedro Azevedo",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "versions": {
+    "r": {
+      "language": "r",
+      "version": "R version 4.6.1 (2026-06-24 ucrt)",
+      "toolkit": "0.25.1"
+    },
+    "python": {
+      "language": "python",
+      "version": "3.14.6",
+      "toolkit": "0.25.1"
+    },
+    "stata": {
+      "language": "stata",
+      "version": "17",
+      "edition": "MP",
+      "toolkit": null
+    }
+  },
+  "result": "pass",
+  "summary": {
+    "gap": 13,
+    "pass": 368
+  },
+  "suites_summary": {
+    "pass": 47
+  },
+  "cases": {
+    "agg_footnote": {
+      "title": "dw_generate_agg_footnote builds the same text: coverage rounded half to even, year prefix only with both years, exemption and exclusion suffixes only when non-empty",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "244d9b7a3f8f7071e4a126c7664c5149d8dc744ac7a6d4539e9443e6fd551ccf"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8bdeb628bf7ebe64cadd8e2c966204e980fb87b28f2a04d7491f8eeefe36bc93"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "be7cb7d3e2903286b353d4cc561df490f709c9fe3116528e4be5771d0e0cd402"
+        }
+      }
+    },
+    "aggregate_total": {
+      "title": "dw_aggregate_data_v2 method = \"total\": additive counts by region and for the world, missing values dropped",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "025ed903724dbdfc8273797f45bd882033b103ef97f04af1ae40b5c3ce4f7a9d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "32ace08e1630ea24cfdc0983dcc39e2da12e0cc9f1ada33dc24f9c81647dd449"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "af81a0378501b00df7373dc3020785933064da124a43f6d143b64250df0c2a8c"
+        }
+      }
+    },
+    "aggregate_v1": {
+      "title": "dw_aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e998c2afc2c172e3c6c8789bff4b64c48c479ad7e5ac1904725d2b60454cfd14"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "479a9fca7127e5bc2b6ccfab9365614d39c4c4850313e6b80fe4a571664bfa97"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "05b78b6aecaf47a614a2c45e4313ea501828f35252feb2c05d5cbda8e18fe3a6"
+        }
+      }
+    },
+    "aggregate_weighted_mean": {
+      "title": "dw_aggregate_data_v2 weighted means by region and for the world",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6404d787b49b5bbbc9f73ee7ade2c7f519017bae67b28186bcf770f275cd1f1e"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "46b52ba8a90e9832edb563dfd04a470cba4efc30bac9c92c3de077dccfd357c4"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "349090a68e9dd68ac0128c69d4c9291bafe53f60ac684d7285fe09cca59f1f07"
+        }
+      }
+    },
+    "analysis_warning_codes": {
+      "title": "The warnings of aggregation, country groups, reports and the vendored copy carry the same codes",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c9f2c6c4bce6cdf869dc54c54f53e574fb19bc1be978551f6a5a793fb80a89ef"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4768601e5003876d12d03ed3fa04f17f9c99158ac14e96e46aa1a5d75a2a2046"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8ab67fba1768536f4d8316850483bdeec105d1fb8c26055ddf219127e0a5e7a7"
+        }
+      }
+    },
+    "api_cached_read": {
+      "title": "dw_api_fetch reads <teamsRawDataCanonical>/_apis/<api>/<fetch_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f96b8b2cf87052abf1456ea6df58fc2f73795d5f9a03a1b7f38740b3be637eea"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9a0e974aebc8d7030281473eb04b42416627b3fd8abf83111d5a5245d98d4ef4"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "73f664112cd3a2963127f9677209c5bf3e1df582bd30fcf253a795c5b91af354"
+        }
+      }
+    },
+    "api_inventory": {
+      "title": "dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, fetch_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_fetch",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "22a0b785b9bb6037939c4c5b42ecdcaccdb7c480a24191e79141355f694ddc58"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7258c6e5ea3989b4284c4d33cc9b1b7593592b140e3aa4cb93db2a40605845e9"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "696cb502ef767e3b67eab4ffe533dec1a43ce1c9c5142be5544a252de5c993b3"
+        }
+      }
+    },
+    "canonical_paths": {
+      "title": "dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "eb386b4d84bbaa3d74c514eea858d9881ec52ce62e07521c7f84e81863bac711"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bb0d03e7eb3c71975dab7dd262e125298b1da47f79e7640817323171ebadb2e4"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e308cd222267fcec202e106f06d2b7f2a7b8ed29b14654493b625c64d3f26374"
+        }
+      }
+    },
+    "collab_out_of_band": {
+      "title": "Multi-producer: dw_save stops on an out-of-band change; takeover overrides",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c2b8f5d61aa40e8562b6c1d388fdfd61622b569558a9210bab315c67777f7869"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5fac5524f5e3e38a60acfd62271af6f37ff60a5c3ba1c1a35915c04ca5e70237"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "55fe1575c658280b97d056d294297a353440ec1901171fa2e6ff1d43b03178d3"
+        }
+      }
+    },
+    "collab_project_file": {
+      "title": "dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f34f42e55c54c9dc014d1d560a4b1d4dee86049b55b67834f5873b65a317d886"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cfb5b3520e5b578640ab98e22d97d1094730db3ce76e9f9cefe31c2582fe0cdc"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "52ba401fbeac26de63e9136a647033d73b6f6464d5bc0d593a9af453b8c115b3"
+        }
+      }
+    },
+    "compare_bad_keys": {
+      "title": "dw_compare refuses, with the envelope, a by column missing from a side and keys that repeat on either side",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f14c6e7915b873b82c5e2e0efcae2fae6ec6711fa4fa65daef910fefa5978774"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6b911a2a40d750048c9a5dde6312d9b65415f1a573e6a41be9c1403601813c3b"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2026c9a0590016769bdd57a35e4c6cc049ba4197024761f1eb825b74fcc545a9"
+        }
+      }
+    },
+    "compare_counts": {
+      "title": "dw_compare counts added, removed and changed rows the same way (tolerance 1e-6)",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "fc81d1160239a5d3b2eef5b819d151722831a9b7164506702eea8ddfc5f7f867"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "53d5e6ed5b2f1a9cc9f25927efbafa99af5940f77ab6c120cf06c482d84c490e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "df10581cd73c3cd4bd67b8952561bac5997e1b11d11a22be5265ad37fb55b10d"
+        }
+      }
+    },
+    "compare_default_tolerance": {
+      "title": "dw_compare without a tolerance uses 1e-5",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6bb58686193961079d701f7298248b08bf696a0d0e34d77e7a8908fa87d90b11"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ee7886d77603a80c7718f2e85e99d2730ba7858633802963b732406fead26453"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f074355258e7316971ebddffa2d75ae21e718f92d00660b1c36bb6b60a1e6bbe"
+        }
+      }
+    },
+    "compare_diagnose": {
+      "title": "dw_compare(diagnose = TRUE) profiles the mismatch the same way",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "32aeaa3264c03c4a6179fa511543eae859fba4ba69646d00ae3cb0337b1985c8"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "47a66f02d5588a0e7835bf97674c10e7a5a719863f9109e0b390bef711722c3c"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f9870db6ca2ee5fc5da453876318ffbfb077f46f73ec98b5358552353cb2b594"
+        }
+      }
+    },
+    "compare_float_text": {
+      "title": "dw_compare matches a float column with an integer column of the same values, as a key and as a value, and writes floats with 15 significant digits",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cefd191e848841b52df0524e7bc12f02c5e9c2dcb99c1588c1beae7738af5ff9"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7f0ac722ff28918a6fb42eb01e08e67721b5a25546a150252f2d510308bb248c"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#399: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself."
+        }
+      }
+    },
+    "compare_fold_spaces": {
+      "title": "dw_compare trims every Unicode space and folds only \"\", \"NA\", \"N/A\", \"NULL\" and \".\"",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4386893d57912e460c7ee99c4f8ce26da61109d0108e94b3186aa929afc7e997"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "b95477346163af2a8217248134a044d67d3e436ab4f0a382f5917f6afefe7d1d"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1531115b5bddc468220a5fa948e7bd44212d0ad8d60d525ac1c81f5faac315ad"
+        }
+      }
+    },
+    "compare_fold_strings": {
+      "title": "dw_compare folds the missing-equivalent strings and counts a row with two changed cells once",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "76c095fcb37297e46c88cf5d651969da6c812a2a51da78f385c2292a0535c686"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5b73190d9b7a0ff6c3649fdeae6ba6ef38db840192d32f5807b9e76bd7911caa"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "234ce42cb63118ce8dfc5f46c58b443ecae169f44bb6e0ac71d6937e4ac51c96"
+        }
+      }
+    },
+    "compare_missing_key": {
+      "title": "dw_compare accepts one missing key on each side and matches the two, and refuses two rows with the same missing key on either side",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "38e35912d19641bb8d54647f48b9a1906ba6b751cc3b703aee54e1bfbbb49a40"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0884e9b6dcee365653627d3936d6debefe400478e7bb702e505a1093391be97a"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "241baf4781e661eeaae4c772bc39a49ee7c5aa761e434604b43283e0b9b5c105"
+        }
+      }
+    },
+    "compare_ref_unreadable": {
+      "title": "dw_compare treats only a missing reference file as a first deposit; one that exists but cannot be read is refused with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4a8f80e18bd22e086fe4c5603964108ee93a8f9923e69fe2c46a620540b8fb62"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "04e1396906930d98774ab0d6e92b9020edbcb64d1d2c6bea02022061d9bbd7f5"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bdf1f8b3a805e84229f549cdfcc120236a255b4579b9d1ddf4430e89c6b1904a"
+        }
+      }
+    },
+    "compare_report": {
+      "title": "dw_compare's detailed report is the same file, byte for byte",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8a356efa1ef2699f04d1c1a89c0ec2b717c3e6dcccec162c73f104711d8eaefc"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "42b7397511ece2bf40db38aafbbaebe15d42ae695139606273b1f5b7d4b5bf2d"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "20675bcd5747513c79d9bd26c91c2f8ade818bdf9a50a35116d8daa4e17e3a27"
+        }
+      }
+    },
+    "compare_same_file": {
+      "title": "dw_compare refuses to compare a file with itself",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "94e1f0eb5c049216c85732372a18e7e2590c34044c4d4ebc02fbd2f2f53d3fe4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ab45de5281bfac2546040aca6353a6ca64114424c74b213dc2852d0ce1c242f6"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "52ce8e27b94bd7cae4b8cfc0d21108db63c1760e7b2519cac88ac78bc6588355"
+        }
+      }
+    },
+    "config_user_block": {
+      "title": "dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "17c80b990de8ee737059d764e7e113aa6bc14d0c2004d1aac93ca4fe68320cdc"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "eee535e5a03917d7a308899670012327fc9db9d0b8a04d3212189bf822dde4e9"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "520f577c4abac804e4e6ab2a26c2dbd06ff6bca1e683fb30abf2386e962d9911"
+        }
+      }
+    },
+    "defaults_analysis": {
+      "title": "The functions that join, compare, aggregate and share out weights give the same by default",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a37837e08219f93feef0725e99ad44a5a965963fc0f165e5c1521faa9e0298df"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "b66a16b6bb7d8a9a4ec07178b04500eba4d3f3a437effaf36e03f86b65cc8385"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8f80840cd7cfc0597557133913630ff85220954c72f86c10d1c9fab801983c5b"
+        }
+      }
+    },
+    "defaults_files": {
+      "title": "The functions for files, paths, inputs, downloads and publishing do the same by default",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1b40cf920fd28ec0b404ef9ef010d0b964221a4763604a71a8510cecd404cb3d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5866026067f8864a6def4ba8a1b677294a808e72493debca943140d68e709d20"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "52a6dbba1389fbaafccbaf69301ac3fc727495db3b8b9e062b36e810ed980385"
+        }
+      }
+    },
+    "deposit_fetch_inputs": {
+      "title": "dw_fetch_inputs fills an empty local folder from the deposit: the same manifest",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "75df2c7aaea4e0eaab9b1f78b68e285c3bc8178446de12dc3569cf42bf270c5a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c373fd01032a9d28c891b7aaea4474ba6ffb839fe41267defd449ff9646f8777"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c373fd01032a9d28c891b7aaea4474ba6ffb839fe41267defd449ff9646f8777"
+        }
+      }
+    },
+    "download_kept": {
+      "title": "A download with overwrite keeps the file it replaces and its record, in each place, the new record names it, and a file that cannot be kept is not replaced",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e00781cf8cfe6324b91fd0a67221f0d8e8fe5aee8c546651f536dc7772c5be96"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0d0d48652118215067456c7ce02b2288dd622ce097164966683aea982bfc3912"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c1fc8f44497ccda4a102541624c6cc5dc8badd0023811b3ba1fc707866f6473e"
+        }
+      }
+    },
+    "download_raw": {
+      "title": "dw_download_raw and dw_download_files: the same status, checksum, record and Z: copy for each of eight downloads",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6be2642bb3b6d74ba5cfe6cfebd97fff5858db8d20e5465ab61c081320233783"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "af9ceb1133a3e44fde5a5c099082987d0c6fc20fb08c9744716de87003163a41"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "af9ceb1133a3e44fde5a5c099082987d0c6fc20fb08c9744716de87003163a41"
+        }
+      }
+    },
+    "fetch_age": {
+      "title": "dw_api_inventory gives the age of each frozen fetch, and dw_api_fetch says when a copy is older than the project's limit or when a run reads copies of one source fetched far apart",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f0cff9dd019e6223c28aa717f2f1dcacb6902ca43bca82702483843a26cf4ade"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a4c996d9ab730a369526b8170abd15a9956820c7297ac892b3c43c9f7aaca0c2"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e06de03c0cbd6e6d1e4e32b78e4a227f41c8b61244fe24bd27c64e5594ec1cf8"
+        }
+      }
+    },
+    "fetch_csv_cells": {
+      "title": "dw_api_fetch by default freezes the cells of a CSV as they were sent, and gives what dw_use reads from the copy",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9da30672e97be68a945607345e3152d4bf339199dcb2e6e60816b718cf076c98"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "70b2ccf7b5964f0b9c03796c5e7776b94da6ddff0cd0e7a59d26787b1e2ead18"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9a6e859235162097f935e2843c1388bba0148c95ebefd72a709683b029023655"
+        }
+      }
+    },
+    "fetch_frozen": {
+      "title": "dw_api_fetch checks a frozen copy against its record and the call before it reads it, and a fetch writes the same record in every language",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "dbee53fa2a8f5003dff472af457cb323f791ffb4a87640f46d64d40888a2f623"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "56459fb1fd9f5f8fe783390d6d8ff27787d505792f66397d2c75e72b142c77d1"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "879265c4e62c11be11ae14b23d1d8b67255d3627f195119eb58d98f1bb14b9d2"
+        }
+      }
+    },
+    "fetch_kept": {
+      "title": "An overwrite of dw_api_fetch keeps the copy it replaces and its record, the new record names it, and the copy reads back by its fetch time",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5a317563ac1c90563bca8593ee6d97933f7400d48f769f9a2e654d8d5285a91d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6007d7d6215ad818a6672a6804e163b752834424b82def3805c6c9d8d4fdc087"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8f1f39265399a4d31b2bf2b9957b0024e284bf9be8f20c513815d3936396a373"
+        }
+      }
+    },
+    "fetch_own_source": {
+      "title": "dw_api_fetch freezes the answer of the caller's own function, calls it only where a live call is allowed, and compares the request like that of any other source",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7430079dcd4133eb9f9a1712909ccee92661311c01d7d66782db3e16f981a4a4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3548b85afd677cdfa939d556e92592c3f9a5a10bfe20b5b5ca035120695a333d"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "16c6a385e1f7b57fc51f99dc5f2393e14a166066b1dd7724e3b6c2a3d9956a92"
+        }
+      }
+    },
+    "fetch_places": {
+      "title": "A producer's dw_api_fetch freezes the answer in the raw data folder, in the deposit and on Z:, keeps what it replaces in each place, and a reviewer's writes in none",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "229ea6830f7f87179aff4aec0523c1ab69367219aeadc91038c0a7ad1126298a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "478fb8909fe67b7bce595beffdbf94df339b46abe26b9da949d17490ad49d1a7"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0eab9f2f88422c18c7b49a08f6b5cdc55a6c46670ad44250fe8b30783c3cc7c9"
+        }
+      }
+    },
+    "fetch_text_copy": {
+      "title": "dw_api_fetch keeps a text answer as it was sent (.json, .txt), and reads the copy to the same values in R and Python",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e6493a9d2ca8e705ffc4ad3c6259ad743fd780809280ac126eae4f57095aae5b"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "280cb001ca9a100057b50c4355062984194a97d5814a1581066e6ad01b86936b"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#307: Stata keeps one table in memory and has no form for a JSON document or free text: dw_api_fetch stops on such a copy and says to read it in R or Python."
+        }
+      }
+    },
+    "fetch_wb_defaults": {
+      "title": "dw_api_fetch gets the same World Bank rows and columns in R and Python: countries only by default",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8f4d885a244db363b2617ce27cc52dbf0fc4e8d84c892c7b3ca7175bca8b82fe"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "36035d22ab65bdaa5d8f387fb2b8f83f1b19b6030dbfb4afcb7bf70e2e2b1dc8"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#307: Stata fetches from csv and github_raw only: a World Bank series is fetched in R or Python, and Stata reads the frozen copy."
+        }
+      }
+    },
+    "file_sha256": {
+      "title": "Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c39b4122a2482dcd6ad799216aa01427703c176ded68c12708fa6d27293285a9"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c98b73ba363353a0ce853696ddba8e874dff3e4fc0c52506c085f12f6cc89f5e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0e5f8d412b4a1f48251ca9a046a24c09a18060190374c49e345a9a2fe2452b5c"
+        }
+      }
+    },
+    "indicator_register": {
+      "title": "dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "aece360631c3ea18c8122cdf094a12a1f053c4d8c74a1cfcbe53fcaccf082a57"
+        },
+        "python": {
+          "status": "gap",
+          "note": "#462: The indicator register is built in R first, for DW-Production's pilot; Python follows after the pilot, with dw_run()."
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#462: The indicator register is built in R first; Stata follows after Python, and reads generated/indicator_register.csv with import delimited meanwhile."
+        }
+      }
+    },
+    "indicator_register_seed": {
+      "title": "dw_indicator_register_seed writes a sector's deep dives from a reference: the deep-dive fields compared with it, copied as they are, a cut text left as a comment, a deep dive that exists kept, the same bytes every time, and no downstream difference after on a value copied",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5dd5a9d7d4ba6ddfdd1cc0690941daf94d3a83fb2ed3c5de1bd049269272482c"
+        },
+        "python": {
+          "status": "gap",
+          "note": "#462: The seed (#500) is built in R first, with the indicator register; Python follows with the register's Python port."
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#462: The seed (#500) is built in R first, with the indicator register; Stata follows with the register's Stata port."
+        }
+      }
+    },
+    "io_edge_values": {
+      "title": "Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4947eb3c84563ac3fae3646f3a8ad8de2ab9c2b3c0753b22ecb552ed6255e255"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3df3c2465132160bc427fd51a21889b0abd24e3ff9215643c785b3e8275f7e18"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6f42ea6dcd6b33782ed51603b2366b263f1122a61b810c557ac9782f4a1f6b4b"
+        }
+      }
+    },
+    "io_roundtrip_csv": {
+      "title": "Read a CSV, save it with dw_save, read it back: the values survive",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1afba036dab229f9e1d9d2350bf061f5b8401e18852c4e3ae7796caf921c942d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2338cbf6b614e718a4fbfe288d5a90d7965bd4e86baf3ff86a171c5a4636c59e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "726429db2797495c4374675d061e386a6b0b336d07989f3f953dbf0458212af2"
+        }
+      }
+    },
+    "io_roundtrip_dta": {
+      "title": "Read a CSV, save it as .dta, read the .dta back: the values survive",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1afba036dab229f9e1d9d2350bf061f5b8401e18852c4e3ae7796caf921c942d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2338cbf6b614e718a4fbfe288d5a90d7965bd4e86baf3ff86a171c5a4636c59e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "726429db2797495c4374675d061e386a6b0b336d07989f3f953dbf0458212af2"
+        }
+      }
+    },
+    "io_warning_codes": {
+      "title": "The warnings of reading, saving, staging, comparing and merging carry the same codes",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a3d9093e1b7ba4db2bedf9ba65bb5f6c2907601cee6b98474e38bb1cb4c3fd5c"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "86c404d8627363f9098b3b7078677de484b0fae49fb72841273f72e06f71fd93"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "baeb05ebb57e526bc055e7a977cc0a7f046535ee37264b6dc80f8302913c021b"
+        }
+      }
+    },
+    "isid_keys": {
+      "title": "dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0d2707a02760039547f4abd67455776551130700b741796d406a3728ad8965a5"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "efc1e7987cf2d5022a821e7670d63a1856cdf98061ce963c82fb9814201ec2fa"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f3b7de731d4e63133163fd6d02738055bfb317338e6898fe897bacec90e27223"
+        }
+      }
+    },
+    "log_records": {
+      "title": "dw_log_output and dw_log_compare record outputs, comparisons and the comparisons that could not be made, in the project profile's globals when they exist",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c6006b51f42939adf2bab9d5fbec75d1d015055783c9f8f5335e09b98c3caff1"
+        },
+        "python": {
+          "status": "gap",
+          "note": "#462: The run-record helpers are ported from DW-Production's R project profile first; Python follows after the DW-Production pilot, with dw_run()."
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#462: The run-record helpers are ported from DW-Production's R project profile first; Stata follows after Python."
+        }
+      }
+    },
+    "map_drive_dryrun": {
+      "title": "dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ec0c08b479e9e917b8ce303feb4b92f7c4086768b7e16e083a1d822c2862a864"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d15161731235d5cb6e7c00efcbc3cee64c24df14582606cd142cc243ca938082"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5d8d1116bdc484b841f862e235d6c48c6000145aef29bf9b37c5b5d17339c630"
+        }
+      }
+    },
+    "markdown_report": {
+      "title": "dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f1813500358a8a3c13915d2a7954c40d3405df06fd9c2b9ba9172509368c035c"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9f18e9493fee235f82e98ad8113bfd1c3e0bcbcc75cb7700e5a8415caf534a29"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c0336911bfc2051842b5893b08dbae6d2aa9e0d6b40af6f069dc2014be563312"
+        }
+      }
+    },
+    "markdown_report_noise": {
+      "title": "dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c8152d9d72065ac5a0cd9cd27233d6ff86f9d498962c907732840e7d58c77072"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "916d4882af72f5f735b81fc10cc9e20b74da8d497505e3b0797c6daafc4550b3"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "19fbc76d35af7e6b024e80f7e8ec6db2c4f7475d20bef33d870def4c4785896d"
+        }
+      }
+    },
+    "merge_cardinality": {
+      "title": "dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how`",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "de7d7a41e1291701d20988a58ad0364ba2bb9842a07281268cace4208802ecb3"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8d1d177f9162c9d0ec096bf4372f3e9c7e8e4c0ac433f550803a72d2df96801f"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "380d7c4552fbf3da6f0e20e804215884b2ca92ccdb522d8ae80fd9647f55c376"
+        }
+      }
+    },
+    "merge_shared_column": {
+      "title": "dw_merge keeps both copies of a column that is in both sides and not a key, as _x and _y",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "eb2d16469a520aaaf35af43853dd79f9bd1d54487f44d52cb0197b9a7c56119b"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "77fbf68ce51a9d02f15c0f4ba09874d906bf665d0a3c5bfde04323973e667335"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "406627c3ba3855a4588225bfb4fe870df0c2395229c50456c3d656234f6e45f2"
+        }
+      }
+    },
+    "mkdir_nested": {
+      "title": "dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ca48ae2098e1994c5b7b0dcb11934556cf50b2364cb8971af38c4828255fa0aa"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1e1dabb7f06bdaf89dfa84ea907846070cb5235f4b6892e9939be61123474bd5"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a2dfe84dfde9f701cd6d82fe78e45770ba9901722707cc00de3b9cb39bfef337"
+        }
+      }
+    },
+    "nestweight_redistribute": {
+      "title": "dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d241737fdabed716165eb209a5fb5fdf688b030f244953d341b6b254d8600472"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "77af76340fef6674fba29ffca309a18198cadc9de8e196bb438c6a46ddcc35a6"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "02acec3515fd84f5a9b7462faba25834806bb7c655d0d25fbe121fb27a492a36"
+        }
+      }
+    },
+    "places_again": {
+      "title": "In a project that sets places, a second download, unzip or fetch describes a file that stays as it is, and a file only on Z: is read",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f5af21ab5878a775d05cece586e571039439771fb887b3fe25613d1e0d3d44c0"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "274baa082fd77d0b89606bff9c7a8dcdeac8ce207542248402bcb727ae5be8ca"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5c55eaaf9acac21b53227eb9d6647a2b503b5d190d86bc01af94a23dae8a83bd"
+        }
+      }
+    },
+    "places_base": {
+      "title": "What this clone last read or saved decides what a read and a save do, the same in every language",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "97c6677f6be0893e428e6561a757cf66050ba70cb814719f45060cfea1d276b4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3a327fbdf1ba36c511cef043d6fa045eb4b2929fa87f348ce0a07190a7b9fedf"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a8b546c0daf9918474cb7b570813bf04f88a3da8d8b5528a7467363520be47aa"
+        }
+      }
+    },
+    "places_commit": {
+      "title": "dw_commit_manifests() commits the records of the data files, and nothing else",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "03414a6562c4f6d160a69b87a402d12c31dac938db2b52e2ef02a9da5a2743f1"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a53f9b8a093507b68dee017e73dd57abbd7645798b978ad772b9f4393cd5c519"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "dbf472d72130edc45c28eb4b82cb77d4d68550da1e67d8faac88d170bddd5f37"
+        }
+      }
+    },
+    "places_fetch": {
+      "title": "In a project that sets places, fetches, downloads and the files of a zip are kept in the three places, and a saved fetch is read by the rule of dw_use()",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "df59b6a283e1b8a86d187a1154d07c19a58dba55f073bbcea5a004f9f3748208"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "27b16c2ded34f5e997644ea7fa2f93945040eddf38e0f66af4184b2ccf64937b"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "38b48979657de5f0ed32d629873346f08c354f9cec285cbbd6e4aa66bbc3fcae"
+        }
+      }
+    },
+    "places_publish": {
+      "title": "In a project that sets places, a publisher needs the committed manifest of the deposit's file, and a reviewer hears when the branch has another one",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "47d893105e6f82c7b47d14b4d01bf81da6f22f11bf5562af860c6a0b9ae62a70"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f67543ef14811eb8746f32f2201dd513c39f76472c00b863ef94ef7a728e78d4"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6d41095b336b7be6cc31f2248ea0cbe96fb35d65a3ce069c7a27e6e5294d5481"
+        }
+      }
+    },
+    "places_save": {
+      "title": "In a project that sets places, a save goes to the file's home, is copied from there, and never replaces a file this clone has not read",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "30010f187477a6a5c065c65a0cbc0497d272584a6c9ec144ddffe28acff260d6"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "53ad8db8ef2ff47c32392b19d15f4da354a6c10dcded4fcc170ebea49d8a4acd"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ca8589c4e5d30618f5b9bd64895821322eddedda2f25aa5aef2bdda39cb4d952"
+        }
+      }
+    },
+    "places_setting": {
+      "title": "The block places of cso_project.yml gives each file the same home in every language, and a mistake in it stops",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "038b25506a54291682b898dfb70bec3810620b1f86e394159dac0aecdabc63fa"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bb5107ae83ff7d2c62917f8fe249078ccd31c10ee5f63ff5213b5bfab2eecd64"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "299d20e0989a9ec2d02b360cc674736d0c364bf8f06d265d213e7d323caa1acc"
+        }
+      }
+    },
+    "places_sync": {
+      "title": "dw_sync_places() brings a folder's files and records into the repository, Teams and Z:, and says what it leaves alone",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "11c2dcc141abbc663dbb38860f929fcfd9942b9ea86b96c5efa50fbaf8e42a2a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "23e23dd9262f723e61a42e68cb603c38a1d380e9d2c919aab1f2877483037029"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4bc37b2909e734310e92e5d782d9e2f001030182a37e093180b8616625e80479"
+        }
+      }
+    },
+    "places_use": {
+      "title": "In a project that sets places, a read takes the file of the repository, brings the deposit's newer one first, and stops when both have changed",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d6eaf6424d1c81e29c7eebef221c2ff3f97c9972d565e448df9c808c02a504d7"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "15b9e6d3509b0f891de67041e7dad8ea37b4ed8284467b0124d3489600b220de"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5be7a161c7fcab300086d8c2328fa892d25c1dd815d0c311c3cac30e47d45ecc"
+        }
+      }
+    },
+    "places_where": {
+      "title": "A path in the repository, on Teams or on Z: is the same file, with the same home, in every language",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cdfe186923d5e6cf792e98f38154b44e58bbbc86e316297ab86cb4b223e55ae7"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bf1041507a27dee4414d0340bd4ceaa105c029ef4d5e996d7769323cef9f3b53"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "48d42c403d092b536e394bcf2887a77645eab3bdae642b3033ac864dc1831eaa"
+        }
+      }
+    },
+    "pop_from_cache": {
+      "title": "dw_pop with the World Bank as its source reads the frozen copy, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "551a5312726cd31caef7958fa1d827832ff465006ba92dd363af13bbf7dc8cc5"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4303564cc2913fb9bb7502d518ff7a195e365cb888d2c9b718188cbfe7aaf905"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ccab065aa6c6593c68d3a6b1c1586e1d46fa79e4a77cb15966c071788d33f808"
+        }
+      }
+    },
+    "pop_un": {
+      "title": "dw_pop reads the frozen UN population by default: estimates, projections by name, sex, ages added up, scenarios; it says which options it used and where ages or scenarios do not fit the totals, and stops on a call that does not say what it wants",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a4ac9a83592febe25b21a36b1851e1d8fff3a4a030c759337da8b58b45082ea2"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ff4e12a94e00193604e72d149fd00e2835bb25a17788f6c692836ad9001244c7"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "50976ea2601e24de11a59f418b4a87c8942dee315cd4f8f1945a5a39315c6b6c"
+        }
+      }
+    },
+    "produced_report": {
+      "title": "A producer's dw_save keeps one entry per file in the folder for records, and the producer's report made from them, the same lines in each language",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d6e3624fe1c65e2cbe23848836ce3695c45d8f237922d025b125efd8d46e87e5"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cb76f4b286be0cc7c66abd10779459dea4bdf5a9468a30bcd31aa7d84f39a18f"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "71d282baf05d2738b5314723ea53f6371e56709cd4d8db134b092600dbc33785"
+        }
+      }
+    },
+    "project_scaffold": {
+      "title": "create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1eeb69c79723d4154185b3631a0e74f7311bcd00ba27d3268e7f7bbb15b9808c"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "aa6e71c6c8283b0571a62b5ca4ee816aa9f244662d277822c89794c347cd0913"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "aa6e71c6c8283b0571a62b5ca4ee816aa9f244662d277822c89794c347cd0913"
+        }
+      }
+    },
+    "project_scaffold_guards": {
+      "title": "the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3946a342c0429c36fc3f470c0255d09498fe783bbe8a998944bc919e68ec7c20"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2fe23bbf2429df5b5a12cf04b8f831d00a3c0e3b4fe8edc7ef5130a1f97524cd"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9832f2d7fb684251bb3865fcdec555d2e9c7d6ff05259bc66e130d24b5a91802"
+        }
+      }
+    },
+    "provenance_diff_status": {
+      "title": "dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6d13a3aea17497198913728070d284e59abf7c7d01091f6c0ac6651c87cbba0e"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "324a56f2817d68588c6176307f7c00e72b65935a170debc7e1381e1ca774ab24"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "01fa1ac6a82ecf3ad7ace1d003f30ed446a3d207f049ca3bd2c33c323d0e5238"
+        }
+      }
+    },
+    "provenance_sidecar": {
+      "title": "dw_save writes a sidecar with the shared keys, and its sha256 is the file's",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "373bbf3df59f6721d5c9f0dd5205e7a279e9959b9fa3c4c3f5f0814d3f19bb35"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cfe2df376cc2c3fa40c3051e096d4bc1ada01d8cc03919e31dff81146361fb2b"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1eccc76035823dafac341a7292063d3ce5c3e40ec8396f3703c6f15485aa4fd6"
+        }
+      }
+    },
+    "publish_check": {
+      "title": "In a publisher's session dw_publish stops when the deposit and Z: do not hold the same file and the same record, and keeps the check; a producer's session gets the same as warnings; an unknown mode and a reviewer are refused",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5a94c7fa1c247fd4fe00c303126135534a1656e38e7de1ed6c60a552bd18c2f9"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "981365700c23dfb46fc39d250041b064dcb099900343403c638daf5e57099e9c"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cc60641e0f672785cc322d4690fbb49800a782d5a6b33f94932d22f0efe91db6"
+        }
+      }
+    },
+    "publish_dry_run": {
+      "title": "dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "21d4cd074559af591e35793e3d0723f16e496cc82d8683de9df6a634a53fbecf"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ad7d84c699ce4774c6378e149767c4dbd4515b4683a883976e64f10abf344481"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cd23bbebeaf7d2702acc1c6f4ed19cc2b9603ae2306d48009245b33c0443775c"
+        }
+      }
+    },
+    "publish_fetch_age": {
+      "title": "dw_publish stops a publisher on frozen fetches behind a file that are too old or were made far apart, unless the call accepts them by code, and the record and the report say so",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "06f160006db6348d5eb21834a197fc660f0a77e6d0fd8302b36f03d0195ae473"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "36c8a935e2703cf19b4023cbc21f5b1fb60a2db9d6d6c626ea9d014851e20ba5"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "24f7de51f92074827eb4fd94c6a61293042f895c0531aa7e66bda6ce673b265f"
+        }
+      }
+    },
+    "publish_report": {
+      "title": "A publisher's checks of three files give the same report, and the same record of each check, in every language",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "55e4d9c35cdcc4256b14c0caeda7d6b5b33ccec3f33de63b4207c3572127e8d3"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e35e4a8931129cb3bd5a9c0d13a43fdee572283d81c25fb22efac73e74b1a1c9"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "02034831b1b4423f40ed4c7afba54f286321baa30c0c85386d15fa401a80097e"
+        }
+      }
+    },
+    "read_records": {
+      "title": "A read leaves a record of a file of the deposit that has none, and lists the file in reads.yml and in the report of its role",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e6a9f23c4378db7ae83482157ae958e140b6d6574bb79c3d4b80b1fdc363fc6e"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "afcc4f0cff2a75195a7c9435374b2598a4e3c2c4935b79a91d652ba5783ece9d"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f0ba2d9398cd1878b2acf007274d2b314e2cf8c73e4cc1c32b404267b7d290d7"
+        }
+      }
+    },
+    "recorded_identity": {
+      "title": "The recorded name: the identity when one is set, else the login; a changed name needs one takeover save",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f8bda6c977c371e361c3bca8a3e63c341ffd67f594862060036cd2d83d6462d2"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "88cd910d4979c85f8bd9be9b210bb9c6fe3e5c450f21188e0882c94249f4e8fb"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0be6a6d4ca797c20aeef87e7d93408e8b6e04496790540406839ee18e94a22c4"
+        }
+      }
+    },
+    "region_fetch_commit_check": {
+      "title": "dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "916dbf3a82a627f8e81efb6b00f2041f7b68721a4cc5c533a3b1bebe37e34c30"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "de4d248363a2bf925c109e0c5b7bd9196bc49a80d2446430d75bb26c7569ed50"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#528: Stata does not fetch the release file: it reads only a frozen file, which R or Python fetch, check against its commit and deposit with its provenance record."
+        }
+      }
+    },
+    "region_map": {
+      "title": "dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bb10de5803ec42ceebdb3e5b163be4249246aa249f31d13a16fbf0c2fe6522d1"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "85fe54c97006492d9dbc9457707934a2495b6ae522b2e9a915ee86bdcfdcdc45"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1110d065a53fa38ec2b0fb8022bb5c41dca5072c91414bda480696f2e15e9b18"
+        }
+      }
+    },
+    "region_map_live": {
+      "title": "dw_groupings fetches the toolkit's default region release from GitHub, checks it against its recorded SHA-256, and returns the same full table in R, Python and Stata",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "fc5de8142e209e9fe6e98b80cfa643ae8a3afa259b301e4c2567e54d16451aed"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "07526db6ad057513d649160ec1835810346c56083f4c9ee2f353ce8a3a9b2176"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "07526db6ad057513d649160ec1835810346c56083f4c9ee2f353ce8a3a9b2176"
+        }
+      }
+    },
+    "regions_append": {
+      "title": "dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the frozen UN population, warns with the envelope about countries in no group, and refuses bad input with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7532bc35dfcc0778728f1e0885c8bd79d49b5975dd109de140dcddecdfd16f56"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1b42a87f112df904273ec558f076365b69ab5e2bc0e1a9597d14d1c762ab5ba0"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ce95fa5bacdeda6f55d59a31ad4d4fa1edf4ce4ab122a7f5a987d288200271a0"
+        }
+      }
+    },
+    "regions_not_a_frame": {
+      "title": "dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c0346131e839fc61c7f0486bebb24aeea257703d7c564f1eb2760fe2cf391381"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a777b922a1c3f7035c0045e16c65e252159bb1f970064a0c861523a10e03dc78"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else."
+        }
+      }
+    },
+    "removed_names_scan": {
+      "title": "cso_toolkit_update() and cso_toolkit_check() list a consumer's calls to the names a release removes, and leave out the names it defines itself",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "eed2b45bcd8ff7c772ba756c0f8aeb0a8cf35493ecfed3c77c1e2addaf62d183"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "50b3edb59c07e674f3f71512ed3e49de7f7b33b76befc85cb38a1d947d372c3a"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#363: The scan reads R and Python code. The one command removed from Stata, dw_api_cached, stays as a stub that stops and names dw_api_fetch."
+        }
+      }
+    },
+    "replace_z": {
+      "title": "dw_replace_z() replaces an old copy on Z: with the deposit's file and record, and nothing else",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6d6a2fae7f0b9cd0da355d12e5668398f34bca8f2d809d6fc76a7087a8fe2d21"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d2d51f00771c866b8bb951e9bc080c6ebdc8ce00efcff02539e708b1478815dc"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f2b265117a221c8dad95d9244c2fa90e323eb2826a6265d0f74b3a3119d9c7ea"
+        }
+      }
+    },
+    "report_header": {
+      "title": "A Markdown report names who produced the data and who reviewed it, and refresh says whether it is written again",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4880cca10422ce930e3d2715f2340f200a0841be3eb7612878c9d1800d4c35a2"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a43fea65135cccb94ba83c5ef8850266bce10d55316cdd7d05cad7e3869ceb7d"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a976a34db8b61d3c3ee975427da29dbed69b3f3ac9c431d20f692fe834c42f2f"
+        }
+      }
+    },
+    "review_file": {
+      "title": "A reviewer's dw_save checks each file against the deposit and keeps one review file, the same bytes in each language",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "caac498a85f96a434c0ca8fb6d611bf47f42e2aa37ac6b14bfea6370e52b10fb"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1a4d23257e8bfe7f346f4d28ae9471e9d2804b767abe0544fd1ba65d0a5ed841"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c914ca05dca9bc6b780d62e18ba85769d3afc43f0467ffde5518eed683650a53"
+        }
+      }
+    },
+    "review_profile_checks": {
+      "title": "dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ba69b4165623fffcb823232b087940b3f4b2a816229be661c132a30e64194916"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "68c5b4bc02b586adb99022fcbc0c0fc690b15f1fdf013bea901a54a55c95820f"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ade78c3265ece7ab11ef86a86a53c9dfda0175ccfb873f46382ea8743e697fc4"
+        }
+      }
+    },
+    "review_z": {
+      "title": "A reviewer's run that gives a deposited file again looks at its place on Z:, adds the deposit's file and record when they are not there, and replaces nothing",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d64f1210fbf78ad02d202873d11dc4a588b74e4163e0951d80695b9a9bb30bc1"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2733a9ef18da4e820f62053518e0211cde64af7e172c36f05cf649a3397978c3"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "eb349d130f9ada297bcafe348332b5b30023bffca43a25c8b3dcd910813f1ab8"
+        }
+      }
+    },
+    "reviewer_guard_refuses": {
+      "title": "dw_require_no_api lets only a producer's session with live calls allowed go on",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2ab2912cdbb5f8785ebc799118fdcd1dc74f829dc26dd90ed3a72378a7ddc4c6"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c00b7e4f280ca9dd0a3b4fd57d04ea2ac2b7d418fba666513a13e1ce7dc4e81d"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "437e21ed06e4999f3ec69de78429586a87974be5978bc69dadee5bdadf61df2c"
+        }
+      }
+    },
+    "reviewer_refuses_api": {
+      "title": "Reviewer mode refuses a live API call with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "94e1f0eb5c049216c85732372a18e7e2590c34044c4d4ebc02fbd2f2f53d3fe4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ab45de5281bfac2546040aca6353a6ca64114424c74b213dc2852d0ce1c242f6"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "52ce8e27b94bd7cae4b8cfc0d21108db63c1760e7b2519cac88ac78bc6588355"
+        }
+      }
+    },
+    "root_resolve_paths": {
+      "title": "dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7dbafb1bc3d48d5a52f0afabdfda613a477b646b0538168e27788ca9849469d8"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "dd5440ccb7fa90a9c74da7dca0ce068acf03c56292598af7e90c4c83fdf08c0f"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5d4ff3be04b8a103a982a1d7df9519a8419f65bbbcb04d9df751203ca5f49f51"
+        }
+      }
+    },
+    "run_files_read": {
+      "title": "In a run, every file dw_use reads and every file fetched is listed, with its SHA-256, dates and node",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "75a5636f09310a22f292457d8b41b2ae3b54e07a0178b03eed1c358a5f7635be"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a2e7a23d704e4a8ee18aa10f1b848150345ea04387ac41b487e49645b45d4116"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d7e665cebf08dae79874a5c6fe1d1e446cd19f314bd08c3630fab5bbe6ba328f"
+        }
+      }
+    },
+    "run_plan_levels": {
+      "title": "dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_*",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "04ec8223c190072a100178f694abc2cb04ec34a5e176f0a835d549d62d28bcc8"
+        },
+        "python": {
+          "status": "gap",
+          "note": "#462: dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot."
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3844854f6120fe25ed45833322f39600d3e336d5ec3c6ccd48e8d5f32c0c649a"
+        }
+      }
+    },
+    "same_content": {
+      "title": "An Excel file that SharePoint repackaged is the same file, and a record that differs only in places is the same record; one changed cell, or another user, is a difference",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1793dae66866eba68b8fbb37520292e1e395ef6533ba60fce5f2a88a3b38c1df"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "fe5f81f5c50b983c02711d0c60f729be802d9f1702c520f9e8aa0b7842fb2371"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "40765f8bf4e72fa1fd48460d2bfda751875fc5472c9b83f9eea0b0b3473d9d7f"
+        }
+      }
+    },
+    "save_isid_duplicate": {
+      "title": "dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5786310cff359bf5289010522be7a69a81c80ff8c8fe6299c94be3d1076f04d5"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cc9b138445d4358690cb93f4c04de20a7a3043892d34aee18138128246155213"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "395189edf77c0c1a861423777eecdb06eb4424cd6358316ca12d41a22f95f1a4"
+        }
+      }
+    },
+    "save_isid_missing_key": {
+      "title": "dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e77d976cdf0a32988523757b12766e9cefa40742b9ec197310f1cb4354a58a32"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7a73974c6b5c7185ac4f09b1394bb3cde05a652221bb01abe763f76364e2bcbd"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "df6c8a44a593e558e941eaad446cb3ed015cb1ae47787c23673fbc32c51de901"
+        }
+      }
+    },
+    "save_line_endings": {
+      "title": "dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d7f84ea6fdc6ee6cfb3ec4ae48478c39ed09620522944cbb5c424ab3214c15b9"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5e322d85024a56681e2367847fe753d7ab30abecf012a2a1a00a48274cf9ea8f"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "47596bcefb9c302dc9277cd55dadcb688a58485fc7ccf862794c7de956288327"
+        }
+      }
+    },
+    "save_overwrite_default": {
+      "title": "dw_save's overwrite default: a reviewer's re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer's canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1)",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "fc699db5e999c0310207dbef7792224370fb8d16d2be35e1454639856dfb893e"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0da3a712a3afdcf7cfe446399e48443fb5737adfbed2ff841aaabc0d761f2574"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "414f3a31133810e8996f8b194112d5ce87e92d9493d7eef0264e9e70c574caf0"
+        }
+      }
+    },
+    "save_places": {
+      "title": "A producer's dw_save writes the file and its record in the working folder, in the deposit and on Z:, asks about a copy in any of them, and says when Z: got none; nobody else's save leaves the working folder unless it is allowed to",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ddec99d07a21af81bfb2c9fbd52b9e939b7cfb8631f151fce04ce9b6c1d8ea93"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e19a58776f6da67483e4de58e9baccb21c9252094156ca66f1b2d1ad487f7e6e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e123006159d29006a2eb2ab4f98962f1184652ea93f2c47e1e5078e585526762"
+        }
+      }
+    },
+    "save_replace_producer": {
+      "title": "A producer's deposit is replaced in a script only with overwrite and force; a reviewer's sandbox file is replaced without them",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cf7776653d1ca4d2a1d8ec70e67214cdbe2705aaaaa7a940b8bf707ad05a2d4a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "177cff0287891edc02b520a8152bd232ebe29a8432b50602034beb4037bcb759"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6c82e4c6b9443e836f48281c145bae5028f1ab6ec4121f95186e019063373747"
+        }
+      }
+    },
+    "script_rules": {
+      "title": "dw_test_scripts flags the same lines of equivalent R, Python and Stata scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged (a cso-allow inside a string does not count), hidden, ignored files and folders are skipped, a script that sets the mode is flagged but a profile is not, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit and are counted in its message",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2439289e2a8f73f5c759a42dbb0ac12b1b923af8c1836361b0dbf0f3bd55bdf1"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "348a11b5cd92286378075552601cfd10cdb3d0fdd6a6846f0f0010bb891b2f00"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "fc9078ae6affc61f34888ed6b930bc355be7f506460bb4677dffc815b648acf1"
+        }
+      }
+    },
+    "sector_scripts": {
+      "title": "dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "47cc9e4822f1224fbd2a756c06fda5c6c6963d7a6cacb1c7495ffa38d51b5732"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "edd6399c6c9edc8d55f4f04b7cc899471e7dea0b979c2feea742e0de222f1448"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2ad602ea6db15bd6e2ca4cf1ac7ef004be537c08e936f2d5430a1a4b658edfe6"
+        }
+      }
+    },
+    "shared_places": {
+      "title": "A file's place in the deposit and on Z: is the same path below another root: whole folder names must match, a parenthesis or a plus in a folder name means nothing special, and a record that differs only by the mark of a copy to Z: is the same record",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d2f660e3358a0d9fab85cef7bf8bc4861f98576cd885d548297b6ada9d696c13"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ed82cf900de4f4e29829d36a5eda98af5cfa222a918c14ddddb22fe894ce2838"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bae42ecc1e85d23ff669f6567533c344a1fcac465c8567c22d107f4cbd66306e"
+        }
+      }
+    },
+    "stage_canonical_target": {
+      "title": "dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226)",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2999c10ee45aa6290a9104cfd202134b8da633ecb815abb9c52dad6887e890e5"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cdb7b464dc6fd423e421768968c72db890c7a6a7c737c5617ce7ac3d770ecca3"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a303d12586b291363cd5d8d581c9e90bf7012c409eaf45d057637aa6d0fb03d7"
+        }
+      }
+    },
+    "stage_lifecycle": {
+      "title": "dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9445a580ff497d4313ec300059eade6af31e5a848f0c0569a75b4bd44e0b28d4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ab07de50c9f9def39dc0f83da44f17b7b8c417c5650ea0a722a17226f1ae2c20"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "70ac4be71ad44849d0222025c053302c67422ef363fa849a8d1dce4cf855a364"
+        }
+      }
+    },
+    "stop_codes": {
+      "title": "An error that a script can act on carries the same code, and stays the error it was",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4b4ba8c115bd3ac00734945fa4c8677aeee6adfa4468cb070fd284ff4bf68e3b"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8d4d0bdc9dbfa4e271d1dbcc445a5245e6f2dea00d7241d6b641e620b117c595"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f889ff61da6c1222f21e6d66c35b8cdf2753d924ad58039ee810ece6590d7229"
+        }
+      }
+    },
+    "time_window_by": {
+      "title": "dw_apply_time_window with by keeps the latest year of each country and by group: two indicators with different latest years, and a sex breakdown with tied years",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "75ed62d5c00987e8452971b2d0f2700d78ad64d3bd13801b7eed7eca26bedc9a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f7273cc0202909c1d41af270aa1603aed6f2b70b6474a72d18e5cd28148bb6ab"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f7273cc0202909c1d41af270aa1603aed6f2b70b6474a72d18e5cd28148bb6ab"
+        }
+      }
+    },
+    "time_window_latest": {
+      "title": "dw_apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f4d346a9355d834ad8baa878424c4e41453a4b2ce58015f275436839ebe7c73c"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6a56bc894b54c387a24cbf07a6be325322bd3e104b4bcb62817bc48ee6aae8f7"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6a56bc894b54c387a24cbf07a6be325322bd3e104b4bcb62817bc48ee6aae8f7"
+        }
+      }
+    },
+    "time_window_warnings": {
+      "title": "dw_apply_time_window warns when keeping one row per group is likely to drop another series: a group with more than one INDICATOR, or a kept group with more than one row in its latest year",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cf709a3896467a8b70b2f66045b55e673ea82bd6c9bd58219c004b4288adfab9"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "16d12e1a9dff75c72feeaa414f11b5e6bf9f3cffb351f8dd4173ffc04743bcde"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "09024c0c9519bca814c347ad5b88ca7e325cde3f9feae1ade2e73c584126bfc8"
+        }
+      }
+    },
+    "toolkit_version_stamp": {
+      "title": "dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f41edf89f548f61234fcb611cddf705df3188b0b1cb9393558d115f653fb73c2"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e8d225ec58a401cb57212b8f7782c27007ae9c77ef79f538113a257ec874f175"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c4a6133332927e4dbceac0ca1f67d40066926123855dc250c89f55ae3af2601b"
+        }
+      }
+    },
+    "unicef_allowlist": {
+      "title": "dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e54c672ee57895e209e198aa1b6d92d318b045d5b4bb661d54c80e3b2496578a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "fe294c3ddfd82b7bf7cd0230e5e71a6e817fb7884d2fa4ae43dc1060184c228f"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3f00ce97d49e2a0717dcea9c987967990df99e8f316e2831a54471954c062859"
+        }
+      }
+    },
+    "unzip": {
+      "title": "dw_unzip extracts a zip of the raw data folder beside it, with a record of each file and a list of all, and says when the files are of an earlier zip",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a2d5f31dd4ada3d8863c12257346625bdda5bc418620b7ab3d44bbadb4705d86"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ec2b58289d2a25da9c77108c88d5b3e74f6d944016e31c97f0dad728499c247a"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4f39052d2f33f00147dab3a3eaa6ab4e61d53eec40fc61f12e3fc486ae0318cf"
+        }
+      }
+    },
+    "unzip_reads": {
+      "title": "The zip that dw_unzip extracts is listed in reads.yml and in the report of its role, and a file of that zip gets no line of its own",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "b098c0be5ec43d8a203ee8ab3282f941088f80bd8a61cbcdfa39b39a5e1ad2c6"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c4fc93b5fcd51e99733d75d720ec87f8a276d728e15151e8bfa42d2621d9342b"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0b4f99bc0405d2121c6087d90b62968c18fc0b980414f1a35ddcf58d7d060bcc"
+        }
+      }
+    },
+    "use_blank_text_cell": {
+      "title": "dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "730f9a48343b2c960a314a64a86342d6219752046708c5fa1303c90df255a3a9"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "da03efcaf6fb2bfebc2c965073a2c4daa6a31e05170860e4d213e9e5a257274c"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f9a4d7279d7eb1bee29c1924893a75044d04827e7f369554c28e90103f6615ec"
+        }
+      }
+    },
+    "use_excel_codes": {
+      "title": "dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c2830290862549348d9854d1c94cf4a6a30ab13210168f7053d0cd04f1f73356"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "186b162a35f644f19fe7e095f42b611734997448c088d987ae925dae57e021c6"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "dd4796d976a4c2b3d22afcdae97417521adef1a0c2bc8137f8860f5155a523ef"
+        }
+      }
+    },
+    "use_excel_missing": {
+      "title": "dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "81d20832903f287d82f651a8133ef992b3972d46f5533e953b0e61d815dec290"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0146af49188b7dc6fd1435ecb8e8be1d84d6ba87d938ebe70741c68732eda66a"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "631e7e07890ca128537ef2e8cb08070b8bd7e3d8edfe94e1272c3127c2bf4243"
+        }
+      }
+    },
+    "use_na_spellings": {
+      "title": "dw_use reads None, NULL, N/A, nan and the like as text; only a cell that is exactly NA is missing",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "b0c0ec07c9c44a956a30ee189e5eddd12872733ad8b9242d5d9515b5b7f99dac"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "25cf3984cca97615df62be699039e2444b08c1cdedbbca309523aa14dbd23f9b"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8808e3ee781d6ee13b1a80613101c5272c87af46d37bbb73b53925e33ed02ef6"
+        }
+      }
+    },
+    "use_number_spellings": {
+      "title": "dw_use by default reads NaN, #N/A and the like as missing in a column of numbers only, and says so",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a34f68d299b22a7f44ca3d2db81c2a00688f6611bc19e6abe496fe10b3f8792c"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "108ef149e933a139b7ce29066d10de9e20ea906fed48c0b964d624f6c0c2f978"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "29adc851a03b035bd637cbe8c84c374e30aa1d40933ea98d56ac9258b2d40342"
+        }
+      }
+    },
+    "use_places": {
+      "title": "dw_use finds a file in the same place in every language: with and without Z:, by the path in the deposit, and in the project's own folder",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5b7a36950be3e0eee0d8e57e67e7991d3ca6346bf279bac0376ec698833b30b2"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5f3d326e4dceece84ae2c7d9f3ac52af14a3aea2ba8438d4cfbfbb52b530edbd"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d09c397a3bb5ea712e0ddc1918095b5d397cde375c2191c4070fbf1ab04fa383"
+        }
+      }
+    },
+    "use_region_release_url": {
+      "title": "dw_use refuses the region release file's URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6b83051fda8c13eec4a0b3ac0006a3ba2428681243ca1135701cca9feecb7b3d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d2c479eae4ae33b80801b933f587a1bf7a99a7a4c09a413a5dbe7b5530f356c8"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2b915c1ca15d34bac5f40293950adceed5caffc8956630bda8b9ff27b7914081"
+        }
+      }
+    },
+    "use_whitespace_cell": {
+      "title": "dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "31ba0bf464e3c2237d58f360d58ab81b0b651a232a991683d575de6c2a32aa09"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f42a6d4ef5dd5cdff1459c87bb970e98adf1a629f6e867719ea6a016efa6f4fe"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2ded535434232a437909abebe5894091ce26715dc80390947839aeab3b16f5b0"
+        }
+      }
+    },
+    "vendor_check_target": {
+      "title": "cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "efc3271832e1e0fbc3e344426518743cb73da9f6bdb7fffba0d245e359055d76"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ec3d6f78bd31c205dfa9c078df66de22f1b42476dab2cf79e3535b1bd3a60c0b"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "33808778ee4227d40a66fc3172d6b0d29feeda3e43ce87b72bb25d50860e8893"
+        }
+      }
+    },
+    "vendor_language_folders": {
+      "title": "One folder per language: without a manifest in the vendored folder each engine reads its own language folder's, the flat manifest comes first, and cso_toolkit_check warns when the languages are pinned to different releases",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "99c2f34f92c44d022515de101aa9eaf734ec200131d1444fcfd14213173b3e27"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0f63ca30a3115e22a34fee00914754aac73ad87deb0de2591b17dafa0700f697"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "41964b6919f7e44ef380b9c5c6fb1a7f60e2da4b3dbae8dcb6b346a1a045d55a"
+        }
+      }
+    },
+    "vendor_package_folder": {
+      "title": "The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "28a11b82fd9e52b000950e914201d97f1e3ba5b89ec916086b54dca84b1f432e"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f39dd3fa42b5dec68f8157b9427a16d956e792648070bfe4c0c517abac78fd35"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4c7b9ed2a8106ca4457f0075d0c2bd1d819b3e170dbf659b55f0428c3207de77"
+        }
+      }
+    },
+    "vendor_update_command": {
+      "title": "cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "667c5df5c39dc47e431546c72a32ff123614f8de2e9fd939f243a1ee261133a1"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9935beefd5b8c9ce39d2fb9f56f3ba246a75a47d1efbe8c18d934173a353e8d9"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "b95d1abd114af01caf64d32614a44c164c46f96a425d00a6cb6f890b9f76e7ac"
+        }
+      }
+    },
+    "vendor_update_path": {
+      "title": "cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8b05a77042a563802a023aa79ef964b684949d71058c15b8b318476466aa0644"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bd4dac821a3239c37b322af5c16d2bd279582ae8dfec5add37377a185be4191b"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1b8384ab04b9fa598ad0a386bc2fb8f86414db5f5bf55bbb775d99e3263cf4f2"
+        }
+      }
+    },
+    "verbosity_options": {
+      "title": "dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7ad71707e2439c3536283dc1da6c243fcdaae1ef64656a5b3b12d6e8aa4d076b"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "aea63514eaa36b7d6caf1945e108daf65384208ccd26d69de046cc6c7f895be3"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "677e931f4b4b9bc1cb73fe477f4588baa7daa50938f6394d5937f59a9c45352e"
+        }
+      }
+    },
+    "verify_z_mirror": {
+      "title": "dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cea4ca1a39c0fdead467e40e2a9a4fc5bf43479975840602326cb633cf2c8e48"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7b04b4c4a67e79688fce1965642d379e4caed5d2500901b6907e8f499e9699c4"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1e8b766fc44fc162bce5622d709d56e94b8263aee610fd32c7c3c6d6f9018044"
+        }
+      }
+    },
+    "version_compare": {
+      "title": "Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bea378558a0eca3a74c01b1933fe87666ab689267fdd91598603d6dc3b34c39a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "33a478e2677e0fc62d24ccc76bf21d5ee1eecf1e35d6e4af01c1bd254305243a"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "b1950626041ca5f981c9cbac14a920eed95992371a52a893f989148305e2fb0e"
+        }
+      }
+    },
+    "warning_codes": {
+      "title": "Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "b0c4d5452fd6d9b0b37b610f951fe9a56bdcc76202f3c80a3219e49701327c30"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d051925a493d46ebf6ac319f68c16337c8761b703fc8fd178a94399e9a1d3a15"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0cd5213631c74697d7425107bb9a957923c9785beeebf6c0539bf8a2e882402e"
+        }
+      }
+    }
+  },
+  "stata_suites": {
+    "test_collab_guards": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_config_user_block": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_cso_toolkit_vendoring": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_api_cache": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_api_fetch_publish": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_api_frozen": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_api_kept": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_api_own": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_api_places": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_compare": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_compare_report": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_deposit": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_download": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_fetch_age": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_fetch_homes": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_map_drive": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_places": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_pop": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_provenance": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_publish_check": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_require_no_api": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_review": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_review_reports": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_review_z": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_run": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_save_contract": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_save_homes": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_save_places": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_set_collaboration": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_unzip": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_use_guards": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_use_homes": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_use_records": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_warnings": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_examples": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_field_check": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_indent_guard": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_native_helpers": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_places_setting": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_project_scaffold": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_recorded_identity": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_reviewer_guard": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_same_content": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_shared_places": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_stata_aggregation": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_stata_core": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_use_cases": {
+      "status": "pass",
+      "note": ""
+    }
+  }
+}

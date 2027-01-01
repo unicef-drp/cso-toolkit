@@ -38,8 +38,8 @@ authors:
   - family-names: Zandinia
     given-names: Sahar
     affiliation: "UNICEF Data & Analytics"
-version: "0.25.0"
-date-released: "2026-12-31"
+version: "0.25.1"
+date-released: "2027-01-01"
 license: CC-BY-4.0
 repository-code: "https://github.com/unicef-drp/cso-toolkit"
 url: "https://unicef-drp.github.io/cso-toolkit/handbook/"
@@ -59,11 +59,11 @@ identifiers:
 preferred-citation:
   type: book
   title: "The CSO Handbook: One contract, three languages — reproducible analytics in R, Python, and Stata"
-  year: 2026
+  year: 2027
   publisher:
     name: "UNICEF Chief Statistician Office"
-  version: "0.25.0"
-  date-released: "2026-12-31"
+  version: "0.25.1"
+  date-released: "2027-01-01"
   license: CC-BY-4.0
   url: "https://unicef-drp.github.io/cso-toolkit/handbook/"
   repository-code: "https://github.com/unicef-drp/cso-toolkit"
