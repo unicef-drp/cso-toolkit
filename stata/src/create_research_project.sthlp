@@ -73,7 +73,7 @@ none): {bf:single-producer} (one person produces, the others review) or
 {cmd:vendor} copies the default helper set, as it is at the release tag
 {cmd:toolkitversion()}, from a cso-toolkit clone's {bf:r/R/} into
 {bf:00_functions/R/} and writes {bf:00_functions/R/.toolkit_manifest.yml}. The
-set is {bf:dw_io.R}, {bf:dw_api.R}, {bf:cso_toolkit_sync.R}, {bf:dw_provenance.R}, {bf:dw_deposit.R}, {bf:dw_project.R}, {bf:test_scripts.R} and {bf:zzz.R}. Helpers the tag does not have yet are skipped and named.
+set is {bf:dw_io.R}, {bf:dw_api.R}, {bf:cso_toolkit_sync.R}, {bf:dw_provenance.R}, {bf:dw_deposit.R}, {bf:dw_project.R}, {bf:dw_publish.R}, {bf:dw_review.R}, {bf:test_scripts.R} and {bf:zzz.R}. Helpers the tag does not have yet are skipped and named.
 {cmd:vendorfiles()} names the files instead, all of which must exist at the
 tag; {bf:dw_io.R}, {bf:cso_toolkit_sync.R} and {bf:test_scripts.R} are
 always added, because {bf:tools/check.R} needs them. Without either,

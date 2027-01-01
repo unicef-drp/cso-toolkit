@@ -80,7 +80,7 @@ A number that is not in the table comes from Stata itself, or from a do-file tha
 | Mode-contract violation | `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_use:remote]`, `[cso_toolkit.dw_api]`, `[cso_toolkit.dw_set_collaboration]`, `[cso_toolkit.dw_collaboration]` | A session in the wrong role tried a forbidden action (reviewer writing canonical, reviewer reaching the network, reviewer changing the collaboration model), or, in a multi-producer project, a write would replace an output changed outside `dw_save()` or written by another user during the session (fix: reconcile, or `takeover = TRUE`). | IO contract, external-API contract, roles and modes (collaboration model) |
 | Unsupported / mismatched format | `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_use]` | A file extension the toolkit does not dispatch, or a format unavailable in the language sibling you are using. | IO contract |
 | API failure / blocked | `[cso_toolkit.dw_api]` | Reviewer-mode lockout with no frozen copy, or a live HTTP failure (timeout, connection, non-2xx status). | External-API contract |
-| Integrity / `isid` failure | `[cso_toolkit.dw_isid]`, `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_compare]`, `[cso_toolkit.dw_stage]`, `[cso_toolkit.dw_verify_z]`, `[cso_toolkit.dw_fetch_inputs]`, `[cso_toolkit.dw_check_deposit]`, `[cso_toolkit.dw_provenance_read]`, `[cso_toolkit.dw_provenance_diff]` | Declared keys are not unique or, in a comparison, not in both files, two copies of a "frozen" artefact disagree by hash, a local input is missing from or differs from the deposit, or a provenance sidecar is missing or unreadable. | IO contract, staging, input deposit, run comparison |
+| Integrity / `isid` failure | `[cso_toolkit.dw_isid]`, `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_compare]`, `[cso_toolkit.dw_stage]`, `[cso_toolkit.dw_verify_z]`, `[cso_toolkit.dw_fetch_inputs]`, `[cso_toolkit.dw_check_deposit]`, `[cso_toolkit.dw_provenance_read]`, `[cso_toolkit.dw_provenance_diff]`, `[cso_toolkit.dw_pop]`, `[cso_toolkit.dw_aggregate_groupings]` | Declared keys are not unique or, in a comparison, not in both files, two copies of a "frozen" artefact disagree by hash, a local input is missing from or differs from the deposit, a provenance sidecar is missing or unreadable, or the years of the data need a population that the call did not ask for. | IO contract, staging, input deposit, run comparison |
 | Vendor drift | `[cso-toolkit]` (sync log), `[cso_toolkit.cso_toolkit_pull]` | The vendored helper version trails the upstream tag pinned in the manifest. | Vintage-sync contract |
 
 ## 1. Mode-contract violation
@@ -423,6 +423,21 @@ Run comparison is informational: a difference between two runs is a **status**, 
 - `[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON` — Fix: rewrite the output with `dw_save()` to regenerate its sidecar, or restore the sidecar from version control. A *missing* sidecar is not an error: `dw_provenance_read` returns `NULL` (`None` in Python; `r(found)` is 0 in Stata).
 - `[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.` — Fix: write the output with `dw_save()` (`provenance = TRUE`, the default) before comparing runs.
 - `PROVENANCE_OUTPUT_CHANGED: Same inputs as the previous run but a different output` — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` (Stata: `nowarn`) to silence it.
+
+### Years without a population (`dw_pop`, `dw_aggregate_groupings`) {#sec-population-years}
+
+A projection of the UN's population is used only when the call asks for one by name. When the years and the type of population do not match, the call stops, and the message names the years:
+
+```text
+[cso_toolkit.dw_aggregate_groupings] The UN's last estimate is for 2023; 2025 would be a projection.
+  Fix: pass pop_type = "projection" to ask for it, or pop_type = c("estimate", "projection") for a series with both.
+```
+
+- **The argument** is `type` in `dw_pop()` and `pop_type` in `dw_aggregate_groupings()`; in Stata, `type()` and `poptype()`.
+- **The other way round:** `The UN has estimates, not projections, up to 2023` means that the call asks for projections only, and some years have an estimate. Fix: ask for `"estimate"`, or for both.
+- **A year outside the UN's range** stops with `The UN has no population for <years>`. Fix: pass a year in the range that the message gives.
+
+These errors have no code, because a person has to choose. Python raises `ValueError`, and Stata stops with error 198. With the World Bank's population (`source = "wb"`, or `pop_source = "wb"`) there are no projections to ask for. [The default weights changed](../chapters/33-aggregation.qmd) has the table of years and values.
 
 ## 5. Vendor drift
 

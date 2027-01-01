@@ -151,10 +151,11 @@ It sources each file into a clean R session with only `zzz.R`, `dw_io.R`
 and the files in its row, and makes one call with synthetic data. A file
 added here without a row, or a row that misses a file, fails it.
 
-One file is used by `dw_io.R` when it is there: in reviewer mode
-`dw_save()` checks the file it wrote against the deposit with
-`dw_review.R`. Without that file `dw_save()` writes as before and says
-once that the check was skipped.
+One file is used by `dw_io.R` when it is there, `dw_review.R`: in
+reviewer mode `dw_save()` checks the file it wrote against the deposit
+with it, and in every mode `dw_use()` keeps the list of the files read
+(`reads.yml`). Without that file both work as before, and each says once
+what it left out. A new project gets the file.
 
 ## See also
 

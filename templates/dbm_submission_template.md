@@ -39,40 +39,28 @@ inspect the `fetched_at` timestamp.
 | ... | | | | |
 
 Bullet-list any upstream API endpoint that is known to be unreliable from
-the corporate net (e.g., UNICEF SDMX 403 — `unicef-drp/UNPD-Population#9`).
+the corporate net (e.g., UNICEF SDMX answering 403).
 For those, the cache MUST come from a working upstream run; producer-mode
 fetches on UNICEF-laptop will not work.
 
 ## 2. Known pre-existing bugs gating this deposit
 
-These are bugs surfaced by the reproducibility audit. **A submission must
+List the open issues, in your own repository and in the code and sources
+upstream of it, that can change or block this deposit. **A submission must
 either resolve, accept-with-rationale, or defer with a linked sign-off
 comment for each item below.**
 
 ### P0 (must resolve or explicit sector-lead sign-off)
 
-- [ ] `unicef-drp/UNPD-Population#3` — committed UNPD API bearer token
-      (security; private repo only but rotate anyway)
-- [ ] `unicef-drp/UNPD-Population#4` — trailing-pipe NULL bug in
-      `processing_WPP.r:423`; `wpp.pop.single.age` is silently NULL;
-      affects `DM_POP_TOT_AGE` downstream of UNPD-Production
-- [ ] `unicef-drp/UNPD-Population#5` — 8 projection indicators write to
-      estimates CSV in `compile_DM_indicator_data.R:389,394-400`
-- [ ] `unicef-drp/UNPD-Population#8` — `projectFolder2` undefined in
-      `school-age_children.R`; script unrunnable upstream
+- [ ] `{{owner}}/{{repo}}#{{issue}}` — {{what is wrong, and which outputs it
+      affects}}
 
-### P1 (resolve before scaling beyond pilot sectors)
+### P1 (resolve before the next vintage)
 
-- [ ] `unicef-drp/UNPD-Population#6` — single-user `palma` gating in
-      profile.R
-- [ ] `unicef-drp/UNPD-Production#7` — reproducibility envelope (tests,
-      CI, renv.lock, schema)
-- [ ] `unicef-drp/UNPD-Production#9` — reviewer-mode cached fallback
-      for UNICEF SDMX
-- [ ] `unicef-drp/DW-Production#85` — `pop_school_age.csv` cache deposit
-      cadence (was: blocker; now: cadence question)
-- [ ] `unicef-drp/DW-Production#86` — `year_results` typo (RESOLVED in
-      DW-Production v0.X)
+- [ ] `{{owner}}/{{repo}}#{{issue}}` — {{what is wrong}}
+
+Do not describe a security problem here, such as a token that was committed:
+report it to the repository's owner.
 
 Append any new findings filed during this deposit cycle.
 

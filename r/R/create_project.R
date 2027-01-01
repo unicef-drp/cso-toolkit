@@ -35,7 +35,8 @@
 		workflows = c("ci-hygiene.yml", "ci-contract-audit.yml", "ci-r-tests.yml",
 		              "ci-manuscript.yml"),
 		vendor = c("dw_io.R", "dw_api.R", "cso_toolkit_sync.R", "dw_provenance.R",
-		           "dw_deposit.R", "dw_project.R", "test_scripts.R", "zzz.R")
+		           "dw_deposit.R", "dw_project.R", "dw_publish.R", "dw_review.R",
+		           "test_scripts.R", "zzz.R")
 	),
 	`official-stats` = list(
 		fn = "create_official_stats_project",
@@ -47,7 +48,8 @@
 		source_dirs = "SOURCE_DIRS <- character(0)",
 		workflows = c("ci-hygiene.yml", "ci-contract-audit.yml", "ci-r-tests.yml"),
 		vendor = c("dw_io.R", "dw_api.R", "cso_toolkit_sync.R", "dw_provenance.R",
-		           "dw_deposit.R", "dw_project.R", "test_scripts.R", "zzz.R",
+		           "dw_deposit.R", "dw_project.R", "dw_publish.R", "dw_review.R",
+		           "test_scripts.R", "zzz.R",
 		           "profile_helpers.R", "create_sector_script.R")
 	)
 )

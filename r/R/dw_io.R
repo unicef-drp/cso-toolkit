@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.25.0
+# Toolkit version: 0.25.1
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -617,6 +617,25 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 	paste0(if (endsWith(t, "/")) t else paste0(t, "/"), rel)
 }
 
+.DW_UNZIP_LIST <- "unzip_manifest.json"
+
+#' Why the names of files in a zip cannot be used, or `NULL`
+#'
+#' A name with `..`, a drive or a root would save the file somewhere else, and
+#' two names that differ only in case are one file on Windows.
+#' @keywords internal
+#' @noRd
+.dw_unzip_names <- function(names) {
+	x <- names
+	parts <- strsplit(x, "/", fixed = TRUE)
+	out <- grepl("^([A-Za-z]:|/|~)", x) | vapply(parts, function(p) any(p %in% c("..", ".", "")), NA) | grepl("[:*?\"<>|]", x)
+	if (any(out)) return(sprintf("the name \"%s\" would save it outside the zip's folder, or cannot be a file's name", names[out][1]))
+	if (anyDuplicated(tolower(x))) return(sprintf("two files have the same name, \"%s\"", names[duplicated(tolower(x))][1]))
+	kept <- tolower(basename(x)) == .DW_UNZIP_LIST | endsWith(tolower(x), ".provenance.json") | vapply(parts, function(p) .DW_KEPT_DIR %in% p, NA)
+	if (any(kept)) return(sprintf("the toolkit keeps the name \"%s\" for its own files", names[kept][1]))
+	NULL
+}
+
 #' SHA-256 of what an Excel workbook says, without its packaging (issue 679)
 #'
 #' SharePoint rewrites a workbook that is uploaded: it adds properties of the
@@ -864,7 +883,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.25.0"`.
+#' @return Character. Currently `"0.25.1"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -879,8 +898,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.25.0", d = .dw_d(debug))
-	"0.25.0"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.25.1", d = .dw_d(debug))
+	"0.25.1"
 }
 
 # ============================================================================
@@ -3106,6 +3125,28 @@ assign("sha", list(), envir = .dw_lists)
 	)), auto_unbox = TRUE, pretty = 2, na = "null", null = "null", digits = NA), "\n")
 }
 
+# SharePoint changes an Office file when it is uploaded, with no change to its
+# data, so another SHA-256 than the record's says nothing about such a file,
+# unless the record has the checksum of a workbook's content.
+.dw_publish_office <- function(file) grepl("[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", file, ignore.case = TRUE)
+
+#' `.dw_reads_note()` of dw_review.R, for a session that may not have that file
+#'
+#' A project that vendors dw_io.R without dw_review.R reads as before; the list
+#' of the files read is not kept, which is said once when it would have been.
+#' @param path,fill,... As `.dw_reads_note()` takes them.
+#' @keywords internal
+#' @noRd
+.dw_reads_keep <- function(path, fill, ..., fn = "dw_use") {
+	if (exists(".dw_reads_note", mode = "function")) return(.dw_reads_note(path, fill, ..., fn = fn))
+	if (exists("dw_records_dir", envir = .GlobalEnv) && !isTRUE(getOption("dw.reads_missing_said"))) {
+		options(dw.reads_missing_said = TRUE)
+		.dw_msg(fn, "the list of the files read is not kept: dw_review.R is not sourced. ",
+		        "Vendor it beside dw_io.R, or remove `dw_records_dir` from the profile.", v = TRUE)
+	}
+	invisible(NULL)
+}
+
 #' Keep what a read of a file of the deposit says about it
 #'
 #' Never stops: the data were read. In a session without a mode, nothing.
@@ -3120,7 +3161,7 @@ assign("sha", list(), envir = .dw_lists)
 	mode <- .dw_mode(fn)
 	if (is.na(mode)) return(invisible(NULL))
 	if (isTRUE(.dw_lists$off) || !record) {
-		if (identical(mode, "reviewer")) .dw_reads_note(path, fill, z_found = z_found, fn = fn)
+		if (identical(mode, "reviewer")) .dw_reads_keep(path, fill, z_found = z_found, fn = fn)
 		return(invisible(NULL))
 	}
 	failed <- function(what, e) .dw_warn("USE_RECORD_NOT_WRITTEN", fn, path = path,
@@ -3144,7 +3185,7 @@ assign("sha", list(), envir = .dw_lists)
 		found <- found[file.exists(found)]
 		own <- NULL                       # where a reviewer's or a publisher's record goes
 		if (!length(found) && here && !identical(mode, "producer")) {
-			dir <- if (exists("dw_records_dir", envir = .GlobalEnv)) .dw_quiet(.dw_records_dir(fn, "record of the read"))
+			dir <- if (exists("dw_records_dir", envir = .GlobalEnv) && exists(".dw_records_dir", mode = "function")) .dw_quiet(.dw_records_dir(fn, "record of the read"))
 			if (!is.null(dir)) own <- file.path(dir, at$folder, "read", paste0(at$key, ".json"))
 			if (!is.null(own) && file.exists(own)) found <- own
 		}
@@ -3161,7 +3202,7 @@ assign("sha", list(), envir = .dw_lists)
 					fix = if (.dw_made_by_read(rec)) sprintf("find out who changed it; if the new file is the right one, delete the record an earlier read made (%s) and read it again.", found[1])
 					      else "find out who changed it; the producer can save it again.")
 			}
-			if (identical(state, "found")) by_zip <- .dw_reads_by_zip(rec, at$teams, mode)
+			if (identical(state, "found") && exists(".dw_reads_by_zip", mode = "function")) by_zip <- .dw_reads_by_zip(rec, at$teams, mode)
 		} else if (identical(mode, "producer") && here && (identical(.dw_rel_under(path, at$teams), "") ||
 		           (!is.null(.dw_in_repo(path)) && identical(.dw_sha_once(at$teams), sha)))) {
 			text <- .dw_read_record_text(path, sha, x, cols, plain, fn)
@@ -3177,7 +3218,7 @@ assign("sha", list(), envir = .dw_lists)
 			state <- "read"
 		}
 	}, error = function(e) failed("The record", e))
-	.dw_reads_note(path, if (identical(mode, "reviewer")) fill else "none", read = list(mode = mode, sha = sha, state = state, failed = failed, by_zip = by_zip),
+	.dw_reads_keep(path, if (identical(mode, "reviewer")) fill else "none", read = list(mode = mode, sha = sha, state = state, failed = failed, by_zip = by_zip),
 	               z_found = z_found, fn = fn)
 	invisible(NULL)
 }

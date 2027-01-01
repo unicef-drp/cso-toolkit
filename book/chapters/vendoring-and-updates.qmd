@@ -99,7 +99,7 @@ The boundary is sharp, and keeping it sharp is what lets many repositories share
 
 **In your repository, never in the toolkit**, anything sector- or repository-specific: your profile script and sector code; your `user_config.yml` (the mode, the paths); sector data, indicator lists and pipeline conductors; anything that refers to a particular sector's domain.
 
-This division is why new repositories (UNPD-Population, datalib, future deposit-bearing ones) inherit the floor instead of reinventing it. It is also why a drift problem the project hit early, four regional-metadata CSVs read independently by five sectors with no shared vintage record, does not recur once everyone vendors the same helpers and pins them in one manifest.
+This division is why new repositories inherit the floor instead of reinventing it. It is also why a drift problem the project hit early, four regional-metadata CSVs read independently by five sectors with no shared vintage record, does not recur once everyone vendors the same helpers and pins them in one manifest.
 
 ## One folder per language {#one-folder-per-language}
 
@@ -153,7 +153,7 @@ cp "$TK"/r/R/dw_io.R "$TK"/r/R/dw_api.R "$TK"/r/R/cso_toolkit_sync.R \
    "$TK"/r/R/test_scripts.R "$TK"/r/R/zzz.R  00_functions/R/
 ```
 
-Every R file calls small internals defined in `dw_io.R` and `zzz.R`, so vendor those two with any file. A few files also call functions in other files: `create_project.R` needs `cso_toolkit_sync.R`, `dw_pop.R` needs `dw_api.R`, `dw_run.R` needs `dw_log.R` and `dw_indicator_register.R`, and `dw_aggregate_groupings.R` needs `dw_groupings.R`, `dw_pop.R`, `dw_api.R` and `aggregate_data_v2.R`. The table in [`r/R/README.md`](https://github.com/unicef-drp/cso-toolkit/blob/main/r/R/README.md#what-each-file-needs) lists what each file needs, and a test keeps it true. `tools/check.R` needs three files in `00_functions/R/` for its `contract-audit` and `vintage` checks: `dw_io.R`, `cso_toolkit_sync.R` and `test_scripts.R` ([Checks and CI](checks-and-ci.qmd)). The generated profile sources every `.R` file in `00_functions/R/`, `zzz.R` first because it defines internals the other helpers call:
+Every R file calls small internals defined in `dw_io.R` and `zzz.R`, so vendor those two with any file. A few files also call functions in other files: `create_project.R` needs `cso_toolkit_sync.R`, `dw_pop.R` needs `dw_api.R`, `dw_run.R` needs `dw_log.R` and `dw_indicator_register.R`, and `dw_aggregate_groupings.R` needs `dw_groupings.R`, `dw_pop.R`, `dw_api.R` and `aggregate_data_v2.R`. Vendor `dw_review.R` too when your project keeps records: with it, `dw_use()` lists the files it read and a reviewer's `dw_save()` checks its file against the deposit. The table in [`r/R/README.md`](https://github.com/unicef-drp/cso-toolkit/blob/main/r/R/README.md#what-each-file-needs) lists what each file needs, and a test keeps it true. `tools/check.R` needs three files in `00_functions/R/` for its `contract-audit` and `vintage` checks: `dw_io.R`, `cso_toolkit_sync.R` and `test_scripts.R` ([Checks and CI](checks-and-ci.qmd)). The generated profile sources every `.R` file in `00_functions/R/`, `zzz.R` first because it defines internals the other helpers call:
 
 ```r
 fs <- sort(list.files(dwFunct, pattern = "\\.R$", full.names = TRUE))

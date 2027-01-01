@@ -32,7 +32,7 @@ git shortlog --summary --numbered --email --all
 This toolkit exists to be vendored into other repositories — copied into a consumer's own codebase rather than installed over the network — so that each consumer's pipelines run against a pinned, drift-free copy of the contract. We thank the teams maintaining the repositories that adopt and exercise it:
 
 - **`DW-Production`** — the operational copy of the UNICEF child-data warehouse, and the toolkit's first and primary consumer. Its sector pipelines are where the contract is stress-tested in daily use. The companion *DW-Production* handbook documents that warehouse; this handbook documents the reusable contract those pipelines depend on. The two are complementary.
-- **Future deposit-bearing repositories** *(editor-to-finalize: confirm which adopters to name at release — e.g. UNPD-Population, datalib)* that vendor the toolkit to gain the same provenance, uniqueness, and producer/reviewer guarantees.
+- **Future deposit-bearing repositories** *(editor-to-finalize: confirm which adopters to name at release)* that vendor the toolkit to gain the same provenance, uniqueness, and producer/reviewer guarantees.
 
 Adoption feedback from these consumers — bug reports, coverage-gap requests, and onboarding friction — has shaped the toolkit's API and is the reason its asymmetries between languages are documented honestly rather than papered over.
 

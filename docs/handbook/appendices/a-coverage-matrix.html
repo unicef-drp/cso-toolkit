@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-56fd40b4869018bf9392d9342dd79123.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -601,38 +601,38 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>dw_log_output</code></td>
 <td>Yes</td>
-<td>Planned (#462): after the DW-Production pilot</td>
-<td>Planned (#462): after Python</td>
+<td>Planned (#462): when a Python user asks for it</td>
+<td>Planned (#462): when a Stata user asks for it</td>
 </tr>
 <tr class="even">
 <td><code>dw_log_compare</code></td>
 <td>Yes</td>
-<td>Planned (#462): after the DW-Production pilot</td>
-<td>Planned (#462): after Python</td>
+<td>Planned (#462): when a Python user asks for it</td>
+<td>Planned (#462): when a Stata user asks for it</td>
 </tr>
 <tr class="odd">
 <td><code>dw_run</code></td>
 <td>Yes</td>
-<td>Planned (#462): after the DW-Production pilot</td>
+<td>Planned (#462): when a Python user asks for it</td>
 <td>Yes: steps are do-files; it does not read the indicator register, and a step cannot log an output or a comparison of its own (<code>help dw_run</code>, Differences from R)</td>
 </tr>
 <tr class="even">
 <td><code>dw_run_indicators</code></td>
 <td>Yes</td>
-<td>Planned (#462): after the DW-Production pilot</td>
+<td>Planned (#462): when a Python user asks for it</td>
 <td>Yes: the codes in <code>r(indicators)</code>, empty for every code</td>
 </tr>
 <tr class="odd">
 <td><code>dw_run_scope</code></td>
 <td>Yes</td>
-<td>Planned (#462): after the DW-Production pilot</td>
+<td>Planned (#462): when a Python user asks for it</td>
 <td>Yes: in <code>r(sector)</code>, <code>r(domain)</code> and <code>r(indicator)</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_indicator_register</code></td>
 <td>Yes</td>
-<td>Planned (#462): after the DW-Production pilot</td>
-<td>Planned (#462): after Python</td>
+<td>Planned (#462): when a Python user asks for it</td>
+<td>Planned (#462): when a Stata user asks for it</td>
 </tr>
 <tr class="odd">
 <td><code>dw_indicator_register_seed</code></td>
@@ -895,7 +895,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>A Stata-only pipeline can fetch a CSV at a URL or a file from GitHub, but nothing else. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO or UNSD-SDG must be written in R or Python. Plan the language split at design time, not after the fact.</p>
+<p>A Stata-only pipeline can fetch a CSV at a URL, a file from GitHub and, with <code>dw_pop</code>, the UN’s population, but nothing else. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO or UNSD-SDG must be written in R or Python. Plan the language split at design time, not after the fact.</p>
 </div>
 </div>
 </div>
@@ -1377,8 +1377,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="summary-how-complete-is-each-sibling" class="level2" data-number="A.7">
 <h2 data-number="A.7" class="anchored" data-anchor-id="summary-how-complete-is-each-sibling"><span class="header-section-number">A.7</span> Summary: how complete is each sibling?</h2>
 <ul>
-<li><strong>R</strong> is the reference implementation, with the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.25.0, level with Python. If a behaviour is ambiguous, R defines it.</li>
-<li><strong>Python</strong> has full type hints, but no generated reference site. Its version stamp matches R at 0.25.0, as the three siblings are versioned together.</li>
+<li><strong>R</strong> is the reference implementation, with the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.25.1, level with Python. If a behaviour is ambiguous, R defines it.</li>
+<li><strong>Python</strong> has full type hints, but no generated reference site. Its version stamp matches R at 0.25.1, as the three siblings are versioned together.</li>
 <li><strong>Stata</strong> installs with <code>net install</code> (<code>stata/cso_toolkit.pkg</code>) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.</li>
 </ul>
 <p>When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks “Route via R/Python,” plan that crossing explicitly. <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> and <a href="../chapters/40-new-repository.html">Starting a repository</a> walk through how to wire a multi-language sector so the crossings are clean.</p>

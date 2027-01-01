@@ -6,6 +6,60 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.25.1 (2027-01-01)
+
+A fix for R: `dw_use()` stopped in every new project, and `dw_save()` stopped on a
+workbook there. Nothing to check before you update: no figure changes, and no
+call has to change.
+
+### Fixed
+
+- **`dw_use()` works in a new project again, and `dw_save()` saves a workbook
+  there** (R; #737). In v0.22.0 to v0.25.0 `dw_use()` stopped with
+  `could not find function ".dw_reads_note"` wherever `dw_review.R` was not
+  vendored. That was every project created with `vendor = TRUE`, and every
+  repository that keeps the same set of files. `dw_api_fetch()` stopped in the
+  same way when a reviewer read a frozen text file, and since v0.23.0
+  `dw_save()` stopped on an `.xlsx` file. Now all three need only `zzz.R`,
+  `dw_io.R` and, for fetches, `dw_api.R`. Without `dw_review.R` the list of the
+  files read (`reads.yml`) is not kept, and in a project that keeps records
+  `dw_use()` says so once.
+- **New projects get `dw_publish.R` and `dw_review.R`** (R, Python, Stata;
+  #737), so that they keep that list, and a reviewer's `dw_save()` checks its
+  file against the deposit. To add them to a project that you have:
+  `cso_toolkit_update("v0.25.1", add = c("dw_publish.R", "dw_review.R"))`.
+- **Four tests hold this.** One saves and reads with the files a new project
+  gets, as a producer and as a reviewer. One has a reviewer read a frozen text
+  file without `dw_review.R`. One saves and publishes without the files that
+  `dw_publish.R` looks for. The fourth finds a call to a function of a
+  file that `r/R/README.md` does not list, unless a check for that file controls
+  the call.
+
+### Handbook
+
+- **What 1.0 promises is written down,** in chapter 44, with a summary in the
+  README: what the promise covers, what it leaves out, and which kind of change
+  needs which version number. It takes effect at v1.0.0.
+- **Text overtaken by v0.25.0.** Appendix C explains the stop when the years of
+  the data need a projection that the call did not ask for. Chapter 44 lists the
+  releases that carried the breaking changes, and Appendix A and the README say
+  that Stata's `dw_pop` fetches the UN's population. The plan for 1.0 is up to
+  date. No function changes.
+- **The second repository for 1.0 is chosen:** a separate research repository.
+  Chapter 44 says what is left before that gate is met. The handbook and two
+  documents no longer name two repositories that will not adopt the toolkit.
+- **The roadmap is up to date.** The README and chapter 44 say which gates are
+  still open and the earliest date for `v1.0.0`, 28 January 2027. The Python
+  and Stata versions of the run and the register come when a user of that
+  language asks for them.
+
+### Templates
+
+- **The checklist for a deposit has no list of old issues any more.** Section 2
+  of `templates/dbm_submission_template.md` listed issues of 2026 from private
+  repositories. It now has blank lines to fill in, and says to report a
+  security problem to the repository's owner instead of writing it there.
+
 ## v0.25.0 (2026-12-31)
 
 Population by age and sex, from the UN. `dw_pop()` now reads the figures of the
