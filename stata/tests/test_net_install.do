@@ -28,7 +28,11 @@ if "`1'" != "checks" {
         net query
         quietly log close _cso_tnet
         set linesize `ls'
-        mata: st_local("`when'", subinstr(strtrim(substr(select(cat("`q'"), substr(cat("`q'"), 1, 4) :== "ado ")[1], 5, .)), "\", "/"))
+        * A long path goes on in lines that start with "> ".
+        mata: q = cat("`q'"); i = selectindex(substr(q, 1, 4) :== "ado ")[1]; at = strtrim(substr(q[i], 5, .))
+        mata: while (substr(q[++i], 1, 2) == "> ") at = at + substr(q[i], 3, .)
+        mata: st_local("`when'", subinstr(at, "\", "/"))
+        mata: mata drop q i at
         if "`when'" == "before" {
             capture noisily do "stata/tests/test_net_install.do" checks
             local rc = _rc
