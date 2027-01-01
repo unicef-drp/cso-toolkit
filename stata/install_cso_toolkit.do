@@ -13,7 +13,7 @@
 
 version 16
 args from
-local release "v0.25.1"
+local release "v0.25.2"
 if `"`from'"' == "" local from "https://raw.githubusercontent.com/unicef-drp/cso-toolkit/`release'/stata"
 
 foreach p in cso_toolkit cso_toolkit_helpers cso_toolkit_help {
