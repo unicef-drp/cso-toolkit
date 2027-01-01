@@ -103,6 +103,29 @@ _run "`d'/other.log" do "stata/install_cso_toolkit.do" "`repo'/stata"
 assert r(rc) == 0
 _log_has "`d'/other.log" "`says'"
 assert "`r(found)'" == "1"
+adopath - "`d'/other"
+
+* ERR-03. After net set ado, does it name that folder, and say so when Stata does not look there?
+mkdir "`d'/my ado"
+net set ado "`d'/my ado"
+sysdir set PLUS "`d'/out"
+_run "`d'/away.log" do "stata/install_cso_toolkit.do" "`repo'/stata"
+assert r(rc) == 0
+confirm file "`d'/my ado/d/dw_save.ado"
+_log_has "`d'/away.log" "three packages, in `d'/my ado"
+assert "`r(found)'" == "1"
+_log_has "`d'/away.log" `"adopath ++ "`d'/my ado"'
+assert "`r(found)'" == "1"
+adopath ++ "`d'/my ado"
+_run "`d'/there.log" do "stata/install_cso_toolkit.do" "`repo'/stata"
+assert r(rc) == 0
+_log_has "`d'/there.log" "three packages, in `d'/my ado"
+assert "`r(found)'" == "1"
+_log_has "`d'/there.log" `"adopath ++ "`d'"'
+assert "`r(found)'" == "0"
+_log_has "`d'/there.log" "another copy of the toolkit first: `d'"
+assert "`r(found)'" == "0"
+net set ado PLUS
 set linesize `ls'
 
 display as result "PASS: net install."

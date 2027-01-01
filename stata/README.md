@@ -12,7 +12,7 @@ copy a producer fetched with R or Python), and has no Parquet or RDS formats.
 ## Status
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
-- **Current release** — `v0.25.1`.
+- **Current release** — `v0.25.2`.
 - **Public commands** — the 53 `.ado` files in [`src/`](src/) whose
   names do not start with `_`, each with a `.sthlp` help file.
   [`src/README.md`](src/README.md) describes each one.
@@ -130,7 +130,8 @@ without `cso_toolkit_helpers`. In releases v0.16.0 to
 v0.25.1 `net install` does not work ("package file too long", r(640)): use
 option A or B for those.
 
-The files go to your PLUS ado folder. `dw_toolkit_version` reports the
+The files go to your PLUS ado folder, or to the folder you set with
+`net set ado`; the do-file names it. `dw_toolkit_version` reports the
 release the commands came from.
 
 ## Layout

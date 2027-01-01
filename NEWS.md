@@ -6,6 +6,13 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.25.2 (2027-01-01)
+
+A fix for Stata: `net install` works again, and one line installs the toolkit.
+Nothing to check before you update: no command and no figure changes. If you use
+the toolkit in R or Python, or keep the Stata files in your project, you can stay
+on v0.25.1.
+
 ### Fixed
 
 - **`net install` works again in Stata.** From v0.16.0 to v0.25.1 it stopped
