@@ -240,20 +240,92 @@ test_that("each R file runs, sourced with only zzz.R, dw_io.R and the files in i
   for (f in names(.deps_calls)) expect_identical(unname(got[f]), "ok", label = f, info = info)
 })
 
-# Whether `fn` looks for the other file before it calls it: exists() of any
-# function defined there.
-.deps_guarded <- function(fn, there) {
-  asked <- character()
-  walk <- function(e) {
-    if (is.call(e)) {
-      if (identical(e[[1]], as.name("exists")) && length(e) > 1L && is.character(e[[2]])) asked <<- c(asked, e[[2]])
-      lapply(as.list(e), walk)
-    } else if (is.pairlist(e)) lapply(as.list(e), function(x) if (!missing(x)) walk(x))
+# The calls in `fn` to `names` that no look for the other file controls.
+# A look is exists() of any function of that file (`there`). It controls a
+# call in the yes branch of its if(), to the right of its &&, and after
+# `if (!exists(...)) return()` in the same block. A look elsewhere in the
+# function, or after the call, does not count.
+.deps_loose <- function(fn, names, there) {
+  op <- function(e) if (is.call(e) && is.name(e[[1]])) as.character(e[[1]]) else ""
+  # Whether the file is there when `e` is TRUE, and when `e` is FALSE
+  if_true <- function(e) {
+    switch(op(e), "(" = if_true(e[[2]]), "&&" = if_true(e[[2]]) || if_true(e[[3]]),
+           "||" = if_true(e[[2]]) && if_true(e[[3]]), "!" = if_false(e[[2]]),
+           exists = is.character(e[[2]]) && e[[2]] %in% there, FALSE)
+  }
+  if_false <- function(e) {
+    switch(op(e), "(" = if_false(e[[2]]), "||" = if_false(e[[2]]) || if_false(e[[3]]),
+           "&&" = if_false(e[[2]]) && if_false(e[[3]]), "!" = if_true(e[[2]]), FALSE)
+  }
+  leaves <- function(e) op(e) %in% c("return", "stop") || (op(e) == "{" && length(e) > 1L && leaves(e[[length(e)]]))
+  loose <- character()
+  walk <- function(e, there_now) {
+    if (is.name(e)) {
+      if (!there_now && as.character(e) %in% names) loose <<- c(loose, as.character(e))
+    } else if (op(e) == "if") {
+      walk(e[[2]], there_now)
+      walk(e[[3]], there_now || if_true(e[[2]]))
+      if (length(e) > 3L) walk(e[[4]], there_now || if_false(e[[2]]))
+    } else if (op(e) %in% c("&&", "||")) {
+      walk(e[[2]], there_now)
+      walk(e[[3]], there_now || (if (op(e) == "&&") if_true else if_false)(e[[2]]))
+    } else if (op(e) == "{") {
+      for (x in as.list(e)[-1]) {
+        walk(x, there_now)
+        if (op(x) == "if" && leaves(x[[3]])) there_now <- there_now || if_false(x[[2]])
+      }
+    } else if (is.call(e) || is.pairlist(e)) {
+      # An argument without a default, or x[, 1], holds the empty name
+      e <- as.list(e)
+      for (i in seq_along(e)) if (!identical(e[[i]], quote(expr = ))) walk(e[[i]], there_now)
+    }
     invisible(NULL)
   }
-  walk(body(fn))
-  any(asked %in% there)
+  walk(formals(fn), FALSE)
+  walk(body(fn), FALSE)
+  unique(loose)
 }
+
+test_that("a look for the other file counts only where it controls the call (#743)", {
+  loose <- function(fn) length(.deps_loose(fn, "g", c("g", "h"))) > 0L
+  # Controlled by the look, also when it looks for another function of the file
+  expect_false(loose(function() if (exists("g", mode = "function")) g()))
+  expect_false(loose(function() if (exists("h")) g()))
+  expect_false(loose(function(a) if (a && exists("g")) g() else 1))
+  expect_false(loose(function(a) a && exists("g") && g()))
+  expect_false(loose(function() if (!exists("g")) 1 else g()))
+  expect_false(loose(function() { if (!exists("g")) return(1); g() }))
+  expect_false(loose(function(a) { if (a || !exists("g")) { a <- 2; return(a) }; lapply(a, function(x) g(x)) }))
+  # Not controlled by it
+  expect_true(loose(function() g()))
+  expect_true(loose(function() { g(); exists("g") }))
+  expect_true(loose(function() { g(); if (exists("g")) g() }))
+  expect_true(loose(function() { exists("g"); g() }))
+  expect_true(loose(function() { if (exists("g")) 1; g() }))
+  expect_true(loose(function() if (exists("g")) 1 else g()))
+  expect_true(loose(function() { if (!exists("g")) message("none"); g() }))
+  expect_true(loose(function(a) if (a || exists("g")) g()))
+  expect_true(loose(function() if (exists("another")) g()))
+  # Handed over by name, or called by a default
+  expect_true(loose(function(a) lapply(a, g)))
+  expect_true(loose(function(a = g()) a))
+})
+
+# The calls that the scan cannot prove safe, each with the reason why it is.
+# The test after the next one runs them without the other file.
+.deps_by_value <- c(
+  "dw_io.R: dw_save() calls .dw_produced_after() of dw_review.R" =
+    "only with what .dw_produced_before() of that file gave",
+  "dw_publish.R: .dw_publish_check() calls .dw_fetch_max_spread() of dw_api.R" =
+    "only with the fetches that .dw_fetch_behind() of that file found",
+  "dw_publish.R: .dw_publish_check() calls .dw_fetch_max_age() of dw_api.R" =
+    "the same",
+  "dw_publish.R: .dw_publish_check() calls .dw_fetch_spread() of dw_api.R" =
+    "the same",
+  "dw_publish.R: .dw_publish_keep() calls .dw_reads_section() of dw_review.R" =
+    "only with the folder that .dw_records_dir() of that file gave",
+  "dw_publish.R: .dw_publish_keep() calls .dw_reads_read() of dw_review.R" =
+    "the same")
 
 test_that("a file calls no function of a file that its row does not list, unless it looks first (#737)", {
   skip_if_not_installed("codetools")
@@ -268,16 +340,47 @@ test_that("a file calls no function of a file that its row does not list, unless
   for (f in names(tab)) {
     have <- unlist(lapply(unique(c("zzz.R", "dw_io.R", tab[[f]], f)), function(g) names(defs[[g]])))
     for (n in names(defs[[f]])) {
-      calls <- setdiff(codetools::findGlobals(defs[[f]][[n]], merge = FALSE)$functions, have)
+      calls <- setdiff(unlist(codetools::findGlobals(defs[[f]][[n]], merge = FALSE)), have)
       for (g in setdiff(names(tab), f)) {
-        hit <- intersect(calls, names(defs[[g]]))
-        if (length(hit) && !.deps_guarded(defs[[f]][[n]], names(defs[[g]]))) {
-          loose <- c(loose, sprintf("%s: %s() calls %s() of %s", f, n, hit, g))
-        }
+        hit <- .deps_loose(defs[[f]][[n]], intersect(calls, names(defs[[g]])), names(defs[[g]]))
+        if (length(hit)) loose <- c(loose, sprintf("%s: %s() calls %s() of %s", f, n, hit, g))
       }
     }
   }
-  expect_identical(loose, character())
+  # A call that is no longer there has to leave the list too
+  expect_setequal(loose, names(.deps_by_value))
+})
+
+# A file saved and published with a record that names a saved fetch: with
+# dw_publish.R alone, and with one of the two files that it looks for.
+.deps_publish_driver <- '
+a <- commandArgs(TRUE); spec <- readRDS(a[1]); d <- spec$dir
+for (x in c("teams/01/wrk/s1", "teams/01/raw/_apis/wb", "z/01/wrk/s1")) dir.create(file.path(d, x), recursive = TRUE)
+dw_mode <- "producer"; dw_apis_allowed <- FALSE
+teamsFolder <- teamsFolderCanonical <- file.path(d, "teams")
+teamsWrkData <- teamsWrkDataCanonical <- file.path(d, "teams/01/wrk")
+teamsRawData <- teamsRawDataCanonical <- file.path(d, "teams/01/raw")
+dwZDrive <- file.path(d, "z"); dw_z_available <- TRUE; dw_records_dir <- file.path(d, "records")
+for (f in c("zzz.R", "dw_io.R", "dw_publish.R", spec$extra)) source(file.path(spec$src, f))
+x <- file.path(teamsWrkData, "s1/x.csv")
+inputs <- list(list(file = "01/raw/_apis/wb/pop.csv", sha256 = strrep("0", 64)))
+try_ <- function(what, e) cat(what, "\\t", tryCatch(e, error = function(err) gsub("\\n", " ", conditionMessage(err))), "\\n", sep = "")
+try_("save", { dw_save(data.frame(v = 1L), x, metadata = list(inputs = inputs), verbose = FALSE); "ok" })
+for (dw_mode in c("producer", "publisher")) try_(dw_mode, dw_publish(x, "U5MR", "2025", "s1", verbose = FALSE)$decision)
+'
+
+test_that("dw_save() and dw_publish() run without the files that they look for (#743)", {
+  src <- .deps_src()
+  rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+  for (extra in list(character(), "dw_api.R", "dw_review.R")) {
+    W <- withr::local_tempdir()
+    spec <- file.path(W, "spec.rds"); driver <- file.path(W, "driver.R")
+    saveRDS(list(src = src, extra = extra, dir = normalizePath(W, winslash = "/")), spec)
+    writeLines(.deps_publish_driver, driver)
+    out <- suppressWarnings(system2(rscript, c("--no-init-file", shQuote(driver), shQuote(spec)), stdout = TRUE, stderr = TRUE))
+    res <- grep("^(save|producer|publisher)\t", out, value = TRUE)
+    expect_identical(res, c("save\tok", "producer\tready", "publisher\tready"), info = paste(c(extra, out), collapse = "\n"))
+  }
 })
 
 # One session per set of files and per mode: save, read and fetch as a
